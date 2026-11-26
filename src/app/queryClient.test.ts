@@ -31,7 +31,7 @@ describe('queryDefaults', () => {
     });
 
     await expect(
-      queryClient.fetchQuery({
+      queryClient.query({
         queryKey: ['offline'],
         queryFn: () => Promise.reject(new NetworkError('offline')),
       }),
