@@ -87,6 +87,9 @@ describe('LiveClassesSection', () => {
     expect(await within(liveClassesRegion()).findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar as aulas ao vivo.',
     );
+    expect(
+      screen.queryByText('Live class schedule is temporarily unavailable.'),
+    ).not.toBeInTheDocument();
 
     const retry = within(liveClassesRegion()).getByRole('button', { name: 'Tentar novamente' });
 

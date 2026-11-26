@@ -40,8 +40,9 @@ describe('AcademiaPage', () => {
       for (const button of within(region).getAllByRole('button')) {
         expect(button).toBeDisabled();
       }
-      for (const card of cards) {
-        expect(card.className).not.toMatch(/hover:|cursor-pointer/);
+      expect(cards.length).toBeGreaterThan(0);
+      for (const element of [region, ...region.querySelectorAll('*')]) {
+        expect(element.getAttribute('class') ?? '').not.toMatch(/hover:|cursor-pointer/);
       }
     }
   });

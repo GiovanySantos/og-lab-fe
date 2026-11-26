@@ -47,6 +47,28 @@ describe('CoursesSection', () => {
     },
   );
 
+  it('writes "1 aula gravada" in the singular', async () => {
+    server.use(
+      http.get(academyPaths.courses, () =>
+        HttpResponse.json({
+          courses: [
+            {
+              id: 'crs_1',
+              title: 'Curso curto',
+              lessonCount: 1,
+              progress: { status: 'notStarted', percent: 0 },
+            },
+          ],
+        }),
+      ),
+    );
+    renderRoute('/academia');
+
+    const card = await within(coursesRegion()).findByRole('article', { name: 'Curso curto' });
+
+    expect(within(card).getByText('1 aula gravada')).toBeInTheDocument();
+  });
+
   it('says there is no course when the list is empty', async () => {
     server.use(...academyHandlers({ courses: 'empty', liveClasses: 'default' }));
     renderRoute('/academia');
