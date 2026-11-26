@@ -122,6 +122,8 @@ Something designed but not built never looks available (NAV-02), and its state n
 
 Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the section h2 on retry) show it too when the person uses a keyboard. The skip link "Pular para o conteúdo" is the first focus stop.
 
+One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex={-1}>` in `src/app/shell/AppShell.tsx`, shows no ring (`focus:outline-none`). It is not a control and takes no action, and the next Tab enters the content, where every stop shows the ring.
+
 ## Motion
 
 Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it.
