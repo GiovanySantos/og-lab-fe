@@ -1,6 +1,6 @@
 # Academia OG: entrance screen (slice 1)
 
-- Date: 2026-11-26. Delivery branch: `feat/academia-og`, on top of `origin/main` (3374bbe).
+- Date: 2026-11-26. Delivery branch `feat/academia-og`; work branch `fe/entrada-base`. Base: `origin/main` (3374bbe).
 - Sources: product requirements v0.9 (`requisitos-academia-og-v0.9.md`: §1 to §3, §5 to §8) and mockup `01-academia-og.png` at the repository root.
 - Owner decisions of 2026-11-26: slice 1 is screen 01 only, with no course detail or live class screen; Space Grotesk and Inter as swappable tokens; the cards read a versioned JSON contract until a server exists; the catalogue will later come from Google Drive folders (one folder = one course) read by a server that keeps the Google key; videos will be login-only.
 
@@ -38,7 +38,7 @@ Vite, React, TypeScript with the strictness flags of og-lab-be's `tsconfig.json`
 4. Live class cards (AOV-01 to AOV-05): title, date and time in Brazilian Portuguese at the offset sent by the server ("12 nov · 19h00", in a `time` element), status as text ("Ao vivo", "Agendada") and no progress (AOV-04b); the action label follows the status ("Entrar na live", "Ver detalhes").
 5. Card actions are unavailable (NAV-02): each card's button is disabled, looks unavailable, and is followed by a text, in the person's words, saying what is coming ("Em breve: página do curso", "Em breve: transmissão da aula ao vivo", "Em breve: detalhes da aula ao vivo"). Nothing on a card looks clickable: the card has no hover effect, no pointer cursor, no link and no `role="button"`, and no card leads to an empty page.
 6. Section states (ESTADO-01 to ESTADO-03), each section on its own: while loading, a text says the content is loading; with an empty list, a message says there is nothing to show, without simulated cards; on error, a message and a "Tentar novamente" button that fetches again. The server's error text is never shown.
-7. Accessibility (EXP-01 to EXP-06): every interactive element is reachable by keyboard with a visible focus indicator; a skip link leads to the main content; at 200% zoom on a 1280 px wide window no information or action is lost or overlapped (the bar wraps, the cards reflow); colours come only from the §8 tokens; visible text is in Brazilian Portuguese.
+7. Accessibility (EXP-01 to EXP-06): every interactive element is reachable by keyboard with a visible focus indicator; a skip link leads to the main content; at 200% zoom on a 1280 px wide window no information or action is lost or overlapped (the bar wraps, the cards reflow); content also reflows at 320 CSS px wide (WCAG 1.4.10, 400% zoom on a 1280 px window) with no horizontal scrolling and nothing lost; colours come only from the §8 tokens, except the system colours the browser applies in forced-colours mode, the only exception (see `docs/design-system.md`); visible text is in Brazilian Portuguese.
 8. No motion to grab attention: the "Ao vivo" badge is static and never pulses, nothing autoplays, no celebration animation or sound; any future motion respects `prefers-reduced-motion`.
 
 ## Tests in this delivery
