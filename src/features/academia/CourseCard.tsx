@@ -40,7 +40,7 @@ export function CourseCard({ course }: CourseCardProps) {
         <span className="text-sm font-semibold">{`${String(course.progress.percent)}%`}</span>
       </div>
       <div className="mt-3">
-        <ProgressBar label="Progresso do curso" percent={course.progress.percent} />
+        <ProgressBar label={`Progresso de ${course.title}`} percent={course.progress.percent} />
       </div>
     </AcademiaCard>
   );
