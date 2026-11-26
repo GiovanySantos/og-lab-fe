@@ -3,7 +3,7 @@ OG Lab social media project
 
 ## Requirements
 
-- Node.js 24 (see `.nvmrc`); Node.js 22.22.2 or later also works.
+- Node.js 24.15.0 or later (`.nvmrc` selects 24), or Node.js 22 from 22.22.2 on. This is the `engines` range of `package.json`: `^22.22.2 || >=24.15.0`.
 - npm.
 
 ## Getting started
@@ -30,6 +30,11 @@ No server exists yet. In development, [MSW](https://mswjs.io) serves the academy
 | `npm run test:watch` | Vitest in watch mode |
 | `npm run check` | Lint, type-check, tests and build |
 
+## Dependencies
+
+- `typescript` is pinned to patch releases (`~6.0.3`): TypeScript minor releases can change type checking, and `typescript-eslint` 8.74 supports TypeScript only below 6.1 (`>=4.8.4 <6.1.0`). Move both together once `typescript-eslint` accepts a newer TypeScript.
+
 ## Documentation
 
 - [Academia OG entrance screen spec](docs/specs/academia-entrada.md): scope, acceptance criteria and the academy v1 contract.
+- [Design system](docs/design-system.md): tokens, type, components, states and the accessibility rules they follow.
