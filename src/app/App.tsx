@@ -3,7 +3,8 @@ import { RouterProvider, createBrowserRouter } from 'react-router';
 
 import { routes } from './routes';
 
-const queryClient = new QueryClient();
+// One retry instead of three keeps a section's error state within about a second.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
 const router = createBrowserRouter(routes);
 
 export function App() {
