@@ -3,21 +3,39 @@ import { NavLink } from 'react-router';
 import { navigationAreas } from './navigation';
 import { UnavailableLabel } from './UnavailableLabel';
 
-const linkBase = 'relative inline-flex min-h-11 items-center rounded-sm';
-const activeLink = `${linkBase} font-semibold text-success-green after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-success-green`;
-const idleLink = `${linkBase} text-off-white underline-offset-8 hover:underline`;
+/** Under the current area's name. A border, not a background, so it survives forced colours. */
+function CurrentPageIndicator() {
+  return <span aria-hidden="true" className="w-full rounded-full border-b-4 border-success-green" />;
+}
 
 export function MainNavigation() {
   return (
     <nav aria-label="Principal">
-      <ul className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
+      {/* Every item is a two-row grid with the name on top, so all names share one line. */}
+      <ul className="flex flex-wrap items-start justify-center gap-x-8 gap-y-2">
         {navigationAreas.map((area) => (
-          <li key={area.label} className="flex min-h-11 items-center text-center">
+          <li key={area.label} className="text-center">
             {area.to === null ? (
               <UnavailableLabel label={area.label} />
             ) : (
-              <NavLink to={area.to} className={({ isActive }) => (isActive ? activeLink : idleLink)}>
-                {area.label}
+              <NavLink
+                to={area.to}
+                className="grid min-h-11 content-start justify-items-center gap-1 rounded-sm"
+              >
+                {({ isActive }) => (
+                  <>
+                    <span
+                      className={
+                        isActive
+                          ? 'font-semibold text-success-green'
+                          : 'text-off-white underline-offset-8 hover:underline'
+                      }
+                    >
+                      {area.label}
+                    </span>
+                    {isActive && <CurrentPageIndicator />}
+                  </>
+                )}
               </NavLink>
             )}
           </li>
