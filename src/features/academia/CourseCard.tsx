@@ -28,7 +28,12 @@ export function CourseCard({ course }: CourseCardProps) {
   const view = progressViews[course.progress.status];
 
   return (
-    <AcademiaCard title={course.title}>
+    <AcademiaCard
+      title={course.title}
+      footer={
+        <UnavailableAction label={view.action} note="Em breve: detalhe do curso na próxima etapa" />
+      }
+    >
       <p className="mt-2 text-green-gray">{formatLessonCount(course.lessonCount)}</p>
       <div className="mt-3 flex items-center justify-between gap-3">
         <StatusBadge tone={view.tone}>{view.label}</StatusBadge>
@@ -37,7 +42,6 @@ export function CourseCard({ course }: CourseCardProps) {
       <div className="mt-3">
         <ProgressBar label="Progresso do curso" percent={course.progress.percent} />
       </div>
-      <UnavailableAction label={view.action} note="Em breve: detalhe do curso na próxima etapa" />
     </AcademiaCard>
   );
 }
