@@ -1,10 +1,10 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 
+import { createQueryClient } from './queryClient';
 import { routes } from './routes';
 
-// One retry instead of three keeps a section's error state within about a second.
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1 } } });
+const queryClient = createQueryClient();
 const router = createBrowserRouter(routes);
 
 export function App() {
