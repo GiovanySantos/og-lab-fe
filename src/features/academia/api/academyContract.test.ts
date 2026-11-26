@@ -7,6 +7,7 @@ import liveClassesDefault from '../../../../contracts/academy/v1/live-classes.de
 import liveClassesEmpty from '../../../../contracts/academy/v1/live-classes.empty.json';
 import liveClassesError from '../../../../contracts/academy/v1/live-classes.error.json';
 import { ContractError, parseCoursesResponse, parseLiveClassesResponse } from './academyContract';
+import { academyPaths } from './academyQueries';
 
 const validCourse = {
   id: 'crs_1',
@@ -23,6 +24,15 @@ const validLiveClass = {
 };
 
 describe('academy contract v1 fixtures', () => {
+  it('name the endpoint the app calls', () => {
+    for (const fixture of [coursesDefault, coursesEmpty, coursesError]) {
+      expect(fixture.endpoint).toBe(`GET ${academyPaths.courses}`);
+    }
+    for (const fixture of [liveClassesDefault, liveClassesEmpty, liveClassesError]) {
+      expect(fixture.endpoint).toBe(`GET ${academyPaths.liveClasses}`);
+    }
+  });
+
   it('default courses cover the three progress states', () => {
     const { courses } = parseCoursesResponse(coursesDefault.body);
 
