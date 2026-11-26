@@ -13,13 +13,15 @@ function liveClassesRegion() {
 }
 
 describe('LiveClassesSection', () => {
-  it('says the live classes are loading, then shows one card per class', async () => {
+  it('reports loading and then the loaded list in one status region kept from the start', async () => {
     renderRoute('/academia');
 
-    expect(within(liveClassesRegion()).getByRole('status')).toHaveTextContent(
-      'Carregando aulas ao vivo…',
-    );
+    const status = within(liveClassesRegion()).getByRole('status');
+
+    expect(status).toHaveTextContent('Carregando aulas ao vivo…');
     expect(await within(liveClassesRegion()).findAllByRole('article')).toHaveLength(3);
+    expect(within(liveClassesRegion()).getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Aulas ao vivo carregadas');
   });
 
   it.each([
@@ -77,7 +79,7 @@ describe('LiveClassesSection', () => {
     expect(within(liveClassesRegion()).queryAllByRole('article')).toHaveLength(0);
   });
 
-  it('shows an error whose "Tentar novamente" loads the live classes again', async () => {
+  it('shows an error whose "Tentar novamente" keeps focus in the section and loads the live classes again', async () => {
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'error' }));
     const user = userEvent.setup();
     renderRoute('/academia');
@@ -86,22 +88,34 @@ describe('LiveClassesSection', () => {
       'Não foi possível carregar as aulas ao vivo.',
     );
 
-    server.resetHandlers();
-    await user.click(within(liveClassesRegion()).getByRole('button', { name: 'Tentar novamente' }));
+    const retry = within(liveClassesRegion()).getByRole('button', { name: 'Tentar novamente' });
 
+    expect(retry).toHaveAccessibleDescription('Não foi possível carregar as aulas ao vivo.');
+
+    server.resetHandlers();
+    await user.click(retry);
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(
+      within(liveClassesRegion()).getByRole('heading', { level: 2, name: 'Aulas ao vivo' }),
+    ).toHaveFocus();
     expect(await within(liveClassesRegion()).findAllByRole('article')).toHaveLength(3);
   });
 
-  it('shows the error state for a time sent in UTC instead of the local offset', async () => {
-    server.use(
-      http.get(academyPaths.liveClasses, () =>
+  it.each([
+    [
+      'a time sent in UTC instead of the local offset',
+      () =>
         HttpResponse.json({
           liveClasses: [
             { id: 'lvc_1', title: 'Aula', startsAt: '2026-11-12T22:00:00Z', status: 'scheduled' },
           ],
         }),
-      ),
-    );
+    ],
+    ['a body outside the contract', () => HttpResponse.json({ liveClasses: 'none' })],
+    ['an HTML page', () => HttpResponse.html('<!doctype html><html><body>OGLAB</body></html>')],
+  ])('shows the error state for a 200 response with %s', async (_case, resolver) => {
+    server.use(http.get(academyPaths.liveClasses, resolver));
     renderRoute('/academia');
 
     expect(await within(liveClassesRegion()).findByRole('alert')).toHaveTextContent(

@@ -1,22 +1,27 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
+import { academyPaths } from './api/academyQueries';
 
 function coursesRegion() {
   return screen.getByRole('region', { name: 'Cursos gravados' });
 }
 
 describe('CoursesSection', () => {
-  it('says the courses are loading, then shows one card per course', async () => {
+  it('reports loading and then the loaded list in one status region kept from the start', async () => {
     renderRoute('/academia');
 
-    expect(within(coursesRegion()).getByRole('status')).toHaveTextContent('Carregando cursos…');
+    const status = within(coursesRegion()).getByRole('status');
+
+    expect(status).toHaveTextContent('Carregando cursos…');
     expect(await within(coursesRegion()).findAllByRole('article')).toHaveLength(3);
-    expect(within(coursesRegion()).queryByRole('status')).not.toBeInTheDocument();
+    expect(within(coursesRegion()).getByRole('status')).toBe(status);
+    expect(status).toHaveTextContent('Cursos carregados');
   });
 
   it.each([
@@ -46,13 +51,15 @@ describe('CoursesSection', () => {
     server.use(...academyHandlers({ courses: 'empty', liveClasses: 'default' }));
     renderRoute('/academia');
 
+    const status = within(coursesRegion()).getByRole('status');
+
     expect(
       await within(coursesRegion()).findByText('Nenhum curso disponível no momento.'),
-    ).toBeInTheDocument();
+    ).toBe(status);
     expect(within(coursesRegion()).queryAllByRole('article')).toHaveLength(0);
   });
 
-  it('shows an error whose "Tentar novamente" loads the courses again', async () => {
+  it('shows an error whose "Tentar novamente" keeps focus in the section and loads the courses again', async () => {
     server.use(...academyHandlers({ courses: 'error', liveClasses: 'default' }));
     const user = userEvent.setup();
     renderRoute('/academia');
@@ -62,10 +69,31 @@ describe('CoursesSection', () => {
     );
     expect(screen.queryByText('Course catalog is temporarily unavailable.')).not.toBeInTheDocument();
 
-    server.resetHandlers();
-    await user.click(within(coursesRegion()).getByRole('button', { name: 'Tentar novamente' }));
+    const retry = within(coursesRegion()).getByRole('button', { name: 'Tentar novamente' });
+    const heading = within(coursesRegion()).getByRole('heading', { level: 2, name: 'Cursos gravados' });
 
+    expect(retry).toHaveAccessibleDescription('Não foi possível carregar os cursos.');
+
+    server.resetHandlers();
+    await user.click(retry);
+
+    expect(document.activeElement).not.toBe(document.body);
+    expect(heading).toHaveFocus();
     expect(await within(coursesRegion()).findAllByRole('article')).toHaveLength(3);
     expect(within(coursesRegion()).queryByRole('alert')).not.toBeInTheDocument();
+    expect(heading).toHaveFocus();
+  });
+
+  it.each([
+    ['a body outside the contract', () => HttpResponse.json({ courses: [{ id: 42 }] })],
+    ['an HTML page', () => HttpResponse.html('<!doctype html><html><body>OGLAB</body></html>')],
+  ])('shows the error state for a 200 response with %s', async (_case, resolver) => {
+    server.use(http.get(academyPaths.courses, resolver));
+    renderRoute('/academia');
+
+    expect(await within(coursesRegion()).findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar os cursos.',
+    );
+    expect(within(coursesRegion()).queryAllByRole('article')).toHaveLength(0);
   });
 });

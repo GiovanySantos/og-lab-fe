@@ -1,35 +1,28 @@
-interface MessageProps {
+import { useId } from 'react';
+
+import { Button } from './Button';
+import { Panel } from './Panel';
+
+interface ErrorMessageProps {
   readonly children: string;
-}
-
-export function LoadingMessage({ children }: MessageProps) {
-  return (
-    <p role="status" className="text-green-gray">
-      {children}
-    </p>
-  );
-}
-
-export function EmptyMessage({ children }: MessageProps) {
-  return <p className="text-green-gray">{children}</p>;
-}
-
-interface ErrorMessageProps extends MessageProps {
   readonly onRetry: () => void;
 }
 
-/** A failed load with a way to try again (ESTADO-03). */
+/**
+ * A failed load with a way to try again (ESTADO-03). The button keeps its short
+ * visible name and is described by the message, so two failed sections stay distinct.
+ */
 export function ErrorMessage({ children, onRetry }: ErrorMessageProps) {
+  const messageId = useId();
+
   return (
-    <div className="flex flex-col items-start gap-4 rounded-xl border border-alert-red p-6">
-      <p role="alert">{children}</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="inline-flex min-h-11 items-center rounded-lg border border-action-green px-5 font-semibold text-off-white hover:bg-forest-green"
-      >
+    <Panel tone="alert" className="flex flex-col items-start gap-4">
+      <p id={messageId} role="alert">
+        {children}
+      </p>
+      <Button variant="secondary" aria-describedby={messageId} onClick={onRetry}>
         Tentar novamente
-      </button>
-    </div>
+      </Button>
+    </Panel>
   );
 }
