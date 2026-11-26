@@ -1,0 +1,84 @@
+import { describe, expect, it } from 'vitest';
+
+import coursesDefault from '../../../../contracts/academy/v1/courses.default.json';
+import coursesEmpty from '../../../../contracts/academy/v1/courses.empty.json';
+import coursesError from '../../../../contracts/academy/v1/courses.error.json';
+import liveClassesDefault from '../../../../contracts/academy/v1/live-classes.default.json';
+import liveClassesEmpty from '../../../../contracts/academy/v1/live-classes.empty.json';
+import liveClassesError from '../../../../contracts/academy/v1/live-classes.error.json';
+import { ContractError, parseCoursesResponse, parseLiveClassesResponse } from './academyContract';
+
+const validCourse = {
+  id: 'crs_1',
+  title: 'Curso',
+  lessonCount: 3,
+  progress: { status: 'inProgress', percent: 40 },
+};
+
+const validLiveClass = {
+  id: 'lvc_1',
+  title: 'Aula',
+  startsAt: '2026-11-12T19:00:00-03:00',
+  status: 'scheduled',
+};
+
+describe('academy contract v1 fixtures', () => {
+  it('default courses cover the three progress states', () => {
+    const { courses } = parseCoursesResponse(coursesDefault.body);
+
+    expect(coursesDefault.status).toBe(200);
+    expect(courses.map((course) => course.progress.status)).toEqual([
+      'notStarted',
+      'inProgress',
+      'completed',
+    ]);
+  });
+
+  it('default live classes cover the live and scheduled states', () => {
+    const { liveClasses } = parseLiveClassesResponse(liveClassesDefault.body);
+
+    expect(liveClassesDefault.status).toBe(200);
+    expect(new Set(liveClasses.map((liveClass) => liveClass.status))).toEqual(
+      new Set(['live', 'scheduled']),
+    );
+  });
+
+  it('empty scenarios are valid empty lists', () => {
+    expect(parseCoursesResponse(coursesEmpty.body).courses).toEqual([]);
+    expect(parseLiveClassesResponse(liveClassesEmpty.body).liveClasses).toEqual([]);
+  });
+
+  it('error scenarios carry a non-2xx status and an error text', () => {
+    for (const fixture of [coursesError, liveClassesError]) {
+      expect(fixture.status).toBeGreaterThanOrEqual(400);
+      expect(fixture.body.error).not.toHaveLength(0);
+    }
+  });
+});
+
+describe('academy contract v1 validation', () => {
+  it.each([
+    ['a body that is not an object', []],
+    ['a missing list', {}],
+    ['an empty title', { courses: [{ ...validCourse, title: '' }] }],
+    ['a fractional lesson count', { courses: [{ ...validCourse, lessonCount: 2.5 }] }],
+    ['a percent above 100', { courses: [{ ...validCourse, progress: { status: 'completed', percent: 120 } }] }],
+    ['an unknown progress status', { courses: [{ ...validCourse, progress: { status: 'paused', percent: 10 } }] }],
+  ])('rejects courses with %s', (_case, body) => {
+    expect(() => parseCoursesResponse(body)).toThrow(ContractError);
+  });
+
+  it.each([
+    ['a date without offset', { ...validLiveClass, startsAt: '2026-11-12T19:00:00' }],
+    ['a date that is not ISO 8601', { ...validLiveClass, startsAt: '12/11/2026 19:00' }],
+    ['an ended status, not in v1', { ...validLiveClass, status: 'ended' }],
+    ['a numeric id', { ...validLiveClass, id: 42 }],
+  ])('rejects live classes with %s', (_case, liveClass) => {
+    expect(() => parseLiveClassesResponse({ liveClasses: [liveClass] })).toThrow(ContractError);
+  });
+
+  it('accepts a valid body', () => {
+    expect(parseCoursesResponse({ courses: [validCourse] }).courses).toHaveLength(1);
+    expect(parseLiveClassesResponse({ liveClasses: [validLiveClass] }).liveClasses).toHaveLength(1);
+  });
+});
