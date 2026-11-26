@@ -45,10 +45,12 @@ export function Panel({
       {title !== undefined && (
         <Heading id={headingId} className="text-card-title font-semibold">
           {eyebrow !== undefined && (
-            <span className="mb-1 block font-body text-sm font-normal">
-              {eyebrow}
-              <span className="sr-only">: </span>
-            </span>
+            <>
+              <span className="mb-1 block font-body text-sm font-normal">
+                {eyebrow}
+                <span className="sr-only">:</span>
+              </span>{' '}
+            </>
           )}
           {title}
         </Heading>
