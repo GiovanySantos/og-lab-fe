@@ -1,0 +1,135 @@
+# Design system
+
+The tokens, components and patterns of the OGLAB frontend. Sources: requirements v0.9 §7 and §8 (`requisitos-academia-og-v0.9.md`) and the mockups at the repository root (`01-academia-og.png`, `02-detalhe-curso.png`, `04-aula-ao-vivo.png`). Mockup values are measurements on a 1536 × 1024 reference grid, not a responsive specification.
+
+Reuse before creating: solve a need with the props of a component below, then extend it; a pattern used by two features moves into `src/components` and into this document in the same change.
+
+## Colour tokens
+
+Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a utility class can only use these 11 colours (`bg-plant-black`, `text-off-white`, `border-action-green`…). The one exception is system colours in forced-colours mode (see the last section).
+
+| Token | Value | §8 name | Use |
+|---|---|---|---|
+| `plant-black` | `#101510` | Preto vegetal | Page background and panel fill |
+| `oglab-green` | `#173D2B` | Verde OGLAB | Top bar |
+| `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button |
+| `action-green` | `#39865B` | Verde ação | Panel border (mockup 01), secondary button outline, progress track outline |
+| `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
+| `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
+| `off-white` | `#F5F4EF` | Off-white | Main text |
+| `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section status text |
+| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border |
+| `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links |
+| `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
+
+Panels use the action-green border of mockup 01, not a darker one: it also meets 3:1 against the page.
+
+Measured contrast (WCAG 2.x ratios):
+
+| Pair | Ratio |
+|---|---|
+| `off-white` on `plant-black` | 16.77 |
+| `green-gray` on `plant-black` | 10.06 |
+| `alert-red` on `plant-black` | 5.96 |
+| `plant-black` on `success-green` (primary button) | 7.46 |
+| `plant-black` on `botanical-green` (primary hover) | 5.77 |
+| `success-green` on `oglab-green` (current navigation item) | 4.88 |
+| `green-gray` on `oglab-green` (unavailable navigation item) | 6.58 |
+| Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
+| `action-green` on `plant-black` (panel and track outline) | 4.17 |
+| `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
+
+## Type
+
+- Families: `font-heading` (Space Grotesk) for h1 to h3, `font-body` (Inter) for everything else. Both are tokens until requirements decision 20 closes; a swap changes the `@fontsource` import and the token.
+- Scale:
+
+| Token | Size | Use |
+|---|---|---|
+| `text-display` | 42 px | Page title, h1 |
+| `text-section` | 26 px | Section title, h2 |
+| `text-card-title` | 20 px | Panel and card title, h3. Kept below the mockup on purpose, for a clear step from the h2 |
+| `text-back` | 18 px | Back link of inner screens |
+| `text-button` | 17 px | Button label |
+| `text-base` | 16 px | Body text, navigation |
+| `text-sm` | 14 px | Badge, note under an unavailable action |
+| `text-xs` | 12 px | "Em breve" under a navigation item |
+
+## Container
+
+- `ShellContainer` centres the top bar and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
+- `shell-inset` is the horizontal inset shared by the bar's content and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
+- Nothing has a fixed width. The navigation takes its own row below `lg` and wraps; card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+
+## Page header and the back-link space
+
+`PageHeader` renders the h1 and the subtitle (`green-gray`). Above the h1 it keeps a 28 px slot (`h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04).
+
+## Components
+
+### Panel (`src/components/Panel.tsx`)
+
+The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 px padding.
+
+- `tone`: `action` (default, action green) or `alert` (alert red, error states).
+- `title` with `headingLevel` 2, 3 (default) or 4; `eyebrow` adds a short label above the title, read as part of it ("Aula 1: Introdução").
+- `as="article"` for a self-contained item such as a card: the article is named by its title. Without a title the panel is a plain container.
+
+### Button (`src/components/Button.tsx`)
+
+46 px tall, 17 px semibold label, `rounded-lg`, 1 px border; `type="button"` unless asked otherwise.
+
+- `primary`: `success-green` fill with `plant-black` text; hover fill `botanical-green`.
+- `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
+- `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover cue.
+
+### StatusBadge (`src/components/StatusBadge.tsx`)
+
+A static pill: `forest-green` fill, 1 px border in the tone's colour, 14 px semibold text. Tones are named by role, and the text always carries the meaning (EXP-03):
+
+| Tone | Role | Colour | Used for |
+|---|---|---|---|
+| `muted` | Nothing started yet | `green-gray` | "Não iniciado" |
+| `standard` | An ordinary state | `success-green` | "Em andamento", "Concluído", "Agendada" |
+| `emphasis` | Happening now | `og-gold` | "Ao vivo" |
+
+### ProgressBar (`src/components/ProgressBar.tsx`)
+
+A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. The percent is also shown as text next to the badge.
+
+### CardList (`src/features/academia/CardList.tsx`)
+
+A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance sections use 3; the lessons of mockup 02 will use 4.
+
+## Unavailable, two patterns
+
+Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
+
+1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot follows the same rule.
+2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). The card itself has no link, no `role="button"`, no hover and no pointer cue.
+
+## Section states
+
+`AcademiaSection` gives each section its own states (ESTADO-01 to ESTADO-03), driven by its query:
+
+- A `role="status"` region exists from the first render and only its text changes: "Carregando cursos…" (visible), then "Cursos carregados" (screen readers only) when the cards arrive, or the empty message (visible). Never simulated cards, skeletons or spinners.
+- While loading, the section body keeps a minimum height of about one row of cards, so the next section does not jump.
+- On error: an `alert` Panel with a pt-BR message and a secondary "Tentar novamente" button described by that message. The server's text is never shown.
+- "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
+- Requests time out after 10 s. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state.
+
+## Focus
+
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the section h2 on retry) show it too when the person uses a keyboard. The skip link "Pular para o conteúdo" is the first focus stop.
+
+## Motion
+
+Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it.
+
+## Forced colours
+
+In forced-colours mode (Windows contrast themes) the browser replaces the tokens with system colours. This is the only exception to "§8 tokens only".
+
+- Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`.
+- Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
+- The progress fill opts out with `forced-color-adjust: none` and uses `Highlight`, so the value stays visible.
