@@ -30,9 +30,7 @@ export function CourseCard({ course }: CourseCardProps) {
   return (
     <AcademiaCard
       title={course.title}
-      footer={
-        <UnavailableAction label={view.action} note="Em breve: detalhe do curso na próxima etapa" />
-      }
+      footer={<UnavailableAction label={view.action} note="Em breve: página do curso" />}
     >
       <p className="mt-2 text-green-gray">{formatLessonCount(course.lessonCount)}</p>
       <div className="mt-3 flex items-center justify-between gap-3">

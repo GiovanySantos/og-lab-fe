@@ -29,7 +29,7 @@ describe('LiveClassesSection', () => {
       '2026-11-12T19:00:00-03:00',
       'Ao vivo',
       'Entrar na live',
-      'Em breve: aula ao vivo na próxima etapa',
+      'Em breve: transmissão da aula ao vivo',
     ],
     [
       'História e cultura',
@@ -37,7 +37,7 @@ describe('LiveClassesSection', () => {
       '2026-11-16T18:00:00-03:00',
       'Agendada',
       'Ver detalhes',
-      'Em breve: detalhes da aula na próxima etapa',
+      'Em breve: detalhes da aula ao vivo',
     ],
   ])(
     'shows %s with its date, status in text, no progress and an unavailable action',

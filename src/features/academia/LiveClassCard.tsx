@@ -19,14 +19,14 @@ const liveClassViews: Readonly<Record<LiveClassStatus, LiveClassView>> = {
     tone: 'emphasis',
     action: 'Entrar na live',
     variant: 'primary',
-    note: 'Em breve: aula ao vivo na próxima etapa',
+    note: 'Em breve: transmissão da aula ao vivo',
   },
   scheduled: {
     label: 'Agendada',
     tone: 'standard',
     action: 'Ver detalhes',
     variant: 'secondary',
-    note: 'Em breve: detalhes da aula na próxima etapa',
+    note: 'Em breve: detalhes da aula ao vivo',
   },
 };
 

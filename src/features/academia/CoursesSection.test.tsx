@@ -38,7 +38,7 @@ describe('CoursesSection', () => {
         within(card).getByRole('progressbar', { name: `Progresso de ${title}` }),
       ).toHaveAttribute('aria-valuenow', percent);
       expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription('Em breve: detalhe do curso na próxima etapa');
+      expect(button).toHaveAccessibleDescription('Em breve: página do curso');
     },
   );
 
