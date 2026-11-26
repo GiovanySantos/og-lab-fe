@@ -1,6 +1,6 @@
 import { isRecord } from '../../../lib/json';
 
-/** Academy contract v1; the shape is recorded in docs/specs/academia-entrada.md. */
+/** Academy contract v1: fixtures in contracts/academy/v1, conventions in docs/decisions.md. */
 
 export type CourseProgressStatus = 'notStarted' | 'inProgress' | 'completed';
 

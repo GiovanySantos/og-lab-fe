@@ -36,5 +36,6 @@ No server exists yet. In development, [MSW](https://mswjs.io) serves the academy
 
 ## Documentation
 
-- [Academia OG entrance screen spec](docs/specs/academia-entrada.md): scope, acceptance criteria and the academy v1 contract.
 - [Design system](docs/design-system.md): tokens, type, components, states and the accessibility rules they follow.
+- [Decision log](docs/decisions.md): dated decisions with who made them, including the academy v1 contract conventions and what is still open.
+- Academy v1 contract: the fixtures in `contracts/academy/v1/`, one per endpoint response and scenario.
