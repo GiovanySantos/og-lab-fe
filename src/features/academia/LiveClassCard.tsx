@@ -23,7 +23,7 @@ const liveClassViews: Readonly<Record<LiveClassStatus, LiveClassView>> = {
   },
   scheduled: {
     label: 'Agendada',
-    tone: 'success',
+    tone: 'standard',
     action: 'Ver detalhes',
     variant: 'secondary',
     note: 'Em breve: detalhes da aula na próxima etapa',

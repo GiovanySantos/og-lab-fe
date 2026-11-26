@@ -11,9 +11,9 @@ interface ProgressView {
 }
 
 const progressViews: Readonly<Record<CourseProgressStatus, ProgressView>> = {
-  notStarted: { label: 'Não iniciado', tone: 'neutral', action: 'Começar curso' },
-  inProgress: { label: 'Em andamento', tone: 'success', action: 'Continuar curso' },
-  completed: { label: 'Concluído', tone: 'success', action: 'Rever curso' },
+  notStarted: { label: 'Não iniciado', tone: 'muted', action: 'Começar curso' },
+  inProgress: { label: 'Em andamento', tone: 'standard', action: 'Continuar curso' },
+  completed: { label: 'Concluído', tone: 'standard', action: 'Rever curso' },
 };
 
 function formatLessonCount(lessonCount: number): string {
