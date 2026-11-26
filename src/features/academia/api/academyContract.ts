@@ -43,8 +43,10 @@ const courseProgressStatuses: readonly CourseProgressStatus[] = [
   'completed',
 ];
 const liveClassStatuses: readonly LiveClassStatus[] = ['live', 'scheduled'];
+// The server sends each class's local time with its ±hh:mm offset; UTC "Z" is
+// rejected (owner, 2026-11-26), so the screen never shows a UTC time as local.
 const isoDateTimeWithOffset =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/;
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?[+-]\d{2}:\d{2}$/;
 
 export function parseCoursesResponse(data: unknown): CoursesResponse {
   const body = readRecord(data, 'body');
@@ -82,7 +84,7 @@ function parseLiveClass(value: unknown, path: string): LiveClass {
   const startsAt = readString(liveClass['startsAt'], `${path}.startsAt`);
 
   if (!isoDateTimeWithOffset.test(startsAt) || Number.isNaN(Date.parse(startsAt))) {
-    fail(`${path}.startsAt`, 'an ISO 8601 date-time with offset');
+    fail(`${path}.startsAt`, 'an ISO 8601 date-time with a ±hh:mm offset');
   }
 
   return {

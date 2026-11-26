@@ -70,6 +70,7 @@ describe('academy contract v1 validation', () => {
 
   it.each([
     ['a date without offset', { ...validLiveClass, startsAt: '2026-11-12T19:00:00' }],
+    ['a UTC "Z" date instead of the local offset', { ...validLiveClass, startsAt: '2026-11-12T22:00:00Z' }],
     ['a date that is not ISO 8601', { ...validLiveClass, startsAt: '12/11/2026 19:00' }],
     ['an ended status, not in v1', { ...validLiveClass, status: 'ended' }],
     ['a numeric id', { ...validLiveClass, id: 42 }],

@@ -1,8 +1,10 @@
-const offsetPattern = /(?:Z|([+-])(\d{2}):(\d{2}))$/;
+const offsetPattern = /([+-])(\d{2}):(\d{2})$/;
 const millisecondsPerMinute = 60_000;
 
-// Formatting in UTC after shifting by the offset shows the wall-clock time the
-// server sent, whatever the browser's time zone (requirements decision 15 is open).
+// The server sends each class's local offset and "Z" is not accepted (owner,
+// 2026-11-26). Formatting in UTC after shifting by that offset shows the
+// wall-clock time the server sent, whatever the browser's time zone; how to
+// label the zone is still open (requirements decision 15).
 const wallClockFormat = new Intl.DateTimeFormat('pt-BR', {
   timeZone: 'UTC',
   day: 'numeric',
@@ -12,13 +14,13 @@ const wallClockFormat = new Intl.DateTimeFormat('pt-BR', {
   hourCycle: 'h23',
 });
 
-/** Formats an ISO 8601 date-time with offset as "12 nov · 19h00". */
+/** Formats an ISO 8601 date-time with a ±hh:mm offset as "12 nov · 19h00". */
 export function formatLiveDate(startsAt: string): string {
   const instant = Date.parse(startsAt);
   const offset = offsetPattern.exec(startsAt);
 
   if (offset === null || Number.isNaN(instant)) {
-    throw new RangeError(`Expected an ISO 8601 date-time with offset, got "${startsAt}"`);
+    throw new RangeError(`Expected an ISO 8601 date-time with a ±hh:mm offset, got "${startsAt}"`);
   }
 
   const [, sign, hours = '0', minutes = '0'] = offset;

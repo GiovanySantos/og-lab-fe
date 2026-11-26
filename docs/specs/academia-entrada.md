@@ -26,7 +26,8 @@ Vite, React, TypeScript with the strictness flags of og-lab-be's `tsconfig.json`
   - `Course`: `id` (string), `title` (string, CUR-02), `lessonCount` (integer ≥ 0, CUR-02), `progress` (CUR-04, CUR-05).
   - `progress`: `status` (`notStarted`, `inProgress` or `completed`) and `percent` (integer 0 to 100), both computed by the server. The completion rule is open (CUR-07), so the frontend never computes progress.
 - `GET /academy/live-classes` returns `{ "liveClasses": LiveClass[] }`, in display order.
-  - `LiveClass`: `id` (string), `title` (string, AOV-02), `startsAt` (ISO 8601 with offset, AOV-02), `status` (`live` or `scheduled`, AOV-03). Ended classes are not in v1 (AOV-06 is open).
+  - `LiveClass`: `id` (string), `title` (string, AOV-02), `startsAt` (ISO 8601 with an explicit `±hh:mm` offset, AOV-02), `status` (`live` or `scheduled`, AOV-03). Ended classes are not in v1 (AOV-06 is open).
+  - Offset rule (owner, 2026-11-26): the server sends each live class's local offset; UTC «Z» is rejected. A `startsAt` ending in `Z` or with no offset fails validation, so the section shows its error state. This rule does not close requirements decision 15: how the time zone is shown stays open.
 - The frontend validates every response at runtime; a body outside this shape is shown as the section's error state.
 
 ## Acceptance criteria
@@ -56,7 +57,7 @@ Screens 02 to 04 (course detail, recorded lesson, live class), login and access 
 ## Open
 
 - Server and API base URL: the paths are relative to the app's origin until a server exists; outside development the sections show their error state.
-- Time zone (requirements decision 15): times are shown at the offset the server sends, with no zone label; the year is not shown.
+- Time zone (requirements decision 15): times are shown at the local offset the server sends (UTC «Z» is rejected, owner 2026-11-26), with no zone label; the year is not shown. How to show or label the zone is still open.
 - Ended live classes and recordings (AOV-06, decision 14): not in contract v1.
 - Logo SVG: a text placeholder stands in until it arrives; the logo is never cropped from the mockup PNG.
 - Typography, requirements decision 20: fonts are tokens, so a swap is one change.

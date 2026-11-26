@@ -1,10 +1,12 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
+import { academyPaths } from './api/academyQueries';
 
 function liveClassesRegion() {
   return screen.getByRole('region', { name: 'Aulas ao vivo' });
@@ -88,5 +90,23 @@ describe('LiveClassesSection', () => {
     await user.click(within(liveClassesRegion()).getByRole('button', { name: 'Tentar novamente' }));
 
     expect(await within(liveClassesRegion()).findAllByRole('article')).toHaveLength(3);
+  });
+
+  it('shows the error state for a time sent in UTC instead of the local offset', async () => {
+    server.use(
+      http.get(academyPaths.liveClasses, () =>
+        HttpResponse.json({
+          liveClasses: [
+            { id: 'lvc_1', title: 'Aula', startsAt: '2026-11-12T22:00:00Z', status: 'scheduled' },
+          ],
+        }),
+      ),
+    );
+    renderRoute('/academia');
+
+    expect(await within(liveClassesRegion()).findByRole('alert')).toHaveTextContent(
+      'Não foi possível carregar as aulas ao vivo.',
+    );
+    expect(within(liveClassesRegion()).queryAllByRole('article')).toHaveLength(0);
   });
 });
