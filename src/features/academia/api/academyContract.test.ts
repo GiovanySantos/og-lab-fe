@@ -61,6 +61,8 @@ describe('academy contract v1 validation', () => {
     ['a body that is not an object', []],
     ['a missing list', {}],
     ['an empty title', { courses: [{ ...validCourse, title: '' }] }],
+    ['a blank title', { courses: [{ ...validCourse, title: '   ' }] }],
+    ['a repeated id', { courses: [validCourse, { ...validCourse, title: 'Outro curso' }] }],
     ['a fractional lesson count', { courses: [{ ...validCourse, lessonCount: 2.5 }] }],
     ['a percent above 100', { courses: [{ ...validCourse, progress: { status: 'completed', percent: 120 } }] }],
     ['an unknown progress status', { courses: [{ ...validCourse, progress: { status: 'paused', percent: 10 } }] }],
@@ -72,14 +74,35 @@ describe('academy contract v1 validation', () => {
     ['a date without offset', { ...validLiveClass, startsAt: '2026-11-12T19:00:00' }],
     ['a UTC "Z" date instead of the local offset', { ...validLiveClass, startsAt: '2026-11-12T22:00:00Z' }],
     ['a date that is not ISO 8601', { ...validLiveClass, startsAt: '12/11/2026 19:00' }],
+    ['a day that does not exist', { ...validLiveClass, startsAt: '2026-02-30T19:00:00-03:00' }],
+    ['an hour that does not exist', { ...validLiveClass, startsAt: '2026-11-12T24:00:00-03:00' }],
+    ['a minute that does not exist', { ...validLiveClass, startsAt: '2026-11-12T19:60:00-03:00' }],
     ['an ended status, not in v1', { ...validLiveClass, status: 'ended' }],
     ['a numeric id', { ...validLiveClass, id: 42 }],
+    ['a blank title', { ...validLiveClass, title: ' \n ' }],
   ])('rejects live classes with %s', (_case, liveClass) => {
     expect(() => parseLiveClassesResponse({ liveClasses: [liveClass] })).toThrow(ContractError);
+  });
+
+  it('rejects live classes that repeat an id', () => {
+    const repeated = { ...validLiveClass, title: 'Outra aula' };
+
+    expect(() => parseLiveClassesResponse({ liveClasses: [validLiveClass, repeated] })).toThrow(
+      ContractError,
+    );
   });
 
   it('accepts a valid body', () => {
     expect(parseCoursesResponse({ courses: [validCourse] }).courses).toHaveLength(1);
     expect(parseLiveClassesResponse({ liveClasses: [validLiveClass] }).liveClasses).toHaveLength(1);
+  });
+
+  it('accepts a leap day and trims titles', () => {
+    const { liveClasses } = parseLiveClassesResponse({
+      liveClasses: [{ ...validLiveClass, title: '  Aula  ', startsAt: '2028-02-29T09:30-03:00' }],
+    });
+
+    expect(liveClasses[0]?.title).toBe('Aula');
+    expect(liveClasses[0]?.startsAt).toBe('2028-02-29T09:30-03:00');
   });
 });

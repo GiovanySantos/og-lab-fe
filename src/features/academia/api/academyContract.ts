@@ -46,22 +46,16 @@ const liveClassStatuses: readonly LiveClassStatus[] = ['live', 'scheduled'];
 // The server sends each class's local time with its ±hh:mm offset; UTC "Z" is
 // rejected (owner, 2026-11-26), so the screen never shows a UTC time as local.
 const isoDateTimeWithOffset =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?[+-]\d{2}:\d{2}$/;
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?[+-]\d{2}:\d{2}$/;
 
 export function parseCoursesResponse(data: unknown): CoursesResponse {
   const body = readRecord(data, 'body');
-  const courses = readArray(body['courses'], 'courses').map((item, index) =>
-    parseCourse(item, `courses[${String(index)}]`),
-  );
-  return { courses };
+  return { courses: readList(body['courses'], 'courses', parseCourse) };
 }
 
 export function parseLiveClassesResponse(data: unknown): LiveClassesResponse {
   const body = readRecord(data, 'body');
-  const liveClasses = readArray(body['liveClasses'], 'liveClasses').map((item, index) =>
-    parseLiveClass(item, `liveClasses[${String(index)}]`),
-  );
-  return { liveClasses };
+  return { liveClasses: readList(body['liveClasses'], 'liveClasses', parseLiveClass) };
 }
 
 function parseCourse(value: unknown, path: string): Course {
@@ -70,7 +64,7 @@ function parseCourse(value: unknown, path: string): Course {
 
   return {
     id: readString(course['id'], `${path}.id`),
-    title: readString(course['title'], `${path}.title`),
+    title: readText(course['title'], `${path}.title`),
     lessonCount: readInteger(course['lessonCount'], `${path}.lessonCount`, 0, Number.MAX_SAFE_INTEGER),
     progress: {
       status: readOneOf(progress['status'], courseProgressStatuses, `${path}.progress.status`),
@@ -83,16 +77,63 @@ function parseLiveClass(value: unknown, path: string): LiveClass {
   const liveClass = readRecord(value, path);
   const startsAt = readString(liveClass['startsAt'], `${path}.startsAt`);
 
-  if (!isoDateTimeWithOffset.test(startsAt) || Number.isNaN(Date.parse(startsAt))) {
-    fail(`${path}.startsAt`, 'an ISO 8601 date-time with a ±hh:mm offset');
+  if (!isExistingDateTime(startsAt)) {
+    fail(`${path}.startsAt`, 'an existing ISO 8601 date-time with a ±hh:mm offset');
   }
 
   return {
     id: readString(liveClass['id'], `${path}.id`),
-    title: readString(liveClass['title'], `${path}.title`),
+    title: readText(liveClass['title'], `${path}.title`),
     startsAt,
     status: readOneOf(liveClass['status'], liveClassStatuses, `${path}.status`),
   };
+}
+
+/** Rejects well-formed but impossible values such as 30 Feb or 24:00. */
+function isExistingDateTime(value: string): boolean {
+  const match = isoDateTimeWithOffset.exec(value);
+
+  if (match === null || Number.isNaN(Date.parse(value))) {
+    return false;
+  }
+
+  const [, year, month, day, hour, minute, second = '00'] = match;
+  // Date.UTC rolls an impossible field over (30 Feb becomes 2 Mar), so the
+  // round trip no longer matches the wall-clock date and time that were sent.
+  const wallClock = new Date(
+    Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+    ),
+  );
+
+  return (
+    !Number.isNaN(wallClock.getTime()) &&
+    wallClock.toISOString().slice(0, 16) === value.slice(0, 16)
+  );
+}
+
+function readList<T extends { readonly id: string }>(
+  value: unknown,
+  path: string,
+  parseItem: (item: unknown, itemPath: string) => T,
+): readonly T[] {
+  const seenIds = new Set<string>();
+
+  return readArray(value, path).map((item, index) => {
+    const itemPath = `${path}[${String(index)}]`;
+    const parsed = parseItem(item, itemPath);
+
+    if (seenIds.has(parsed.id)) {
+      fail(`${itemPath}.id`, 'an id not used earlier in the list');
+    }
+    seenIds.add(parsed.id);
+    return parsed;
+  });
 }
 
 function fail(path: string, expected: string): never {
@@ -118,6 +159,16 @@ function readString(value: unknown, path: string): string {
     fail(path, 'a non-empty string');
   }
   return value;
+}
+
+/** A display text such as a title: trimmed, and never blank. */
+function readText(value: unknown, path: string): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+
+  if (text.length === 0) {
+    fail(path, 'a non-blank string');
+  }
+  return text;
 }
 
 function readInteger(value: unknown, path: string, min: number, max: number): number {
