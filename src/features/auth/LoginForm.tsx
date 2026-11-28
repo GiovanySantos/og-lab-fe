@@ -29,6 +29,8 @@ export function LoginForm() {
   // Set before the first re-render, so a quick second submit is ignored too.
   const inFlight = useRef(false);
   const [errors, setErrors] = useState<FieldErrors>(noErrors);
+  // Text for the field-error alert region, written only when focus cannot announce the error.
+  const [fieldAlert, setFieldAlert] = useState('');
 
   const mutation = useMutation({
     mutationFn: (): Promise<SignInResult> => {
@@ -59,17 +61,22 @@ export function LoginForm() {
     };
 
     mutation.reset();
-    // The messages and aria-invalid must be in the DOM before focus lands on the field.
+    // The messages and aria-invalid must be in the DOM before focus lands on the field. The
+    // alert region is emptied first, so a repeated message is a change and is read again.
     flushSync(() => {
       setErrors(nextErrors);
+      setFieldAlert('');
     });
 
-    if (nextErrors.email !== undefined) {
-      emailRef.current?.focus();
-      return;
-    }
-    if (nextErrors.password !== undefined) {
-      passwordRef.current?.focus();
+    const invalid = firstInvalidField(nextErrors, emailRef.current, passwordRef.current);
+
+    if (invalid !== null) {
+      if (invalid.input !== null && invalid.input === document.activeElement) {
+        // Focus is already there, so moving it would announce nothing.
+        setFieldAlert(invalid.message);
+      } else {
+        invalid.input?.focus();
+      }
       return;
     }
 
@@ -84,6 +91,10 @@ export function LoginForm() {
 
   return (
     <form method="post" noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
+      {/* Present from the first render, so writing into it is announced (design system). */}
+      <p role="alert" className="sr-only">
+        {fieldAlert}
+      </p>
       {failure !== null && (
         <Panel tone="alert">
           <p role="alert">{loginFailureMessage(failure)}</p>
@@ -112,6 +123,21 @@ export function LoginForm() {
       </Button>
     </form>
   );
+}
+
+/** The field focus goes to on a failed check, with its message; e-mail first. */
+function firstInvalidField(
+  errors: FieldErrors,
+  email: HTMLInputElement | null,
+  password: HTMLInputElement | null,
+): { readonly input: HTMLInputElement | null; readonly message: string } | null {
+  if (errors.email !== undefined) {
+    return { input: email, message: errors.email };
+  }
+  if (errors.password !== undefined) {
+    return { input: password, message: errors.password };
+  }
+  return null;
 }
 
 function readField(form: FormData, name: string): string {

@@ -110,6 +110,7 @@ describe('LoginPage: validation', () => {
     const user = userEvent.setup();
     const tokenRequests = recordRequests('/token');
     await renderLogin();
+    const fieldAlert = screen.getByRole('alert');
 
     await user.click(submitButton());
 
@@ -118,6 +119,8 @@ describe('LoginPage: validation', () => {
     expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
     expect(passwordField()).toHaveAccessibleDescription('Informe sua senha.');
     expect(emailField()).toHaveFocus();
+    // Moving focus to the field reads its description, so the alert region stays empty.
+    expect(fieldAlert).toBeEmptyDOMElement();
 
     await user.type(emailField(), 'ana@');
     await user.click(submitButton());
@@ -133,6 +136,41 @@ describe('LoginPage: validation', () => {
     expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
     expect(passwordField()).toHaveFocus();
     expect(tokenRequests).toHaveLength(0);
+  });
+
+  it('announces the error in an alert region when the invalid field already has focus', async () => {
+    const user = userEvent.setup();
+    await renderLogin();
+    // Present and empty from the first render, so writing into it is announced.
+    const fieldAlert = screen.getByRole('alert');
+    expect(fieldAlert).toBeEmptyDOMElement();
+
+    await user.click(emailField());
+    await user.keyboard('{Enter}');
+
+    expect(emailField()).toHaveFocus();
+    expect(emailField()).toHaveAccessibleDescription('Informe seu e-mail.');
+    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
+
+    // The same error again is still a change in the region, so it is read again.
+    const changes: MutationRecord[] = [];
+    const observer = new MutationObserver((records) => {
+      changes.push(...records);
+    });
+    observer.observe(fieldAlert, { childList: true, characterData: true, subtree: true });
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(changes).not.toHaveLength(0);
+    });
+    observer.disconnect();
+    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
+
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.click(passwordField());
+    await user.keyboard('{Enter}');
+
+    expect(passwordField()).toHaveFocus();
+    expect(fieldAlert).toHaveTextContent('Informe sua senha.');
   });
 
   it.each(['ana', '@example.com', 'ana@', 'ana@@example.com', 'a@b@c'])(
@@ -202,8 +240,12 @@ describe('LoginPage: request', () => {
     await user.type(passwordField(), 'senha errada');
     await user.click(submitButton());
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(message);
-    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    const failureAlert = await screen.findByText(message);
+    expect(failureAlert).toHaveAttribute('role', 'alert');
+    // One message: the field-error alert region stays empty.
+    expect(screen.getAllByRole('alert').filter((alert) => alert.textContent !== '')).toEqual([
+      failureAlert,
+    ]);
     expect(emailField()).toHaveValue('ana.souza@example.com');
     expect(passwordField()).toHaveValue('senha errada');
     expect(screen.queryByText(loginInvalidCredentials.body.msg)).not.toBeInTheDocument();
@@ -236,7 +278,7 @@ describe('LoginPage: request', () => {
     await user.type(emailField(), 'ana.souza@example.com');
     await user.type(passwordField(), 'segredo-que-fica-de-fora');
     await user.click(submitButton());
-    await screen.findByRole('alert');
+    await screen.findByText('E-mail ou senha incorretos.');
 
     // The loop below must not pass on an empty cache.
     expect(queryClient.getMutationCache().getAll()).toHaveLength(1);
