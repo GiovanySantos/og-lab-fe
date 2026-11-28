@@ -61,7 +61,7 @@ Measured contrast (WCAG 2.x ratios):
 
 - `ShellContainer` centres the top bar and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
 - `shell-inset` is the horizontal inset shared by the bar's content and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
-- Nothing has a fixed width. The navigation takes its own row below `lg` and wraps; card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+- Nothing has a fixed width. The navigation takes its own row below `xl` and wraps, so the bar's first row holds only the logo and the session slot until all three fit on one line; card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
 
 ## Page header and the back-link space
 
@@ -100,7 +100,7 @@ A labelled single-line input: the visible label above, tied by `htmlFor`; the in
 
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
-The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated; the slot wraps below the logo on narrow windows.
+The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 

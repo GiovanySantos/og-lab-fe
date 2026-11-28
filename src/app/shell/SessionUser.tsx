@@ -10,7 +10,7 @@ export function SessionUser() {
   }
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
+    <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-4 gap-y-2">
       <p className="min-w-0 wrap-anywhere">
         <span className="sr-only">Conectado como </span>
         {state.user.email}
