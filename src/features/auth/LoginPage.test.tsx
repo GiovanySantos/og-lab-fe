@@ -15,6 +15,7 @@ import { mockAuthConfig } from './authConfig';
 
 const helpText = 'Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.';
 const unavailableMessage = 'Não foi possível entrar agora. Tente de novo em instantes.';
+const emailFormatMessage = 'Informe o e-mail no formato nome@exemplo.com.';
 
 async function renderLogin(path = '/entrar') {
   const rendered = renderRoute(path, { authClient: createTestAuthClient() });
@@ -125,7 +126,7 @@ describe('LoginPage: validation', () => {
     await user.type(emailField(), 'ana@');
     await user.click(submitButton());
 
-    expect(emailField()).toHaveAccessibleDescription('Informe um e-mail válido.');
+    expect(emailField()).toHaveAccessibleDescription(emailFormatMessage);
     expect(emailField()).toHaveFocus();
 
     await user.clear(emailField());
@@ -183,7 +184,7 @@ describe('LoginPage: validation', () => {
       await user.type(passwordField(), 'senha');
       await user.click(submitButton());
 
-      expect(emailField()).toHaveAccessibleDescription('Informe um e-mail válido.');
+      expect(emailField()).toHaveAccessibleDescription(emailFormatMessage);
     },
   );
 });
