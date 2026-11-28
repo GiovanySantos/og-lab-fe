@@ -3,11 +3,11 @@ import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useSearchParams } from 'react-router';
 
-import { BrandMark } from '../../components/BrandMark';
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
 import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
+import { AuthLayout, RestoringStatus } from './AuthLayout';
 import type { Credentials, SignInResult } from './authClient';
 import { loginFailureMessage } from './loginFailureMessage';
 import { safeRedirect } from './safeRedirect';
@@ -32,24 +32,15 @@ export function LoginPage() {
   const notice = state.status === 'signedOut' ? notices[state.reason] : null;
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
+    <AuthLayout>
       <title>Entrar · OGLAB</title>
-      <Panel className="w-full max-w-md">
-        <BrandMark />
-        <PageTitle className="mt-4">Entrar</PageTitle>
-        {notice !== null && <p className="mt-3">{notice}</p>}
-        {state.status === 'restoring' ? (
-          <p role="status" className="mt-8 text-green-gray">
-            Verificando acesso…
-          </p>
-        ) : (
-          <LoginForm />
-        )}
-        <p className="mt-8 text-green-gray">
-          Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.
-        </p>
-      </Panel>
-    </main>
+      <PageTitle className="mt-4">Entrar</PageTitle>
+      {notice !== null && <p className="mt-3">{notice}</p>}
+      {state.status === 'restoring' ? <RestoringStatus /> : <LoginForm />}
+      <p className="mt-8 text-green-gray">
+        Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.
+      </p>
+    </AuthLayout>
   );
 }
 

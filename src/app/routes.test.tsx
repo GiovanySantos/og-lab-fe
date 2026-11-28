@@ -81,6 +81,21 @@ describe('the session guard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Verificando acesso…');
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    // The login page's layout: one main holding the logo and the status.
+    expect(within(screen.getByRole('main')).getByText('OG LAB')).toBeInTheDocument();
+    expect(screen.getByRole('main')).toContainElement(screen.getByRole('status'));
+  });
+
+  it('shows «Verificando acesso…» on the login page in place of the form while restoring', () => {
+    const authClient = {
+      ...createFakeAuthClient(false),
+      restore: () => new Promise<null>(() => undefined),
+    };
+    renderRoute('/entrar', { authClient });
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Verificando acesso…');
+    expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
   });
 
   it.each([

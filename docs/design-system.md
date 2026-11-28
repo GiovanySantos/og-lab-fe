@@ -132,13 +132,13 @@ Something designed but not built never looks available (NAV-02), and its state n
 
 ## Login page
 
-`/entrar` (`src/features/auth/LoginPage.tsx`) is the only screen without the top bar (owner, 2026-11-28): one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) with, in order, the logo (`BrandMark`), the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
+`/entrar` (`src/features/auth/LoginPage.tsx`) is the only screen without the top bar (owner, 2026-11-28). Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
 
 - On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Entrar.
 - A failed sign-in shows one `alert` `Panel` at the top of the form, its text in `role="alert"`; the server's text is never shown and the fields keep their values.
 - Field errors use `TextField`'s `error`; focus moves to the first invalid field.
 - While the request is pending the button reads «Entrando…» and stays focusable. Nothing spins and nothing moves.
-- While the session is being restored, the login page and the guard of every private page show only the text «Verificando acesso…».
+- While the session is being restored, «Verificando acesso…» (`RestoringStatus`, text only, no spinner) stands where the form goes, in a block that keeps the form's height (`min-h-62.5`, 250 px), so the centred panel does not jump when the form replaces it. The login page shows it under its h1, between the notice and the help text; the guard of every private page shows it in the same `AuthLayout`, under the logo, with no h1.
 
 ## Section states
 

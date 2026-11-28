@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { type Location, Navigate, useLocation } from 'react-router';
 
+import { AuthLayout, RestoringStatus } from './AuthLayout';
 import type { SignedOutReason } from './sessionState';
 import { useSession } from './useSession';
 
@@ -17,12 +18,11 @@ export function RequireSession({ children }: RequireSessionProps) {
   const location = useLocation();
 
   if (state.status === 'restoring') {
+    // The login page's layout and status block, so the two never look like different screens.
     return (
-      <main className="px-6 py-10">
-        <p role="status" className="text-green-gray">
-          Verificando acesso…
-        </p>
-      </main>
+      <AuthLayout>
+        <RestoringStatus />
+      </AuthLayout>
     );
   }
   if (state.status === 'signedOut') {
