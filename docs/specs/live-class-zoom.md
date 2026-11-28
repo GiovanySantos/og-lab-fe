@@ -2,8 +2,8 @@
 
 - Date: 2026-11-28. Delivery branch `feat/academia-og`; work branch `fe/live-zoom`, from 0b6bb08 (login integrated). Backend: a local `og-lab-be` branch from `feat/local-supabase-seed`, which has `supabase/` (A9). Nothing is pushed without the repository owner's agreement.
 - Sources: requirements v0.9 (`requisitos-academia-og-v0.9.md`), namely §3 item 4, AOV-04a to AOV-06, LIVE-01 to LIVE-08, ACESSO-01, ACESSO-05 and ACESSO-07, criterion 10, and open decisions 5, 12 to 14 and 16 to 19. Also the [decision log](../decisions.md), the [design system](../design-system.md) and the [login spec](auth-login.md) with its release gate.
-- Review: the independent review of 2026-11-28 (0 Blocker, 4 High, 12 Medium, 9 Low) is applied here; its ids (A1 to A25) mark what it changed. Its revalidation the same day (0 Blocker, 2 High, 10 Medium, 8 Low) is applied too, marked H1, H2, M1 to M10 and L1 to L8. The code gets its own independent review, since it covers auth, a third-party integration and secrets.
-- Zoom facts come from the official docs and the meetings OpenAPI, read 2026-11-28 and cited by path under `developers.zoom.us/docs/`, and from a static reading of the 6.10.5 bundle (never run). **(confirm)** marks a fact still unverified; the spike checks it before the code that relies on it.
+- Review: the independent review of 2026-11-28 (0 Blocker, 4 High, 12 Medium, 9 Low) is applied here; its ids (A1 to A25) mark what it changed. Its revalidation the same day (0 Blocker, 2 High, 10 Medium, 8 Low) is applied too, marked H1, H2, M1 to M10 and L1 to L8, and so is its T7 addendum (T7-H, T7-M1 to T7-M3, T7-L1 and T7-L2). The code gets its own independent review, since it covers auth, a third-party integration and secrets.
+- Zoom facts come from the official docs and the meetings OpenAPI, read 2026-11-28 and cited by path under `developers.zoom.us/docs/`, and from the 6.10.5 bundle, read statically and built in the offline spike but never run in a browser. **(confirm)** marks a fact still unverified; the spike checks it before the code that relies on it.
 
 ## Goal
 
@@ -19,8 +19,7 @@ A signed-in student clicks «Entrar na aula» and watches the live class inside 
 - **2026-11-28, owner (Q2).** On a phone or tablet, Zoom's Client View fills the screen inside OGLAB. It is in this MVP; there the chat lives inside Zoom's screen.
 - **2026-11-28, owner (Q3, decision 16).** A class is `live` from its scheduled start until the planned end the team registers. The waiting room holds each student until the instructor admits them.
 - **2026-11-28, owner (Q4).** The display name is the one the team registers in a field only the server writes, and an account without one does not join. Its premise is that Zoom shows the registrant's name on a `tk` join, whatever `userName` the browser sends (A13). If the online spike shows otherwise, the premise fails and Q4 goes back to the owner with that fact before any code relies on it.
-- **2026-11-28, owner (T7).** The app's public allowlist gains exactly `VITE_LIVE_ROOM_ORIGIN`, validated: an origin, `https` in a build, a loopback origin only in DEV. This amends the login spec's decision of the same day that allowed only `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`.
-- **Room guard, pending owner confirmation, 2026-11-28 (M8, M9).** The room's build has its own guard: it allows only `VITE_APP_ORIGIN` (an origin, `https` in a build, a loopback origin only in DEV), fails on any other `VITE_` name, and runs `findSecrets` over every text file it writes. Both guards' `loadEnv` also read the process environment, so no `VITE_` variable is exported at job level: each name goes only into its own build step.
+- **2026-11-28, owner (T7, M8, M9).** Each package has its own public allowlist. The app keeps exactly three names: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` and `VITE_LIVE_ROOM_ORIGIN`; this amends the login decision of the same day, which allowed only the first two. The room's build has its own guard: it allows only `VITE_APP_ORIGIN`, bars every other `VITE_` name and runs the same secret scan. Both origins are `https` in the published build and only the machine itself in development (Frontend, Public origins). Both guards' `loadEnv` also read the process environment, so each name goes only into its own package's env file or build step, never exported at job level.
 - **2026-11-28, Tech Lead, after the review.**
   - **Gate 0: the room (A1, A5).** Route (a), overriding the SDK's peers to React 19, is dropped: the 6.10.5 bundle uses React 18 internals (`__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED`), `findDOMNode` (removed in React 19) and the old `react.element` symbol. Route (c), waiting for Zoom, is dropped. Route (b) is the design: a room document on its own origin, built as its own package (Frontend, The room). `--legacy-peer-deps` stays rejected.
   - **Catalogue (A9, T2 adopted).** The backend is the single status source for the list and the join, over a Supabase table read only with the service role.
@@ -100,7 +99,7 @@ The backend follows its `AGENTS.md` and `.github/instructions/`: routes, domain,
 ### The room (A1, A2, A5, A16)
 
 - **Package.** `room/` in this repository has its own `package.json` and lockfile, with exact pins: `react` and `react-dom` 18.3.1, `redux` 4.2.1, `react-redux` 8.1.3, `redux-thunk` 2.4.2, `lodash` (exact, at or above 4.18.1) and `@zoom/meetingsdk` 6.10.5. It has its own Vite build, Vitest, ESLint and TypeScript configuration, and no Tailwind, `auth-js` or OGLAB API client. The lockfile owner the briefing names creates its lock. The app's `package.json` never gains the SDK.
-- **Origin (L4, L8).** In development the room's Vite server runs on `127.0.0.1:5174` and the app's on `127.0.0.1:5173`, both with `strictPort: true`, so neither origin drifts. In production the room's origin is a hosting choice (Q7). The app reads it as `VITE_LIVE_ROOM_ORIGIN` (T7) through `readLiveRoomOrigin` in `authConfig.ts`, which stays the only reader of `import.meta.env.VITE_*` (login spec, criterion 19), and injects it into `roomMeetingClient`. The room reads the app's origin as `VITE_APP_ORIGIN` (pending, Decisions). In DEV they default to the two loopback origins above. Unset in a build, the app sends no join and shows state 9, and the room accepts no message.
+- **Origin (L4, L8).** In development the room's Vite server runs on `127.0.0.1:5174` and the app's on `127.0.0.1:5173`, both with `strictPort: true`, so neither origin drifts. In production the room's origin is a hosting choice (Q7). The app reads it as `VITE_LIVE_ROOM_ORIGIN` and the room reads the app's as `VITE_APP_ORIGIN`, under Public origins below.
 - **Frame (L7).** `<iframe src="<room origin>/" sandbox="allow-scripts allow-same-origin" allow="camera; microphone; display-capture; autoplay; fullscreen" title="Sala da aula ao vivo" referrerpolicy="no-referrer">`, per Zoom's blog post on the Meeting SDK in an iFrame. The sandbox never gets an `allow-top-navigation` token; any other token the spike shows Zoom needs is added here. Nothing goes in its URL.
 - **Handshake (L5, M2, M4).**
   - The app attaches its `message` listener before it sets the frame's `src`; the room attaches its own before it posts `ready`.
@@ -115,24 +114,33 @@ The backend follows its `AGENTS.md` and `.github/instructions/`: routes, domain,
 - **CSP (A2, M2).** The room's `index.html` and `left.html` start from Zoom's documented policy (`…/meeting-sdk/web/browser-support/#content-security-policy-header`) plus `frame-ancestors <app origin>`, confined to the room. The spike tests whether `'wasm-unsafe-eval'` can replace `'unsafe-eval'`. The app's CSP adds only `frame-src <room origin>` and `frame-ancestors 'none'`, with no Zoom origin. In development both are set through each package's Vite `server.headers`, plus the room's HMR socket; in production they are hosting premises. COOP and COEP are not needed with WebRTC (`…/meeting-sdk/web/sharedarraybuffer/`).
 - **Storage (A12, M3).** The 6.10.5 bundle keeps 20 `WEB_CLIENT_*` keys in `localStorage` and `sessionStorage`, among them `WEB_CLIENT_TK`, which holds `tk` in plain text and is reused on a later join. That storage stays on the room's origin. The room removes every `WEB_CLIENT_*` key from both storages before `init` and after leaving. Checks decode the SDK's base64 values before looking for secrets.
 
+### Public origins (T7)
+
+- **Names.** The app's guard (`config/publicEnv.ts`) allows exactly the Supabase pair and `VITE_LIVE_ROOM_ORIGIN`; the room's guard (`room/config/roomEnv.ts`) allows only `VITE_APP_ORIGIN`. Each fails on every other `VITE_` name, the other package's included (Decisions).
+- **Origin rule (T7-M1)**, for both names. The value is an `http(s)` URL with `new URL(v).origin === v`, so it has no path, trailing slash, query, hash or credentials. In a build it is `https` on a host that is not loopback. In serve (the dev server and Vitest, as for `VITE_SUPABASE_URL`) its host is loopback, `127.0.0.1` or `[::1]` (not `localhost`), with a port allowed. An empty value counts as absent, and no message prints the value. `checkProjectUrl` (`config/publicEnv.ts:169`) cannot be reused as is: it accepts a path, a query and a trailing slash, any host in serve, and names `VITE_SUPABASE_URL` in its messages.
+- **Readers (T7-M2).** `readLiveRoomOrigin(env, appOrigin)` lives in `authConfig.ts`, which stays the only reader of `import.meta.env.VITE_*` (login criterion 19), and is tested like `readAuthConfig`. It returns `null` when the value is absent in a build, invalid, or equal to `appOrigin` (`window.location.origin`, which would undo A1); in DEV and Vitest an absent value falls back to `http://127.0.0.1:5174`. With `null` the app sends no join, renders no frame and shows state 9. A build without the value passes, as with the Supabase pair. The room's mirror, `readAppOrigin(env, roomOrigin)` in `src/roomConfig.ts`, falls back to `http://127.0.0.1:5173` in DEV; with `null` the room posts nothing and accepts no message. The readers repeat the rule without importing the guards, which pull in `vite` and `node:fs`.
+- **Room guard (T7-M3).** The room's `vite.config.ts` runs the same checks as the app's (`envPrefix`, names, origin rule) with its own allowlist, and the same `findSecrets` scan over every text file it writes to `room/dist/`, one test per case (criterion 18).
+- **CSP values (T7-L2).** The app's dev `frame-src` and the room's `frame-ancestors` are built only from the value the guard has validated, or the loopback default, so no `;` can inject a directive.
+- **Docs at implementation (T7-L1).** `config/publicEnv.ts:7` and `:32` and the test title at `config/publicEnv.test.ts:126` name two variables today. `.env.example` and the README's env list gain `VITE_LIVE_ROOM_ORIGIN` with an empty value, and `room/.env.example` holds `VITE_APP_ORIGIN` empty. The amendment of the login decision («exactly two») goes into `docs/decisions.md` as a new dated entry at batch close, never as a rewrite. `auth-login.md` is deleted at its own batch close, so no edit to it is planned.
+
 ### App files
 
 - `src/features/live/`: `LiveClassPage.tsx` and `liveContract.ts`, each with its test. `useJoinLiveClass.ts` is a mutation that is never retried, because a retry registers again, with `networkMode: 'always'` (A19) and `gcTime: 0`.
 - `src/features/live/`, the meeting client: `meetingClient.ts` is the `MeetingClient` port (`join`, `leave`, `onStatus`, `dispose`). `roomMeetingClient.ts` owns the frame and the handshake, and is the only module that uses the room's origin, which it receives injected. `fakeMeetingClient.ts` serves tests and dev.
-- `src/features/auth/authConfig.ts` and its test: `readLiveRoomOrigin(env)` (L4). `src/app/App.tsx` reads it once, beside `readAuthConfig`, and provides it to the live route.
+- `src/features/auth/authConfig.ts` and its test: `readLiveRoomOrigin(env, appOrigin)` (L4, T7-M2). `src/app/App.tsx` calls it once with `window.location.origin`, beside `readAuthConfig`, and provides the result to the live route.
 - `src/lib/http.ts`: `postJson(path, parse, signal, timeoutMs)`, with the Bearer, 401 and origin rules of `getJson` (A24).
 - `src/app/routes.tsx`: the lazy route `academia/aula-ao-vivo/:id`. `src/components/PageHeader.tsx`: an optional back link.
 - `LiveClassCard.tsx` (`liveClassViews`, today «Em breve»): «Entrar na live» (`live`) and «Ver detalhes» (`scheduled`) become links to the page, keeping their validated labels.
 - `src/mocks/liveHandlers.ts`: `?liveJoin=default|forbidden|not-found|not-live|rate-limited|unavailable`, answering each fixture's `headers` too, plus `?meeting=default|waiting|load-fail|join-fail|expired|closed` for the fake client.
 - **Dev wiring (A12).** In the real-backend dev mode (`fe-dev-supabase`), `vite.config.ts` proxies `/academy` to the backend's port (3000 by default), and `src/mocks/browser.ts` lets `/academy/*` bypass MSW. `fe-dev-supabase` also edits `browser.ts`, so this lands after it.
 - `vite.config.ts`: the dev server on `127.0.0.1:5173` with `strictPort` and the app's CSP headers.
-- `config/publicEnv.ts` and its test: allow `VITE_LIVE_ROOM_ORIGIN` (T7).
+- `config/publicEnv.ts` and its test: allow `VITE_LIVE_ROOM_ORIGIN` under the origin rule, export the origin check and `findSecrets` for the room's guard, and update the texts of T7-L1. Also `.env.example`.
 - `eslint.config.js`: ignores `room/**` (H2). The root Vitest `include` and `tsconfig` already leave `room/` out.
-- Root `package.json` (H2): `build:room` runs the room's build, whose guard scans `room/dist/`; `check` also runs `npm --prefix room ci`, the room's lint, typecheck and tests, and `build:room`, so criterion 10's scan always runs. Also `README.md` (running both dev servers) and `docs/design-system.md` (the room panel).
+- Root `package.json` (H2): `build:room` runs the room's build, whose guard scans `room/dist/`; `check` also runs `npm --prefix room ci`, the room's lint, typecheck and tests, and `build:room`, so criterion 10's scan always runs. Also `README.md` (running both dev servers, and the env list) and `docs/design-system.md` (the room panel).
 
 ### Room files (`room/`)
 
-`package.json` (`dev`, `build`, `lint`, `typecheck` and `test`), `package-lock.json`, `tsconfig.json`, `eslint.config.js`, `vite.config.ts` (the server on `127.0.0.1:5174` with `strictPort`, the headers and the guard), `config/roomEnv.ts` (the guard, with `findSecrets` imported from the app's `config/publicEnv.ts`), `index.html`, `left.html` with `src/left.ts`, `src/roomConfig.ts` (the only reader of `VITE_APP_ORIGIN`), `src/handshake.ts` (origin, source and type checks, one `join`), `src/sdkStorage.ts` (clears the `WEB_CLIENT_*` keys), and `src/zoomRoom.ts`, the only importer of the SDK. Each source file has a Vitest test with the SDK mocked. The room shows no OGLAB text of its own; the app renders every state.
+`package.json` (`dev`, `build`, `lint`, `typecheck` and `test`), `package-lock.json`, `.env.example`, `tsconfig.json`, `eslint.config.js`, `vite.config.ts` (the server on `127.0.0.1:5174` with `strictPort`, the headers and the guard), `config/roomEnv.ts` (the guard, with the origin check and `findSecrets` imported from the app's `config/publicEnv.ts`, which imports `vite` from the root: if the room's typecheck cannot resolve it, both move to a dependency-free module), `index.html`, `left.html` with `src/left.ts`, `src/roomConfig.ts` (the only reader of `VITE_APP_ORIGIN`), `src/handshake.ts` (origin, source and type checks, one `join`), `src/sdkStorage.ts` (clears the `WEB_CLIENT_*` keys), and `src/zoomRoom.ts`, the only importer of the SDK. Each source file has a Vitest test with the SDK mocked. The room shows no OGLAB text of its own; the app renders every state.
 
 ### Page
 
@@ -152,7 +160,7 @@ From the top: the back link «← Voltar à Academia OG» (LIVE-08); the h1, a `
    - 503 (the global cap included, M6), a network failure, a timeout or an off-contract body: «Não foi possível entrar na aula agora. Tente de novo em instantes.» with «Tentar novamente».
    - 401 ends the session (login spec, criterion 15).
 8. **Accepted.** «Conectando à sala da aula…» while the room loads and joins. Nothing claims the student is in the class before the room reports `connected`.
-9. **Room failure** (no room origin, no `ready` in 15 s, no `waiting` or `connected` in 60 s, `load-failed`, CSP or browser). «Não foi possível abrir a sala da aula neste navegador.» and «Tentar novamente».
+9. **Room failure** (no valid room origin, no `ready` in 15 s, no `waiting` or `connected` in 60 s, `load-failed`, CSP or browser). «Não foi possível abrir a sala da aula neste navegador.» and «Tentar novamente».
 10. **Join refused.** `join-failed`: «A sala da aula recusou a entrada. Tente de novo.» `expired`: «O acesso à sala expirou. Entre de novo.» with «Entrar de novo», which sends a new join.
 11. **Waiting (L6).** On `waiting`, Zoom's waiting room shows in the frame and the status region says «Você está na sala de espera. O instrutor vai liberar sua entrada.»
 12. **In class.** On `connected`, Zoom's interface fills the room (confirm in both views). `reconnecting` shows «Reconectando…».
@@ -165,21 +173,22 @@ From the top: the back link «← Voltar à Academia OG» (LIVE-08); the h1, a `
 - **Focus** follows the design system: the h1 on arrival, the frame once it is accepted, `role="alert"` for errors, and «Tentar novamente» moves focus to the panel's h2.
 - **Secrets.** The mutation function hands the response straight to `client.join` and returns nothing. The signature, the passcode, `tk` and `userEmail` never reach React state, a cache, a URL (the frame's included), the app's storage or a log.
 - **Zoom's UI language.** The SDK offers `pt-PT`, not pt-BR (`…/component-view/multi-language/`); pt-BR overrides through `updateLanguageTranslation` are a follow-up.
-- **Bundle.** The app bundle holds no Zoom code. The room's Component View chunk is about 3.7 MB in 6.10.5, and its assets load from Zoom's servers; `assetPath` self-hosting is a follow-up.
+- **Bundle.** The app bundle holds no Zoom code. In the offline spike's 6.10.5 build, Component View (`createClient` plus `init`: the SDK chunk plus React 18) is about 3.54 MB raw, 1.03 MB gzip; Client View is 2.18 MB raw (0.64 MB gzip) at once and 15.36 MB raw (4.23 MB gzip) with its lazy chunks. Zoom's assets load from Zoom's servers; `assetPath` self-hosting is a follow-up.
 - **Component View limits.** Desktop only; polls are partial, and there is no Q&A, full screen or PiP (`…/web/component-view/supported/`). Phones and tablets use Client View (Q2).
 - **Hand raise (A17).** It must stay available with reactions off (setup step 7); the online spike verifies it.
-- **Public config (M9).** The new `VITE_` names are `VITE_LIVE_ROOM_ORIGIN` in the app (T7) and `VITE_APP_ORIGIN` in the room (pending, Decisions); neither is a secret. The SDK Client ID reaches the browser only inside the signature.
+- **Public config (M9).** The app's public names are the Supabase pair and `VITE_LIVE_ROOM_ORIGIN`, the room's only `VITE_APP_ORIGIN` (Decisions, T7); none is a secret. The SDK Client ID reaches the browser only inside the signature.
 
 ## Spike, before the code that relies on it
 
-**Offline, no Zoom credentials** (gates the room's code):
+**Offline, no Zoom credentials** (gates the room's code). Run on 2026-11-28 in a scratch package with the spec's pins, Vite 8.4.0 and `@vitejs/plugin-react` 6.3.0. No headless browser was available, so items 2 to 5 and 7 still need a browser (T9).
 
-1. `room/` installs from its lock with no ERESOLVE and no `--legacy-peer-deps`, and lints, typechecks and builds.
+1. `room/` installs from its lock with no ERESOLVE and no `--legacy-peer-deps`, and lints, typechecks and builds. **Passed in part:** the install gave 36 packages and 0 vulnerabilities with no flags (the SDK's postinstall only prints a notice), `npm ci` from the lock works, `node_modules` takes about 211 to 246 MB, and `vite build` passes. Lint and typecheck wait for the real configuration.
 2. The app on 5173 frames the room on 5174 with its `sandbox` and `allow` attributes, over `http://127.0.0.1` (confirm it counts as secure there); a taken port fails instead of moving.
 3. The handshake: `ready`, then one `join` accepted; a message from another origin or another window is ignored; nothing reaches the frame's URL.
-4. The minimal CSP lets the SDK chunk load and `init` run with no CSP error in the console.
+4. The minimal CSP lets the SDK chunk load and `init` run with no CSP error in the console. Statically, the Component View chunk has no `eval(` or `new Function(`, which suggests `'wasm-unsafe-eval'` may suffice there; rolldown warns of direct eval in two lazy Client View chunks (`lottie.mjs`, `InviteDialog.mjs`), which matters for Client View's CSP.
 5. The SDK's storage lands on the room's origin only, the app's origin holds no SDK key, and the room's cleanup removes every `WEB_CLIENT_*` key.
-6. `build:room` runs the room guard's scan over `room/dist/`.
+6. `build:room` runs the room guard's scan over `room/dist/`. A manual scan of the spike's `room/dist` found 0 JWT-shaped strings and 0 `sb_secret_`.
+7. Client View's `av-config.mjs` bundles its own React 18.3.1 core beside the peer: neither view raises «Invalid hook call».
 
 **Online** (gates the backend's Zoom adapters). It needs the OGLAB Zoom account with the Meeting SDK app, the S2S OAuth app and one test meeting set up as below.
 
@@ -190,7 +199,7 @@ From the top: the back link «← Voltar à Academia OG» (LIVE-08); the h1, a `
 5. With a tampered `userName`, Zoom shows the registrant's name, or not (A13; Q4's premise).
 6. The session outlives the signature's `exp`.
 7. Hand raise works with reactions off, and the host's request to unmute reaches the student inside the frame.
-8. `'wasm-unsafe-eval'` alone is enough, or `'unsafe-eval'` stays.
+8. `'wasm-unsafe-eval'` alone is enough, or `'unsafe-eval'` stays, in each view (offline item 4).
 9. Whether Client View needs `helper.html`.
 10. A second tab with the same `tk` is refused or displaces the first.
 11. After leaving, the room's origin holds no `WEB_CLIENT_TK` and no other SDK key (M3).
@@ -215,9 +224,9 @@ From the top: the back link «← Voltar à Academia OG» (LIVE-08); the h1, a `
   - the room's origin never enters the API's CORS;
   - the future refresh cookie uses the `__Host-` prefix;
   - the cookie endpoints check `Origin` and `Sec-Fetch-Site`.
-- **Headers (M2).** The app's document sends its CSP with `frame-src <room origin>` and `frame-ancestors 'none'`. The room's `index.html` and `left.html` send the room's CSP with `frame-ancestors <app origin>`.
+- **Headers (M2, T7-L2).** The app's document sends its CSP with `frame-src <room origin>` and `frame-ancestors 'none'`. The room's `index.html` and `left.html` send the room's CSP with `frame-ancestors <app origin>`. Both come from the validated origins.
 - **API.** Under the app's origin at `/academy`.
-- **Build environment (M8).** `VITE_LIVE_ROOM_ORIGIN` goes only into the app's build step and `VITE_APP_ORIGIN` only into the room's, never exported at job level.
+- **Build environment (M8, T7).** The Supabase pair and `VITE_LIVE_ROOM_ORIGIN` go only into the app's build step and env file, `VITE_APP_ORIGIN` only into the room's, and none is exported at job level.
 
 ## Acceptance criteria
 
@@ -254,7 +263,20 @@ Criteria 1 to 18 run without Zoom (L1). The app and the room use Vitest, React T
 15. **View choice.** With `matchMedia` mocked, a coarse pointer without hover picks `client`, anything else `component`.
 16. **Leaving.** The back link, Back and «Sair» each send `leave` and remove the frame once, and focus moves to the new h1.
 17. **Accessibility.** WCAG 2.2 AA for our parts: keyboard order, visible focus, 320 px reflow, and no state by colour alone. Zoom's interface is checked in criterion 19.
-18. **Public config (T7, L4, M9).** `publicEnv.test.ts` gains rows for `VITE_LIVE_ROOM_ORIGIN`: an origin with no path or credentials, `https` in a build, a loopback origin only in the dev server and Vitest; its other rows pass unchanged. `authConfig.test.ts` covers `readLiveRoomOrigin`. The room guard's test has the same rows for `VITE_APP_ORIGIN` and fails on any other `VITE_` name. Both Vite configs set `strictPort`.
+18. **Public config (T7, L4, M9).** Each case is its own test, in `publicEnv.test.ts` for `VITE_LIVE_ROOM_ORIGIN` and in the room guard's test for `VITE_APP_ORIGIN`; the app's other rows pass unchanged:
+   - an `https` origin on a non-loopback host passes in a build, and `http://127.0.0.1:5174` and `http://[::1]:5174` pass in serve;
+   - `http` in a build fails;
+   - a non-loopback host in serve fails, over `http` or `https`;
+   - a loopback host in a build fails;
+   - a path, a trailing slash, a query or a hash fails;
+   - credentials fail;
+   - another scheme fails;
+   - an empty value counts as absent, and the build passes;
+   - no failure message holds the value;
+   - the plugin hook accepts the name when it is set through `vi.stubEnv`;
+   - the room guard fails on every other `VITE_` name, the app's three included, and its scan fails on a JWT-shaped string and on `sb_secret_` in a written file (T7-M3);
+   - `readLiveRoomOrigin` and `readAppOrigin` return `null` for an absent value in a build, an invalid one and one equal to the page's own origin, and with `null` the app sends no join, renders no frame and shows state 9;
+   - both Vite configs set `strictPort`.
 19. **Manual end-to-end, once.** It uses a test meeting of the OGLAB account, the real backend and the local Supabase with its ES256 key, through the dev proxy. A test student with a display name signs in, opens the class and clicks. They wait in the waiting room and are admitted. On a computer they see video and chat side by side; on a phone, Client View full screen. Renaming, sharing and reacting are blocked, and hand raise works. Leaving and rejoining reuses the registrant. It repeats online spike checks 1, 4, 5, 10 and 11. A registration made on Zoom's page stays pending, and no Zoom e-mail carries a join link. The app's origin never holds `tk` or the signature, and the room's origin holds neither after leaving (M3). Zoom's participant report lists the opaque id. Each result is recorded in the PR.
 20. **UI and UX audit (A25).** After implementation, a ui-ux-specialist audits the page in its states at 320 px, tablet and desktop width. Each finding is fixed or recorded before the PR.
 
@@ -296,7 +318,8 @@ For the owner, through the Tech Lead. Q5 and Q6 stay open and deferred; Q7 is as
 Technical, for the Tech Lead and the backend owner:
 
 - **T3.** Whether to reuse the S2S token until `expires_in`, a cache decision under `AGENTS.md`.
-- **Closed.** T1 (Gate 0), T2 (catalogue), T4 (now the spike), T6 (pseudonymous e-mail) and T7 (the owner's decision above).
+- **Closed.** T1 (Gate 0), T2 (catalogue), T4 (now the spike), T6 (pseudonymous e-mail) and T7 (the owner's decision of 2026-11-28, Decisions).
 - **T5.** Criterion 19 and the dev wiring depend on `fe-dev-supabase` and the ES256 key in be-local-seed.
 - **T8 (H2).** `room/` has its own `node_modules`, so the worktree script and the CI need `npm --prefix room ci` and the room's own dependency volume; the root `check` already runs the room's install, lint, typecheck, tests and build.
-- **Login spec (T7, L4).** Its criterion 18 allowlist gains `VITE_LIVE_ROOM_ORIGIN`, and its criterion 19 holds, since `authConfig.ts` stays the only reader; the Tech Lead amends that spec's text.
+- **Login spec (T7, L4, T7-L1).** Its criterion 19 holds, since `authConfig.ts` stays the only reader. Its «exactly two» decision is amended by a new dated entry in `docs/decisions.md` at batch close, not by editing `auth-login.md`, which is deleted at its batch close.
+- **T9 (open).** How to run the browser checks (offline spike items 2 to 5 and 7) without a local browser: this machine has no headless browser. The Tech Lead decides the method.
