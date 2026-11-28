@@ -1,25 +1,20 @@
-import { render, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { TopBar } from './TopBar';
+import { renderRoute } from '../../test/renderRoute';
+import { testUser } from '../../test/testAuthClient';
 
-const unbuiltAreas = ['Início', 'Curadoria', 'Biblioteca', 'Comunidade', 'Eventos', 'Perfil'];
+const unbuiltAreas = ['Início', 'Curadoria', 'Biblioteca', 'Comunidade', 'Eventos'];
 
 function renderTopBar() {
-  render(
-    <MemoryRouter initialEntries={['/academia']}>
-      <TopBar />
-    </MemoryRouter>,
-  );
-
-  return screen.getByRole('banner');
+  const rendered = renderRoute('/academia');
+  return { ...rendered, banner: screen.getByRole('banner') };
 }
 
 describe('TopBar', () => {
   it('marks Academia OG as the current page', () => {
-    const banner = renderTopBar();
+    const { banner } = renderTopBar();
     const navigation = within(banner).getByRole('navigation', { name: 'Principal' });
 
     expect(within(navigation).getByRole('link', { name: 'Academia OG' })).toHaveAttribute(
@@ -29,24 +24,50 @@ describe('TopBar', () => {
   });
 
   it('shows the areas not built as text marked "Em breve", never as links or buttons', () => {
-    const banner = renderTopBar();
+    const { banner } = renderTopBar();
 
     for (const area of unbuiltAreas) {
       expect(within(banner).getByText(area)).toBeInTheDocument();
     }
     expect(within(banner).getAllByText('Em breve')).toHaveLength(unbuiltAreas.length);
     expect(within(banner).getAllByRole('link')).toHaveLength(1);
-    expect(within(banner).queryAllByRole('button')).toHaveLength(0);
+    expect(within(banner).getAllByRole('button')).toHaveLength(1);
   });
 
-  it('lets the keyboard stop only on Academia OG', async () => {
+  it('shows who is signed in, read as «Conectado como», and a «Sair» button', () => {
+    const { banner } = renderTopBar();
+
+    expect(within(banner).getByText(testUser.email)).toHaveTextContent(
+      `Conectado como ${testUser.email}`,
+    );
+    expect(within(banner).getByText('Conectado como')).toHaveClass('sr-only');
+    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveAttribute('type', 'button');
+  });
+
+  it('lets the keyboard stop on Academia OG, then on «Sair»', async () => {
     const user = userEvent.setup();
-    const banner = renderTopBar();
+    const { banner } = renderTopBar();
+
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveFocus();
 
     await user.tab();
     expect(within(banner).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
 
     await user.tab();
-    expect(document.body).toHaveFocus();
+    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveFocus();
+  });
+
+  it('signs out with «Sair» and lands on /entrar with its notice', async () => {
+    const user = userEvent.setup();
+    const { banner, router, authClient } = renderTopBar();
+
+    await user.click(within(banner).getByRole('button', { name: 'Sair' }));
+
+    expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/entrar');
+    expect(router.state.location.search).toBe('');
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(await authClient.getAccessToken()).toBeNull();
   });
 });

@@ -1,0 +1,7 @@
+{
+  "endpoint": "POST /auth/v1/token?grant_type=password",
+  "status": 401,
+  "body": {
+    "message": "Invalid API key"
+  }
+}

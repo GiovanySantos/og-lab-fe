@@ -1,0 +1,5 @@
+{
+  "endpoint": "POST /auth/v1/logout?scope=local",
+  "status": 204,
+  "body": null
+}

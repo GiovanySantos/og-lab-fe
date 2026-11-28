@@ -1,0 +1,245 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { describe, expect, it } from 'vitest';
+
+import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
+import { authHandlers, sessionResponse } from '../../mocks/authHandlers';
+import { issueMockSession } from '../../mocks/mockSessions';
+import { authBase, gate, grantType, recordRequests } from '../../test/authMocks';
+import { renderRoute } from '../../test/renderRoute';
+import { server } from '../../test/server';
+import { createTestAuthClient } from '../../test/testAuthClient';
+import { mockAuthConfig } from './authConfig';
+
+const helpText = 'Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.';
+
+async function renderLogin(path = '/entrar') {
+  const rendered = renderRoute(path, { authClient: createTestAuthClient() });
+  await screen.findByLabelText('E-mail');
+  return rendered;
+}
+
+function emailField() {
+  return screen.getByRole('textbox', { name: 'E-mail' });
+}
+
+function passwordField() {
+  return screen.getByLabelText('Senha');
+}
+
+function submitButton() {
+  return screen.getByRole('button', { name: /^Entra/ });
+}
+
+describe('LoginPage: layout and fields', () => {
+  it('is a centred panel with the logo, the h1, the form and the help text, and no top bar', async () => {
+    await renderLogin();
+    const main = screen.getByRole('main');
+
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.getAllByRole('main')).toHaveLength(1);
+    expect(within(main).getByText('OG LAB')).toBeInTheDocument();
+    expect(within(main).getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(within(main).getByText(helpText)).toHaveClass('text-green-gray');
+    expect(within(main).queryAllByRole('link')).toHaveLength(0);
+    await waitFor(() => {
+      expect(document.title).toBe('Entrar · OGLAB');
+    });
+  });
+
+  it('moves focus to the h1 on arrival, then lets the keyboard go E-mail, Senha, Entrar', async () => {
+    const user = userEvent.setup();
+    await renderLogin();
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toHaveFocus();
+
+    await user.tab();
+    expect(emailField()).toHaveFocus();
+    await user.tab();
+    expect(passwordField()).toHaveFocus();
+    await user.tab();
+    expect(submitButton()).toHaveFocus();
+  });
+
+  it('declares the fields the way browsers and password managers expect', async () => {
+    await renderLogin();
+    const form = emailField().closest('form');
+
+    expect(form).toHaveAttribute('method', 'post');
+    expect(form).toHaveAttribute('novalidate');
+    expect(emailField()).toHaveAttribute('type', 'email');
+    expect(emailField()).toHaveAttribute('name', 'email');
+    expect(emailField()).toHaveAttribute('autocomplete', 'username');
+    expect(emailField()).toHaveAttribute('autocapitalize', 'none');
+    expect(emailField()).toHaveAttribute('spellcheck', 'false');
+    expect(passwordField()).toHaveAttribute('type', 'password');
+    expect(passwordField()).toHaveAttribute('name', 'password');
+    expect(passwordField()).toHaveAttribute('autocomplete', 'current-password');
+    expect(passwordField()).not.toHaveAttribute('maxlength');
+    expect(submitButton()).toHaveAttribute('type', 'submit');
+  });
+
+  it('accepts pasted values, trims the e-mail and sends the password exactly as typed', async () => {
+    const user = userEvent.setup();
+    const tokenRequests = recordRequests('/token');
+    await renderLogin();
+
+    await user.click(emailField());
+    await user.paste('  ana.souza@example.com ');
+    await user.click(passwordField());
+    await user.paste(' senha com espaços ');
+    await user.click(submitButton());
+
+    await waitFor(() => {
+      expect(tokenRequests).toHaveLength(1);
+    });
+    for (const request of tokenRequests) {
+      await expect(request.json()).resolves.toMatchObject({
+        email: 'ana.souza@example.com',
+        password: ' senha com espaços ',
+      });
+    }
+  });
+});
+
+describe('LoginPage: validation', () => {
+  it('checks the fields before any request and focuses the first invalid one', async () => {
+    const user = userEvent.setup();
+    const tokenRequests = recordRequests('/token');
+    await renderLogin();
+
+    await user.click(submitButton());
+
+    expect(emailField()).toHaveAttribute('aria-invalid', 'true');
+    expect(emailField()).toHaveAccessibleDescription('Informe seu e-mail.');
+    expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordField()).toHaveAccessibleDescription('Informe sua senha.');
+    expect(emailField()).toHaveFocus();
+
+    await user.type(emailField(), 'ana@');
+    await user.click(submitButton());
+
+    expect(emailField()).toHaveAccessibleDescription('Informe um e-mail válido.');
+    expect(emailField()).toHaveFocus();
+
+    await user.clear(emailField());
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.click(submitButton());
+
+    expect(emailField()).not.toHaveAttribute('aria-invalid');
+    expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
+    expect(passwordField()).toHaveFocus();
+    expect(tokenRequests).toHaveLength(0);
+  });
+
+  it.each(['ana', '@example.com', 'ana@', 'ana@@example.com', 'a@b@c'])(
+    'rejects %s as an e-mail',
+    async (email) => {
+      const user = userEvent.setup();
+      await renderLogin();
+
+      await user.type(emailField(), email);
+      await user.type(passwordField(), 'senha');
+      await user.click(submitButton());
+
+      expect(emailField()).toHaveAccessibleDescription('Informe um e-mail válido.');
+    },
+  );
+});
+
+describe('LoginPage: request', () => {
+  it('reads «Entrando…» while pending, stays focusable, and sends one request for two submits', async () => {
+    const user = userEvent.setup();
+    const release = gate();
+    let passwordGrants = 0;
+    server.use(
+      http.post(`${authBase}/token`, async ({ request }) => {
+        if (grantType(request) !== 'password') {
+          return undefined;
+        }
+        passwordGrants += 1;
+        await release.opened;
+        return sessionResponse(issueMockSession(), 3600);
+      }),
+    );
+    const { router } = await renderLogin('/entrar?voltar=%2Facademia');
+
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.type(passwordField(), 'senha');
+    await user.click(submitButton());
+    await user.keyboard('{Enter}');
+
+    const pending = screen.getByRole('button', { name: 'Entrando…' });
+    expect(pending).toBeEnabled();
+    pending.focus();
+    expect(pending).toHaveFocus();
+    await user.click(pending);
+    expect(passwordGrants).toBe(1);
+
+    release.open();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/academia');
+    expect(passwordGrants).toBe(1);
+  });
+
+  it.each([
+    ['invalid-credentials', 'E-mail ou senha incorretos.'],
+    ['invalid-input', 'Confira o e-mail e a senha digitados.'],
+    ['rate-limited', 'Muitas tentativas de entrar. Aguarde alguns minutos e tente de novo.'],
+    ['unauthorized', 'Não foi possível entrar agora. Tente de novo em instantes.'],
+    ['not-found', 'Não foi possível entrar agora. Tente de novo em instantes.'],
+    ['error', 'Não foi possível entrar agora. Tente de novo em instantes.'],
+  ] as const)('shows the %s failure as «%s», keeping the fields', async (scenario, message) => {
+    const user = userEvent.setup();
+    server.use(...authHandlers(mockAuthConfig, { login: scenario }));
+    await renderLogin();
+
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.type(passwordField(), 'senha errada');
+    await user.click(submitButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+    expect(emailField()).toHaveValue('ana.souza@example.com');
+    expect(passwordField()).toHaveValue('senha errada');
+    expect(screen.queryByText(loginInvalidCredentials.body.msg)).not.toBeInTheDocument();
+    expect(submitButton()).toHaveTextContent('Entrar');
+  });
+
+  it('keeps the password out of the query client after a failed sign-in', async () => {
+    const user = userEvent.setup();
+    server.use(...authHandlers(mockAuthConfig, { login: 'invalid-credentials' }));
+    const { queryClient } = await renderLogin();
+
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.type(passwordField(), 'segredo-que-fica-de-fora');
+    await user.click(submitButton());
+    await screen.findByRole('alert');
+
+    for (const mutation of queryClient.getMutationCache().getAll()) {
+      expect(mutation.state.variables).toBeUndefined();
+      expect(JSON.stringify(mutation.state)).not.toContain('segredo-que-fica-de-fora');
+    }
+  });
+});
+
+describe('LoginPage: notices', () => {
+  it.each([
+    ['expired', 'Sua sessão expirou. Entre de novo para continuar.'],
+    ['loggedOut', 'Você saiu da sua conta.'],
+  ] as const)('shows the %s notice right after the h1', (startReason, notice) => {
+    renderRoute('/entrar', { session: 'signedOut', startReason });
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'Entrar' });
+
+    expect(heading.nextElementSibling).toHaveTextContent(notice);
+  });
+
+  it('shows no notice on a first visit', () => {
+    renderRoute('/entrar', { session: 'signedOut', startReason: 'initial' });
+
+    expect(screen.queryByText(/Sua sessão expirou|Você saiu/)).not.toBeInTheDocument();
+  });
+});

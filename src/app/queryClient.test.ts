@@ -2,7 +2,7 @@ import { QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ContractError } from '../features/academia/api/academyContract';
-import { HttpError, NetworkError, TimeoutError } from '../lib/http';
+import { HttpError, NetworkError, NoSessionError, TimeoutError } from '../lib/http';
 import { queryDefaults, shouldRetry } from './queryClient';
 
 describe('shouldRetry', () => {
@@ -12,6 +12,8 @@ describe('shouldRetry', () => {
     ['a 4xx response', new HttpError(404, 'Not found'), false],
     ['a body outside the contract', new ContractError('courses: expected an array'), false],
     ['a timeout', new TimeoutError('no response'), false],
+    ['no session', new NoSessionError('request not sent'), false],
+    ['a 401 response', new HttpError(401, 'Missing or invalid access token.'), false],
     ['an unexpected error', new Error('bug'), false],
   ])('after %s: retries once = %s', (_case, error, retriesOnce) => {
     expect(shouldRetry(0, error)).toBe(retriesOnce);

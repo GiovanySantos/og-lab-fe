@@ -1,0 +1,8 @@
+{
+  "endpoint": "POST /auth/v1/token?grant_type=password",
+  "status": 429,
+  "body": {
+    "code": "over_request_rate_limit",
+    "msg": "Request rate limit reached"
+  }
+}

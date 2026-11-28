@@ -1,6 +1,6 @@
 import { BrandMark } from './BrandMark';
 import { MainNavigation } from './MainNavigation';
-import { ProfilePlaceholder } from './ProfilePlaceholder';
+import { SessionUser } from './SessionUser';
 import { ShellContainer } from './ShellContainer';
 
 export function TopBar() {
@@ -12,7 +12,7 @@ export function TopBar() {
           <div className="order-last w-full lg:order-none lg:w-auto">
             <MainNavigation />
           </div>
-          <ProfilePlaceholder />
+          <SessionUser />
         </div>
       </ShellContainer>
     </header>

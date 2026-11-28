@@ -1,0 +1,8 @@
+{
+  "endpoint": "POST /auth/v1/token?grant_type=refresh_token",
+  "status": 400,
+  "body": {
+    "code": "refresh_token_not_found",
+    "msg": "Invalid Refresh Token: Refresh Token Not Found"
+  }
+}

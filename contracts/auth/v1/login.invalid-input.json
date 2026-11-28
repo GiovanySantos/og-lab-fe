@@ -1,0 +1,8 @@
+{
+  "endpoint": "POST /auth/v1/token?grant_type=password",
+  "status": 400,
+  "body": {
+    "code": "validation_failed",
+    "msg": "missing email or phone"
+  }
+}
