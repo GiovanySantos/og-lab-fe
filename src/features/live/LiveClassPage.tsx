@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { PageHeader } from '../../components/PageHeader';
@@ -7,8 +7,10 @@ import { panelClasses } from '../../components/panelClasses';
 import type { LiveClass } from '../academia/api/academyContract';
 import { useLiveClasses } from '../academia/api/academyQueries';
 import { formatLiveDate } from '../academia/formatLiveDate';
+import { inertOutside } from './inertOutside';
 import type { MeetingView } from './meetingClient';
 import { type ListCheck, type PanelActionKind, describeLivePanel } from './livePanel';
+import { LiveRoomBand } from './LiveRoomBand';
 import { LiveRoomPanel } from './LiveRoomPanel';
 import { useLiveRoom } from './useLiveRoom';
 
@@ -47,12 +49,13 @@ interface LiveClassContentProps {
 function LiveClassContent({ classId }: LiveClassContentProps) {
   const query = useLiveClasses();
   const { refetch } = query;
+  const layerRef = useRef<HTMLDivElement>(null);
   const hostRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
   const [checkAsked, setCheckAsked] = useState(false);
   const [lastSeen, setLastSeen] = useState<LiveClass | undefined>(undefined);
-  const { attempt, join, retry, reset } = useLiveRoom({
+  const { attempt, join, retry, exit, reset } = useLiveRoom({
     classId,
     refreshList: () => {
       void refetch();
@@ -75,6 +78,7 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
     attempt,
   );
   const view = attempt.kind === 'room' ? attempt.view : 'component';
+  const clientRoom = panel.roomOpen && view === 'client';
   const title = shown?.title ?? 'Aula ao vivo';
   let subtitle: string | undefined = 'Aula ao vivo';
 
@@ -83,6 +87,15 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   } else if (query.data !== undefined) {
     subtitle = undefined;
   }
+
+  // Client View is modal: the rest of the page is inert while it is open, the band and the
+  // frame outside it. A layout effect, so its cleanup runs inside the commit that closes the
+  // room, before focus moves to the h2.
+  useLayoutEffect(() => {
+    const layer = layerRef.current;
+
+    return clientRoom && layer !== null ? inertOutside(layer) : undefined;
+  }, [clientRoom]);
 
   const runAction = (kind: PanelActionKind): void => {
     if (kind === 'join') {
@@ -116,7 +129,8 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
             <p className="text-green-gray">O chat da aula abre junto com a sala.</p>
           </Panel>
         )}
-        <div hidden={!panel.roomOpen} className={layerClasses[view]}>
+        <div ref={layerRef} hidden={!panel.roomOpen} className={layerClasses[view]}>
+          {clientRoom && panel.bandStatus !== null && <LiveRoomBand status={panel.bandStatus} onExit={exit} />}
           {/* The meeting client mounts the frame here; React never renders into it. */}
           <div ref={hostRef} className={hostClasses[view]} />
         </div>
