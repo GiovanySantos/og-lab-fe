@@ -324,6 +324,25 @@ describe('createSupabaseAuthClient: session end', () => {
     expect(await client.getAccessToken()).toBeNull();
   });
 
+  it('acts on a 401 for a refreshed token even when no auth event reported it', async () => {
+    // No forwarder runs, so only getAccessToken can keep the slot's token current.
+    vi.spyOn(GoTrueClient.prototype, 'onAuthStateChange').mockReturnValue({
+      data: { subscription: { id: 'silenced', callback: () => undefined, unsubscribe: () => undefined } },
+    });
+    const issued = trackSignIns([60]);
+    const client = createTestAuthClient();
+    const ended = vi.fn();
+    client.onChange(ended);
+    await client.signIn(credentials);
+
+    const refreshed = await client.getAccessToken();
+    expect(refreshed).not.toBe(issued[0]);
+
+    client.reportUnauthorized(refreshed ?? '');
+    expect(ended).toHaveBeenCalledOnce();
+    expect(await client.getAccessToken()).toBeNull();
+  });
+
   it('ends the session once for two parallel 401s', async () => {
     const client = createTestAuthClient();
     const ended = vi.fn();

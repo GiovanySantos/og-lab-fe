@@ -220,6 +220,8 @@ export function createSupabaseAuthClient(config: AuthConfig): AuthClient {
       return null;
     }
     if (data.session !== null) {
+      // Defensive: the forwarder normally has it already; `reportUnauthorized` compares with it.
+      slot.accessToken = data.session.access_token;
       return data.session.access_token;
     }
     if (error !== null && isAuthRetryableFetchError(error)) {
