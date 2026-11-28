@@ -7,6 +7,7 @@ import joinNotFound from '../../contracts/live/v1/join.not-found.json';
 import joinNotLive from '../../contracts/live/v1/join.not-live.json';
 import joinRateLimited from '../../contracts/live/v1/join.rate-limited.json';
 import joinUnavailable from '../../contracts/live/v1/join.unavailable.json';
+import type { FakeMeetingScript } from '../features/live/fakeMeetingClient';
 import { liveJoinPattern } from '../features/live/livePaths';
 import type { LiveTokenCheck, SessionScenario } from './academyHandlers';
 import { bearerToken } from './authHandlers';
@@ -22,7 +23,7 @@ export type LiveJoinScenario =
   | 'unavailable';
 
 /** What the fake meeting client reports after the join; without one, the real room runs. */
-export type MeetingScenario = 'default' | 'waiting' | 'load-fail' | 'join-fail' | 'expired' | 'closed';
+export type MeetingScenario = FakeMeetingScript;
 
 export interface LiveScenarios {
   readonly liveJoin: LiveJoinScenario;
