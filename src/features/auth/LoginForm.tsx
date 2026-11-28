@@ -93,6 +93,8 @@ export function LoginForm() {
     });
   };
 
+  // `required` tells assistive technology both fields are needed; `noValidate` keeps the
+  // browser's own bubbles out, so the check above and its messages are the only ones.
   return (
     <form method="post" noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
       {/* Present from the first render, so writing into it is announced (design system). */}
@@ -116,6 +118,7 @@ export function LoginForm() {
         autoComplete="username"
         autoCapitalize="none"
         spellCheck={false}
+        required
         error={errors.email}
       />
       <TextField
@@ -124,6 +127,7 @@ export function LoginForm() {
         name="password"
         type="password"
         autoComplete="current-password"
+        required
         error={errors.password}
       />
       <Button ref={submitRef} type="submit" className="w-full">

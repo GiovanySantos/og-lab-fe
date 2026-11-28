@@ -80,6 +80,8 @@ describe('LoginPage: layout and fields', () => {
     expect(passwordField()).toHaveAttribute('name', 'password');
     expect(passwordField()).toHaveAttribute('autocomplete', 'current-password');
     expect(passwordField()).not.toHaveAttribute('maxlength');
+    expect(emailField()).toBeRequired();
+    expect(passwordField()).toBeRequired();
     expect(submitButton()).toHaveAttribute('type', 'submit');
   });
 
