@@ -20,6 +20,12 @@ export interface ZoomRoom {
 /** Zoom's error 3705, an expired signature; 3099 and every other code are a refusal. */
 const signatureExpired = 3705;
 
+/** The closest language Zoom ships to pt-BR; pt-BR overrides are a follow-up (spec, production gate). */
+const zoomLanguage = 'pt-PT';
+
+/** How long a resize must settle before Component View's video is measured again. */
+export const resizeSettleMs = 150;
+
 const finalStatuses: ReadonlySet<RoomStatus> = new Set<RoomStatus>([
   'closed',
   'load-failed',
@@ -143,13 +149,15 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
     presence();
   });
 
-  options.root.ownerDocument.documentElement.setAttribute('data-view', 'component');
+  const { root } = options;
 
-  const size = videoSize(options.root);
+  root.ownerDocument.documentElement.setAttribute('data-view', 'component');
+
+  const size = videoSize(root);
 
   await client.init({
-    zoomAppRoot: options.root,
-    language: 'pt-PT',
+    zoomAppRoot: root,
+    language: zoomLanguage,
     patchJsMedia: false,
     leaveOnPageUnload: true,
     customize: {
@@ -170,6 +178,17 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
     },
   });
 
+  // Zoom says which language it loaded only through the meeting info, so ours is the guess
+  // until it does (A11Y-H5).
+  const syncLanguage = (): void => {
+    setDocumentLanguage(root, meetingLanguage(client) ?? zoomLanguage);
+  };
+  const stopResizing = followResize(root, (next) => {
+    client.updateVideoOptions({ viewSizes: { default: next } });
+  });
+
+  syncLanguage();
+
   return {
     async join(join) {
       await client.join({
@@ -181,9 +200,11 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
         tk: join.registrantToken,
       });
       inMeeting = true;
+      syncLanguage();
       presence();
     },
     async leave() {
+      stopResizing();
       try {
         await client.leaveMeeting();
       } finally {
@@ -208,13 +229,23 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
 
   ZoomMtg.preLoadWasm();
   ZoomMtg.prepareWebSDK();
-  // pt-PT is the closest language Zoom ships; a failed load leaves Zoom's English.
-  void ZoomMtg.i18n.load('pt-PT').catch(() => undefined);
+  // A failed load leaves Zoom's English, and the document says so (A11Y-H5).
+  void ZoomMtg.i18n.load(zoomLanguage).then(
+    () => {
+      setDocumentLanguage(options.root, zoomLanguage);
+    },
+    () => {
+      setDocumentLanguage(options.root, 'en-US');
+    },
+  );
 
   await ZoomMtg.init({
     leaveUrl: options.leaveUrl,
     patchJsMedia: false,
     leaveOnPageUnload: true,
+    // The person joins muted with video off (owner, Q1), so Zoom's audio and video preview
+    // has nothing to offer and would only stand between the click and the waiting room.
+    disablePreview: true,
   });
 
   // {meetingStatus}: 1 connecting, 2 connected, 3 disconnected, 4 reconnecting.
@@ -262,10 +293,67 @@ async function leaveQuietly(view: ViewSession): Promise<void> {
   }
 }
 
-function videoSize(root: HTMLElement): { width: number; height: number } | null {
+interface VideoSize {
+  readonly width: number;
+  readonly height: number;
+}
+
+function videoSize(root: HTMLElement): VideoSize | null {
   const { width, height } = root.getBoundingClientRect();
 
   return width > 0 && height > 0 ? { width: Math.floor(width), height: Math.floor(height) } : null;
+}
+
+/**
+ * Component View sizes its video once, at `init`, so a resized frame (a narrow one stacks the
+ * chat under the video) is measured again once the resize settles and handed to Zoom through
+ * `updateVideoOptions`. Returns the function that stops following.
+ */
+function followResize(root: HTMLElement, resize: (size: VideoSize) => void): () => void {
+  const win = root.ownerDocument.defaultView;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let last = videoSize(root);
+
+  const measure = (): void => {
+    const next = videoSize(root);
+
+    if (next === null || (next.width === last?.width && next.height === last.height)) {
+      return;
+    }
+    last = next;
+    try {
+      resize(next);
+    } catch {
+      // The meeting is already over: there is no video left to size.
+    }
+  };
+  const onResize = (): void => {
+    clearTimeout(timer);
+    timer = setTimeout(measure, resizeSettleMs);
+  };
+
+  win?.addEventListener('resize', onResize);
+  return () => {
+    clearTimeout(timer);
+    win?.removeEventListener('resize', onResize);
+  };
+}
+
+/** The language Zoom reports for the meeting, or `null` while it reports none. */
+function meetingLanguage(client: { readonly getCurrentMeetingInfo: () => unknown }): string | null {
+  try {
+    const info = client.getCurrentMeetingInfo();
+    const language = isRecord(info) ? info['lang'] : undefined;
+
+    return typeof language === 'string' && language !== '' ? language : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The room document's language follows Zoom's UI: pt-PT when it loaded, English otherwise. */
+function setDocumentLanguage(root: HTMLElement, zoomLanguageCode: string): void {
+  root.ownerDocument.documentElement.lang = zoomLanguageCode.startsWith('pt') ? 'pt-PT' : 'en';
 }
 
 function errorCodeOf(error: unknown): number | null {

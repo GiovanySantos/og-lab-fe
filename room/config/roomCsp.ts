@@ -27,7 +27,8 @@ const zoomConnect = [
  * policy (`meeting-sdk/web/browser-support`, CSP header) plus `frame-ancestors <app origin>`.
  * Two sources go beyond it, both read from the 6.10.5 bundle and still to be confirmed in a
  * browser: Client View links its stylesheet from source.zoom.us, and that stylesheet holds
- * data: images.
+ * data: images. `object-src` and `form-action` are closed, since the room embeds no plugin
+ * and submits no form (CR-L9); the browser checks watch the console for a block.
  */
 export function roomCsp({ appOrigin, devSocket, evalSource = "'unsafe-eval'" }: RoomCspOptions): string {
   const ancestors = singleSource(appOrigin);
@@ -36,6 +37,8 @@ export function roomCsp({ appOrigin, devSocket, evalSource = "'unsafe-eval'" }: 
   return [
     "default-src 'self'",
     "base-uri 'self'",
+    "object-src 'none'",
+    "form-action 'none'",
     'worker-src blob:',
     ["style-src 'self' 'unsafe-inline'", ...zoomWeb].join(' '),
     [

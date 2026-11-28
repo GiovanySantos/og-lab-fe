@@ -4,12 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark" />
     <title>Sala da aula ao vivo</title>
     <style>
+      /*
+       * #101510 mirrors the app's plant-black token (src/styles/index.css), so the frame never
+       * flashes white before Zoom paints. The room has no Tailwind: keep both values in step.
+       */
       html,
       body {
         margin: 0;
         height: 100%;
+        background: #101510;
+        color-scheme: dark;
       }
       /* Component View: Zoom's video on the left, its chat docked on the right. */
       html[data-view='component'] body {
@@ -22,6 +29,32 @@
       html[data-view='component'] #zoom-chat {
         flex: 0 0 22rem;
         height: 0;
+      }
+      /* A narrow frame: the chat goes under the video, at full width (A11Y-H2, UX-M6). */
+      @media (max-width: 47.99rem) {
+        html[data-view='component'] body {
+          flex-direction: column;
+        }
+        html[data-view='component'] #zoom-root {
+          flex: 0 0 auto;
+          aspect-ratio: 16 / 9;
+          max-height: 60%;
+        }
+        html[data-view='component'] #zoom-chat {
+          flex: 0 0 auto;
+          width: 100%;
+        }
+      }
+      /* The app's rule, for what this document controls: Zoom's UI renders here too. */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
       }
     </style>
   </head>

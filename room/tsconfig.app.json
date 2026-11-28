@@ -20,6 +20,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "forceConsistentCasingInFileNames": true,
+    // @zoom/meetingsdk 6.10.5's index.d.ts declares startScreenShare, setActiveSpeaker and
+    // mirrorVideo without a return type, which strict mode rejects (TS7010). The room's own
+    // code is still checked against those declarations; tsconfig.node.json keeps it false.
     "skipLibCheck": true
   },
   "include": ["src"]

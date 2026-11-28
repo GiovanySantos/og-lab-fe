@@ -29,7 +29,9 @@ export function startRoom(win: Window, origin: string | null): RoomHandshake | n
     report,
     clearStorage,
   });
-  // The SDK leaves on unload (leaveOnPageUnload); its keys go with the document too.
+  // The SDK leaves on unload (leaveOnPageUnload); its keys go with the document too. This is
+  // the mechanism that ends a session: the app removes the frame right after it posts
+  // `leave`, so `room.leave()` below is best-effort and may not finish (CR-M3).
   win.addEventListener('pagehide', clearStorage);
 
   const handshake = startHandshake({

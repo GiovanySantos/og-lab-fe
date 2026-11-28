@@ -23,6 +23,13 @@ describe('roomCsp', () => {
     expect(sources(policy, 'default-src')).toEqual(["'self'"]);
   });
 
+  it('closes plugins and form submissions (CR-L9)', () => {
+    const policy = directives(roomCsp({ appOrigin: 'https://app.oglab.example' }));
+
+    expect(sources(policy, 'object-src')).toEqual(["'none'"]);
+    expect(sources(policy, 'form-action')).toEqual(["'none'"]);
+  });
+
   it("keeps Zoom's sources and 'unsafe-eval' by default", () => {
     const policy = directives(roomCsp({ appOrigin: 'http://127.0.0.1:5173' }));
 

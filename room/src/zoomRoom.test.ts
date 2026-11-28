@@ -20,6 +20,8 @@ const sdk = vi.hoisted(() => {
     join: vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve('')),
     leaveMeeting: vi.fn(() => Promise.resolve('')),
     getCurrentUser: vi.fn((): { readonly isHold: boolean } | null => ({ isHold: false })),
+    getCurrentMeetingInfo: vi.fn((): unknown => ({ lang: 'pt-PT' })),
+    updateVideoOptions: vi.fn<(options: Options) => void>(),
   };
   const embedded = { createClient: vi.fn(() => client), destroyClient: vi.fn() };
   const zoomMtg = {
@@ -146,9 +148,11 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   localStorage.clear();
   sessionStorage.clear();
   document.documentElement.removeAttribute('data-view');
+  document.documentElement.lang = 'pt-BR';
 });
 
 describe('Component View', () => {
@@ -364,6 +368,60 @@ describe('Component View', () => {
     expect(sdk.embedded.createClient).toHaveBeenCalledOnce();
     expect(sdk.zoomMtg.init).not.toHaveBeenCalled();
   });
+
+  it("gives the document the language Zoom loaded: pt-PT, or English when Zoom fell back (A11Y-H5)", async () => {
+    const { join } = setUp();
+    const answer = deferred();
+
+    sdk.client.join.mockImplementationOnce(() => answer.promise.then(() => ''));
+    sdk.client.getCurrentMeetingInfo.mockImplementationOnce(() => {
+      throw new Error('no meeting yet');
+    });
+    const joining = join('component');
+    await vi.waitFor(() => {
+      expect(sdk.client.join).toHaveBeenCalledOnce();
+    });
+    expect(document.documentElement.lang).toBe('pt-PT');
+
+    sdk.client.getCurrentMeetingInfo.mockReturnValue({ lang: 'en-US' });
+    answer.resolve();
+    await joining;
+
+    expect(document.documentElement.lang).toBe('en');
+  });
+
+  it('measures the video again once a resize settles, and stops after leaving (A11Y-H2)', async () => {
+    vi.useFakeTimers();
+    const { room, root, join } = setUp();
+    let rect = new DOMRect(0, 0, 960, 540);
+
+    vi.spyOn(root, 'getBoundingClientRect').mockImplementation(() => rect);
+    await join('component');
+    expect(sdk.client.init.mock.calls[0]?.[0]?.['customize']).toMatchObject({
+      video: { viewSizes: { default: { width: 960, height: 540 } } },
+    });
+
+    rect = new DOMRect(0, 0, 600, 337.5);
+    window.dispatchEvent(new Event('resize'));
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(149);
+    expect(sdk.client.updateVideoOptions).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
+    expect(sdk.client.updateVideoOptions).toHaveBeenCalledExactlyOnceWith({
+      viewSizes: { default: { width: 600, height: 337 } },
+    });
+
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(150);
+    expect(sdk.client.updateVideoOptions).toHaveBeenCalledOnce();
+
+    await room.leave();
+    rect = new DOMRect(0, 0, 800, 450);
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(150);
+    expect(sdk.client.updateVideoOptions).toHaveBeenCalledOnce();
+  });
 });
 
 describe('Client View', () => {
@@ -388,6 +446,7 @@ describe('Client View', () => {
       leaveUrl,
       patchJsMedia: false,
       leaveOnPageUnload: true,
+      disablePreview: true,
     });
     expect(sdk.client.init).not.toHaveBeenCalled();
   });
@@ -458,13 +517,26 @@ describe('Client View', () => {
     expect(sdk.zoomMtg.join).not.toHaveBeenCalled();
   });
 
-  it('joins even when the language file does not load', async () => {
+  it('gives the document pt-PT once the language loads (A11Y-H5)', async () => {
+    const { join } = setUp();
+
+    await join('client');
+
+    await vi.waitFor(() => {
+      expect(document.documentElement.lang).toBe('pt-PT');
+    });
+  });
+
+  it('joins even when the language file does not load, and the document then says English', async () => {
     const { join } = setUp();
 
     sdk.zoomMtg.i18n.load.mockImplementationOnce(() => Promise.reject(new Error('offline')));
     await join('client');
 
     expect(sdk.zoomMtg.join).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(document.documentElement.lang).toBe('en');
+    });
   });
 
   it('leaves on request and reports closed', async () => {

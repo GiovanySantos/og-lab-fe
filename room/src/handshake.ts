@@ -117,20 +117,33 @@ export function startHandshake(options: HandshakeOptions): RoomHandshake {
   };
 }
 
+const messageKeys: readonly string[] = ['type', 'view', 'join'];
+
+const joinKeys: readonly (keyof JoinPayload)[] = [
+  'meetingNumber',
+  'passcode',
+  'signature',
+  'userName',
+  'userEmail',
+  'registrantToken',
+];
+
 /**
- * `{ type: 'join', view, join }` with every contract field a non-empty string and the
- * meeting number 9 or more digits, kept as a string (Zoom ids are int64). Only the contract's
- * fields are kept.
+ * `{ type: 'join', view, join }` under the contract's «Readings chosen» 6, as the app's
+ * validator reads the body: exactly these keys, `join` exactly the six contract keys, each a
+ * string that is not blank, and the meeting number 9 or more digits, kept as a string (Zoom
+ * ids are int64). An extra key makes the message malformed instead of being dropped, and
+ * values are never trimmed.
  */
 export function parseJoinRequest(data: unknown): JoinRequest | null {
-  if (!isRecord(data) || data['type'] !== 'join') {
+  if (!isRecord(data) || data['type'] !== 'join' || !hasExactKeys(data, messageKeys)) {
     return null;
   }
 
   const view = data['view'];
   const join = data['join'];
 
-  if ((view !== 'component' && view !== 'client') || !isRecord(join)) {
+  if ((view !== 'component' && view !== 'client') || !isRecord(join) || !hasExactKeys(join, joinKeys)) {
     return null;
   }
 
@@ -155,7 +168,13 @@ export function parseJoinRequest(data: unknown): JoinRequest | null {
   return { view, join: { meetingNumber, passcode, signature, userName, userEmail, registrantToken } };
 }
 
+function hasExactKeys(record: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean {
+  const present = Object.keys(record);
+
+  return present.length === keys.length && present.every((key) => keys.includes(key));
+}
+
 function text(record: Readonly<Record<string, unknown>>, key: string): string | null {
   const value = record[key];
-  return typeof value === 'string' && value !== '' ? value : null;
+  return typeof value === 'string' && value.trim() !== '' ? value : null;
 }

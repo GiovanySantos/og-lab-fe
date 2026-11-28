@@ -62,9 +62,17 @@ describe('startHandshake', () => {
   it('hands on the first well-formed join from the app', () => {
     const { send, onJoin } = setUp();
 
-    send({ ...joinMessage, join: { ...testJoin, extra: 'dropped' } });
+    send(joinMessage);
 
     expect(onJoin).toHaveBeenCalledExactlyOnceWith({ view: 'component', join: testJoin });
+  });
+
+  it('rejects a join with an extra key instead of dropping it (contract, Readings chosen 6)', () => {
+    const { send, onJoin } = setUp();
+
+    send({ ...joinMessage, join: { ...testJoin, extra: 'kept out' } });
+
+    expect(onJoin).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -156,6 +164,14 @@ describe('parseJoinRequest', () => {
     ['a meeting number with a letter', { ...joinMessage, join: { ...testJoin, meetingNumber: '98765432101a' } }],
     ['a meeting number of 8 digits', { ...joinMessage, join: { ...testJoin, meetingNumber: '98765432' } }],
     ['an empty passcode', { ...joinMessage, join: { ...testJoin, passcode: '' } }],
+    ['a whitespace-only passcode', { ...joinMessage, join: { ...testJoin, passcode: ' \t ' } }],
+    ['a whitespace-only user name', { ...joinMessage, join: { ...testJoin, userName: '   ' } }],
+    ['an extra key in the join', { ...joinMessage, join: { ...testJoin, joinUrl: 'https://zoom.example' } }],
+    [
+      'a missing key in the join',
+      { ...joinMessage, join: Object.fromEntries(Object.entries(testJoin).filter(([key]) => key !== 'registrantToken')) },
+    ],
+    ['an extra key in the message', { ...joinMessage, extra: true }],
     ['no signature', { ...joinMessage, join: { ...testJoin, signature: undefined } }],
     ['a numeric user name', { ...joinMessage, join: { ...testJoin, userName: 7 } }],
     ['no user e-mail', { ...joinMessage, join: { ...testJoin, userEmail: null } }],
