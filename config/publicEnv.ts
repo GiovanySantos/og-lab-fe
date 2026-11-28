@@ -1,3 +1,6 @@
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, sep } from 'node:path';
+
 import { type Plugin, loadEnv } from 'vite';
 
 /**
@@ -69,14 +72,35 @@ export function findSecrets(text: string): string[] {
 
 const scannedExtensions = /\.(?:js|mjs|css|html|json|svg|txt|map|webmanifest)$/;
 
+/** The part of the resolved Vite config the environment check reads. */
+export interface EnvGuardConfig {
+  readonly mode: string;
+  readonly envDir: string | false;
+  readonly envPrefix?: string | readonly string[] | undefined;
+  readonly command: EnvCommand;
+}
+
+/** The part of an emitted chunk or asset the scan reads. */
+export type EmittedFile =
+  | { readonly type: 'chunk'; readonly fileName: string; readonly code: string }
+  | { readonly type: 'asset'; readonly fileName: string; readonly source: string | Uint8Array };
+
+export type EmittedBundle = Readonly<Record<string, EmittedFile>>;
+
+/** The bundler's `this.error`: it reports the problem and fails the build. */
+interface BuildContext {
+  error(message: string): never;
+}
+
 /**
  * Fails the dev server, Vitest and the build on a wrong public variable (criterion 18), and
- * the build on a secret-looking string in any emitted text file.
+ * the build on a secret-looking string in any text file it writes: the bundle, `index.html`
+ * and the files copied from `public/`.
  */
-export function publicEnvGuard(): Plugin {
+export function publicEnvGuard() {
   return {
     name: 'oglab-public-env-guard',
-    configResolved(config) {
+    configResolved(config: EnvGuardConfig) {
       const env = loadEnv(config.mode, config.envDir, publicEnvPrefix);
       const problems = [
         ...checkEnvPrefix(config.envPrefix),
@@ -87,25 +111,54 @@ export function publicEnvGuard(): Plugin {
         throw new Error(`Public environment check failed:\n- ${problems.join('\n- ')}`);
       }
     },
-    generateBundle(_options, bundle) {
-      for (const output of Object.values(bundle)) {
-        if (!scannedExtensions.test(output.fileName)) {
-          continue;
+    // 'post' runs after vite:build-html, so index.html is in the bundle by then.
+    generateBundle: {
+      order: 'post',
+      handler(this: BuildContext, _options: unknown, bundle: EmittedBundle) {
+        for (const output of Object.values(bundle)) {
+          if (scannedExtensions.test(output.fileName)) {
+            reportSecrets(this, output.fileName, emittedText(output));
+          }
         }
-        const text =
-          output.type === 'chunk'
-            ? output.code
-            : typeof output.source === 'string'
-              ? output.source
-              : new TextDecoder().decode(output.source);
-        const found = findSecrets(text);
-
-        if (found.length > 0) {
-          this.error(`${output.fileName} contains ${found.join(' and ')}.`);
-        }
-      }
+      },
     },
-  };
+    // `public/` is copied to the output directory as is, outside the bundle.
+    writeBundle: {
+      order: 'post',
+      handler(this: BuildContext, options: { readonly dir?: string | undefined }, bundle: EmittedBundle) {
+        if (options.dir === undefined) {
+          return;
+        }
+        for (const fileName of filesUnder(options.dir)) {
+          if (!Object.hasOwn(bundle, fileName) && scannedExtensions.test(fileName)) {
+            reportSecrets(this, fileName, readFileSync(join(options.dir, fileName), 'utf8'));
+          }
+        }
+      },
+    },
+  } satisfies Plugin;
+}
+
+function reportSecrets(context: BuildContext, fileName: string, text: string): void {
+  const found = findSecrets(text);
+
+  if (found.length > 0) {
+    context.error(`${fileName} contains ${found.join(' and ')}.`);
+  }
+}
+
+function emittedText(output: EmittedFile): string {
+  if (output.type === 'chunk') {
+    return output.code;
+  }
+  return typeof output.source === 'string' ? output.source : new TextDecoder().decode(output.source);
+}
+
+/** Every file below `dir`, as a bundle-style path with forward slashes. */
+function filesUnder(dir: string): string[] {
+  return readdirSync(dir, { recursive: true, encoding: 'utf8' })
+    .filter((path) => statSync(join(dir, path)).isFile())
+    .map((path) => path.split(sep).join('/'));
 }
 
 function presentValue(value: string | undefined): string | null {

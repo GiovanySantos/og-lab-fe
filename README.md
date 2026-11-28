@@ -38,7 +38,7 @@ Production builds read Supabase Auth from exactly two variables, both public by 
 
 Development and tests always use the mocks, whatever these say. A build without either variable passes, and its login answers "Não foi possível entrar agora".
 
-`config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (from `.env` files or the process environment), a Vite `envPrefix` other than `VITE_`, a key that is not publishable (secret and legacy JWT keys included), a URL that is not http(s), carries credentials or is not https in a build, or only one of the two variables set; an empty value counts as not set. The build also fails when an emitted file contains `sb_secret_` or a JWT-shaped string. Nothing else that is secret may go in a `VITE_` variable: it would reach every browser.
+`config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (from `.env` files or the process environment), a Vite `envPrefix` other than `VITE_`, a key that is not publishable (secret and legacy JWT keys included), a URL that is not http(s), carries credentials or is not https in a build, or only one of the two variables set; an empty value counts as not set. The build also fails when a text file it writes to `dist/` contains `sb_secret_` or a JWT-shaped string: the bundle, `index.html` and the files copied from `public/`. Nothing else that is secret may go in a `VITE_` variable: it would reach every browser.
 
 ## Scripts
 

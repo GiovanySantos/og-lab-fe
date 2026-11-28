@@ -1,9 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
-import { checkEnvPrefix, checkPublicEnv, findSecrets } from './publicEnv';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import {
+  type EmittedBundle,
+  checkEnvPrefix,
+  checkPublicEnv,
+  findSecrets,
+  publicEnvGuard,
+} from './publicEnv';
 
 const url = 'https://abcdefghijklmnop.supabase.co';
 const publishableKey = 'sb_publishable_0123456789abcdef';
+const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.c2ln';
 
 describe('checkPublicEnv', () => {
   it.each([
@@ -95,5 +106,104 @@ describe('findSecrets', () => {
 
   it('finds nothing in ordinary code, the publishable key included', () => {
     expect(findSecrets('const key="sb_publishable_abc";fetch(url,{headers:{apikey:key}})')).toEqual([]);
+  });
+});
+
+describe('publicEnvGuard', () => {
+  /** A stand-in for the bundler's plugin context: `this.error` fails the build. */
+  function buildContext() {
+    return {
+      error: vi.fn((message: string): never => {
+        throw new Error(message);
+      }),
+    };
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('fails on a VITE_ name other than the two allowed, naming it and never its value', () => {
+    vi.stubEnv('VITE_EXTRA_FLAG', 'value-kept-out-of-logs');
+    const guard = publicEnvGuard();
+    const check = () => {
+      guard.configResolved({ mode: 'production', envDir: false, command: 'build' });
+    };
+
+    expect(check).toThrow('VITE_EXTRA_FLAG is not allowed');
+    expect(check).not.toThrow('value-kept-out-of-logs');
+  });
+
+  it('fails on another envPrefix and passes the default configuration', () => {
+    const guard = publicEnvGuard();
+
+    expect(() => {
+      guard.configResolved({ mode: 'production', envDir: false, envPrefix: 'APP_', command: 'build' });
+    }).toThrow('envPrefix must stay "VITE_".');
+    expect(() => {
+      guard.configResolved({ mode: 'production', envDir: false, command: 'build' });
+    }).not.toThrow();
+  });
+
+  it('fails the build on an index.html asset holding a JWT-shaped string', () => {
+    const guard = publicEnvGuard();
+    const context = buildContext();
+    const bundle: EmittedBundle = {
+      'assets/index.js': { type: 'chunk', fileName: 'assets/index.js', code: 'console.log(1);' },
+      'index.html': { type: 'asset', fileName: 'index.html', source: `<meta content="${jwt}">` },
+    };
+
+    expect(() => {
+      guard.generateBundle.handler.call(context, {}, bundle);
+    }).toThrow('index.html contains a JWT-shaped string.');
+    expect(context.error).toHaveBeenCalledOnce();
+  });
+
+  it('reads binary assets as text and passes a clean bundle', () => {
+    const guard = publicEnvGuard();
+    const context = buildContext();
+    const clean: EmittedBundle = {
+      'index.html': { type: 'asset', fileName: 'index.html', source: '<title>OGLAB</title>' },
+      'logo.png': { type: 'asset', fileName: 'logo.png', source: new TextEncoder().encode(jwt) },
+    };
+    const binarySecret: EmittedBundle = {
+      'manifest.json': {
+        type: 'asset',
+        fileName: 'manifest.json',
+        source: new TextEncoder().encode('{"key":"sb_secret_abc"}'),
+      },
+    };
+
+    guard.generateBundle.handler.call(context, {}, clean);
+    expect(context.error).not.toHaveBeenCalled();
+    expect(() => {
+      guard.generateBundle.handler.call(context, {}, binarySecret);
+    }).toThrow('manifest.json contains a Supabase secret key (sb_secret_).');
+  });
+
+  it('fails the build on a file copied from public/ to the output directory', () => {
+    const guard = publicEnvGuard();
+    const context = buildContext();
+    const dir = mkdtempSync(join(tmpdir(), 'oglab-public-env-'));
+    // Scanned in generateBundle already, so the output scan skips it.
+    const bundle: EmittedBundle = {
+      'assets/index.js': { type: 'chunk', fileName: 'assets/index.js', code: '' },
+    };
+
+    try {
+      mkdirSync(join(dir, 'assets'));
+      writeFileSync(join(dir, 'assets', 'index.js'), `const token = "${jwt}";`);
+      writeFileSync(join(dir, 'robots.txt'), 'User-agent: *');
+      guard.writeBundle.handler.call(context, { dir }, bundle);
+      expect(context.error).not.toHaveBeenCalled();
+
+      mkdirSync(join(dir, 'config'));
+      writeFileSync(join(dir, 'config', 'keys.json'), '{"key":"sb_secret_abc"}');
+      expect(() => {
+        guard.writeBundle.handler.call(context, { dir }, bundle);
+      }).toThrow('config/keys.json contains a Supabase secret key (sb_secret_).');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
