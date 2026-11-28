@@ -238,6 +238,8 @@ describe('LoginPage: request', () => {
     await user.click(submitButton());
     await screen.findByRole('alert');
 
+    // The loop below must not pass on an empty cache.
+    expect(queryClient.getMutationCache().getAll()).toHaveLength(1);
     for (const mutation of queryClient.getMutationCache().getAll()) {
       expect(mutation.state.variables).toBeUndefined();
       expect(JSON.stringify(mutation.state)).not.toContain('segredo-que-fica-de-fora');
