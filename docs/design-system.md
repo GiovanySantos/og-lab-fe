@@ -36,8 +36,10 @@ Measured contrast (WCAG 2.x ratios):
 | `success-green` on `oglab-green` (current navigation item) | 4.88 |
 | `green-gray` on `oglab-green` (unavailable navigation item) | 6.58 |
 | Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
-| `action-green` on `plant-black` (panel and track outline) | 4.17 |
+| `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
+| `off-white` on `oglab-green` (signed-in e-mail in the top bar) | 10.97 |
+| `action-green` on `oglab-green` (outline of «Sair» in the top bar) | 2.72, decorative: the label identifies the button |
 
 ## Type
 
@@ -83,6 +85,18 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 - `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
 - `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover cue.
 
+### TextField (`src/components/TextField.tsx`)
+
+A labelled single-line input: the visible label above, tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
+
+- `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message. The border does not change: the state never rests on colour.
+- `ref` reaches the input, so a form can move focus to the first invalid field.
+- Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label.
+
+### SessionUser (`src/app/shell/SessionUser.tsx`)
+
+The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `secondary` «Sair» button. A long e-mail wraps anywhere and is never truncated; the slot wraps below the logo on narrow windows.
+
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
 A static pill: `forest-green` fill, 1 px border in the tone's colour, 14 px semibold text. Tones are named by role, and the text always carries the meaning (EXP-03):
@@ -105,8 +119,18 @@ A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance 
 
 Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
 
-1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot follows the same rule.
+1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot now holds `SessionUser`; the profile page itself is not built.
 2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). The card itself has no link, no `role="button"`, no hover and no pointer cue.
+
+## Login page
+
+`/entrar` (`src/features/auth/LoginPage.tsx`) is the only screen without the top bar (owner, 2026-11-28): one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) with, in order, the logo (`BrandMark`), the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
+
+- On arrival, focus moves to the h1 (`tabIndex={-1}`); the keyboard then goes E-mail, Senha, Entrar.
+- A failed sign-in shows one `alert` `Panel` at the top of the form, its text in `role="alert"`; the server's text is never shown and the fields keep their values.
+- Field errors use `TextField`'s `error`; focus moves to the first invalid field.
+- While the request is pending the button reads «Entrando…» and stays focusable. Nothing spins and nothing moves.
+- While the session is being restored, the login page and the guard of every private page show only the text «Verificando acesso…».
 
 ## Section states
 
@@ -116,7 +140,7 @@ Something designed but not built never looks available (NAV-02), and its state n
 - While loading, the section body keeps a minimum height of about one row of cards, so the next section does not jump.
 - On error: an `alert` Panel with a pt-BR message and a secondary "Tentar novamente" button described by that message. The server's text is never shown.
 - "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
-- Requests time out after 10 s. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state.
+- Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 ends the session instead (the person goes to `/entrar` with "Sua sessão expirou…").
 
 ## Focus
 
