@@ -1,6 +1,5 @@
-// The stand-in for GoTrue is a real `node:http` server; `tsconfig.app.json` lists only the
-// browser types, so this test names Node's.
-/// <reference types="node" />
+// The stand-in for GoTrue is a real `node:http` server. Node's types reach only the
+// `*.node.test.ts` files, through `tsconfig.test-node.json`; the app's typecheck never sees them.
 import { type IncomingMessage, type ServerResponse, createServer } from 'node:http';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
