@@ -102,6 +102,8 @@ A labelled single-line input: the visible label above, tied by `htmlFor`; the in
 
 The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length.
 
+Keyboard order below `xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first. Accepted (Tech Lead, 2026-11-28): the bar has only these two stops, and neither one's meaning depends on the order.
+
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
 A static pill: `forest-green` fill, 1 px border in the tone's colour, 14 px semibold text. Tones are named by role, and the text always carries the meaning (EXP-03):
