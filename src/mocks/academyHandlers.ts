@@ -58,26 +58,33 @@ function respondWith(fixture: ContractFixture, session: SessionScenario, isLiveT
   };
 }
 
+export type AcademyEndpoint = keyof typeof academyPaths;
+
+const allAcademyEndpoints: readonly AcademyEndpoint[] = ['courses', 'liveClasses'];
+
 /**
- * Serves the academy v1 contract fixtures, one scenario per endpoint. By default a token is
- * live only when the auth mock issued it; against the local Supabase, its GoTrue decides.
+ * Serves the academy v1 contract fixtures, one scenario per endpoint, for the endpoints in
+ * `served` (all by default). By default a token is live only when the auth mock issued it;
+ * against the local Supabase, its GoTrue decides.
  */
 export function academyHandlers(
   scenarios: AcademyScenarios,
   isLiveToken: LiveTokenCheck = isLiveMockAccessToken,
+  served: readonly AcademyEndpoint[] = allAcademyEndpoints,
 ) {
   const session = scenarios.session ?? 'default';
-
-  return [
-    http.get(
+  const handlers = {
+    courses: http.get(
       academyPaths.courses,
       respondWith(courseFixtures[scenarios.courses], session, isLiveToken),
     ),
-    http.get(
+    liveClasses: http.get(
       academyPaths.liveClasses,
       respondWith(liveClassFixtures[scenarios.liveClasses], session, isLiveToken),
     ),
-  ];
+  };
+
+  return served.map((endpoint) => handlers[endpoint]);
 }
 
 export function readMockScenario(value: string | null): MockScenario {
