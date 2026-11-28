@@ -13,12 +13,12 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 | `plant-black` | `#101510` | Preto vegetal | Page background and panel fill, hover fill of the `bar` button |
 | `oglab-green` | `#173D2B` | Verde OGLAB | Top bar |
 | `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button |
-| `action-green` | `#39865B` | Verde ação | Panel border (mockup 01), secondary button outline, progress track outline |
+| `action-green` | `#39865B` | Verde ação | Panel border (mockup 01), secondary button outline, progress track outline, text field border |
 | `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
 | `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
 | `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button |
 | `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section status text |
-| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border |
+| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border, a text field's error message and border |
 | `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links |
 | `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
 
@@ -92,7 +92,7 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 
 ### TextField (`src/components/TextField.tsx`)
 
-A labelled single-line input: the visible label above, tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
+A labelled single-line input: the visible label above, 16 px semibold (`font-semibold`), tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
 
 - `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
 - `ref` reaches the input, so a form can move focus to the first invalid field.
