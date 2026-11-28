@@ -65,7 +65,7 @@ Measured contrast (WCAG 2.x ratios):
 
 ## Page header and the back-link space
 
-`PageHeader` renders the h1 and the subtitle (`green-gray`). Above the h1 it keeps a 28 px slot (`h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04).
+`PageHeader` renders the h1, a `PageTitle` (see "Focus"), and the subtitle (`green-gray`). Above the h1 it keeps a 28 px slot (`h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04).
 
 ## Components
 
@@ -134,7 +134,7 @@ Something designed but not built never looks available (NAV-02), and its state n
 
 `/entrar` (`src/features/auth/LoginPage.tsx`) is the only screen without the top bar (owner, 2026-11-28): one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) with, in order, the logo (`BrandMark`), the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
 
-- On arrival, focus moves to the h1 (`tabIndex={-1}`); the keyboard then goes E-mail, Senha, Entrar.
+- On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Entrar.
 - A failed sign-in shows one `alert` `Panel` at the top of the form, its text in `role="alert"`; the server's text is never shown and the fields keep their values.
 - Field errors use `TextField`'s `error`; focus moves to the first invalid field.
 - While the request is pending the button reads «Entrando…» and stays focusable. Nothing spins and nothing moves.
@@ -152,7 +152,9 @@ Something designed but not built never looks available (NAV-02), and its state n
 
 ## Focus
 
-Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the section h2 on retry) show it too when the person uses a keyboard. The skip link "Pular para o conteúdo" is the first focus stop.
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry) show it too when the person uses a keyboard. The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+
+Arrival, one mechanism for every page: the h1 is a `PageTitle` (`src/components/PageTitle.tsx`, `tabIndex={-1}`), which takes focus when the page appears and whenever the path changes. A screen reader then announces the new page, and focus never drops to `<body>` after a navigation: a link, a redirect, signing in or out, the not-found and error pages included. `PageHeader` and the login page use it; a new page does too.
 
 One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex={-1}>` in `src/app/shell/AppShell.tsx`, shows no ring (`focus:outline-none`). It is not a control and takes no action, and the next Tab enters the content, where every stop shows the ring.
 

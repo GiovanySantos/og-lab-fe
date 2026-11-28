@@ -36,11 +36,21 @@ describe('app routes', () => {
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' }),
-    ).toBeInTheDocument();
+    ).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Ir para a Academia OG' })).toHaveAttribute(
       'href',
       '/academia',
     );
+  });
+
+  it('moves focus to the new page h1 after an in-app navigation, never to the body', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/endereco-inexistente');
+
+    await user.click(await screen.findByRole('link', { name: 'Ir para a Academia OG' }));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/academia');
   });
 });
 
@@ -100,6 +110,7 @@ describe('the session guard', () => {
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
     expect(router.state.historyAction).toBe('REPLACE');
+    expect(screen.getByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
   });
 
   it('shows nothing of the old session on Back after «Sair»', async () => {

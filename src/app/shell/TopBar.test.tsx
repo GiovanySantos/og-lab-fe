@@ -47,7 +47,11 @@ describe('TopBar', () => {
   it('lets the keyboard stop on Academia OG, then on «Sair»', async () => {
     const user = userEvent.setup();
     const { banner } = renderTopBar();
+    const pageTitle = screen.getByRole('heading', { level: 1, name: 'Academia OG' });
 
+    // The page's h1 takes focus on arrival; the bar's order is read from the top of the page.
+    expect(pageTitle).toHaveFocus();
+    pageTitle.blur();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveFocus();
 

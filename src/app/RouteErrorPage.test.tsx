@@ -15,9 +15,10 @@ describe('RouteErrorPage', () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     renderRoute('/academia');
 
+    // Focus lands on the h1, so the failure is announced and focus is not left on <body>.
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Algo deu errado' }),
-    ).toBeInTheDocument();
+    ).toHaveFocus();
     expect(screen.getByRole('link', { name: 'Ir para a Academia OG' })).toHaveAttribute(
       'href',
       '/academia',

@@ -1,10 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { BrandMark } from '../../components/BrandMark';
 import { Button } from '../../components/Button';
+import { PageTitle } from '../../components/PageTitle';
 import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
 import type { Credentials, SignInResult } from './authClient';
@@ -23,11 +24,6 @@ const notices: Readonly<Record<SignedOutReason, string | null>> = {
 export function LoginPage() {
   const { state } = useSession();
   const [searchParams] = useSearchParams();
-  const headingRef = useRef<HTMLHeadingElement>(null);
-
-  useEffect(() => {
-    headingRef.current?.focus();
-  }, []);
 
   if (state.status === 'signedIn') {
     return <Navigate to={safeRedirect(searchParams.get('voltar'))} replace />;
@@ -40,9 +36,7 @@ export function LoginPage() {
       <title>Entrar · OGLAB</title>
       <Panel className="w-full max-w-md">
         <BrandMark />
-        <h1 ref={headingRef} tabIndex={-1} className="mt-4 text-display font-bold">
-          Entrar
-        </h1>
+        <PageTitle className="mt-4">Entrar</PageTitle>
         {notice !== null && <p className="mt-3">{notice}</p>}
         {state.status === 'restoring' ? (
           <p role="status" className="mt-8 text-green-gray">
