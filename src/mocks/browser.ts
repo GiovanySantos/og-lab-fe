@@ -1,26 +1,19 @@
 import { setupWorker } from 'msw/browser';
 
-import { mockAuthConfig } from '../features/auth/authConfig';
-import { academyHandlers, readMockScenario, readSessionScenario } from './academyHandlers';
-import { authHandlers, readLoginScenario } from './authHandlers';
+import type { DevAuthSource } from '../features/auth/authConfig';
+import { devHandlers } from './devHandlers';
 
 /**
  * Development only, until a server exists. The scenario of each endpoint comes from the
  * address at startup, for example `/academia?courses=empty&login=invalid-credentials`.
  * A reload of `/entrar` finds them again inside `voltar`.
  */
-export async function startMockWorker(search: string): Promise<void> {
-  const params = readScenarioParams(search);
-  const worker = setupWorker(
-    ...authHandlers(mockAuthConfig, { login: readLoginScenario(params.get('login')) }),
-    ...academyHandlers({
-      courses: readMockScenario(params.get('courses')),
-      liveClasses: readMockScenario(params.get('liveClasses')),
-      session: readSessionScenario(params.get('session')),
-    }),
-  );
+export async function startMockWorker(search: string, source: DevAuthSource): Promise<void> {
+  const worker = setupWorker(...devHandlers(readScenarioParams(search), source));
 
-  await worker.start({ onUnhandledFrame: 'bypass' });
+  // Unhandled requests go to the network: that is how auth-js reaches the local GoTrue. Against
+  // it the worker stays quiet, because its request log would print the real Bearer.
+  await worker.start({ onUnhandledFrame: 'bypass', quiet: source.kind === 'local' });
 }
 
 function readScenarioParams(search: string): URLSearchParams {
