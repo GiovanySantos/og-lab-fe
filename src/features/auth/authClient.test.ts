@@ -18,10 +18,11 @@ import {
   recordRequests,
   trackSignIns,
 } from '../../test/authMocks';
+import { disposeAfterTest } from '../../test/disposables';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
-import { authClientOptions, fetchWithTimeout } from './authClient';
-import { mockAuthConfig } from './authConfig';
+import { authClientOptions, createSupabaseAuthClient, fetchWithTimeout } from './authClient';
+import { mockAuthConfig, readDevAuthSource } from './authConfig';
 
 const { constructedOptions } = vi.hoisted(() => {
   const options: GoTrueClientOptions[] = [];
@@ -209,6 +210,34 @@ describe('createSupabaseAuthClient: storage', () => {
     expect(await client.getAccessToken()).toBeNull();
     expectNothingStored();
 
+    expect(spies.setItem).not.toHaveBeenCalled();
+    expect(spies.cookieSetter).not.toHaveBeenCalled();
+    expect(spies.channelNames).toEqual([]);
+  });
+
+  it('writes nothing either with the DEV config of the local Supabase', async () => {
+    const spies = spyOnBrowserStorage();
+    const { config } = readDevAuthSource({
+      VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
+      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_local_test',
+    });
+    const grants: (string | null)[] = [];
+    server.use(
+      http.post(`${config.url}/auth/v1/token`, ({ request }) => {
+        grants.push(grantType(request));
+      }),
+      ...authHandlers(config, { login: 'default', expiresIn: 60 }),
+    );
+    const client = createSupabaseAuthClient(config);
+    disposeAfterTest(client);
+
+    expect((await client.signIn(credentials)).ok).toBe(true);
+    expect(await client.getAccessToken()).not.toBeNull();
+    await client.signOut();
+
+    expect(constructedOptions.map((options) => options.url)).toEqual(['http://127.0.0.1:54321/auth/v1']);
+    expect(grants).toEqual(['password', 'refresh_token']);
+    expectNothingStored();
     expect(spies.setItem).not.toHaveBeenCalled();
     expect(spies.cookieSetter).not.toHaveBeenCalled();
     expect(spies.channelNames).toEqual([]);
