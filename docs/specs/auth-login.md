@@ -428,9 +428,9 @@ Production builds include no mocks, as today.
    - Realtime authorization is on, or Realtime is off.
    - Edge Functions are reviewed for both roles.
    - The Security Advisor is clean.
-2. **Auth surface.** Sign-up is off, anonymous sign-in is off, and every provider other than e-mail with password is off. The token endpoint has rate limits.
-3. **Backend JWT checks.** The backend verifies Supabase JWTs by JWKS with a fixed `alg`, checks `exp`, `aud = authenticated` and the issuer, and rejects `is_anonymous: true` and any `role` other than `authenticated`.
-4. **Who may enter.** The Supabase project is dedicated to OGLAB, or the backend checks that the person is enrolled.
+2. **Auth surface.** Sign-up is off, anonymous sign-in is off, and every provider other than e-mail with password is off. The token endpoint has rate limits. "Secure email change" is on, or changing the e-mail is blocked.
+3. **Backend JWT checks.** Premise: the project signs its JWTs with asymmetric signing keys; with the legacy HS256 shared secret there is no JWKS to verify against. The backend verifies Supabase JWTs by JWKS with a fixed `alg`, checks `exp`, `aud = authenticated` and the issuer, and rejects `is_anonymous: true` and any `role` other than `authenticated`.
+4. **Who may enter.** The Supabase project is dedicated to OGLAB, or the backend checks that the person is enrolled. The backend authorizes by `sub` (or by `app_metadata`, which only the server writes), never by `email` or `user_metadata`, which the person can change.
 5. **Transport and sessions.** CORS allows the app's origin and the `Authorization` header. Refresh-token rotation is on, and the JWT expiry is short.
 
 The `decisions.md` entry records the go-ahead.
