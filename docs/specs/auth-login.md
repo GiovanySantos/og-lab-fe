@@ -239,6 +239,8 @@ The user type is `SignedInUser`. That name avoids two clashes: with the `Session
 | `src/app/App.tsx`, `src/app/routes.tsx` (+ test) | Wiring, route tree and the hot-reload disposal, see Data flow. |
 | `src/mocks/authHandlers.ts`, `src/mocks/mockSessions.ts`, `src/mocks/academyHandlers.ts`, `src/mocks/browser.ts` | GoTrue mocks and the registry of live mock tokens; the academy handlers' token check; the `login` and `session` scenarios. |
 | `src/test/renderRoute.tsx`, `src/test/server.ts`, `src/test/setup.ts`, `src/test/testAuthClient.ts` | The session option, a fake `AuthClient`, the real client for tests, and the per-test teardown. |
+| `src/test/authMocks.ts` | Test helpers over the auth mock: recording requests, tracking sign-ins, failing refreshes and holding a request (`gate`). |
+| `src/test/disposables.ts` | What a test created and the setup disposes after it, free of any auth-js import so a test can still `vi.mock` that package. |
 | `contracts/auth/v1/*.json` | Fixtures, see Contracts. |
 | `config/publicEnv.ts` (+ test), `vite.config.ts`, `tsconfig.node.json` | `checkPublicEnv(env, command)` and the built-file scan, run by a Vite plugin on build, serve and test. `tsconfig.node.json` and the Vitest `include` must cover `config/`. |
 | `src/env.d.ts`, `.env.example` | Types the two names; `.env.example` lists them with empty values (`.gitignore` already allows it). |
@@ -319,7 +321,7 @@ new GoTrueClient({
 **Session slots and the generation number [M2, M6].** The adapter keeps a `latestGeneration` counter and at most one current slot `{ generation, auth, accessToken }`. A slot is live while its `generation` equals `latestGeneration`; sign-in, sign-out and session end each bump the counter, so a superseded instance's events and results stop counting the moment that happens, before any `await`.
 
 - `signIn(credentials)`:
-  1. bumps the counter, creates the instance, subscribes the forwarder and awaits `initialize()` (with `skipAutoInitialize` the visibility listener and ticker start there, before any session exists);
+  1. bumps the counter, creates the instance, awaits `initialize()` (with `skipAutoInitialize` the visibility listener and ticker start there, before any session exists) and then subscribes the forwarder;
   2. calls `signInWithPassword`;
   3. on success, with `toSignedInUser` giving a user and the slot still live, the slot becomes current;
   4. otherwise the instance is retired. **[B4]** A 200 whose user fails `toSignedInUser` is signed out locally (revoking it) and gives `unavailable`. A superseded sign-in gives `unavailable` too.
