@@ -491,7 +491,7 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
     const meeting = fakeMeetingFactory();
     const rendered = renderRoute('/academia', { meetingClient: meeting.factory });
 
-    await user.click(await screen.findByRole('link', { name: 'Entrar na live' }));
+    await user.click(await screen.findByRole('link', { name: 'Ver aula ao vivo' }));
     await user.click(await screen.findByRole('button', { name: joinText }));
     await screen.findByText('Conectando à sala da aula…');
     return { ...rendered, user, meeting };

@@ -30,7 +30,7 @@ describe('LiveClassesSection', () => {
       '12 nov · 19h00',
       '2026-11-12T19:00:00-03:00',
       'Ao vivo',
-      'Entrar na live',
+      'Ver aula ao vivo',
       '/academia/aula-ao-vivo/lvc_4h7q1r',
     ],
     [
@@ -53,7 +53,12 @@ describe('LiveClassesSection', () => {
       expect(time).toHaveAttribute('datetime', startsAt);
       expect(within(card).getByText(status)).toBeInTheDocument();
       expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
-      expect(within(card).getByRole('link', { name: action })).toHaveAttribute('href', href);
+      const link = within(card).getByRole('link', { name: action });
+
+      expect(link).toHaveAttribute('href', href);
+      // Described by the card's title, never renamed by an aria-label (A11Y-M3).
+      expect(link).toHaveAccessibleDescription(title);
+      expect(link).not.toHaveAttribute('aria-label');
       expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     },
   );
@@ -63,7 +68,7 @@ describe('LiveClassesSection', () => {
     const { router } = renderRoute('/academia');
 
     const card = await within(liveClassesRegion()).findByRole('article', { name: 'Conversa com especialistas' });
-    await user.click(within(card).getByRole('link', { name: 'Entrar na live' }));
+    await user.click(within(card).getByRole('link', { name: 'Ver aula ao vivo' }));
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Conversa com especialistas' }),
