@@ -7,9 +7,14 @@ import type { JoinRefusal, LiveAttempt, RoomFailure, RoomPresence } from './useL
 /** What a panel button does: `join` sends a join, `retry-join` too after moving focus. */
 export type PanelActionKind = 'join' | 'retry-join' | 'check-again' | 'retry-list';
 
-export interface PanelAction {
+/** A button inside an alert: always `ErrorMessage`'s secondary button. */
+export interface AlertAction {
   readonly kind: PanelActionKind;
   readonly label: string;
+}
+
+/** The panel's own button, in one fixed place, primary or secondary. */
+export interface PanelAction extends AlertAction {
   readonly variant: ButtonVariant;
 }
 
@@ -20,31 +25,47 @@ export interface LivePanelView {
   readonly status: string;
   /** False when another element already shows the text, so only screen readers get it. */
   readonly statusVisible: boolean;
-  readonly alert: { readonly text: string; readonly action: PanelAction | null } | null;
+  readonly alert: { readonly text: string; readonly action: AlertAction | null } | null;
   /** The panel's own button, kept in one place so focus stays on it when its label changes. */
   readonly action: PanelAction | null;
   readonly note: string | null;
+  /** The room is on screen: the panel shrinks to one row above it. */
   readonly roomOpen: boolean;
+  /** The Client View band's short status, while the room is open (owner, 2026-11-28). */
+  readonly bandStatus: string | null;
   readonly chatNote: boolean;
 }
+
+/** Where «Verificar de novo» stands: nothing asked, the list being read, or that read failed. */
+export type ListCheck = 'idle' | 'checking' | 'failed';
 
 export interface LiveListState {
   /** The class with the page's id, once the list has loaded and holds it. */
   readonly liveClass: LiveClass | undefined;
   readonly loaded: boolean;
   readonly failed: boolean;
+  readonly check: ListCheck;
 }
 
 const liveBadge = { label: 'Ao vivo', tone: 'emphasis' } as const;
 const scheduledBadge = { label: 'Agendada', tone: 'standard' } as const;
 
 const joinAction: PanelAction = { kind: 'join', label: 'Entrar na aula', variant: 'primary' };
-const retryJoin: PanelAction = { kind: 'retry-join', label: 'Tentar novamente', variant: 'secondary' };
+const joinAgain: PanelAction = { kind: 'join', label: 'Entrar de novo', variant: 'primary' };
+const retryJoin: AlertAction = { kind: 'retry-join', label: 'Tentar novamente' };
 const joinNote = 'A aula abre nesta página, com microfone e câmera desligados.';
 
 const presenceTexts: Readonly<Record<RoomPresence, string>> = {
   connecting: 'Conectando à sala da aula…',
   waiting: 'Você está na sala de espera. O instrutor vai liberar sua entrada.',
+  connected: 'Você está na aula.',
+  reconnecting: 'Reconectando…',
+};
+
+/** Short enough for the thin band above Client View on a 320 px screen. */
+const bandTexts: Readonly<Record<RoomPresence, string>> = {
+  connecting: 'Conectando…',
+  waiting: 'Você está na sala de espera.',
   connected: 'Você está na aula.',
   reconnecting: 'Reconectando…',
 };
@@ -59,15 +80,6 @@ const refusalAlerts: Readonly<Record<JoinRefusal, LivePanelView['alert']>> = {
   unavailable: { text: 'Não foi possível entrar na aula agora. Tente de novo em instantes.', action: retryJoin },
 };
 
-const failureAlerts: Readonly<Record<RoomFailure, LivePanelView['alert']>> = {
-  room: { text: 'Não foi possível abrir a sala da aula neste navegador.', action: retryJoin },
-  'join-failed': { text: 'A sala da aula recusou a entrada. Tente de novo.', action: retryJoin },
-  expired: {
-    text: 'O acesso à sala expirou. Entre de novo.',
-    action: { kind: 'retry-join', label: 'Entrar de novo', variant: 'primary' },
-  },
-};
-
 const blank: LivePanelView = {
   badge: null,
   status: '',
@@ -76,7 +88,13 @@ const blank: LivePanelView = {
   action: null,
   note: null,
   roomOpen: false,
+  bandStatus: null,
   chatNote: false,
+};
+
+const checkTexts: Readonly<Record<Exclude<ListCheck, 'idle'>, string>> = {
+  checking: 'Verificando…',
+  failed: 'Não foi possível verificar a aula agora. Tente de novo em instantes.',
 };
 
 /**
@@ -86,7 +104,13 @@ const blank: LivePanelView = {
  */
 export function describeLivePanel(list: LiveListState, attempt: LiveAttempt): LivePanelView {
   if (attempt.kind === 'room') {
-    return { ...blank, badge: liveBadge, status: presenceTexts[attempt.presence], roomOpen: true };
+    return {
+      ...blank,
+      badge: liveBadge,
+      status: presenceTexts[attempt.presence],
+      roomOpen: true,
+      bandStatus: bandTexts[attempt.presence],
+    };
   }
   if (!list.loaded) {
     return list.failed
@@ -94,7 +118,7 @@ export function describeLivePanel(list: LiveListState, attempt: LiveAttempt): Li
           ...blank,
           alert: {
             text: 'Não foi possível carregar a aula.',
-            action: { kind: 'retry-list', label: 'Tentar novamente', variant: 'secondary' },
+            action: { kind: 'retry-list', label: 'Tentar novamente' },
           },
         }
       : { ...blank, status: 'Carregando aula…' };
@@ -104,13 +128,7 @@ export function describeLivePanel(list: LiveListState, attempt: LiveAttempt): Li
 
   if (attempt.kind === 'closed') {
     return liveClass?.status === 'live'
-      ? {
-          ...blank,
-          badge: liveBadge,
-          status: 'Você saiu da sala da aula.',
-          action: { kind: 'join', label: 'Entrar de novo', variant: 'primary' },
-          chatNote: true,
-        }
+      ? { ...blank, badge: liveBadge, status: 'Você saiu da sala da aula.', action: joinAgain, chatNote: true }
       : { ...blank, status: 'A aula foi encerrada.' };
   }
   if (liveClass === undefined || attempt.kind === 'not-found') {
@@ -120,7 +138,8 @@ export function describeLivePanel(list: LiveListState, attempt: LiveAttempt): Li
     return {
       ...blank,
       badge: scheduledBadge,
-      status: `Esta aula começa em ${formatLiveDate(liveClass.startsAt)}.`,
+      // «Verificando…» while «Verificar de novo» reads the list, in the same region (UX-M4).
+      status: list.check === 'idle' ? `Esta aula começa em ${formatLiveDate(liveClass.startsAt)}.` : checkTexts[list.check],
       action: { kind: 'check-again', label: 'Verificar de novo', variant: 'secondary' },
       chatNote: true,
     };
@@ -133,7 +152,8 @@ function describeLiveAttempt(attempt: Exclude<LiveAttempt, { kind: 'room' | 'clo
 
   switch (attempt.kind) {
     case 'idle':
-      return { ...live, action: joinAction, note: joinNote };
+      // The badge shows it; screen readers get it in the status region too (A11Y-H4).
+      return { ...live, status: 'A aula está ao vivo.', statusVisible: false, action: joinAction, note: joinNote };
     case 'sending':
       return {
         ...live,
@@ -147,6 +167,26 @@ function describeLiveAttempt(attempt: Exclude<LiveAttempt, { kind: 'room' | 'clo
         ? { ...live, alert: refusalAlerts[attempt.reason], action: joinAction, note: joinNote }
         : { ...live, alert: refusalAlerts[attempt.reason], chatNote: attempt.reason !== 'forbidden' };
     case 'failed':
-      return { ...live, alert: failureAlerts[attempt.reason] };
+      return describeFailure(live, attempt.reason);
+  }
+}
+
+/**
+ * State 9 and `join-failed` keep «Tentar novamente» in their alert. An expired access reads
+ * like a closed room: the text alone in the alert, and the panel's own primary button
+ * (UX-M3).
+ */
+function describeFailure(live: LivePanelView, reason: RoomFailure): LivePanelView {
+  switch (reason) {
+    case 'room':
+      return { ...live, alert: { text: 'Não foi possível abrir a sala da aula neste navegador.', action: retryJoin } };
+    case 'join-failed':
+      return { ...live, alert: { text: 'A sala da aula recusou a entrada. Tente de novo.', action: retryJoin } };
+    case 'expired':
+      return {
+        ...live,
+        alert: { text: 'O acesso à sala expirou. Entre de novo.', action: null },
+        action: { kind: 'retry-join', label: 'Entrar de novo', variant: 'primary' },
+      };
   }
 }

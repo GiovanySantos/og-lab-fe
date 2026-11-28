@@ -81,7 +81,7 @@ export function createFakeMeetingClient(
   };
 
   return {
-    join(request) {
+    join(request, { focus }) {
       if (over || stand !== null) {
         return;
       }
@@ -92,7 +92,9 @@ export function createFakeMeetingClient(
       stand.className = 'flex h-full items-center justify-center p-6 text-green-gray';
       stand.textContent = 'Sala simulada (desenvolvimento)';
       host.append(stand);
-      stand.focus();
+      if (focus) {
+        stand.focus();
+      }
       options.onJoin?.(request);
 
       const script = options.script === undefined ? [] : scripts[options.script];

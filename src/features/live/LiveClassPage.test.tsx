@@ -5,7 +5,6 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import unauthorized from '../../../contracts/auth/v1/unauthorized.json';
-import liveClassesDefault from '../../../contracts/academy/v1/live-classes.default.json';
 import joinDefault from '../../../contracts/live/v1/join.default.json';
 import joinForbidden from '../../../contracts/live/v1/join.forbidden.json';
 import joinNotFound from '../../../contracts/live/v1/join.not-found.json';
@@ -19,58 +18,19 @@ import {
   countListReads,
   fakeMeetingFactory,
   holdJoin,
+  joinLiveClass,
+  joinText,
+  listWith,
+  listWithout,
   liveClassPage,
+  openLiveClass,
+  roomPanel,
+  roomStatus as status,
   scheduledClassId,
 } from '../../test/liveHelpers';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
-import { academyPaths } from '../academia/api/academyQueries';
 import { liveClassPagePath, liveJoinPattern } from './livePaths';
-
-const joinText = 'Entrar na aula';
-
-function roomPanel() {
-  return screen.getByRole('region', { name: 'Sala da aula' });
-}
-
-function status() {
-  return within(roomPanel()).getByRole('status');
-}
-
-async function openLiveClass(meeting = fakeMeetingFactory()) {
-  const user = userEvent.setup();
-  const rendered = renderRoute(liveClassPage, { meetingClient: meeting.factory });
-
-  await screen.findByRole('button', { name: joinText });
-  return { ...rendered, user, meeting };
-}
-
-/** Joins through the fake client and waits for state 8. */
-async function joinLiveClass(meeting = fakeMeetingFactory()) {
-  const opened = await openLiveClass(meeting);
-
-  await opened.user.click(screen.getByRole('button', { name: joinText }));
-  await within(roomPanel()).findByText('Conectando à sala da aula…');
-  return opened;
-}
-
-function listWithout(id: string) {
-  return http.get(academyPaths.liveClasses, () =>
-    HttpResponse.json({
-      liveClasses: liveClassesDefault.body.liveClasses.filter((liveClass) => liveClass.id !== id),
-    }),
-  );
-}
-
-function listWith(id: string, changes: { readonly status: 'live' | 'scheduled' }) {
-  return http.get(academyPaths.liveClasses, () =>
-    HttpResponse.json({
-      liveClasses: liveClassesDefault.body.liveClasses.map((liveClass) =>
-        liveClass.id === id ? { ...liveClass, ...changes } : liveClass,
-      ),
-    }),
-  );
-}
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -104,6 +64,9 @@ describe('LiveClassPage, before the click', () => {
     const button = screen.getByRole('button', { name: joinText });
 
     expect(badge.className).not.toMatch(/animate|transition/);
+    // The badge shows it; the status region says it to screen readers only (A11Y-H4).
+    expect(status()).toHaveTextContent('A aula está ao vivo.');
+    expect(status()).toHaveClass('sr-only');
     expect(button).toHaveAccessibleDescription('A aula abre nesta página, com microfone e câmera desligados.');
     expect(screen.getByRole('heading', { level: 2, name: 'Chat da aula' })).toBeInTheDocument();
     expect(screen.getByText('O chat da aula abre junto com a sala.')).toBeInTheDocument();
@@ -255,7 +218,7 @@ describe('LiveClassPage, joining', () => {
     const stand = document.querySelector('[data-fake-room]');
 
     expect(meeting.requests[0]?.view).toBe('client');
-    expect(stand?.parentElement?.className).toContain('fixed inset-0');
+    expect(stand?.parentElement?.parentElement?.className).toContain('fixed inset-0');
   });
 
   it('goes from «Entrando…» to «Conectando…», then waiting, then the class only on connected (criterion 12)', async () => {
@@ -414,17 +377,22 @@ describe('LiveClassPage, joining', () => {
 
 describe('LiveClassPage, in the room', () => {
   it.each([
-    ['load-failed', 'Não foi possível abrir a sala da aula neste navegador.', 'Tentar novamente'],
-    ['join-failed', 'A sala da aula recusou a entrada. Tente de novo.', 'Tentar novamente'],
-    ['expired', 'O acesso à sala expirou. Entre de novo.', 'Entrar de novo'],
-  ] as const)('removes the room on %s, shows its alert and joins again from its button', async (final, text, label) => {
+    ['load-failed', 'Não foi possível abrir a sala da aula neste navegador.', 'Tentar novamente', true],
+    ['join-failed', 'A sala da aula recusou a entrada. Tente de novo.', 'Tentar novamente', true],
+    // Like a closed room: the text alone in the alert, the panel's own primary button (UX-M3).
+    ['expired', 'O acesso à sala expirou. Entre de novo.', 'Entrar de novo', false],
+  ] as const)('removes the room on %s, shows its alert and joins again from its button', async (final, text, label, inAlert) => {
     const { meeting, user } = await joinLiveClass();
 
     act(() => {
       meeting.current().emit(final);
     });
 
-    expect(within(roomPanel()).getByRole('alert')).toHaveTextContent(text);
+    const alert = within(roomPanel()).getByRole('alert');
+    const alertPanel = alert.parentElement ?? alert;
+
+    expect(alert).toHaveTextContent(text);
+    expect(within(alertPanel).queryByRole('button', { name: label }) !== null).toBe(inAlert);
     expect(document.querySelector('[data-fake-room]')).toBeNull();
     expect(screen.getByRole('heading', { level: 2, name: 'Sala da aula' })).toHaveFocus();
 

@@ -25,8 +25,8 @@ describe('createFakeMeetingClient', () => {
     const onJoin = vi.fn();
     const { host, client } = setUp({ onJoin });
 
-    client.join(request);
-    client.join(request);
+    client.join(request, { focus: true });
+    client.join(request, { focus: true });
 
     expect(host.querySelectorAll('[data-fake-room]')).toHaveLength(1);
     expect(host.querySelector('[data-fake-room]')).toHaveFocus();
@@ -34,11 +34,19 @@ describe('createFakeMeetingClient', () => {
     expect(client.joinCount()).toBe(1);
   });
 
+  it('leaves focus alone when asked not to take it', () => {
+    const { host, client } = setUp();
+
+    client.join(request, { focus: false });
+
+    expect(host.querySelector('[data-fake-room]')).not.toHaveFocus();
+  });
+
   it('plays its script after the join, then reports nothing after the final status', () => {
     vi.useFakeTimers();
     const { host, client, statuses } = setUp({ script: 'closed' });
 
-    client.join(request);
+    client.join(request, { focus: true });
     vi.runAllTimers();
     client.emit('connected');
 
@@ -50,7 +58,7 @@ describe('createFakeMeetingClient', () => {
     vi.useFakeTimers();
     const { host, client, statuses } = setUp({ script: 'waiting' });
 
-    client.join(request);
+    client.join(request, { focus: true });
     client.leave();
     client.dispose();
     vi.runAllTimers();

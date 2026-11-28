@@ -40,6 +40,13 @@ export interface LiveRoomOptions {
   readonly hostRef: RefObject<HTMLElement | null>;
   /** The panel's h2, which takes focus when the frame goes or before a retry. */
   readonly headingRef: RefObject<HTMLElement | null>;
+  /** The panel's own button: while focus is there, the frame may take it (A11Y-L1). */
+  readonly actionRef: RefObject<HTMLElement | null>;
+}
+
+/** Focus dropped to the page: the element that held it went away. */
+export function focusIsLost(): boolean {
+  return document.activeElement === null || document.activeElement === document.body;
 }
 
 /**
@@ -48,7 +55,7 @@ export interface LiveRoomOptions {
  * the page. Leaving the page aborts a pending join and leaves the room once, before React
  * removes the frame (a layout effect's cleanup runs before its DOM goes).
  */
-export function useLiveRoom({ classId, refreshList, hostRef, headingRef }: LiveRoomOptions) {
+export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionRef }: LiveRoomOptions) {
   const factory = useMeetingClientFactory();
   const sessionRef = useRef<Session | null>(null);
   const [attempt, setAttempt] = useState<LiveAttempt>({ kind: 'idle' });
@@ -67,14 +74,43 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef }: LiveR
     if (session === null) {
       return;
     }
+
+    // Read before the panel shrinks: the frame takes focus only from the panel or from nowhere,
+    // never from wherever the person moved it while waiting. Client View covers the page, whose
+    // rest turns inert, so it always takes focus.
+    const active = document.activeElement;
+    const focus =
+      session.view === 'client' ||
+      focusIsLost() ||
+      active === actionRef.current ||
+      active === headingRef.current;
+
     // The host must be shown before the client mounts the frame and moves focus into it.
     flushSync(() => {
       setAttempt({ kind: 'room', view: session.view, presence: 'connecting' });
     });
-    session.client.join({ view: session.view, join });
+    session.client.join({ view: session.view, join }, { focus });
   };
 
   const mutation = useJoinLiveClass(handOff);
+
+  /**
+   * The room is gone: the frame is removed, then the new state is committed at once, so the
+   * Client View band and the page's `inert` are gone too before focus moves. Focus goes to the
+   * panel's h2 whenever it dropped to the page, never to <body>.
+   */
+  const closeRoom = (next: LiveAttempt): void => {
+    endSession();
+    flushSync(() => {
+      setAttempt(next);
+    });
+    if (focusIsLost()) {
+      headingRef.current?.focus();
+    }
+    if (next.kind === 'closed') {
+      refreshList();
+    }
+  };
 
   const onStatus = (session: Session, status: MeetingStatus): void => {
     if (sessionRef.current !== session || status === 'connecting') {
@@ -84,17 +120,11 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef }: LiveR
       setAttempt({ kind: 'room', view: session.view, presence: status });
       return;
     }
-    endSession();
-    // The frame held focus and is gone: focus goes to the panel, never to <body>.
-    if (document.activeElement === null || document.activeElement === document.body) {
-      headingRef.current?.focus();
-    }
-    if (status === 'closed') {
-      setAttempt({ kind: 'closed' });
-      refreshList();
-    } else {
-      setAttempt({ kind: 'failed', reason: status === 'load-failed' ? 'room' : status });
-    }
+    closeRoom(
+      status === 'closed'
+        ? { kind: 'closed' }
+        : { kind: 'failed', reason: status === 'load-failed' ? 'room' : status },
+    );
   };
 
   const onJoinError = (session: Session, error: Error): void => {
@@ -149,10 +179,17 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef }: LiveR
     );
   };
 
-  /** «Tentar novamente» and «Entrar de novo» in an alert: focus goes to the panel first. */
+  /** «Tentar novamente» and «Entrar de novo» after a failure: focus goes to the panel first. */
   const retry = (): void => {
     headingRef.current?.focus();
     join();
+  };
+
+  /** «Sair da sala» on the Client View band: leaves the room as a close would (state 13). */
+  const exit = (): void => {
+    if (sessionRef.current !== null) {
+      closeRoom({ kind: 'closed' });
+    }
   };
 
   const reset = (): void => {
@@ -170,7 +207,7 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef }: LiveR
     [],
   );
 
-  return { attempt, join, retry, reset };
+  return { attempt, join, retry, exit, reset };
 }
 
 function refusalOf(error: Error): JoinRefusal | 'not-found' | 'signed-out' {

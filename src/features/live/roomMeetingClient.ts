@@ -129,6 +129,10 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
     }
   }
 
+  // Best-effort (CR-M3): the frame goes right after the post, and the room's document with
+  // it, so Zoom may never run its own leave. Removing the frame is the mechanism: the room's
+  // `leaveOnPageUnload` and its `pagehide` cleanup run as its document unloads (online spike
+  // items 4 and 11 verify both).
   const leave = (): void => {
     if (over) {
       return;
@@ -140,7 +144,7 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
   };
 
   return {
-    join(request) {
+    join(request, { focus }) {
       if (over || frame !== null) {
         return;
       }
@@ -153,7 +157,9 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
       readyTimer = setTimeout(() => {
         finish('load-failed');
       }, readyTimeoutMs);
-      frame.focus();
+      if (focus) {
+        frame.focus();
+      }
     },
     leave,
     onStatus(listener) {

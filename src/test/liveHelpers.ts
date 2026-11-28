@@ -1,9 +1,13 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { type JsonBodyType, HttpResponse, http } from 'msw';
 
+import liveClassesDefault from '../../contracts/academy/v1/live-classes.default.json';
 import { academyPaths } from '../features/academia/api/academyQueries';
 import { type FakeMeetingClient, createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory, MeetingJoinRequest } from '../features/live/meetingClient';
 import { liveClassPagePath, liveJoinPattern } from '../features/live/livePaths';
+import { renderRoute } from './renderRoute';
 import { server } from './server';
 
 /** The `live` class of `contracts/academy/v1/live-classes.default.json`. */
@@ -12,6 +16,60 @@ export const liveClassId = 'lvc_4h7q1r';
 export const scheduledClassId = 'lvc_8n2w5t';
 
 export const liveClassPage = liveClassPagePath(liveClassId);
+
+export const joinText = 'Entrar na aula';
+
+/** The «Sala da aula» panel, a section named by its h2. */
+export function roomPanel(): HTMLElement {
+  return screen.getByRole('region', { name: 'Sala da aula' });
+}
+
+/** The panel's status region, which exists from the first render. */
+export function roomStatus(): HTMLElement {
+  return within(roomPanel()).getByRole('status');
+}
+
+export function roomHeading(): HTMLElement {
+  return screen.getByRole('heading', { level: 2, name: 'Sala da aula' });
+}
+
+/** Opens the live class page with a fake meeting client and waits for «Entrar na aula». */
+export async function openLiveClass(meeting = fakeMeetingFactory()) {
+  const user = userEvent.setup();
+  const rendered = renderRoute(liveClassPage, { meetingClient: meeting.factory });
+
+  await screen.findByRole('button', { name: joinText });
+  return { ...rendered, user, meeting };
+}
+
+/** Joins through the fake client and waits for state 8. */
+export async function joinLiveClass(meeting = fakeMeetingFactory()) {
+  const opened = await openLiveClass(meeting);
+
+  await opened.user.click(screen.getByRole('button', { name: joinText }));
+  await within(roomPanel()).findByText('Conectando à sala da aula…');
+  return opened;
+}
+
+/** The default class list without the class `id`, as after it ended. */
+export function listWithout(id: string) {
+  return http.get(academyPaths.liveClasses, () =>
+    HttpResponse.json({
+      liveClasses: liveClassesDefault.body.liveClasses.filter((liveClass) => liveClass.id !== id),
+    }),
+  );
+}
+
+/** The default class list with the class `id` in another status. */
+export function listWith(id: string, changes: { readonly status: 'live' | 'scheduled' }) {
+  return http.get(academyPaths.liveClasses, () =>
+    HttpResponse.json({
+      liveClasses: liveClassesDefault.body.liveClasses.map((liveClass) =>
+        liveClass.id === id ? { ...liveClass, ...changes } : liveClass,
+      ),
+    }),
+  );
+}
 
 /** A factory of fake meeting clients that remembers each client and each request it got. */
 export function fakeMeetingFactory() {

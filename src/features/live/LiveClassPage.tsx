@@ -1,47 +1,88 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { PageHeader } from '../../components/PageHeader';
 import { Panel } from '../../components/Panel';
+import { panelClasses } from '../../components/panelClasses';
+import type { LiveClass } from '../academia/api/academyContract';
 import { useLiveClasses } from '../academia/api/academyQueries';
 import { formatLiveDate } from '../academia/formatLiveDate';
 import type { MeetingView } from './meetingClient';
-import { type PanelActionKind, describeLivePanel } from './livePanel';
+import { type ListCheck, type PanelActionKind, describeLivePanel } from './livePanel';
 import { LiveRoomPanel } from './LiveRoomPanel';
 import { useLiveRoom } from './useLiveRoom';
 
+// The ring shows while focus is inside the room; Client View draws it inside the screen's edge.
+const focusRing = 'focus-within:outline-2 focus-within:outline-og-gold';
+
+const layerClasses: Readonly<Record<MeetingView, string>> = {
+  component: 'lg:col-span-3',
+  // On a phone or tablet the band and Zoom's Client View cover the viewport.
+  client: 'fixed inset-0 z-50 flex flex-col bg-plant-black',
+};
+
 const hostClasses: Readonly<Record<MeetingView, string>> = {
-  // On a computer the room spans both columns and lays out Zoom's video and docked chat.
-  component: 'aspect-video w-full overflow-hidden rounded-xl border border-action-green lg:col-span-3',
-  // On a phone or tablet Zoom's Client View covers the viewport.
-  client: 'fixed inset-0 z-50 bg-plant-black',
+  // On a computer the room lays out Zoom's video and docked chat. Its height follows the
+  // viewport, so at 1366 × 768 it starts where mockup 04's stage starts and ends on screen;
+  // below lg the room stacks the chat under the video and needs the height.
+  component: `${panelClasses('action')} overflow-hidden h-[80dvh] min-h-120 lg:h-[calc(100dvh-28.5rem)] lg:min-h-80 xl:h-[calc(100dvh-25rem)] ${focusRing} focus-within:outline-offset-2`,
+  client: `min-h-0 flex-1 ${focusRing} focus-within:-outline-offset-2`,
 };
 
 /**
- * `/academia/aula-ao-vivo/:id` (LIVE-01, LIVE-08): the class from the list, and the room in a
- * frame once the person asks to join. Nothing joins, polls or plays on its own.
+ * `/academia/aula-ao-vivo/:id` (LIVE-01, LIVE-08). Keyed by the id, so another class is a new
+ * page: its room, attempt and last seen class never carry over (CR-L5).
  */
 export function LiveClassPage() {
   const { id = '' } = useParams();
+
+  return <LiveClassContent key={id} classId={id} />;
+}
+
+interface LiveClassContentProps {
+  readonly classId: string;
+}
+
+/** The class from the list, and the room in a frame once the person asks to join. Nothing joins, polls or plays on its own. */
+function LiveClassContent({ classId }: LiveClassContentProps) {
   const query = useLiveClasses();
   const { refetch } = query;
   const hostRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const actionRef = useRef<HTMLButtonElement>(null);
+  const [checkAsked, setCheckAsked] = useState(false);
+  const [lastSeen, setLastSeen] = useState<LiveClass | undefined>(undefined);
   const { attempt, join, retry, reset } = useLiveRoom({
-    classId: id,
+    classId,
     refreshList: () => {
       void refetch();
     },
     hostRef,
     headingRef,
+    actionRef,
   });
-  const liveClass = query.data?.find((item) => item.id === id);
+  const liveClass = query.data?.find((item) => item.id === classId);
+
+  // The title and date stay once seen, even when a later read no longer lists the class (UX-M1).
+  if (liveClass !== undefined && liveClass !== lastSeen) {
+    setLastSeen(liveClass);
+  }
+
+  const shown = liveClass ?? lastSeen;
+  const check: ListCheck = !checkAsked ? 'idle' : query.isFetching ? 'checking' : query.isError ? 'failed' : 'idle';
   const panel = describeLivePanel(
-    { liveClass, loaded: query.data !== undefined, failed: query.isError && !query.isFetching },
+    { liveClass, loaded: query.data !== undefined, failed: query.isError && !query.isFetching, check },
     attempt,
   );
-  const title = liveClass?.title ?? 'Aula ao vivo';
   const view = attempt.kind === 'room' ? attempt.view : 'component';
+  const title = shown?.title ?? 'Aula ao vivo';
+  let subtitle: string | undefined = 'Aula ao vivo';
+
+  if (shown !== undefined) {
+    subtitle = `Aula ao vivo · ${formatLiveDate(shown.startsAt)}`;
+  } else if (query.data !== undefined) {
+    subtitle = undefined;
+  }
 
   const runAction = (kind: PanelActionKind): void => {
     if (kind === 'join') {
@@ -50,6 +91,7 @@ export function LiveClassPage() {
       retry();
     } else if (kind === 'check-again') {
       reset();
+      setCheckAsked(true);
       void refetch();
     } else {
       headingRef.current?.focus();
@@ -60,20 +102,24 @@ export function LiveClassPage() {
   return (
     <>
       <title>{`${title} · OGLAB`}</title>
-      <PageHeader
-        title={title}
-        subtitle={liveClass === undefined ? undefined : `Aula ao vivo · ${formatLiveDate(liveClass.startsAt)}`}
-        back={{ to: '/academia', label: 'Voltar à Academia OG' }}
-      />
+      <PageHeader title={title} subtitle={subtitle} back={{ to: '/academia', label: 'Voltar à Academia OG' }} />
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
-        <LiveRoomPanel view={panel} headingRef={headingRef} onAction={runAction} />
+        <LiveRoomPanel
+          view={panel}
+          headingRef={headingRef}
+          actionRef={actionRef}
+          onAction={runAction}
+          className={panel.roomOpen ? 'lg:col-span-3' : 'lg:col-span-2'}
+        />
         {panel.chatNote && (
-          <Panel title="Chat da aula" headingLevel={2}>
-            <p className="mt-4 text-green-gray">O chat da aula abre junto com a sala.</p>
+          <Panel as="section" title="Chat da aula" headingLevel={2} className="flex flex-col items-start gap-4">
+            <p className="text-green-gray">O chat da aula abre junto com a sala.</p>
           </Panel>
         )}
-        {/* The meeting client mounts the frame here; React never renders into it. */}
-        <div ref={hostRef} hidden={!panel.roomOpen} className={hostClasses[view]} />
+        <div hidden={!panel.roomOpen} className={layerClasses[view]}>
+          {/* The meeting client mounts the frame here; React never renders into it. */}
+          <div ref={hostRef} className={hostClasses[view]} />
+        </div>
       </div>
     </>
   );

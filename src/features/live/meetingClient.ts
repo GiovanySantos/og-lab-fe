@@ -39,14 +39,26 @@ export interface MeetingJoinRequest {
   readonly join: LiveJoin;
 }
 
+export interface MeetingJoinOptions {
+  /**
+   * Moves focus into the room once it is mounted. False when the person has moved focus away
+   * from the panel while the join was under way, so the room never takes it back (A11Y-L1).
+   */
+  readonly focus: boolean;
+}
+
 /**
  * The port between the live class page and whatever runs the meeting. One client serves one
  * attempt: after its single final status, or after `leave`, it reports nothing more.
  */
 export interface MeetingClient {
-  /** Mounts the room in the host, gives it focus and hands it the request; only the first call counts. */
-  join(request: MeetingJoinRequest): void;
-  /** Tells the room to leave, when it has joined, and removes it; only the first call counts. */
+  /** Mounts the room in the host and hands it the request; only the first call counts. */
+  join(request: MeetingJoinRequest, options: MeetingJoinOptions): void;
+  /**
+   * Tells the room to leave, when it has joined, and removes it; only the first call counts.
+   * Removing the room is what ends the session: the `leave` message is best-effort, since the
+   * room's document goes with the frame (CR-M3).
+   */
   leave(): void;
   onStatus(listener: (status: MeetingStatus) => void): () => void;
   /** `leave`, then forgets every listener. */

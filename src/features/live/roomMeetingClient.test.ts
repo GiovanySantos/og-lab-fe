@@ -45,7 +45,7 @@ function startClient(): { client: MeetingClient; statuses: MeetingStatus[]; post
   const statuses: MeetingStatus[] = [];
 
   client.onStatus((status) => statuses.push(status));
-  client.join(request);
+  client.join(request, { focus: true });
 
   const posts = vi.fn();
   vi.spyOn(roomWindow(), 'postMessage').mockImplementation(posts);
@@ -68,6 +68,18 @@ describe('createRoomMeetingClient', () => {
     expect(frame).toHaveFocus();
   });
 
+  it('leaves focus where the person put it when asked not to take it (A11Y-L1)', () => {
+    const elsewhere = document.createElement('button');
+    document.body.append(elsewhere);
+    elsewhere.focus();
+
+    createRoomMeetingClient({ roomOrigin, host }).join(request, { focus: false });
+
+    expect(frameOf()).not.toHaveFocus();
+    expect(elsewhere).toHaveFocus();
+    elsewhere.remove();
+  });
+
   it("puts nothing in the frame's address: no query, no fragment, no payload", () => {
     startClient();
     const src = frameOf().src;
@@ -82,7 +94,7 @@ describe('createRoomMeetingClient', () => {
     const listen = vi.spyOn(window, 'addEventListener');
     const setSrc = vi.spyOn(HTMLIFrameElement.prototype, 'src', 'set');
 
-    createRoomMeetingClient({ roomOrigin, host }).join(request);
+    createRoomMeetingClient({ roomOrigin, host }).join(request, { focus: true });
 
     const listenOrder = listen.mock.calls.findIndex(([type]) => type === 'message');
     expect(listenOrder).toBeGreaterThanOrEqual(0);
@@ -246,8 +258,8 @@ describe('createRoomMeetingClient', () => {
   it('mounts one frame however often join is called', () => {
     const client = createRoomMeetingClient({ roomOrigin, host });
 
-    client.join(request);
-    client.join(request);
+    client.join(request, { focus: true });
+    client.join(request, { focus: true });
 
     expect(host.querySelectorAll('iframe')).toHaveLength(1);
   });
