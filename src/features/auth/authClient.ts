@@ -298,7 +298,14 @@ export function createUnavailableAuthClient(): AuthClient {
   };
 }
 
-/** auth-js has no request timeout of its own; a timeout reaches it as a failed request. */
+/** Statuses whose `Response` cannot carry a body, not even an empty one. */
+const nullBodyStatuses: ReadonlySet<number> = new Set([101, 103, 204, 205, 304]);
+
+/**
+ * auth-js has no request timeout of its own; a timeout reaches it as a failed request. The
+ * timer covers the body too: auth-js reads it after `fetch` resolves, so the body is read
+ * here and handed back in a new `Response`.
+ */
 export function fetchWithTimeout(timeoutMs: number): typeof fetch {
   return async (input, init) => {
     const controller = new AbortController();
@@ -307,7 +314,14 @@ export function fetchWithTimeout(timeoutMs: number): typeof fetch {
     }, timeoutMs);
 
     try {
-      return await fetch(input, { ...init, signal: controller.signal });
+      const response = await fetch(input, { ...init, signal: controller.signal });
+      const body = nullBodyStatuses.has(response.status) ? null : await response.arrayBuffer();
+
+      return new Response(body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers: response.headers,
+      });
     } finally {
       clearTimeout(timer);
     }

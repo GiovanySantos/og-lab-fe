@@ -20,7 +20,7 @@ import {
 } from '../../test/authMocks';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
-import { authClientOptions } from './authClient';
+import { authClientOptions, fetchWithTimeout } from './authClient';
 import { mockAuthConfig } from './authConfig';
 
 const { constructedOptions } = vi.hoisted(() => {
@@ -342,6 +342,42 @@ describe('createSupabaseAuthClient: session end', () => {
 
     expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
     expect(ended).toHaveBeenCalledOnce();
+  });
+});
+
+describe('fetchWithTimeout', () => {
+  it('times out a response whose headers arrived but whose body never ends', async () => {
+    server.use(
+      http.get(`${authBase}/stalled`, () => {
+        const neverEnds = new ReadableStream<Uint8Array>({
+          start: () => undefined,
+        });
+        return new HttpResponse(neverEnds, { status: 200 });
+      }),
+    );
+
+    await expect(fetchWithTimeout(50)(`${authBase}/stalled`)).rejects.toMatchObject({
+      name: 'TimeoutError',
+    });
+  });
+
+  it('hands back the status, headers and body it read, and a 204 without a body', async () => {
+    server.use(
+      http.get(`${authBase}/answer`, () =>
+        HttpResponse.json({ code: 'x' }, { status: 400, headers: { 'X-Supabase-Api-Version': '2024-01-01' } }),
+      ),
+      http.post(`${authBase}/empty`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const timedFetch = fetchWithTimeout(1000);
+
+    const answer = await timedFetch(`${authBase}/answer`);
+    expect(answer.status).toBe(400);
+    expect(answer.headers.get('X-Supabase-Api-Version')).toBe('2024-01-01');
+    await expect(answer.json()).resolves.toEqual({ code: 'x' });
+
+    const empty = await timedFetch(`${authBase}/empty`, { method: 'POST' });
+    expect(empty.status).toBe(204);
+    expect(empty.body).toBeNull();
   });
 });
 
