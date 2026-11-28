@@ -15,7 +15,7 @@ export function SessionUser() {
         <span className="sr-only">Conectado como </span>
         {state.user.email}
       </p>
-      <Button variant="secondary" onClick={signOut}>
+      <Button variant="bar" onClick={signOut}>
         Sair
       </Button>
     </div>

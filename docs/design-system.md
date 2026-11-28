@@ -10,13 +10,13 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 
 | Token | Value | §8 name | Use |
 |---|---|---|---|
-| `plant-black` | `#101510` | Preto vegetal | Page background and panel fill |
+| `plant-black` | `#101510` | Preto vegetal | Page background and panel fill, hover fill of the `bar` button |
 | `oglab-green` | `#173D2B` | Verde OGLAB | Top bar |
 | `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button |
 | `action-green` | `#39865B` | Verde ação | Panel border (mockup 01), secondary button outline, progress track outline |
 | `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
 | `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
-| `off-white` | `#F5F4EF` | Off-white | Main text |
+| `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button |
 | `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section status text |
 | `alert-red` | `#E07171` | Vermelho de alerta | Error panel border |
 | `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links |
@@ -38,8 +38,8 @@ Measured contrast (WCAG 2.x ratios):
 | Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
 | `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
-| `off-white` on `oglab-green` (signed-in e-mail in the top bar) | 10.97 |
-| `action-green` on `oglab-green` (outline of «Sair» in the top bar) | 2.72, decorative: the label identifies the button |
+| `off-white` on `oglab-green` (signed-in e-mail in the top bar; label and outline of the `bar` button, «Sair») | 10.97 |
+| `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label «Sair» does, and the outline stays (Understanding 1.4.11, Boundaries) |
 
 ## Type
 
@@ -87,6 +87,7 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 
 - `primary`: `success-green` fill with `plant-black` text; hover fill `botanical-green`.
 - `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
+- `bar`: for a button on the `oglab-green` top bar («Sair»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page on the bar.
 - `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover cue.
 
 ### TextField (`src/components/TextField.tsx`)
@@ -99,7 +100,7 @@ A labelled single-line input: the visible label above, tied by `htmlFor`; the in
 
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
-The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `secondary` «Sair» button. A long e-mail wraps anywhere and is never truncated; the slot wraps below the logo on narrow windows.
+The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated; the slot wraps below the logo on narrow windows.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
