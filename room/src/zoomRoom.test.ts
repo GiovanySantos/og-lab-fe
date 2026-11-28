@@ -1,0 +1,496 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import type { RoomStatus, RoomView } from './handshake';
+import { clearSdkStorage } from './sdkStorage';
+import { testJoin, testSecrets } from './test/testJoin';
+import { createZoomRoom } from './zoomRoom';
+
+type Listener = (payload: unknown) => void;
+type Options = Readonly<Record<string, unknown>>;
+
+// Doubles of the two SDK entry points: nothing here reaches Zoom.
+const sdk = vi.hoisted(() => {
+  const componentListeners = new Map<string, Listener>();
+  const clientListeners = new Map<string, Listener>();
+  const client = {
+    on: vi.fn((event: string, listener: Listener) => {
+      componentListeners.set(event, listener);
+    }),
+    init: vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve('')),
+    join: vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve('')),
+    leaveMeeting: vi.fn(() => Promise.resolve('')),
+    getCurrentUser: vi.fn((): { readonly isHold: boolean } | null => ({ isHold: false })),
+  };
+  const embedded = { createClient: vi.fn(() => client), destroyClient: vi.fn() };
+  const zoomMtg = {
+    preLoadWasm: vi.fn(),
+    prepareWebSDK: vi.fn(),
+    i18n: { load: vi.fn<(language: string) => Promise<void>>(() => Promise.resolve()) },
+    init: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
+    join: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
+    leaveMeeting: vi.fn<(options: Options) => undefined>(() => undefined),
+    inMeetingServiceListener: vi.fn((event: string, listener: Listener) => {
+      clientListeners.set(event, listener);
+    }),
+  };
+
+  return { client, embedded, zoomMtg, componentListeners, clientListeners };
+});
+
+vi.mock('@zoom/meetingsdk/embedded', () => ({ default: sdk.embedded }));
+vi.mock('@zoom/meetingsdk', () => ({ ZoomMtg: sdk.zoomMtg }));
+
+const leaveUrl = 'http://127.0.0.1:5174/left.html';
+
+function element(id: string): HTMLElement {
+  const found = document.getElementById(id);
+
+  if (found === null) {
+    throw new Error(`#${id} is missing`);
+  }
+  return found;
+}
+
+function setUp() {
+  document.body.innerHTML = '<div id="zoom-root"></div><div id="zoom-chat"></div>';
+  const root = element('zoom-root');
+  const chatAnchor = element('zoom-chat');
+  const statuses: RoomStatus[] = [];
+  const room = createZoomRoom({
+    root,
+    chatAnchor,
+    leaveUrl,
+    report: (status) => {
+      statuses.push(status);
+    },
+    clearStorage: () => {
+      clearSdkStorage(window);
+    },
+  });
+  const join = (view: RoomView) => room.join({ view, join: testJoin });
+
+  return { room, root, chatAnchor, statuses, join };
+}
+
+/** Every key and value in both storages, with base64 values decoded as the SDK writes them. */
+function storedText(): string {
+  const parts: string[] = [];
+
+  for (const storage of [localStorage, sessionStorage]) {
+    for (let index = 0; index < storage.length; index += 1) {
+      const key = storage.key(index) ?? '';
+      const value = storage.getItem(key) ?? '';
+
+      parts.push(key, value, decoded(value));
+    }
+  }
+  return parts.join('\n');
+}
+
+function decoded(value: string): string {
+  try {
+    return atob(value);
+  } catch {
+    return '';
+  }
+}
+
+/** What the 6.10.5 bundle keeps during a session, `tk` in plain text included. */
+function writeSdkKeys(): void {
+  sessionStorage.setItem('WEB_CLIENT_TK', btoa(testJoin.registrantToken));
+  sessionStorage.setItem('WEB_CLIENT_ZSK', btoa(testJoin.signature));
+  localStorage.setItem('WEB-CLIENT_MTK', testJoin.passcode);
+}
+
+function expectNoSdkTrace(): void {
+  const text = storedText();
+
+  expect(text).not.toMatch(/WEB[-_]CLIENT/);
+  for (const secret of testSecrets) {
+    expect(text).not.toContain(secret);
+  }
+}
+
+function deferred() {
+  const handlers = { resolve: (): void => undefined };
+  const promise = new Promise<void>((resolve) => {
+    handlers.resolve = resolve;
+  });
+
+  return {
+    promise,
+    resolve: () => {
+      handlers.resolve();
+    },
+  };
+}
+
+/** Zoom rejects with a plain object carrying `errorCode`; an Error with the same fields reads alike. */
+function zoomError(fields: Readonly<Record<string, unknown>>): Error {
+  return Object.assign(new Error('Zoom refused the join.'), fields);
+}
+
+function fire(listeners: Map<string, Listener>, event: string, payload: unknown): void {
+  const listener = listeners.get(event);
+
+  if (listener === undefined) {
+    throw new Error(`no listener for ${event}`);
+  }
+  listener(payload);
+}
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  sdk.componentListeners.clear();
+  sdk.clientListeners.clear();
+});
+
+afterEach(() => {
+  localStorage.clear();
+  sessionStorage.clear();
+  document.documentElement.removeAttribute('data-view');
+});
+
+describe('Component View', () => {
+  it('reports connecting, clears the SDK keys before init and starts with the pinned options', async () => {
+    const { root, chatAnchor, statuses, join } = setUp();
+    let keysAtInit = 'unread';
+
+    writeSdkKeys();
+    sdk.client.init.mockImplementationOnce(() => {
+      keysAtInit = storedText();
+      return Promise.resolve('');
+    });
+
+    await join('component');
+
+    expect(statuses[0]).toBe('connecting');
+    expect(keysAtInit).toBe('');
+    expect(sdk.client.init).toHaveBeenCalledOnce();
+
+    const options = sdk.client.init.mock.calls[0]?.[0] ?? {};
+
+    expect(options['zoomAppRoot']).toBe(root);
+    expect(options['language']).toBe('pt-PT');
+    expect(options['patchJsMedia']).toBe(false);
+    expect(options['leaveOnPageUnload']).toBe(true);
+    expect(options['customize']).toEqual({
+      video: { isResizable: false, popper: { disableDraggable: true } },
+      chat: {
+        popper: {
+          disableDraggable: true,
+          anchorReference: 'anchorEl',
+          anchorElement: chatAnchor,
+          placement: 'bottom-start',
+        },
+      },
+    });
+    expect(document.documentElement.getAttribute('data-view')).toBe('component');
+    expect(sdk.zoomMtg.init).not.toHaveBeenCalled();
+  });
+
+  it('maps the join data: password is the passcode and tk the registrant token, nothing more', async () => {
+    const { join } = setUp();
+
+    await join('component');
+
+    expect(sdk.client.join).toHaveBeenCalledExactlyOnceWith({
+      meetingNumber: testJoin.meetingNumber,
+      password: testJoin.passcode,
+      signature: testJoin.signature,
+      userName: testJoin.userName,
+      userEmail: testJoin.userEmail,
+      tk: testJoin.registrantToken,
+    });
+  });
+
+  it('claims nothing until Zoom answers the join', async () => {
+    const { statuses, join } = setUp();
+    const answer = deferred();
+
+    sdk.client.join.mockImplementationOnce(() => answer.promise.then(() => ''));
+    void join('component');
+    await vi.waitFor(() => {
+      expect(sdk.client.join).toHaveBeenCalledOnce();
+    });
+    fire(sdk.componentListeners, 'user-updated', []);
+
+    expect(statuses).toEqual(['connecting']);
+
+    answer.resolve();
+    await vi.waitFor(() => {
+      expect(statuses).toEqual(['connecting', 'connected']);
+    });
+  });
+
+  it('reports waiting while the participant is on hold, then connected once admitted', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.getCurrentUser.mockReturnValue({ isHold: true });
+    await join('component');
+    expect(statuses).toEqual(['connecting', 'waiting']);
+
+    sdk.client.getCurrentUser.mockReturnValue({ isHold: false });
+    fire(sdk.componentListeners, 'user-updated', []);
+    expect(statuses).toEqual(['connecting', 'waiting', 'connected']);
+  });
+
+  it('follows connection-change through a reconnection', async () => {
+    const { statuses, join } = setUp();
+
+    await join('component');
+    fire(sdk.componentListeners, 'connection-change', { state: 'Reconnecting' });
+    fire(sdk.componentListeners, 'connection-change', { state: 'Connected' });
+
+    expect(statuses).toEqual(['connecting', 'connected', 'reconnecting', 'connected']);
+  });
+
+  it('closes when Zoom ends the meeting, clears the SDK keys and reports nothing after it', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.join.mockImplementationOnce(() => {
+      writeSdkKeys();
+      return Promise.resolve('');
+    });
+    await join('component');
+    fire(sdk.componentListeners, 'connection-change', { state: 'Closed' });
+    fire(sdk.componentListeners, 'connection-change', { state: 'Reconnecting' });
+
+    expect(statuses).toEqual(['connecting', 'connected', 'closed']);
+    expectNoSdkTrace();
+  });
+
+  it.each([
+    ['an expired signature (3705)', { errorCode: 3705 }, 'expired'],
+    ['a refused registration (3099)', { errorCode: 3099 }, 'join-failed'],
+    ['a code given as text', { errorCode: '3705' }, 'expired'],
+    ['an error without a code', { type: 'INVALID_PARAMETERS', reason: 'x' }, 'join-failed'],
+  ] as const)('turns a join refused with %s into %s and clears the SDK keys', async (_case, fields, expected) => {
+    const { statuses, join } = setUp();
+
+    sdk.client.join.mockImplementationOnce(() => {
+      writeSdkKeys();
+      return Promise.reject(zoomError(fields));
+    });
+    await join('component');
+
+    expect(statuses).toEqual(['connecting', expected]);
+    expectNoSdkTrace();
+  });
+
+  it('turns a failed connection-change into its status', async () => {
+    const { statuses, join } = setUp();
+
+    await join('component');
+    fire(sdk.componentListeners, 'connection-change', { state: 'Fail', errorCode: 3705 });
+
+    expect(statuses).toEqual(['connecting', 'connected', 'expired']);
+  });
+
+  it('reports load-failed and never joins when init fails', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.init.mockImplementationOnce(() => Promise.reject(new Error('CSP blocked a chunk')));
+    await join('component');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+    expect(sdk.client.join).not.toHaveBeenCalled();
+  });
+
+  it('reports load-failed when the client cannot be created', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.embedded.createClient.mockImplementationOnce(() => {
+      throw new Error('unsupported browser');
+    });
+    await join('component');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+  });
+
+  it('leaves on request: it leaves the meeting, clears the SDK keys and reports closed once', async () => {
+    const { room, statuses, join } = setUp();
+
+    sdk.client.join.mockImplementationOnce(() => {
+      writeSdkKeys();
+      return Promise.resolve('');
+    });
+    await join('component');
+    await room.leave();
+    await room.leave();
+    fire(sdk.componentListeners, 'connection-change', { state: 'Closed' });
+
+    expect(sdk.client.leaveMeeting).toHaveBeenCalledOnce();
+    expect(sdk.embedded.destroyClient).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['connecting', 'connected', 'closed']);
+    expectNoSdkTrace();
+  });
+
+  it('still closes when leaving the meeting fails', async () => {
+    const { room, statuses, join } = setUp();
+
+    sdk.client.leaveMeeting.mockImplementationOnce(() => Promise.reject(new Error('not in a meeting')));
+    await join('component');
+    await room.leave();
+
+    expect(sdk.embedded.destroyClient).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['connecting', 'connected', 'closed']);
+  });
+
+  it('never joins when the leave arrives while the SDK is loading', async () => {
+    const { room, statuses, join } = setUp();
+    const loaded = deferred();
+
+    sdk.client.init.mockImplementationOnce(() => loaded.promise.then(() => ''));
+    const joining = join('component');
+    await vi.waitFor(() => {
+      expect(sdk.client.init).toHaveBeenCalledOnce();
+    });
+    await room.leave();
+    loaded.resolve();
+    await joining;
+
+    expect(sdk.client.join).not.toHaveBeenCalled();
+    expect(sdk.embedded.destroyClient).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['connecting', 'closed']);
+  });
+
+  it('starts once, whatever a second join asks', async () => {
+    const { join } = setUp();
+
+    await join('component');
+    await join('client');
+
+    expect(sdk.embedded.createClient).toHaveBeenCalledOnce();
+    expect(sdk.zoomMtg.init).not.toHaveBeenCalled();
+  });
+});
+
+describe('Client View', () => {
+  it('clears the SDK keys, then starts with the pinned options and the left.html leaveUrl', async () => {
+    const { statuses, join } = setUp();
+    let keysAtInit = 'unread';
+
+    writeSdkKeys();
+    sdk.zoomMtg.init.mockImplementationOnce(() => {
+      keysAtInit = storedText();
+      return Promise.resolve();
+    });
+
+    await join('client');
+
+    expect(statuses[0]).toBe('connecting');
+    expect(keysAtInit).toBe('');
+    expect(sdk.zoomMtg.preLoadWasm).toHaveBeenCalledOnce();
+    expect(sdk.zoomMtg.prepareWebSDK).toHaveBeenCalledOnce();
+    expect(sdk.zoomMtg.i18n.load).toHaveBeenCalledWith('pt-PT');
+    expect(sdk.zoomMtg.init).toHaveBeenCalledExactlyOnceWith({
+      leaveUrl,
+      patchJsMedia: false,
+      leaveOnPageUnload: true,
+    });
+    expect(sdk.client.init).not.toHaveBeenCalled();
+  });
+
+  it('maps the join data: passWord is the passcode and tk the registrant token, nothing more', async () => {
+    const { join } = setUp();
+
+    await join('client');
+
+    expect(sdk.zoomMtg.join).toHaveBeenCalledExactlyOnceWith({
+      meetingNumber: testJoin.meetingNumber,
+      passWord: testJoin.passcode,
+      signature: testJoin.signature,
+      userName: testJoin.userName,
+      userEmail: testJoin.userEmail,
+      tk: testJoin.registrantToken,
+    });
+  });
+
+  it("reports only Zoom's own events: waiting room, admission, reconnection", async () => {
+    const { statuses, join } = setUp();
+
+    await join('client');
+    expect(statuses).toEqual(['connecting']);
+
+    fire(sdk.clientListeners, 'onUserIsInWaitingRoom', { isInWaitingRoom: true, self: true });
+    fire(sdk.clientListeners, 'onUserIsInWaitingRoom', { isInWaitingRoom: false, self: false });
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 2 });
+    expect(statuses).toEqual(['connecting', 'waiting']);
+
+    fire(sdk.clientListeners, 'onUserIsInWaitingRoom', { isInWaitingRoom: false, self: true });
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 4 });
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 2 });
+    expect(statuses).toEqual(['connecting', 'waiting', 'connected', 'reconnecting', 'connected']);
+  });
+
+  it('closes when the meeting disconnects and clears the SDK keys', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.join.mockImplementationOnce(() => {
+      writeSdkKeys();
+      return Promise.resolve();
+    });
+    await join('client');
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 2 });
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+
+    expect(statuses).toEqual(['connecting', 'connected', 'closed']);
+    expectNoSdkTrace();
+  });
+
+  it('turns an expired signature into expired', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.join.mockImplementationOnce(() => Promise.reject(zoomError({ errorCode: 3705, status: false })));
+    await join('client');
+
+    expect(statuses).toEqual(['connecting', 'expired']);
+  });
+
+  it('reports load-failed when init fails', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.init.mockImplementationOnce(() => Promise.reject(new Error('wasm blocked')));
+    await join('client');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+    expect(sdk.zoomMtg.join).not.toHaveBeenCalled();
+  });
+
+  it('joins even when the language file does not load', async () => {
+    const { join } = setUp();
+
+    sdk.zoomMtg.i18n.load.mockImplementationOnce(() => Promise.reject(new Error('offline')));
+    await join('client');
+
+    expect(sdk.zoomMtg.join).toHaveBeenCalledOnce();
+  });
+
+  it('leaves on request and reports closed', async () => {
+    const { room, statuses, join } = setUp();
+
+    sdk.zoomMtg.join.mockImplementationOnce(() => {
+      writeSdkKeys();
+      return Promise.resolve();
+    });
+    await join('client');
+    await room.leave();
+
+    expect(sdk.zoomMtg.leaveMeeting).toHaveBeenCalledExactlyOnceWith({});
+    expect(statuses).toEqual(['connecting', 'closed']);
+    expectNoSdkTrace();
+  });
+});
+
+describe('before any join', () => {
+  it('a leave clears the SDK keys and reports closed', async () => {
+    const { room, statuses } = setUp();
+
+    writeSdkKeys();
+    await room.leave();
+
+    expect(statuses).toEqual(['closed']);
+    expectNoSdkTrace();
+  });
+});
