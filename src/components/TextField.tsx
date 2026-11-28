@@ -14,6 +14,11 @@ interface TextFieldProps
   readonly className?: string;
 }
 
+// Browsers paint autofilled fields in their own colours; an inset shadow and the text fill
+// colour, both §8 tokens, keep the field plant black with off-white text.
+const inputClasses =
+  'min-h-11.5 w-full min-w-0 rounded-lg border bg-plant-black px-4 text-base text-off-white autofill:[box-shadow:inset_0_0_0_1000px_var(--color-plant-black)] autofill:[-webkit-text-fill-color:var(--color-off-white)]';
+
 /**
  * A labelled single-line input of the §8 kit: action-green border (4.17:1 on plant black),
  * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
@@ -35,7 +40,7 @@ export function TextField({ label, error, ref, className = '', ...inputProps }: 
         id={inputId}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? errorId : undefined}
-        className={`min-h-11.5 w-full min-w-0 rounded-lg border bg-plant-black px-4 text-base text-off-white ${invalid ? 'border-alert-red' : 'border-action-green'}`}
+        className={`${inputClasses} ${invalid ? 'border-alert-red' : 'border-action-green'}`}
       />
       {invalid && (
         <p id={errorId} className="text-alert-red">

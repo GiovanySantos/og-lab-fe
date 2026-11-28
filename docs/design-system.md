@@ -97,6 +97,7 @@ A labelled single-line input: the visible label above, tied by `htmlFor`; the in
 - `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
 - `ref` reaches the input, so a form can move focus to the first invalid field.
 - Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label.
+- An autofilled field keeps the token colours (see "Forced colours").
 
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
@@ -162,6 +163,8 @@ Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge
 ## Forced colours
 
 In forced-colours mode (Windows contrast themes) the browser replaces the tokens with system colours. This is the only exception to "§8 tokens only".
+
+Autofill is not an exception: browsers paint an autofilled field in their own colours, so `TextField` paints it back with tokens under the `autofill:` variant, an inset `plant-black` box shadow over the browser's fill and an `off-white` `-webkit-text-fill-color` (both through `var(--color-…)`).
 
 - Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`.
 - Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
