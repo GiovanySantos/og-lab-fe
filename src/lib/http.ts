@@ -33,6 +33,8 @@ function apiOrigin(): string {
   return window.location.origin;
 }
 
+type JsonMethod = 'GET' | 'POST';
+
 /**
  * GETs a JSON endpoint of the app's own API with the session's access token and validates
  * the body with `parse`. A non-2xx response throws `HttpError` carrying the contract's
@@ -40,11 +42,35 @@ function apiOrigin(): string {
  * the session. The request is aborted by `signal` (TanStack Query's cancellation) or after
  * `timeoutMs`, whichever comes first, and the timeout covers getting the token too.
  */
-export async function getJson<T>(
+export function getJson<T>(
   path: string,
   parse: (data: unknown) => T,
   signal: AbortSignal,
   timeoutMs: number = requestTimeoutMs,
+): Promise<T> {
+  return requestJson('GET', path, parse, signal, timeoutMs);
+}
+
+/**
+ * POSTs to a JSON endpoint of the app's own API, with no body, under the same rules as
+ * `getJson`: the same origin only, the session's Bearer, a 401 reported to the session, the
+ * body validated by `parse`, and `signal` or `timeoutMs` aborting it. It is never retried here.
+ */
+export function postJson<T>(
+  path: string,
+  parse: (data: unknown) => T,
+  signal: AbortSignal,
+  timeoutMs: number = requestTimeoutMs,
+): Promise<T> {
+  return requestJson('POST', path, parse, signal, timeoutMs);
+}
+
+async function requestJson<T>(
+  method: JsonMethod,
+  path: string,
+  parse: (data: unknown) => T,
+  signal: AbortSignal,
+  timeoutMs: number,
 ): Promise<T> {
   const url = new URL(path, window.location.origin);
 
@@ -76,7 +102,7 @@ export async function getJson<T>(
       throw new NoSessionError(`${path}: no session, request not sent`);
     }
 
-    const response = await send(url, path, token, controller.signal);
+    const response = await send(method, url, path, token, controller.signal);
 
     if (response.status === 401) {
       session.reportUnauthorized(token);
@@ -122,9 +148,16 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
-async function send(url: URL, path: string, token: string, signal: AbortSignal): Promise<Response> {
+async function send(
+  method: JsonMethod,
+  url: URL,
+  path: string,
+  token: string,
+  signal: AbortSignal,
+): Promise<Response> {
   try {
     return await fetch(url, {
+      method,
       headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
       signal,
     });
