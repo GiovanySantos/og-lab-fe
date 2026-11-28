@@ -5,7 +5,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
-import { authHandlers, sessionResponse } from '../../mocks/authHandlers';
+import { authHandlers, gotrueResponse, sessionResponse } from '../../mocks/authHandlers';
 import { issueMockSession } from '../../mocks/mockSessions';
 import { authBase, gate, grantType, recordRequests } from '../../test/authMocks';
 import { renderRoute } from '../../test/renderRoute';
@@ -211,6 +211,9 @@ describe('LoginPage: request', () => {
     await user.keyboard('{Enter}');
 
     const pending = screen.getByRole('button', { name: 'Entrando…' });
+    // The focused button's own name says it, so the status region stays empty.
+    expect(pending).toHaveFocus();
+    expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(pending).toBeEnabled();
     pending.focus();
     expect(pending).toHaveFocus();
@@ -222,6 +225,37 @@ describe('LoginPage: request', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(passwordGrants).toBe(1);
+  });
+
+  it('says «Entrando…» in a status region when sent from a field, until the request ends', async () => {
+    const user = userEvent.setup();
+    const release = gate();
+    server.use(
+      http.post(`${authBase}/token`, async ({ request }) => {
+        if (grantType(request) !== 'password') {
+          return undefined;
+        }
+        await release.opened;
+        return gotrueResponse(loginInvalidCredentials);
+      }),
+    );
+    await renderLogin();
+    // Present and empty from the first render, so writing into it is announced.
+    const pendingStatus = screen.getByRole('status');
+    expect(pendingStatus).toBeEmptyDOMElement();
+
+    await user.type(emailField(), 'ana.souza@example.com');
+    await user.type(passwordField(), 'senha');
+    await user.keyboard('{Enter}');
+
+    expect(await screen.findByRole('button', { name: 'Entrando…' })).not.toHaveFocus();
+    expect(passwordField()).toHaveFocus();
+    expect(pendingStatus).toHaveTextContent('Entrando…');
+
+    release.open();
+
+    expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+    expect(pendingStatus).toBeEmptyDOMElement();
   });
 
   it.each([

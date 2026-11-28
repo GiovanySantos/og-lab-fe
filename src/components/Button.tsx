@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, Ref } from 'react';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'bar';
 
@@ -24,6 +24,7 @@ interface ButtonProps
   readonly unavailable?: boolean;
   readonly type?: 'button' | 'submit';
   readonly className?: string;
+  readonly ref?: Ref<HTMLButtonElement>;
 }
 
 export function Button({

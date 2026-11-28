@@ -31,6 +31,9 @@ export function LoginForm() {
   const [errors, setErrors] = useState<FieldErrors>(noErrors);
   // Text for the field-error alert region, written only when focus cannot announce the error.
   const [fieldAlert, setFieldAlert] = useState('');
+  const submitRef = useRef<HTMLButtonElement>(null);
+  // The button's new name «Entrando…» is read only where the button has focus.
+  const [announcePending, setAnnouncePending] = useState(false);
 
   const mutation = useMutation({
     mutationFn: (): Promise<SignInResult> => {
@@ -82,6 +85,7 @@ export function LoginForm() {
 
     pendingCredentials.current = { email, password };
     inFlight.current = true;
+    setAnnouncePending(document.activeElement !== submitRef.current);
     mutation.mutate(undefined, {
       onSettled: () => {
         inFlight.current = false;
@@ -94,6 +98,10 @@ export function LoginForm() {
       {/* Present from the first render, so writing into it is announced (design system). */}
       <p role="alert" className="sr-only">
         {fieldAlert}
+      </p>
+      {/* Sent from a field: says «Entrando…» until the request ends, which empties it. */}
+      <p role="status" className="sr-only">
+        {mutation.isPending && announcePending ? 'Entrando…' : ''}
       </p>
       {failure !== null && (
         <Panel tone="alert">
@@ -118,7 +126,7 @@ export function LoginForm() {
         autoComplete="current-password"
         error={errors.password}
       />
-      <Button type="submit" className="w-full">
+      <Button ref={submitRef} type="submit" className="w-full">
         {mutation.isPending ? 'Entrando…' : 'Entrar'}
       </Button>
     </form>
