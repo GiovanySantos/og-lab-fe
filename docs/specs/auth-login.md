@@ -3,6 +3,7 @@
 - Date: 2026-11-28. Delivery branch `feat/academia-og`; work branch `fe/auth-login`, from 0ee699b (slice 1, validated).
 - Sources: product requirements v0.9 (`requisitos-academia-og-v0.9.md`): ACESSO-01, ACESSO-05 and ACESSO-07 (§6.7), ESTADO-03 and ESTADO-05 (§6.4), EXP-01 to EXP-06 (§7); [decision log](../decisions.md); [design system](../design-system.md).
 - Review: because this is authentication, an independent code reviewer read this spec before any code was written. Its findings of 2026-11-28 (0 Blocker, 1 High, 7 Medium, 6 Low) are applied below; the ids in brackets (A1, M1 to M7, B1 to B6) mark where.
+- Code review: three independent reviews of the code (code and security, UI/UX, accessibility, 2026-11-28) led to the changes in criteria 1, 5 to 9, 11, 12, 17, 18 and 20, in the release gate and in the files below.
 
 ## Goal
 
@@ -59,7 +60,7 @@ Spec defaults (react-specialist, kept after the review). Each one is argued in D
 
 Routes and redirect
 
-1. `/entrar` is the only public route. Without a session, any other address (`/`, `/academia` or an unknown path) renders nothing private and goes, with `replace`, to `/entrar?voltar=<path>`. Here `<path>` is the original pathname, search and hash, URL-encoded. When the address is `/`, the `voltar` parameter is left out. While the session is being restored, the guard shows only the text «Verificando acesso…» (no spinner).
+1. `/entrar` is the only public route. Without a session, any other address (`/`, `/academia` or an unknown path) renders nothing private and goes, with `replace`, to `/entrar?voltar=<path>`. Here `<path>` is the original pathname, search and hash, URL-encoded. When the address is `/`, the `voltar` parameter is left out. While the session is being restored, the guard shows the login page's layout (`AuthLayout`) with only the logo and the text «Verificando acesso…» (no spinner, no h1).
 2. **[M1]** `safeRedirect(voltar)` returns an internal path, and `/academia` for anything else, a missing value included. `voltar` is internal when:
    - it is at most 2048 characters long;
    - it contains no backslash and no control or whitespace character;
@@ -81,24 +82,24 @@ Login page
      - the form;
      - the help text «Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.» as plain `green-gray` text, with no link.
 
-   The document title is «Entrar · OGLAB». On mount, focus moves to the h1 (`tabIndex={-1}`).
+   The `main`, the panel and the logo are `AuthLayout`, shared with the guard. The document title is «Entrar · OGLAB». On arrival, focus moves to the h1, a `PageTitle` (`tabIndex={-1}`), described by the notice when there is one (criterion 10). While the session is restored, «Verificando acesso…» stands where the form goes, in a block that keeps the form's height.
 6. The form uses `method="post"` and `noValidate`. Its fields:
    - «E-mail»: `type="email"`, `name="email"`, `autoComplete="username"`, `autoCapitalize="none"`, `spellCheck={false}`;
    - «Senha»: `type="password"`, `name="password"`, `autoComplete="current-password"`.
 
-   Each field has a visible label tied to it. Paste works in both fields: there is no paste handler and no `maxLength` on the password. The submit button is the primary `Button` «Entrar», with `type="submit"`. The e-mail is trimmed. The password is sent exactly as typed.
+   Both fields are `required`, so assistive technology says they are needed; `noValidate` keeps the browser's own messages out. Each field has a visible label tied to it. Paste works in both fields: there is no paste handler and no `maxLength` on the password. The submit button is the primary `Button` «Entrar», with `type="submit"`. The e-mail is trimmed. The password is sent exactly as typed.
 7. Local validation runs on submit, before any request:
    - an empty e-mail shows «Informe seu e-mail.»;
-   - an e-mail that does not have text on both sides of one `@` shows «Informe um e-mail válido.»;
+   - an e-mail that does not have text on both sides of one `@` shows «Informe o e-mail no formato nome@exemplo.com.»;
    - an empty password shows «Informe sua senha.».
 
-   Each message is tied to its field through `aria-describedby`, and the field gets `aria-invalid="true"`. Focus moves to the first invalid field, and no request is sent.
-8. While the request is pending, the button reads «Entrando…» and stays focusable. Submitting again sends no second request.
+   Each message is tied to its field through `aria-describedby`, and the field gets `aria-invalid="true"` and an `alert-red` border. Focus moves to the first invalid field, and no request is sent. When that field already has focus (Enter in an empty field), moving focus would announce nothing, so the message also goes into a screen-reader-only `role="alert"` region present from the first render, emptied before each check so a repeated error is read again.
+8. While the request is pending, the button reads «Entrando…» and stays focusable. When the form was sent from a field rather than from the focused button, a screen-reader-only `role="status"` region, present from the first render, says «Entrando…» until the request ends. Submitting again sends no second request.
 9. A failure shows one message in an `alert` `Panel` at the top of the form, with `role="alert"`, chosen by kind:
    - `invalidCredentials`: «E-mail ou senha incorretos.»;
    - `invalidInput`: «Confira o e-mail e a senha digitados.»;
    - `rateLimited`: «Muitas tentativas de entrar. Aguarde alguns minutos e tente de novo.»;
-   - `unavailable`: «Não foi possível entrar agora. Tente de novo em instantes.» This covers a 5xx, a 401, 403 or 404, a network failure, a timeout, an unexpected answer and a missing configuration.
+   - `unavailable`: «Não foi possível entrar agora. Tente de novo em instantes.» This covers a 5xx, a 401, 403 or 404, a network failure, a timeout, an unexpected answer and a missing configuration. The request is tried even while the browser reports offline (the mutation's `networkMode` is `'always'`), so the button never stays on «Entrando…».
 
    The server's text never appears, and the fields keep their values. **[B5]** The password is never kept in the query client: it is not the sign-in mutation's variables.
 10. Notices, shown as text right after the h1:
@@ -108,13 +109,13 @@ Login page
 
 Session
 
-11. **Storage.** The flow is a sign-in, then a token refresh, then a sign-out. After each step, `localStorage.length` and `sessionStorage.length` are 0 and `document.cookie` is `''`. Across the whole flow, neither `Storage.prototype.setItem` nor the `document.cookie` setter is ever called, and no `BroadcastChannel` is constructed. The token is not kept in React state, in the query cache, in the URL, in `history.state` or in any log.
+11. **Storage.** The flow is a sign-in, then a token refresh, then a sign-out. After each step, `localStorage.length` and `sessionStorage.length` are 0 and `document.cookie` is `''`. Across the whole flow, neither `Storage.prototype.setItem` nor the `document.cookie` setter is ever called, and no `BroadcastChannel` is constructed. The token is not kept in React state, in the query or mutation cache, in the URL, in `history.state` or in any log. The tests run a memory router, which never writes `window.history` or `window.location`, so they check every location the router holds (pathname, search, hash and state) instead.
 12. **[B1] Client options.** Each session's `GoTrueClient` (`@supabase/auth-js`, exact version) gets:
     - `url: <VITE_SUPABASE_URL>/auth/v1` and `headers: { apikey: <publishable key> }`;
     - a `storageKey` of its own, `oglab-auth-<n>`;
     - `persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false`, `debug: false` and `skipAutoInitialize: true`;
     - an in-memory `storage`;
-    - a `fetch` that times out after `requestTimeoutMs` (10 s).
+    - a `fetch` that times out after `requestTimeoutMs` (10 s), reading the body inside that time.
 
     The fixed options are exported as one constant and tested.
 13. **Reload (owner, 2026-11-28).** A reload of a private page lands on `/entrar?voltar=<that page>` with the expired notice. After signing in, the person is back on that page. A reload of `/entrar` itself shows no notice.
@@ -134,7 +135,7 @@ Session
 16. **[M4] Session ended by Supabase.** When a refresh is rejected after the access token really expired, the result is the same as in criterion 15. That holds whether auth-js reports it with `SIGNED_OUT` or only by giving no session (a rejected proactive refresh is cached for 60 s, see library fact 3). A refresh that fails for a retryable reason (no network, or a 5xx) keeps the session:
     - while the access token is still valid, API calls go on with it;
     - once it has really expired, a backend call fails into the section's error state with «Tentar novamente», not into a sign-out.
-17. **Sair.** The top bar's right slot shows the signed-in e-mail, prefixed «Conectado como» for screen readers only, and a secondary `Button` «Sair». Activating «Sair»:
+17. **Sair.** The top bar's right slot shows the signed-in e-mail, prefixed «Conectado como» for screen readers only, and a `Button` «Sair» in the `bar` variant (design system). Activating «Sair»:
     1. clears the query cache;
     2. **[M2]** drops the session in the adapter synchronously, before any request, so no API call gets its token from then on and it works offline;
     3. sends a best-effort `POST /auth/v1/logout?scope=local` from the old session's own client, which may first refresh inside the 90 s margin (library fact 2);
@@ -151,17 +152,17 @@ Configuration
     - a URL that is not http(s), carries credentials, or is not https outside the dev server and Vitest;
     - only one of the two variables set.
 
-    An empty value counts as not set. With neither variable set, the build passes. In production the login then answers with the `unavailable` message and nothing crashes. In development and tests, the mock URL and key are always used and MSW answers. The build also fails when an emitted file contains `sb_secret_` or a JWT-shaped string.
+    An empty value counts as not set. With neither variable set, the build passes. In production the login then answers with the `unavailable` message and nothing crashes. In development and tests, the mock URL and key are always used and MSW answers. The build also fails when a text file it writes contains `sb_secret_` or a JWT-shaped string: the bundle and `index.html` (scanned in a `generateBundle` hook with `order: 'post'`, after `vite:build-html`) and the files copied from `public/` (scanned in the output directory in `writeBundle`).
 19. Only `src/features/auth/authConfig.ts` reads `import.meta.env.VITE_*`.
 
 Accessibility and visuals
 
 20. The WCAG 2.2 AA target of `docs/decisions.md` applies:
     - On `/entrar` the keyboard order is E-mail, Senha, Entrar. In the top bar it is Academia OG, Sair.
-    - Focus is visible.
+    - Focus is visible. After every navigation (a link, a redirect, signing in or out), focus moves to the new page's h1, a `PageTitle`, never to `<body>`.
     - Field borders are `action-green`, 4.17:1 on `plant-black`.
-    - An error is red text (`alert-red`, 5.96:1) together with `aria-invalid`, never colour alone.
-    - The page reflows at 320 CSS px, and at 200% zoom nothing is lost. A long e-mail in the top bar wraps and is never truncated.
+    - An error is red text (`alert-red`, 5.96:1) with a red border, together with `aria-invalid`, never colour alone.
+    - The page reflows at 320 CSS px, and at 200% zoom nothing is lost. A long e-mail in the top bar wraps and is never truncated, and the session slot stays at the right end of its row.
     - Only the §8 tokens are used. Nothing moves and there is no spinner.
 
 Guard and API
@@ -231,18 +232,21 @@ The user type is `SignedInUser`. That name avoids two clashes: with the `Session
 | `src/features/auth/sessionState.ts` (+ test) | `SessionState`; `initialSignedOutReason()` gives `'expired'` when the navigation entry type is `reload` and the path is not the login page, otherwise `'initial'`. It is safe when the Performance API is missing. |
 | `src/features/auth/AuthProvider.tsx`, `sessionContext.ts`, `useSession.ts` | The state; `signIn`; `signOut`; the `sessionEnded` handling. They are split so react-refresh's `only-export-components` passes. |
 | `src/features/auth/RequireSession.tsx` | The guard (criterion 1). |
-| `src/features/auth/LoginPage.tsx` (+ test) | Criteria 5 to 10. |
+| `src/features/auth/AuthLayout.tsx` | `AuthLayout` (main, centred `Panel`, `BrandMark`) and `RestoringStatus`, shared by the login page and the guard. |
+| `src/features/auth/LoginPage.tsx` (+ test), `src/features/auth/LoginForm.tsx` | Criteria 5 to 10: the page (redirect, layout, notice) and the form (fields, checks, the sign-in mutation, the alert and status regions). |
+| `src/components/PageTitle.tsx`, `src/components/PageHeader.tsx` | The page h1, which takes focus on arrival and on every path change (criterion 20); `PageHeader` and the login page use it. |
+| `src/components/BrandMark.tsx`, `src/components/Button.tsx` | The logo, moved from `src/app/shell/` because the login panel uses it too; the `bar` Button variant and a `ref`. |
 | `src/features/auth/sessionFlow.test.tsx` | Criteria 11, 15 and 16 through the whole app. |
 | `src/components/TextField.tsx` (+ test) | Kit input; see Components. |
 | `src/app/shell/SessionUser.tsx` | E-mail and «Sair». `ProfilePlaceholder.tsx` is deleted. |
 | `src/app/shell/TopBar.tsx` (+ test) | Uses `SessionUser`. The test now expects five «Em breve» labels and one button. |
 | `src/app/App.tsx`, `src/app/routes.tsx` (+ test) | Wiring, route tree and the hot-reload disposal, see Data flow. |
-| `src/mocks/authHandlers.ts`, `src/mocks/mockSessions.ts`, `src/mocks/academyHandlers.ts`, `src/mocks/browser.ts` | GoTrue mocks and the registry of live mock tokens; the academy handlers' token check; the `login` and `session` scenarios. |
+| `src/mocks/authHandlers.ts` (+ test), `src/mocks/mockSessions.ts`, `src/mocks/academyHandlers.ts`, `src/mocks/browser.ts` | GoTrue mocks and the registry of live mock tokens; the academy handlers' token check; the `login` and `session` scenarios. |
 | `src/test/renderRoute.tsx`, `src/test/server.ts`, `src/test/setup.ts`, `src/test/testAuthClient.ts` | The session option, a fake `AuthClient`, the real client for tests, and the per-test teardown. |
 | `src/test/authMocks.ts` | Test helpers over the auth mock: recording requests, tracking sign-ins, failing refreshes and holding a request (`gate`). |
 | `src/test/disposables.ts` | What a test created and the setup disposes after it, free of any auth-js import so a test can still `vi.mock` that package. |
 | `contracts/auth/v1/*.json` | Fixtures, see Contracts. |
-| `config/publicEnv.ts` (+ test), `vite.config.ts`, `tsconfig.node.json` | `checkPublicEnv(env, command)` and the built-file scan, run by a Vite plugin on build, serve and test. `tsconfig.node.json` and the Vitest `include` must cover `config/`. |
+| `config/publicEnv.ts` (+ test), `vite.config.ts`, `tsconfig.node.json` | `checkPublicEnv(env, command)` and the built-file scan, run by a Vite plugin on build, serve and test; the test drives the plugin's hooks with a fake config, bundle and output directory. `tsconfig.node.json` and the Vitest `include` must cover `config/`. |
 | `src/env.d.ts`, `.env.example` | Types the two names; `.env.example` lists them with empty values (`.gitignore` already allows it). |
 | `package.json`, `package-lock.json` | Adds `@supabase/auth-js` at exactly `2.119.2` (latest on npm, 2026-11-19), no caret. |
 | `README.md`, `docs/design-system.md` | Dev login and scenarios, the env names; `TextField`, the login layout and `SessionUser`. |
@@ -264,7 +268,7 @@ The Tech Lead writes `docs/decisions.md` at the batch close.
 
 `RequireSession` handles each state as follows:
 
-- `restoring`: renders the status text from criterion 1.
+- `restoring`: renders `AuthLayout` with `RestoringStatus`, as criterion 1 says.
 - `signedOut`: renders `<Navigate replace>`. The target is `/entrar` for the reason `loggedOut`, and `/entrar?voltar=…` otherwise.
 - `signedIn`: renders its children.
 
@@ -312,7 +316,7 @@ new GoTrueClient({
   headers: { apikey: config.publishableKey }, // replaces auth-js's default X-Client-Info header
   storageKey: `oglab-auth-${n}`,               // one per instance (library fact 5)
   storage: createMemoryStorage(),              // see library fact 1
-  fetch: fetchWithTimeout(requestTimeoutMs),   // auth-js has no request timeout
+  fetch: fetchWithTimeout(requestTimeoutMs),   // auth-js has no request timeout; covers the body
   ...authClientOptions, // persistSession: false, autoRefreshToken: true, detectSessionInUrl: false,
                         // debug: false (debug logs print sessions), skipAutoInitialize: true
 });
@@ -332,7 +336,7 @@ new GoTrueClient({
 - `getAccessToken()`:
   - no current slot: `null`, with no auth call;
   - otherwise `auth.getSession()`, which refreshes within 90 s of expiry. If the slot stopped being current meanwhile, `null`;
-  - a session: its `access_token`;
+  - a session: its `access_token`, which is also written into the slot (defensive: the forwarder normally has it already, and `reportUnauthorized` compares with it);
   - a retryable error (`isAuthRetryableFetchError`): throws `NetworkError`, which gives criterion 16's error state. auth-js only reports it once the token has really expired; before that it hands back the still-valid stored session;
   - no session, with no error or a non-retryable one: a session end (M4), then `null`.
 - `reportUnauthorized(token)`: when the current slot's `accessToken` equals `token`, it clears that field and ends the session, all before any `await`. A second call with the same token finds the field cleared and does nothing.
@@ -381,6 +385,7 @@ new GoTrueClient({
 Mock rules, in `src/mocks/authHandlers.ts`, at `<config url>/auth/v1/`:
 
 - Every GoTrue response carries `X-Supabase-Api-Version: 2024-01-01`. In the browser that header is exposed with `Access-Control-Expose-Headers`.
+- Like the gateway, every GoTrue handler (token and logout) answers `login.unauthorized.json` and changes nothing when the request lacks `apikey: <publishable key>`.
 - **[M7c]** `src/mocks/mockSessions.ts` keeps the live mock sessions. A password grant issues a new access and refresh token, unique and JWT-shaped, in place of the fixture's. A refresh grant accepts only a live refresh token: it revokes the old pair and issues a new one; any other refresh token gets `refresh.rejected.json`. A logout revokes the session of its Bearer token. The registry is reset after each test.
 - A session response gets `expires_at = now + expires_in` when it is sent, because a fixed timestamp would already be in the past. Tests may set `expires_in` (for example 60, inside the refresh margin).
 - `token` is dispatched on the `grant_type` query parameter.
@@ -459,7 +464,10 @@ The `decisions.md` entry records the go-ahead.
   - **[M2]** «Sair» inside the margin with a refresh held and then failing, then a new sign-in: the new session survives the old sign-out, its token is still accepted, and no `sessionEnded` is emitted;
   - **[M2]** «Sair» offline inside the margin: `getAccessToken()` gives `null` at once and no `sessionEnded` is emitted;
   - `reportUnauthorized` acts on the current token and ignores an older one (criterion 15); **[M6]** two parallel 401s through `getJson` give exactly one `sessionEnded`;
-  - **[B4]** a 200 whose user has no e-mail sends the logout and gives `unavailable`; a 200 that is not JSON gives `unavailable`; `signIn` never rejects.
+  - **[B4]** a 200 whose user has no e-mail sends the logout and gives `unavailable`; a 200 that is not JSON gives `unavailable`; `signIn` never rejects;
+  - with no auth event reaching the forwarder, a 401 for the refreshed token still ends the session;
+  - `fetchWithTimeout` times out a response whose body never ends, and hands back the status, headers and body it read (a 204 without a body).
+- `authHandlers.test.ts`: the password grant, the refresh grant and the logout without the publishable key get the gateway's 401 and change no session; a logout with the key revokes its session.
 - `http.test.ts`, which connects a fake link in `beforeEach`:
   - the Bearer header is sent;
   - without a token, `NoSessionError` is thrown and no request is made;
@@ -467,25 +475,32 @@ The `decisions.md` entry records the go-ahead.
   - an absolute other-origin path throws before `fetch`;
   - **[M3]** a token that never comes (a hanging refresh) fails with `TimeoutError` after the timeout, and the caller's cancellation while waiting for it passes on unchanged.
 - `queryClient.test.ts`: `NoSessionError` is not retried.
-- `publicEnv.test.ts`: the table of criterion 18 (an extra name, a secret or JWT key, http in a build, credentials in the URL, one variable alone, an empty value as absent, neither set) **[B3]**, a non-default `envPrefix`, and the built-file scan finding `sb_secret_` and a JWT-shaped string.
+- `publicEnv.test.ts`: the table of criterion 18 (an extra name, a secret or JWT key, http in a build, credentials in the URL, one variable alone, an empty value as absent, neither set) **[B3]**, a non-default `envPrefix`, and the built-file scan finding `sb_secret_` and a JWT-shaped string; the plugin's hooks with a fake config, bundle and output directory: an extra `VITE_` name and another `envPrefix` throw, an `index.html` asset with a JWT calls `this.error`, and so does a secret in a file copied from `public/`.
 - `authConfig.test.ts`: values present, absent or empty in production, and the mock configuration in development even with values set.
 - `sessionState.test.ts`: `initialSignedOutReason` for a reload on a private path, a reload of `/entrar` and of `/Entrar/`, a plain navigation, and a missing Performance API.
 - `routes.test.tsx`:
   - criterion 1, including an unknown path and `?courses=empty` kept in `voltar`;
   - criterion 3;
   - criterion 4, Back after «Sair»;
-  - criterion 13, with `startReason: 'expired'`.
+  - criterion 13, with `startReason: 'expired'`;
+  - the guard's and the login page's «Verificando acesso…» in `AuthLayout`;
+  - focus on the new page's h1 after signing in and after the not-found page's link.
 - `LoginPage.test.tsx`, with the real client and MSW scenarios:
   - criteria 5 to 10, including a double submit that sends one request (counted in a handler that holds the request);
-  - focus on the h1 and then on the first invalid field;
+  - focus on the h1, read with its notice, and then on the first invalid field;
+  - the field-error alert region when the invalid field already has focus, a repeated error included, and the «Entrando…» status region when the form is sent from a field;
+  - an offline browser (`onlineManager.setOnline(false)`) still gets the unavailable message;
   - no `banner` role;
-  - **[B5]** after a failed sign-in, no mutation in the query client holds the password.
+  - **[B5]** after a failed sign-in, exactly one mutation is in the query client, and it does not hold the password.
 - `sessionFlow.test.tsx`, with the real client:
-  - **[M7b]** the whole flow, sign-in, `/academia`, a refresh and «Sair», under the storage spies of criterion 11, plus: no `console.*` call, no `BroadcastChannel` constructed, no `document.cookie` setter call (spied on `Document.prototype`), and no token in `history.state` or `location.href`;
-  - signed in on `/academia`, the academy answers 401, the person lands on the login page with the notice, the query cache is empty, and signing in returns to `/academia` (criterion 15);
-  - the same through a Supabase `SIGNED_OUT` (criterion 16), under fake timers.
-- `TopBar.test.tsx`: the e-mail and «Sair», five «Em breve» labels, the keyboard order «Academia OG» then «Sair», and «Sair» leading to `/entrar` with its notice (criterion 17).
-- `TextField.test.tsx`: the label tie, `aria-invalid` and `aria-describedby` pointing to the error, and focus through `ref`.
+  - **[M7b]** the whole flow, sign-in, `/academia`, a refresh and «Sair», under the storage spies of criterion 11, plus: no `console.*` call (`trace`, `dir` and `table` included), no `BroadcastChannel` constructed, no `document.cookie` setter call (spied on `Document.prototype`), and no token in any location the router held or in the query and mutation caches;
+  - signed in on `/academia`, the academy answers 401, the person lands on the login page with the notice and focus on its h1, the query cache is empty, and signing in returns to `/academia` (criterion 15);
+  - the same through a Supabase `SIGNED_OUT` (criterion 16), under fake timers;
+  - the 401 and `SIGNED_OUT` flows under the same spies;
+  - negative controls: a navigation carrying the token in its search, hash or state, and a token in the query or mutation cache, fail the check.
+- `TopBar.test.tsx`: the e-mail and «Sair», five «Em breve» labels, the keyboard order «Academia OG» then «Sair», and «Sair» leading to `/entrar` with its notice and focus on its h1 (criterion 17).
+- `TextField.test.tsx`: the label tie, `aria-invalid`, `aria-describedby` pointing to the error and the red border, and focus through `ref`.
+- `RouteErrorPage.test.tsx`: focus on the error page's h1.
 
 `renderRoute(path, { session?: 'signedIn' | 'signedOut', authClient?, startReason? })` defaults to `'signedIn'`:
 
