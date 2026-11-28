@@ -16,7 +16,8 @@ interface TextFieldProps
 
 /**
  * A labelled single-line input of the §8 kit: action-green border (4.17:1 on plant black),
- * 46 px tall like the buttons. An error is text plus `aria-invalid`, never colour alone.
+ * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
+ * on top, never colour alone.
  */
 export function TextField({ label, error, ref, className = '', ...inputProps }: TextFieldProps) {
   const inputId = useId();
@@ -34,7 +35,7 @@ export function TextField({ label, error, ref, className = '', ...inputProps }: 
         id={inputId}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? errorId : undefined}
-        className="min-h-11.5 w-full min-w-0 rounded-lg border border-action-green bg-plant-black px-4 text-base text-off-white"
+        className={`min-h-11.5 w-full min-w-0 rounded-lg border bg-plant-black px-4 text-base text-off-white ${invalid ? 'border-alert-red' : 'border-action-green'}`}
       />
       {invalid && (
         <p id={errorId} className="text-alert-red">

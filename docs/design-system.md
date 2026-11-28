@@ -94,7 +94,7 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 
 A labelled single-line input: the visible label above, tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
 
-- `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message. The border does not change: the state never rests on colour.
+- `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
 - `ref` reaches the input, so a form can move focus to the first invalid field.
 - Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label.
 

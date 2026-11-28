@@ -22,6 +22,8 @@ describe('TextField', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('Informe seu e-mail.');
+    expect(input).toHaveClass('border-alert-red');
+    expect(input).not.toHaveClass('border-action-green');
   });
 
   it('takes focus through its ref', () => {
