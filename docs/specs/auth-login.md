@@ -525,3 +525,7 @@ None. The four questions of 2026-11-28 (the `VITE_` names, session loss, the hel
 - A dev switch to reach the real Supabase project instead of the mocks, for the backend owner's integration check. It cannot be a new `VITE_` name.
 - `RouteErrorPage`'s full-page link to `/academia` drops the in-memory session. This is accepted with the reload cost and is revisited with the cookie.
 - Cross-tab sign-out. Each tab has its own session today, so «Sair» in one tab does not end another.
+- From the 2026-11-28 code reviews, left for later:
+  - a «Verificando acesso…» status region mounted before the restore starts, once the httpOnly cookie makes restoring take a request (today it resolves at once);
+  - «Mostrar senha», a new control that goes through the product gate first;
+  - the login `Panel` inside the page at narrow widths (a panel inside a panel look), a layout follow-up.
