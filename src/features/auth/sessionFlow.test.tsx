@@ -144,6 +144,10 @@ describe('session flow', () => {
     expect(router.state.location.search).toBe('?voltar=%2Facademia');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
     expectNoTokenOutsideMemory(locations, queryClient);
+    // Focus moves from the academy page to the login h1, read with the expired notice.
+    const loginTitle = screen.getByRole('heading', { level: 1, name: 'Entrar' });
+    expect(loginTitle).toHaveFocus();
+    expect(loginTitle).toHaveAccessibleDescription(expiredNotice);
 
     server.resetHandlers();
     await signIn(user);

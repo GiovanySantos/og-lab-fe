@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
@@ -17,6 +18,7 @@ const notices: Readonly<Record<SignedOutReason, string | null>> = {
 export function LoginPage() {
   const { state } = useSession();
   const [searchParams] = useSearchParams();
+  const noticeId = useId();
 
   if (state.status === 'signedIn') {
     return <Navigate to={safeRedirect(searchParams.get('voltar'))} replace />;
@@ -27,8 +29,15 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <title>Entrar · OGLAB</title>
-      <PageTitle className="mt-4">Entrar</PageTitle>
-      {notice !== null && <p className="mt-3">{notice}</p>}
+      {/* The h1 takes focus on arrival; describing it by the notice reads both together. */}
+      <PageTitle className="mt-4" describedBy={notice === null ? undefined : noticeId}>
+        Entrar
+      </PageTitle>
+      {notice !== null && (
+        <p id={noticeId} className="mt-3">
+          {notice}
+        </p>
+      )}
       {state.status === 'restoring' ? <RestoringStatus /> : <LoginForm />}
       <p className="mt-8 text-green-gray">
         Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.

@@ -327,17 +327,23 @@ describe('LoginPage: notices', () => {
   it.each([
     ['expired', 'Sua sessão expirou. Entre de novo para continuar.'],
     ['loggedOut', 'Você saiu da sua conta.'],
-  ] as const)('shows the %s notice right after the h1', (startReason, notice) => {
+  ] as const)('shows the %s notice right after the h1, which it describes', (startReason, notice) => {
     renderRoute('/entrar', { session: 'signedOut', startReason });
 
     const heading = screen.getByRole('heading', { level: 1, name: 'Entrar' });
 
     expect(heading.nextElementSibling).toHaveTextContent(notice);
+    // Focus lands on the h1, so the notice is read with it.
+    expect(heading).toHaveFocus();
+    expect(heading).toHaveAccessibleDescription(notice);
   });
 
   it('shows no notice on a first visit', () => {
     renderRoute('/entrar', { session: 'signedOut', startReason: 'initial' });
 
     expect(screen.queryByText(/Sua sessão expirou|Você saiu/)).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).not.toHaveAttribute(
+      'aria-describedby',
+    );
   });
 });
