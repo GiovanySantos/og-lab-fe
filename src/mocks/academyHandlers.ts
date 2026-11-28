@@ -42,28 +42,40 @@ const liveClassFixtures: Readonly<Record<MockScenario, ContractFixture>> = {
   error: liveClassesError,
 };
 
-/** Like the backend must: only a live access token issued by the auth mock gets through. */
-function respondWith(fixture: ContractFixture, session: SessionScenario) {
+/** Whether an access token is still live where it was issued. */
+export type LiveTokenCheck = (token: string) => boolean | Promise<boolean>;
+
+/** Like the backend must: only a live access token gets through, checked in this order. */
+function respondWith(fixture: ContractFixture, session: SessionScenario, isLiveToken: LiveTokenCheck) {
   return async ({ request }: { readonly request: Request }) => {
     await delay();
     const token = bearerToken(request);
 
-    if (session === 'expired' || token === null || !isLiveMockAccessToken(token)) {
+    if (session === 'expired' || token === null || !(await isLiveToken(token))) {
       return HttpResponse.json(unauthorized.body, { status: unauthorized.status });
     }
     return HttpResponse.json(fixture.body, { status: fixture.status });
   };
 }
 
-/** Serves the academy v1 contract fixtures, one scenario per endpoint. */
-export function academyHandlers(scenarios: AcademyScenarios) {
+/**
+ * Serves the academy v1 contract fixtures, one scenario per endpoint. By default a token is
+ * live only when the auth mock issued it; against the local Supabase, its GoTrue decides.
+ */
+export function academyHandlers(
+  scenarios: AcademyScenarios,
+  isLiveToken: LiveTokenCheck = isLiveMockAccessToken,
+) {
   const session = scenarios.session ?? 'default';
 
   return [
-    http.get(academyPaths.courses, respondWith(courseFixtures[scenarios.courses], session)),
+    http.get(
+      academyPaths.courses,
+      respondWith(courseFixtures[scenarios.courses], session, isLiveToken),
+    ),
     http.get(
       academyPaths.liveClasses,
-      respondWith(liveClassFixtures[scenarios.liveClasses], session),
+      respondWith(liveClassFixtures[scenarios.liveClasses], session, isLiveToken),
     ),
   ];
 }
