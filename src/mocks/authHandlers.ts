@@ -90,10 +90,12 @@ export function sessionResponse(tokens: MockTokens, expiresIn: number, template 
  */
 export function authHandlers(config: AuthConfig, scenarios: AuthScenarios) {
   const base = `${config.url}/auth/v1`;
+  // Like the gateway: every GoTrue request needs the project's key.
+  const lacksApiKey = (request: Request) => request.headers.get('apikey') !== config.publishableKey;
 
   return [
     http.post(`${base}/token`, async ({ request }) => {
-      if (request.headers.get('apikey') !== config.publishableKey) {
+      if (lacksApiKey(request)) {
         return gotrueResponse(loginUnauthorized);
       }
 
@@ -116,6 +118,10 @@ export function authHandlers(config: AuthConfig, scenarios: AuthScenarios) {
       return gotrueResponse(loginInvalidInput);
     }),
     http.post(`${base}/logout`, ({ request }) => {
+      if (lacksApiKey(request)) {
+        return gotrueResponse(loginUnauthorized);
+      }
+
       const token = bearerToken(request);
 
       if (token !== null) {
