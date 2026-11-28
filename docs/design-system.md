@@ -166,8 +166,8 @@ Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge
 
 In forced-colours mode (Windows contrast themes) the browser replaces the tokens with system colours. This is the only exception to "§8 tokens only".
 
-Autofill is not an exception: browsers paint an autofilled field in their own colours, so `TextField` paints it back with tokens under the `autofill:` variant, an inset `plant-black` box shadow over the browser's fill and an `off-white` `-webkit-text-fill-color` (both through `var(--color-…)`).
-
 - Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`.
 - Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
 - The progress fill opts out with `forced-color-adjust: none` and uses `Highlight`, so the value stays visible.
+
+Autofill is not an exception: browsers paint an autofilled field in their own colours, so `TextField` paints it back with tokens under the `autofill:` variant, an inset `plant-black` box shadow over the browser's fill and an `off-white` `-webkit-text-fill-color` (both through `var(--color-…)`).
