@@ -1,4 +1,4 @@
-import { BrandMark } from './BrandMark';
+import { BrandMark } from '../../components/BrandMark';
 import { MainNavigation } from './MainNavigation';
 import { SessionUser } from './SessionUser';
 import { ShellContainer } from './ShellContainer';

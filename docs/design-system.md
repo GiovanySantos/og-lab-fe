@@ -69,6 +69,10 @@ Measured contrast (WCAG 2.x ratios):
 
 ## Components
 
+### BrandMark (`src/components/BrandMark.tsx`)
+
+The OG LAB logo, on the top bar and at the top of the login panel. Until its SVG arrives it is a text placeholder: «OG LAB» in `og-gold`, Space Grotesk (`font-heading`), 24 px bold, in a box at least 56 px tall (`min-h-14`). It is never cropped from a mockup PNG, and no separate "OG Lab" title goes next to it (§3 item 12).
+
 ### Panel (`src/components/Panel.tsx`)
 
 The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 px padding.
