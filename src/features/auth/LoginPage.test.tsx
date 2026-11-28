@@ -1,6 +1,7 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
@@ -13,6 +14,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { mockAuthConfig } from './authConfig';
 
 const helpText = 'Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.';
+const unavailableMessage = 'Não foi possível entrar agora. Tente de novo em instantes.';
 
 async function renderLogin(path = '/entrar') {
   const rendered = renderRoute(path, { authClient: createTestAuthClient() });
@@ -206,6 +208,24 @@ describe('LoginPage: request', () => {
     expect(passwordField()).toHaveValue('senha errada');
     expect(screen.queryByText(loginInvalidCredentials.body.msg)).not.toBeInTheDocument();
     expect(submitButton()).toHaveTextContent('Entrar');
+  });
+
+  it('tries the sign-in while the browser reports offline and shows the unavailable message', async () => {
+    const user = userEvent.setup();
+    server.use(http.post(`${authBase}/token`, () => HttpResponse.error()));
+    onlineManager.setOnline(false);
+    try {
+      await renderLogin();
+
+      await user.type(emailField(), 'ana.souza@example.com');
+      await user.type(passwordField(), 'senha');
+      await user.click(submitButton());
+
+      expect(await screen.findByText(unavailableMessage)).toBeInTheDocument();
+      expect(submitButton()).toHaveTextContent('Entrar');
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('keeps the password out of the query client after a failed sign-in', async () => {

@@ -86,6 +86,9 @@ function LoginForm() {
       return credentials === null ? Promise.resolve(unavailableResult) : signIn(credentials);
     },
     gcTime: 0,
+    // The default 'online' mode pauses while the browser reports offline, leaving the button
+    // on «Entrando…»; the request is tried instead and fails into the unavailable message.
+    networkMode: 'always',
   });
 
   const failure = mutation.data?.ok === false ? mutation.data.failure.kind : null;
