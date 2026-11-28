@@ -27,6 +27,20 @@ Each endpoint takes a scenario from the address when the app starts; after the r
 
 Production builds do not include the mocks, so outside development the sections show their error state until a server exists.
 
+MSW logs the requests it mocks in the browser console. With the auth mock that includes the sign-in, so the typed password shows there; against the local Supabase (below) the worker logs nothing.
+
+## Against the local Supabase
+
+When og-lab-be's local Supabase is running (its README, «Local Supabase», has the steps and the seeded account), development can sign in for real:
+
+1. Start the backend's stack, then run `npx supabase status` in the backend to read its API URL and its «Publishable» key.
+2. Put those two values in `.env.development.local`, at the root of this repository, as `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`. Never put there the secret, anon or service_role keys `status` also prints; the dev server refuses them.
+3. Restart `npm run dev`, open `/entrar` and sign in with the account in og-lab-be's README.
+
+The values live only in that file. Vite reads it in development only, so `npm test` and `npm run build` never see it, and `.gitignore` keeps it out of git. Never put them in `.env`, in `.env.local` or in a command's environment: tests and builds read those too. The URL must be `http://` or `https://` on `127.0.0.1` or `localhost`, with a port at most; any other address stops the app with a message naming `VITE_SUPABASE_URL`, and one value without the other stops the dev server.
+
+In this mode sign-in, refresh and «Sair» go to the local Supabase Auth. The academy data still comes from the fixtures, served only to a token the local Supabase still accepts. The `login` parameter has no effect; `courses`, `liveClasses` and `session` still work. Removing the file and restarting `npm run dev` brings the mocks back.
+
 ## Environment variables
 
 Production builds read Supabase Auth from exactly two variables, both public by design (see `.env.example`):
@@ -36,7 +50,7 @@ Production builds read Supabase Auth from exactly two variables, both public by 
 | `VITE_SUPABASE_URL` | The project URL, `https://<project>.supabase.co` |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | A publishable key, `sb_publishable_…` |
 
-Development and tests always use the mocks, whatever these say. A build without either variable passes, and its login answers "Não foi possível entrar agora".
+Tests always use the mocks, whatever these say. Development does too, unless `.env.development.local` sets both values ([Against the local Supabase](#against-the-local-supabase)). A build without either variable passes, and its login answers "Não foi possível entrar agora".
 
 `config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (from `.env` files or the process environment), a Vite `envPrefix` other than `VITE_`, a key that is not publishable (secret and legacy JWT keys included), a URL that is not http(s), carries credentials or is not https in a build, or only one of the two variables set; an empty value counts as not set. The build also fails when a text file it writes to `dist/` contains `sb_secret_` or a JWT-shaped string: the bundle, `index.html` and the files copied from `public/`. Nothing else that is secret may go in a `VITE_` variable: it would reach every browser.
 
@@ -44,7 +58,7 @@ Development and tests always use the mocks, whatever these say. A build without 
 
 | Command | What it does |
 |---|---|
-| `npm run dev` | Development server with mocks |
+| `npm run dev` | Development server with the mocks, or against the local Supabase |
 | `npm run build` | Type-check and production build into `dist/` |
 | `npm run preview` | Serve the production build |
 | `npm run typecheck` | TypeScript checks |
