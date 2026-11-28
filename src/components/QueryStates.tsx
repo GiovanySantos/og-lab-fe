@@ -5,14 +5,17 @@ import { Panel } from './Panel';
 
 interface ErrorMessageProps {
   readonly children: string;
-  readonly onRetry: () => void;
+  /** Without it the message stands alone, for a failure that trying again cannot fix. */
+  readonly onRetry?: (() => void) | undefined;
+  /** «Tentar novamente» unless the failure asks for another action, such as «Entrar de novo». */
+  readonly retryLabel?: string | undefined;
 }
 
 /**
  * A failed load with a way to try again (ESTADO-03). The button keeps its short
  * visible name and is described by the message, so two failed sections stay distinct.
  */
-export function ErrorMessage({ children, onRetry }: ErrorMessageProps) {
+export function ErrorMessage({ children, onRetry, retryLabel = 'Tentar novamente' }: ErrorMessageProps) {
   const messageId = useId();
 
   return (
@@ -20,9 +23,11 @@ export function ErrorMessage({ children, onRetry }: ErrorMessageProps) {
       <p id={messageId} role="alert">
         {children}
       </p>
-      <Button variant="secondary" aria-describedby={messageId} onClick={onRetry}>
-        Tentar novamente
-      </Button>
+      {onRetry !== undefined && (
+        <Button variant="secondary" aria-describedby={messageId} onClick={onRetry}>
+          {retryLabel}
+        </Button>
+      )}
     </Panel>
   );
 }

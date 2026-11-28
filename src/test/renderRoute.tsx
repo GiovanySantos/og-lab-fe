@@ -7,6 +7,8 @@ import { routes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import type { SessionState, SignedOutReason } from '../features/auth/sessionState';
+import type { MeetingClientFactory } from '../features/live/meetingClient';
+import { MeetingClientContext } from '../features/live/meetingClientContext';
 import { connectSession } from '../lib/session';
 import { createFakeAuthClient, testUser } from './testAuthClient';
 
@@ -16,6 +18,8 @@ interface RenderRouteOptions {
   /** A real client starts in `restoring`, like the app at boot. */
   readonly authClient?: AuthClient;
   readonly startReason?: SignedOutReason;
+  /** The live page's meeting client; none by default, like an app without a room origin. */
+  readonly meetingClient?: MeetingClientFactory | null;
 }
 
 /**
@@ -23,7 +27,7 @@ interface RenderRouteOptions {
  * default the person is signed in through a fake client, so screen tests stay synchronous.
  */
 export function renderRoute(path: string, options: RenderRouteOptions = {}) {
-  const { session = 'signedIn', startReason = 'initial' } = options;
+  const { session = 'signedIn', startReason = 'initial', meetingClient = null } = options;
   const authClient = options.authClient ?? createFakeAuthClient(session === 'signedIn');
   const initialState: SessionState | undefined =
     options.authClient !== undefined
@@ -41,7 +45,9 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
   render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider client={authClient} startReason={startReason} initialState={initialState}>
-        <RouterProvider router={router} />
+        <MeetingClientContext value={meetingClient}>
+          <RouterProvider router={router} />
+        </MeetingClientContext>
       </AuthProvider>
     </QueryClientProvider>,
   );

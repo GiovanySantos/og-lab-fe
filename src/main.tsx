@@ -5,7 +5,10 @@ import { createRoot } from 'react-dom/client';
 import './devAuthCheck';
 import { App } from './app/App';
 import { readDevAuthSource } from './features/auth/authConfig';
+import type { MeetingClientFactory } from './features/live/meetingClient';
 import './styles/index.css';
+
+let devMeetingClient: MeetingClientFactory | undefined;
 
 // No server exists yet: in development MSW serves the academy v1 contract, and the auth mock
 // unless the local Supabase is configured. If the worker cannot start, the app still renders
@@ -14,8 +17,9 @@ if (import.meta.env.DEV) {
   const source = readDevAuthSource(import.meta.env);
 
   try {
-    const { startMockWorker } = await import('./mocks/browser');
-    await startMockWorker(window.location.search, source);
+    const mocks = await import('./mocks/browser');
+    devMeetingClient = mocks.devMeetingClient(window.location.search);
+    await mocks.startMockWorker(window.location.search, source);
   } catch (error) {
     console.warn('Mock Service Worker did not start; API requests will fail.', error);
   }
@@ -29,6 +33,6 @@ if (rootElement === null) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App />
+    <App meetingClient={devMeetingClient} />
   </StrictMode>,
 );

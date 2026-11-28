@@ -10,8 +10,9 @@ interface AcademiaCardProps {
 }
 
 /**
- * Panel of a course or live class. Slice 1 has no detail screen, so the card is
- * not interactive: no link, no role="button", no hover or pointer cue (NAV-02).
+ * Panel of a course or live class. The card itself is not interactive: no link, no
+ * role="button", no hover or pointer cue (NAV-02). Only its footer action may lead
+ * somewhere, as a live class's does.
  */
 export function AcademiaCard({ title, children, footer }: AcademiaCardProps) {
   return (

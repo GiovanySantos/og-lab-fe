@@ -31,7 +31,7 @@ describe('LiveClassesSection', () => {
       '2026-11-12T19:00:00-03:00',
       'Ao vivo',
       'Entrar na live',
-      'Em breve: transmissão da aula ao vivo',
+      '/academia/aula-ao-vivo/lvc_4h7q1r',
     ],
     [
       'História e cultura',
@@ -39,25 +39,38 @@ describe('LiveClassesSection', () => {
       '2026-11-16T18:00:00-03:00',
       'Agendada',
       'Ver detalhes',
-      'Em breve: detalhes da aula ao vivo',
+      '/academia/aula-ao-vivo/lvc_8n2w5t',
     ],
   ])(
-    'shows %s with its date, status in text, no progress and an unavailable action',
-    async (title, date, startsAt, status, action, note) => {
+    'shows %s with its date, status in text, no progress and a link to its page',
+    async (title, date, startsAt, status, action, href) => {
       renderRoute('/academia');
 
       const card = await within(liveClassesRegion()).findByRole('article', { name: title });
       const time = within(card).getByText(date);
-      const button = within(card).getByRole('button', { name: action });
 
       expect(time.tagName).toBe('TIME');
       expect(time).toHaveAttribute('datetime', startsAt);
       expect(within(card).getByText(status)).toBeInTheDocument();
       expect(within(card).queryByRole('progressbar')).not.toBeInTheDocument();
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(note);
+      expect(within(card).getByRole('link', { name: action })).toHaveAttribute('href', href);
+      expect(within(card).queryByRole('button')).not.toBeInTheDocument();
     },
   );
+
+  it('opens the class page from a card, which joins nothing on its own', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/academia');
+
+    const card = await within(liveClassesRegion()).findByRole('article', { name: 'Conversa com especialistas' });
+    await user.click(within(card).getByRole('link', { name: 'Entrar na live' }));
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: 'Conversa com especialistas' }),
+    ).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/academia/aula-ao-vivo/lvc_4h7q1r');
+    expect(screen.getByRole('button', { name: 'Entrar na aula' })).toBeInTheDocument();
+  });
 
   it('keeps the "Ao vivo" badge static', async () => {
     renderRoute('/academia');

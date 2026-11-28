@@ -28,20 +28,37 @@ describe('AcademiaPage', () => {
     }
   });
 
-  it('keeps nothing on a card clickable while no detail screen exists', async () => {
+  it('keeps nothing on a course card clickable while no course page exists', async () => {
     renderRoute('/academia');
 
-    for (const name of sectionNames) {
-      const region = screen.getByRole('region', { name });
-      const cards = await within(region).findAllByRole('article');
+    const region = screen.getByRole('region', { name: 'Cursos gravados' });
+    const cards = await within(region).findAllByRole('article');
 
-      expect(within(region).queryAllByRole('link')).toHaveLength(0);
-      expect(region.querySelectorAll('[role="button"]')).toHaveLength(0);
-      for (const button of within(region).getAllByRole('button')) {
-        expect(button).toBeDisabled();
-      }
-      expect(cards.length).toBeGreaterThan(0);
-      for (const element of [region, ...region.querySelectorAll('*')]) {
+    expect(within(region).queryAllByRole('link')).toHaveLength(0);
+    expect(region.querySelectorAll('[role="button"]')).toHaveLength(0);
+    for (const button of within(region).getAllByRole('button')) {
+      expect(button).toBeDisabled();
+    }
+    expect(cards.length).toBeGreaterThan(0);
+    for (const element of [region, ...region.querySelectorAll('*')]) {
+      expect(element.getAttribute('class') ?? '').not.toMatch(/hover:|cursor-pointer/);
+    }
+  });
+
+  it('makes only the action of each live class card a link, never the card itself', async () => {
+    renderRoute('/academia');
+
+    const region = screen.getByRole('region', { name: 'Aulas ao vivo' });
+    const cards = await within(region).findAllByRole('article');
+    const links = within(region).getAllByRole('link');
+
+    expect(links).toHaveLength(cards.length);
+    expect(region.querySelectorAll('button, [role="button"]')).toHaveLength(0);
+    for (const card of cards) {
+      expect(within(card).getAllByRole('link')).toHaveLength(1);
+    }
+    for (const element of [region, ...region.querySelectorAll('*')]) {
+      if (element.tagName !== 'A') {
         expect(element.getAttribute('class') ?? '').not.toMatch(/hover:|cursor-pointer/);
       }
     }
