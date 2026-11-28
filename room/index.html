@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Sala da aula ao vivo</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+      }
+      /* Component View: Zoom's video on the left, its chat docked on the right. */
+      html[data-view='component'] body {
+        display: flex;
+      }
+      html[data-view='component'] #zoom-root {
+        flex: 1 1 auto;
+        min-width: 0;
+      }
+      html[data-view='component'] #zoom-chat {
+        flex: 0 0 22rem;
+        height: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="zoom-root"></div>
+    <div id="zoom-chat"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
