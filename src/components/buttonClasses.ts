@@ -4,20 +4,21 @@ export type ButtonVariant = 'primary' | 'secondary' | 'bar';
 const baseClasses =
   'inline-flex min-h-11.5 items-center justify-center rounded-lg border px-5 text-center text-button font-semibold';
 
+// One cursor rule: whatever acts, a button or a link styled as one, shows the pointer.
 const variantClasses: Readonly<Record<ButtonVariant, string>> = {
   primary:
-    'border-success-green bg-success-green text-plant-black hover:border-botanical-green hover:bg-botanical-green',
-  secondary: 'border-action-green bg-plant-black text-off-white hover:bg-forest-green',
+    'cursor-pointer border-success-green bg-success-green text-plant-black hover:border-botanical-green hover:bg-botanical-green',
+  secondary: 'cursor-pointer border-action-green bg-plant-black text-off-white hover:bg-forest-green',
   // On the oglab-green top bar, where the secondary fill and hover barely differ from the bar.
-  bar: 'border-off-white bg-transparent text-off-white hover:bg-plant-black',
+  bar: 'cursor-pointer border-off-white bg-transparent text-off-white hover:bg-plant-black',
 };
 
-// Whatever the variant: no fill, a dashed outline and no hover cue, so it never looks available.
+// Whatever the variant: no fill, a dashed outline, no hover or pointer cue, so it never looks available.
 const unavailableClasses = 'border-dashed border-green-gray bg-transparent text-green-gray';
 
 /**
- * The look of a `Button`, shared with a link that leads to a screen but looks like a button,
- * such as a live class card's action. `unavailable` applies to buttons only.
+ * The look of a `Button`, shared with `ButtonLink`, a link that leads to a screen but looks
+ * like a button. `unavailable` applies to buttons only.
  */
 export function buttonClasses(variant: ButtonVariant, unavailable = false): string {
   return `${baseClasses} ${unavailable ? unavailableClasses : variantClasses[variant]}`;

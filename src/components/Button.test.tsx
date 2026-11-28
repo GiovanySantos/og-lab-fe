@@ -17,6 +17,12 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
+  it.each(['primary', 'secondary', 'bar'] as const)('shows the pointer, like a link, as %s', (variant) => {
+    render(<Button variant={variant}>Entrar na aula</Button>);
+
+    expect(screen.getByRole('button', { name: 'Entrar na aula' }).className).toContain('cursor-pointer');
+  });
+
   it('is disabled, with no hover or pointer cue, when unavailable', () => {
     render(
       <Button variant="secondary" unavailable>
