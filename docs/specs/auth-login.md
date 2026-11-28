@@ -528,4 +528,4 @@ None. The four questions of 2026-11-28 (the `VITE_` names, session loss, the hel
 - From the 2026-11-28 code reviews, left for later:
   - a «Verificando acesso…» status region mounted before the restore starts, once the httpOnly cookie makes restoring take a request (today it resolves at once);
   - «Mostrar senha», a new control that goes through the product gate first;
-  - the login `Panel` inside the page at narrow widths (a panel inside a panel look), a layout follow-up.
+  - the failure's alert `Panel` nested inside the login `Panel` at narrow widths (two borders and two paddings), a layout follow-up.
