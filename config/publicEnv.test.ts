@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,9 +12,13 @@ import {
   checkPublicEnv,
   checkPublicOrigin,
   checkedLiveRoomOrigin,
+  findRoomModules,
   findSecrets,
   publicEnvGuard,
 } from './publicEnv';
+
+// From the string, so Vitest's jsdom URL never reaches node:url.
+const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
 const url = 'https://abcdefghijklmnop.supabase.co';
 const publishableKey = 'sb_publishable_0123456789abcdef';
@@ -264,6 +269,43 @@ describe('publicEnvGuard', () => {
     expect(() => {
       guard.generateBundle.handler.call(context, {}, binarySecret);
     }).toThrow('manifest.json contains a Supabase secret key (sb_secret_).');
+  });
+
+  it.each([
+    ['a room source', { moduleIds: [join(appDir, 'src/main.tsx'), join(appDir, 'room/src/zoomRoom.ts')] }],
+    ['the bundled SDK', { moduleIds: [join(appDir, 'node_modules/@zoom/meetingsdk/embedded.js')] }],
+    ['the SDK left as an import', { imports: ['@zoom/meetingsdk'] }],
+    ['the SDK left as a dynamic import', { dynamicImports: ['@zoom/meetingsdk/embedded'] }],
+  ])('fails the build on a chunk holding %s (CR-M2)', (_case, modules) => {
+    const guard = publicEnvGuard();
+    const context = buildContext();
+    const bundle: EmittedBundle = {
+      'assets/live.js': { type: 'chunk', fileName: 'assets/live.js', code: '', ...modules },
+    };
+
+    expect(() => {
+      guard.generateBundle.handler.call(context, {}, bundle);
+    }).toThrow("assets/live.js holds 1 module(s) of the room or of @zoom/");
+  });
+
+  it("passes the app's own modules and finds none of the room in them", () => {
+    const guard = publicEnvGuard();
+    const context = buildContext();
+    const chunk = {
+      type: 'chunk',
+      fileName: 'assets/index.js',
+      code: '',
+      moduleIds: [join(appDir, 'src/features/live/roomMeetingClient.ts'), '\0vite/modulepreload-polyfill.js'],
+      imports: ['assets/vendor.js'],
+    } as const;
+
+    guard.generateBundle.handler.call(context, {}, { 'assets/index.js': chunk });
+
+    expect(context.error).not.toHaveBeenCalled();
+    expect(findRoomModules(chunk)).toEqual([]);
+    expect(findRoomModules({ ...chunk, moduleIds: ['C:\\oglab\\room\\src\\main.ts'] }, 'C:\\oglab')).toEqual([
+      'C:\\oglab\\room\\src\\main.ts',
+    ]);
   });
 
   it('fails the build on a file copied from public/ to the output directory', () => {

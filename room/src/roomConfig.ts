@@ -9,8 +9,10 @@ export interface RoomEnv {
 /**
  * The app's origin, the only peer the room talks to, or `null`: then the room posts nothing
  * and accepts no message. The value follows the guard's origin rule, repeated here because
- * the guard pulls in `vite` and `node:fs` (spec T7-M2). An absent value falls back to the
- * app's dev server in DEV and Vitest only, and the room's own origin is never accepted.
+ * the guard pulls in `vite` and `node:fs` (spec T7-M2). It mirrors the app's
+ * `readLiveRoomOrigin`, and the app's `config/duplicates.test.ts` fails when either drifts. An
+ * absent value falls back to the app's dev server in DEV and Vitest only, and the room's own
+ * origin is never accepted.
  */
 export function readAppOrigin(env: RoomEnv, roomOrigin: string): string | null {
   // Read here, not from `env`, so a production build folds it and drops the dev address.

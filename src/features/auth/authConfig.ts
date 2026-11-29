@@ -32,8 +32,9 @@ const loopbackProblem =
 /**
  * With `readLiveRoomOrigin` below, this module is the only reader of the `VITE_` variables.
  * In development and tests the values choose the source (`readDevAuthSource`); Vitest never
- * loads `.env.development.local`, so tests get the mocks. A production build without both values gets `null`, and sign-in then answers
- * "unavailable". The build check (`config/publicEnv.ts`) has already validated any value present.
+ * loads `.env.development.local`, so tests get the mocks. A production build without both
+ * values gets `null`, and sign-in then answers "unavailable". The build check
+ * (`config/publicEnv.ts`) has already validated any value present.
  */
 export function readAuthConfig(env: AuthEnv): AuthConfig | null {
   // Read here, not from `env`, so a production build folds it and drops the mock address.
@@ -107,8 +108,10 @@ export interface LiveRoomEnv {
  * The live class room's origin, the only peer of the room client, or `null`: then the page
  * sends no join, renders no frame and shows its room failure. The value follows the build
  * check's origin rule (spec T7-M1), repeated here because `config/publicEnv.ts` pulls in
- * `vite` and `node:fs`. An absent value falls back to the room's dev server in DEV and Vitest
- * only, and the app's own origin is never accepted, since sharing it would undo the isolation.
+ * `vite` and `node:fs`; the room's `readAppOrigin` mirrors it, and `config/duplicates.test.ts`
+ * fails when either drifts. An absent value falls back to the room's dev server in DEV and
+ * Vitest only, and the app's own origin is never accepted, since sharing it would undo the
+ * isolation.
  */
 export function readLiveRoomOrigin(env: LiveRoomEnv, appOrigin: string): string | null {
   // Read here, not from `env`, so a production build folds it and drops the dev address.

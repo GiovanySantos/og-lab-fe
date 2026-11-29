@@ -1,7 +1,11 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, sep } from 'node:path';
+import { dirname, join, sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 import { type Plugin, loadEnv } from 'vite';
+
+// From the string, so Vitest's jsdom URL never reaches node:url.
+const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
 /** The live class room's origin (owner, 2026-11-28, T7), public by design. */
 export const liveRoomOriginName = 'VITE_LIVE_ROOM_ORIGIN';
@@ -83,7 +87,7 @@ const serveHosts: readonly string[] = ['127.0.0.1', '[::1]'];
  * The public origin rule (spec T7-M1), by name only: a value is never printed. The value is
  * exactly its own origin. A build needs https on a host that is not the machine itself;
  * serve needs a loopback address, with any port. The room's `config/publicChecks.ts` holds a
- * dependency-free copy: keep both in step.
+ * dependency-free copy: keep both in step (`config/duplicates.test.ts` fails on drift).
  */
 export function checkPublicOrigin(name: string, value: string, command: EnvCommand): string[] {
   if (!URL.canParse(value)) {
@@ -168,8 +172,34 @@ export interface EnvGuardConfig {
 
 /** The part of an emitted chunk or asset the scan reads. */
 export type EmittedFile =
-  | { readonly type: 'chunk'; readonly fileName: string; readonly code: string }
+  | {
+      readonly type: 'chunk';
+      readonly fileName: string;
+      readonly code: string;
+      readonly moduleIds?: readonly string[];
+      readonly imports?: readonly string[];
+      readonly dynamicImports?: readonly string[];
+    }
   | { readonly type: 'asset'; readonly fileName: string; readonly source: string | Uint8Array };
+
+/**
+ * The modules of a chunk that must never reach the app's bundle (spec «Isolation», CR-M2):
+ * anything under the room's package, and Zoom's SDK, whether bundled or left as an import.
+ */
+export function findRoomModules(chunk: Extract<EmittedFile, { type: 'chunk' }>, root = appDir): string[] {
+  const roomPrefix = `${toSlashes(root)}/room/`;
+  const ids = [...(chunk.moduleIds ?? []), ...(chunk.imports ?? []), ...(chunk.dynamicImports ?? [])];
+
+  return ids.filter((id) => {
+    const path = toSlashes(id).replace(/^\0/, '');
+
+    return path.startsWith(roomPrefix) || path.startsWith('@zoom/') || path.includes('/@zoom/');
+  });
+}
+
+function toSlashes(path: string): string {
+  return path.split('\\').join('/');
+}
 
 export type EmittedBundle = Readonly<Record<string, EmittedFile>>;
 
@@ -179,9 +209,10 @@ interface BuildContext {
 }
 
 /**
- * Fails the dev server, Vitest and the build on a wrong public variable (criterion 18), and
- * the build on a secret-looking string in any text file it writes: the bundle, `index.html`
- * and the files copied from `public/`.
+ * Fails the dev server, Vitest and the build on a wrong public variable (criterion 18), the
+ * build on a chunk that holds a module of the room or of Zoom's SDK (CR-M2), and the build on
+ * a secret-looking string in any text file it writes: the bundle, `index.html` and the files
+ * copied from `public/`.
  */
 export function publicEnvGuard() {
   return {
@@ -196,6 +227,13 @@ export function publicEnvGuard() {
       order: 'post',
       handler(this: BuildContext, _options: unknown, bundle: EmittedBundle) {
         for (const output of Object.values(bundle)) {
+          const roomModules = output.type === 'chunk' ? findRoomModules(output) : [];
+
+          if (roomModules.length > 0) {
+            this.error(
+              `${output.fileName} holds ${String(roomModules.length)} module(s) of the room or of @zoom/, first ${roomModules[0] ?? ''}: Zoom's code runs only in the room.`,
+            );
+          }
           if (scannedExtensions.test(output.fileName)) {
             reportSecrets(this, output.fileName, emittedText(output));
           }

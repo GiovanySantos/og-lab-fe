@@ -1,7 +1,8 @@
 /**
  * Dependency-free copies of the checks in the app's `config/publicEnv.ts`: that module
  * imports `vite` from the root package, which the room's install and typecheck cannot
- * resolve. Keep both in step until one shared module serves both packages.
+ * resolve. Keep both in step until one shared module serves both packages: the app's
+ * `config/duplicates.test.ts` fails when a copy drifts.
  */
 
 export const publicEnvPrefix = 'VITE_';

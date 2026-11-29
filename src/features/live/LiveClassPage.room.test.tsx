@@ -39,6 +39,41 @@ function storageText(storage: Storage): string {
   }).join('\n');
 }
 
+/**
+ * What a console call would print. JSON.stringify turns an Error into `{}`, hiding its message,
+ * stack and cause, so an Error, at any depth, is read through String() and those fields (CR-L7).
+ */
+function printed(value: unknown): string {
+  if (value instanceof Error) {
+    return [String(value), value.stack ?? '', printed(value.cause)].join('\n');
+  }
+  if (typeof value === 'string') {
+    return value;
+  }
+  // JSON.stringify gives no text for these.
+  if (value === undefined || typeof value === 'function' || typeof value === 'symbol') {
+    return String(value);
+  }
+
+  const seen = new WeakSet<object>();
+
+  return JSON.stringify(value, (_key, item: unknown) => {
+    if (item instanceof Error) {
+      return printed(item);
+    }
+    if (typeof item === 'bigint') {
+      return item.toString();
+    }
+    if (typeof item === 'object' && item !== null) {
+      if (seen.has(item)) {
+        return '[circular]';
+      }
+      seen.add(item);
+    }
+    return item;
+  });
+}
+
 function fromRoom(data: unknown, source: Window = roomWindow()): void {
   act(() => {
     window.dispatchEvent(new MessageEvent('message', { data, origin: roomOrigin, source }));
@@ -99,7 +134,7 @@ describe('LiveClassPage with the room', () => {
       storageText(localStorage),
       storageText(sessionStorage),
       document.cookie,
-      JSON.stringify(consoleCalls.flatMap((spy) => spy.mock.calls)),
+      consoleCalls.flatMap((spy) => spy.mock.calls.flat().map(printed)).join('\n'),
     ];
 
     for (const place of places) {
