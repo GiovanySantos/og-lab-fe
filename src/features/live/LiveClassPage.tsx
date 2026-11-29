@@ -27,8 +27,9 @@ const layerClasses: Readonly<Record<MeetingView, string>> = {
 
 const hostClasses: Readonly<Record<MeetingView, string>> = {
   // On a computer the room lays out Zoom's video and docked chat. Its height follows the
-  // viewport, so at 1366 × 768 it starts where mockup 04's stage starts and ends on screen;
-  // below lg the room stacks the chat under the video and needs the height.
+  // viewport: in a 1366 × 768 viewport the compact row above it starts where mockup 04's stage
+  // starts, and the frame (its top at about 372 px in xl, 424 px in lg) ends on screen. Below lg
+  // the room stacks the chat under the video and needs the height.
   component: `${panelClasses('action')} overflow-hidden h-[80dvh] min-h-120 lg:h-[calc(100dvh-28.5rem)] lg:min-h-80 xl:h-[calc(100dvh-25rem)] ${focusRing} has-[iframe:focus-visible]:outline-offset-2`,
   client: `min-h-0 flex-1 ${focusRing} has-[iframe:focus-visible]:-outline-offset-2`,
 };
