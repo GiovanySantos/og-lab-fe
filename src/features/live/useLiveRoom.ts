@@ -179,7 +179,7 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     );
   };
 
-  /** «Tentar novamente» and «Entrar de novo» after a failure: focus goes to the panel first. */
+  /** «Tentar novamente» goes with its alert, so focus goes to the panel first. */
   const retry = (): void => {
     headingRef.current?.focus();
     join();

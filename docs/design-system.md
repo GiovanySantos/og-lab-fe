@@ -212,7 +212,7 @@ Text only: nothing spins, pulses or counts down.
 
 - The h1 on arrival, as on every page.
 - The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert.
-- The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente» and «Entrar de novo» after a failure move focus there first.
+- The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente», which goes with its alert, moves focus there first. «Entrar de novo», after an expired access as after a closed room, is the panel's own button: focus stays on it as it turns into «Entrando…».
 - The frame host shows the focus ring while the frame matches `:focus-visible` (`has-[iframe:focus-visible]`, 2 px `og-gold`), outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation and not after a pointer click. Whether each browser matches `iframe:focus-visible` is a T9 measurement; where one does not, the fallback is `focus-within`, on a computer only.
 
 ## Focus

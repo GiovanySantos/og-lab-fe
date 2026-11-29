@@ -176,6 +176,26 @@ describe('LiveClassPage, focus when the room opens (A11Y-L1)', () => {
     expect(back).toHaveFocus();
     expect(document.querySelector('[data-fake-room]')).not.toHaveFocus();
   });
+
+  it.each(['expired', 'closed'] as const)(
+    'keeps focus on «Entrar de novo» as it turns into «Entrando…» after %s (UX-R N4)',
+    async (final) => {
+      const { meeting, user } = await joinLiveClass();
+
+      act(() => {
+        meeting.current().emit(final);
+      });
+      const again = await within(roomPanel()).findByRole('button', { name: 'Entrar de novo' });
+      const held = holdJoin(joinDefault);
+
+      await user.click(again);
+
+      expect(again).toHaveTextContent('Entrando…');
+      expect(again).toHaveFocus();
+      held.release();
+      await within(roomPanel()).findByText('Conectando à sala da aula…');
+    },
+  );
 });
 
 describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {

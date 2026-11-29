@@ -4,7 +4,7 @@ import type { LiveClass } from '../academia/api/academyContract';
 import { formatLiveDate } from '../academia/formatLiveDate';
 import type { JoinRefusal, LiveAttempt, RoomFailure, RoomPresence } from './useLiveRoom';
 
-/** What a panel button does: `join` sends a join, `retry-join` too after moving focus. */
+/** What a button does: `join` sends a join, and an alert's `retry-join` too, after moving focus. */
 export type PanelActionKind = 'join' | 'retry-join' | 'check-again' | 'retry-list';
 
 /** A button inside an alert: always `ErrorMessage`'s secondary button. */
@@ -173,8 +173,8 @@ function describeLiveAttempt(attempt: Exclude<LiveAttempt, { kind: 'room' | 'clo
 
 /**
  * State 9 and `join-failed` keep «Tentar novamente» in their alert. An expired access reads
- * like a closed room: the text alone in the alert, and the panel's own primary button
- * (UX-M3).
+ * like a closed room: the text alone in the alert, and the same «Entrar de novo» as state 13,
+ * so focus stays on it as it turns into «Entrando…» (UX-M3, UX-R N4).
  */
 function describeFailure(live: LivePanelView, reason: RoomFailure): LivePanelView {
   switch (reason) {
@@ -183,10 +183,6 @@ function describeFailure(live: LivePanelView, reason: RoomFailure): LivePanelVie
     case 'join-failed':
       return { ...live, alert: { text: 'A sala da aula recusou a entrada. Tente de novo.', action: retryJoin } };
     case 'expired':
-      return {
-        ...live,
-        alert: { text: 'O acesso à sala expirou. Entre de novo.', action: null },
-        action: { kind: 'retry-join', label: 'Entrar de novo', variant: 'primary' },
-      };
+      return { ...live, alert: { text: 'O acesso à sala expirou. Entre de novo.', action: null }, action: joinAgain };
   }
 }
