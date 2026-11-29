@@ -68,7 +68,9 @@ The type rule: a title inside a `Panel` uses `text-card-title`, whatever its hea
 
 ## Page header and the back-link space
 
-`PageHeader` renders the h1, a `PageTitle` (see "Focus"), and the subtitle (`green-gray`). Above the h1 it keeps a 28 px slot (`h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04).
+`PageHeader` renders the h1, a `PageTitle` (see "Focus"), and the subtitle (`green-gray`). Above the h1 it keeps a slot at least 28 px tall (`min-h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04). The slot is a minimum, not a height: where the link wraps (320 px with text spacing, WCAG 1.4.12) it pushes the title down instead of running over it.
+
+The h1 breaks a word longer than its line (`wrap-break-word`), such as «especialistas» at 320 px with text spacing, so a title never scrolls the page sideways; words that fit are never broken.
 
 The back link is `PageHeader`'s `back` prop (`{ to, label }`): a router link in `text-back` semibold `success-green` (text links' colour), with the arrow «←» drawn before the label and hidden from screen readers (`aria-hidden`), so its name is the label alone («Voltar à Academia OG»). It is a plain link, never a button, and leaving a page through it works like any navigation: the next page's h1 takes focus.
 

@@ -19,8 +19,12 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, back }: PageHeaderProps) {
   return (
     <div className="pt-8">
-      {/* Back link slot: empty on the entrance, kept so titles never move between screens (§8). */}
-      <div className="h-7">
+      {/*
+        Back link slot: empty on the entrance, kept so titles never move between screens (§8).
+        At least one line, so a link that wraps (320 px with text spacing) pushes the title down
+        instead of running over it (criterion 19.14).
+      */}
+      <div className="min-h-7">
         {back !== undefined && (
           <Link
             to={back.to}

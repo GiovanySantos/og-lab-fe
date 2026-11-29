@@ -299,6 +299,18 @@ describe('LiveClassPage, the class shown (UX-M1, CR-L5)', () => {
     expect(await screen.findByText('Aula ao vivo · 12 nov · 19h00')).toBe(subtitle);
   });
 
+  it('lets the back link and a long title wrap at 320 px rather than overrun the page (criterion 19.14, M2)', async () => {
+    renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
+
+    const title = await screen.findByRole('heading', { level: 1, name: 'Conversa com especialistas' });
+    const backSlot = screen.getByRole('link', { name: 'Voltar à Academia OG' }).parentElement;
+
+    // jsdom has no layout: T9 measures both with text spacing at 320 px.
+    expect(backSlot).toHaveClass('min-h-7');
+    expect(backSlot).not.toHaveClass('h-7');
+    expect(title).toHaveClass('wrap-break-word');
+  });
+
   it('keeps the last class seen once a new read no longer lists it', async () => {
     const { meeting } = await joinLiveClass();
     server.use(listWithout(liveClassId));
