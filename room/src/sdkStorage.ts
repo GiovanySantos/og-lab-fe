@@ -1,9 +1,20 @@
 /**
  * The Meeting SDK's keys. 6.10.5 writes `WEB_CLIENT_*` keys, `WEB_CLIENT_TK` among them with
  * `tk` in plain text, and also `WEB-CLIENT…` keys such as `WEB-CLIENT_MTK` and
- * `WEB-CLIENT-MEETING-TOKENS`, so both spellings go.
+ * `WEB-CLIENT-MEETING-TOKENS`, so both spellings go. T9 found more after Client View, none
+ * holding a secret (L2): keys named in base64, `easy-<meeting number>` and
+ * `easy-local-storage` (`ZWFzeS…`, the SDK's own cache) and `__storage_probe__`
+ * (`X19zdG9yYWdlX3Byb2JlX18`), and the plain `showLogin` and `userSettingColorMode`.
  */
-const sdkKeyPattern = /^WEB[-_]CLIENT[-_]/;
+const sdkKeyPattern = new RegExp(
+  [
+    '^WEB[-_]CLIENT[-_]',
+    // base64 of `easy-`: the next character's top bits make the third base64 digit 0 to 3.
+    '^ZWFzeS[0-3]',
+    '^X19zdG9yYWdlX3Byb2JlX18',
+    '^(?:showLogin|userSettingColorMode)$',
+  ].join('|'),
+);
 
 export function isSdkKey(key: string): boolean {
   return sdkKeyPattern.test(key);
