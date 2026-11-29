@@ -10,6 +10,7 @@ interface PageBackLink {
 
 interface PageHeaderProps {
   readonly title: string;
+  /** An empty string keeps the line for a subtitle that waits for data. */
   readonly subtitle?: string | undefined;
   /** The way back of an inner screen, above the title (§8, mockups 02 and 04). */
   readonly back?: PageBackLink | undefined;
@@ -31,7 +32,8 @@ export function PageHeader({ title, subtitle, back }: PageHeaderProps) {
         )}
       </div>
       <PageTitle className="mt-4">{title}</PageTitle>
-      {subtitle !== undefined && <p className="mt-2 text-lg text-green-gray">{subtitle}</p>}
+      {/* An empty subtitle keeps its line (one line of text-lg), so nothing moves when it arrives. */}
+      {subtitle !== undefined && <p className="mt-2 min-h-7 text-lg text-green-gray">{subtitle}</p>}
     </div>
   );
 }

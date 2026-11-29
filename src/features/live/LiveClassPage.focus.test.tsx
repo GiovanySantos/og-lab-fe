@@ -265,14 +265,18 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
 });
 
 describe('LiveClassPage, the class shown (UX-M1, CR-L5)', () => {
-  it('reads «Aula ao vivo» under the title while loading and adds the date when it arrives', async () => {
+  it('titles the page «Aula ao vivo» while loading, with an empty subtitle line the date fills (UX-R N3)', async () => {
     const held = holdList();
     renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
 
-    expect(await screen.findByText('Aula ao vivo', { selector: 'p' })).toBeInTheDocument();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Aula ao vivo' });
+    const subtitle = title.nextElementSibling;
+
+    expect(subtitle).toBeEmptyDOMElement();
+    expect(subtitle).toHaveClass('min-h-7');
     held.release('list');
 
-    expect(await screen.findByText('Aula ao vivo · 12 nov · 19h00')).toBeInTheDocument();
+    expect(await screen.findByText('Aula ao vivo · 12 nov · 19h00')).toBe(subtitle);
   });
 
   it('keeps the last class seen once a new read no longer lists it', async () => {

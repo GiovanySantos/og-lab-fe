@@ -71,7 +71,7 @@ The type rule: a title inside a `Panel` uses `text-card-title`, whatever its hea
 
 The back link is `PageHeader`'s `back` prop (`{ to, label }`): a router link in `text-back` semibold `success-green` (text links' colour), with the arrow «←» drawn before the label and hidden from screen readers (`aria-hidden`), so its name is the label alone («Voltar à Academia OG»). It is a plain link, never a button, and leaving a page through it works like any navigation: the next page's h1 takes focus.
 
-A subtitle that waits for data keeps its line from the first render: the live class page shows «Aula ao vivo» while the class loads and adds the date when it arrives («Aula ao vivo · 12 nov · 19h00»), so nothing below it moves.
+The subtitle is `text-lg` and at least one line tall (`min-h-7`), so a subtitle that waits for data keeps its line from the first render as an empty slot, as the back link's slot does: the live class page, whose h1 reads «Aula ao vivo» while the class loads or is unknown, leaves the subtitle empty until the class arrives and then fills it («Aula ao vivo · 12 nov · 19h00»), so nothing below it moves and the title is never repeated.
 
 ## Components
 
