@@ -38,7 +38,7 @@ Measured contrast (WCAG 2.x ratios):
 | Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
 | `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
-| `off-white` on `oglab-green` (signed-in e-mail in the top bar; label and outline of the `bar` button, «Sair») | 10.97 |
+| `off-white` on `oglab-green` (signed-in e-mail in the top bar; the live class band's status; label and outline of the `bar` button, «Sair» and the band's «Sair da sala») | 10.97 |
 | `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label «Sair» does, and the outline stays (Understanding 1.4.11, Boundaries) |
 
 ## Type
@@ -52,9 +52,10 @@ Measured contrast (WCAG 2.x ratios):
 | `text-section` | 26 px | Section title outside a panel, h2 («Cursos», «Aulas ao vivo») |
 | `text-card-title` | 20 px | Panel and card title, whatever its heading level: an h3 card title or an h2 panel title («Sala da aula», «Chat da aula»). Kept below the mockup on purpose, for a clear step from the section h2 |
 | `text-back` | 18 px | Back link of inner screens |
+| `text-lg` | 18 px | Page subtitle under the h1 (Tailwind's own size, 28 px line, so `min-h-7` is one line) |
 | `text-button` | 17 px | Button label |
 | `text-base` | 16 px | Body text, navigation |
-| `text-sm` | 14 px | Badge, note under an unavailable action |
+| `text-sm` | 14 px | Badge, note under an unavailable action, the note under «Entrar na aula» («A aula abre nesta página, com microfone e câmera desligados.»), the live class band's status |
 | `text-xs` | 12 px | "Em breve" under a navigation item |
 
 The type rule: a title inside a `Panel` uses `text-card-title`, whatever its heading level; the heading level follows the page outline, the size follows the surface. `text-section` is only for a section title that stands on the page, outside any panel.
@@ -193,7 +194,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 ### Client View band
 
-On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`: the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
+On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`, 54 px tall (`py-1` around the 46 px button, with the status on up to two lines beside it): the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
 
 ### The room boundary
 
