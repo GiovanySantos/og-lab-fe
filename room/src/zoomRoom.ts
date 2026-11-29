@@ -1,3 +1,5 @@
+import type { SuspensionViewType, SuspensionViewValue } from '@zoom/meetingsdk/embedded';
+
 import { type JoinPayload, type JoinRequest, type RoomStatus, isRecord } from './handshake';
 import { isFinalRoomStatus } from './roomEnd';
 
@@ -23,6 +25,28 @@ const signatureExpired = 3705;
 
 /** The closest language Zoom ships to pt-BR; pt-BR overrides are a follow-up (spec, production gate). */
 const zoomLanguage = 'pt-PT';
+
+/**
+ * Component View opens in speaker view (owner, 2026-11-29). In a meeting, 6.10.5 keeps its
+ * Reactions panel, whose last row raises the hand, on the toolbar only in speaker view, a
+ * gallery of several videos or a share; otherwise it sits under More. Zoom applies it once the
+ * browser can show several videos and keeps its own view until then (`customize.video`).
+ */
+const componentViewType = 'speaker' satisfies SuspensionViewValue;
+
+/** The values 6.10.5 accepts as `defaultViewType`; it ignores any other. */
+const zoomViewTypes: readonly string[] = [
+  'minimized',
+  'speaker',
+  'ribbon',
+  'gallery',
+  'active',
+] satisfies readonly SuspensionViewValue[];
+
+/** The typings' `SuspensionViewType` is an ambient const enum, which isolated modules cannot read. */
+function isZoomViewType(value: string): value is SuspensionViewType {
+  return zoomViewTypes.includes(value);
+}
 
 /** How long a resize must settle before Component View's video is measured again. */
 export const resizeSettleMs = 150;
@@ -158,6 +182,7 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
         video: {
           isResizable: false,
           popper: { disableDraggable: true },
+          ...(isZoomViewType(componentViewType) ? { defaultViewType: componentViewType } : {}),
           ...(size === null ? {} : { viewSizes: { default: size } }),
         },
         // The chat opens below the top edge of the right column (confirm, online spike 3).

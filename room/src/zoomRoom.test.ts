@@ -213,7 +213,7 @@ describe('Component View', () => {
     expect(options['patchJsMedia']).toBe(false);
     expect(options['leaveOnPageUnload']).toBe(true);
     expect(options['customize']).toEqual({
-      video: { isResizable: false, popper: { disableDraggable: true } },
+      video: { isResizable: false, popper: { disableDraggable: true }, defaultViewType: 'speaker' },
       chat: {
         popper: {
           disableDraggable: true,
@@ -225,6 +225,16 @@ describe('Component View', () => {
     });
     expect(document.documentElement.getAttribute('data-view')).toBe('component');
     expect(sdk.zoomMtg.init).not.toHaveBeenCalled();
+  });
+
+  it('opens in speaker view, where Zoom keeps Reactions and the raised hand on the toolbar (owner, 2026-11-29)', async () => {
+    const { join } = setUp();
+
+    await join('component');
+
+    expect(sdk.client.init.mock.calls[0]?.[0]?.['customize']).toMatchObject({
+      video: { defaultViewType: 'speaker' },
+    });
   });
 
   it('maps the join data: password is the passcode and tk the registrant token, nothing more', async () => {
@@ -548,6 +558,18 @@ describe('Client View', () => {
       enableWaitingRoomPreview: false,
     });
     expect(sdk.client.init).not.toHaveBeenCalled();
+  });
+
+  it("keeps Zoom's own view: speaker view is Component View's alone (control)", async () => {
+    const { join } = setUp();
+
+    await join('client');
+
+    const options = withCallbacks(sdk.zoomMtg.init.mock.calls[0]?.[0]);
+
+    expect(options).not.toHaveProperty('customize');
+    expect(options).not.toHaveProperty('defaultViewType');
+    expect(Object.values(options)).not.toContain('speaker');
   });
 
   it('maps the join data: passWord is the passcode and tk the registrant token, nothing more', async () => {
