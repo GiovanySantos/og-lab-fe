@@ -15,6 +15,10 @@
         background: #101510;
         color-scheme: dark;
       }
+      /*
+       * The app's reduced-motion rule, with transitions at 0.01ms instead of its 0s, so Zoom's
+       * UI, which renders here, still gets its `transitionend` (design system, «Motion»).
+       */
       @media (prefers-reduced-motion: reduce) {
         *,
         ::before,
