@@ -213,11 +213,11 @@ Text only: nothing spins, pulses or counts down.
 - The h1 on arrival, as on every page.
 - The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert.
 - The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente» and «Entrar de novo» after a failure move focus there first.
-- The frame host shows the focus ring while focus is inside the room (`focus-within`, 2 px `og-gold`), outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's.
+- The frame host shows the focus ring while the frame matches `:focus-visible` (`has-[iframe:focus-visible]`, 2 px `og-gold`), outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation and not after a pointer click. Whether each browser matches `iframe:focus-visible` is a T9 measurement; where one does not, the fallback is `focus-within`, on a computer only.
 
 ## Focus
 
-Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`focus-within`, see "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`has-[iframe:focus-visible]`, see "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
 
 When a control that holds focus goes away, focus moves to the nearest heading that stays (the section's or the panel's h2, `tabIndex={-1}`), never to `<body>`; when inert content returns, it is released before that focus moves.
 

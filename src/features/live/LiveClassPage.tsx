@@ -14,8 +14,10 @@ import { LiveRoomBand } from './LiveRoomBand';
 import { LiveRoomPanel } from './LiveRoomPanel';
 import { useLiveRoom } from './useLiveRoom';
 
-// The ring shows while focus is inside the room; Client View draws it inside the screen's edge.
-const focusRing = 'focus-within:outline-2 focus-within:outline-og-gold';
+// The kit's ring, on the host since the frame cannot draw it: it shows while the frame matches
+// :focus-visible (after a keyboard activation, not a pointer click; confirm per browser, T9).
+// Client View draws it inside the screen's edge.
+const focusRing = 'has-[iframe:focus-visible]:outline-2 has-[iframe:focus-visible]:outline-og-gold';
 
 const layerClasses: Readonly<Record<MeetingView, string>> = {
   component: 'lg:col-span-3',
@@ -27,8 +29,8 @@ const hostClasses: Readonly<Record<MeetingView, string>> = {
   // On a computer the room lays out Zoom's video and docked chat. Its height follows the
   // viewport, so at 1366 × 768 it starts where mockup 04's stage starts and ends on screen;
   // below lg the room stacks the chat under the video and needs the height.
-  component: `${panelClasses('action')} overflow-hidden h-[80dvh] min-h-120 lg:h-[calc(100dvh-28.5rem)] lg:min-h-80 xl:h-[calc(100dvh-25rem)] ${focusRing} focus-within:outline-offset-2`,
-  client: `min-h-0 flex-1 ${focusRing} focus-within:-outline-offset-2`,
+  component: `${panelClasses('action')} overflow-hidden h-[80dvh] min-h-120 lg:h-[calc(100dvh-28.5rem)] lg:min-h-80 xl:h-[calc(100dvh-25rem)] ${focusRing} has-[iframe:focus-visible]:outline-offset-2`,
+  client: `min-h-0 flex-1 ${focusRing} has-[iframe:focus-visible]:-outline-offset-2`,
 };
 
 /**
