@@ -425,6 +425,25 @@ describe('Component View', () => {
     vi.advanceTimersByTime(150);
     expect(sdk.client.updateVideoOptions).toHaveBeenCalledOnce();
   });
+
+  it('compares with the size given to init, so a resize during init still reaches Zoom (A11Y-R N6)', async () => {
+    vi.useFakeTimers();
+    const { root, join } = setUp();
+    let rect = new DOMRect(0, 0, 960, 540);
+
+    vi.spyOn(root, 'getBoundingClientRect').mockImplementation(() => rect);
+    sdk.client.init.mockImplementationOnce(() => {
+      rect = new DOMRect(0, 0, 600, 337.5);
+      return Promise.resolve('');
+    });
+    await join('component');
+
+    window.dispatchEvent(new Event('resize'));
+    vi.advanceTimersByTime(150);
+    expect(sdk.client.updateVideoOptions).toHaveBeenCalledExactlyOnceWith({
+      viewSizes: { default: { width: 600, height: 337 } },
+    });
+  });
 });
 
 describe('Client View', () => {

@@ -183,7 +183,7 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
   const syncLanguage = (): void => {
     setDocumentLanguage(root, meetingLanguage(client) ?? zoomLanguage);
   };
-  const stopResizing = followResize(root, (next) => {
+  const stopResizing = followResize(root, size, (next) => {
     client.updateVideoOptions({ viewSizes: { default: next } });
   });
 
@@ -321,12 +321,18 @@ function videoSize(root: HTMLElement): VideoSize | null {
 /**
  * Component View sizes its video once, at `init`, so a resized frame (a narrow one stacks the
  * chat under the video) is measured again once the resize settles and handed to Zoom through
- * `updateVideoOptions`. Returns the function that stops following.
+ * `updateVideoOptions`. It compares with the size Zoom last got, starting from the one given to
+ * `init`, so a resize during `init` is not taken as already handed over. Returns the function
+ * that stops following.
  */
-function followResize(root: HTMLElement, resize: (size: VideoSize) => void): () => void {
+function followResize(
+  root: HTMLElement,
+  initial: VideoSize | null,
+  resize: (size: VideoSize) => void,
+): () => void {
   const win = root.ownerDocument.defaultView;
   let timer: ReturnType<typeof setTimeout> | undefined;
-  let last = videoSize(root);
+  let last = initial;
 
   const measure = (): void => {
     const next = videoSize(root);
