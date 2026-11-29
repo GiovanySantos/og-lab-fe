@@ -692,6 +692,30 @@ describe('Client View', () => {
     expect(sdk.zoomMtg.join).not.toHaveBeenCalled();
   });
 
+  it('reports load-failed and never joins when init settles without either callback, as 6.10.5 does on options it refuses (L1)', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.init.mockImplementationOnce(() => Promise.resolve());
+    await join('client');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+    expect(sdk.zoomMtg.join).not.toHaveBeenCalled();
+  });
+
+  it('joins when success runs while init is still settling, as in 6.10.5 (control for L1)', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.init.mockImplementationOnce((options) =>
+      Promise.resolve().then(() => {
+        callBack(options, 'success');
+      }),
+    );
+    await join('client');
+
+    expect(sdk.zoomMtg.join).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['connecting']);
+  });
+
   it("reports only Zoom's own events: waiting room, admission, reconnection", async () => {
     const { statuses, join } = setUp();
 

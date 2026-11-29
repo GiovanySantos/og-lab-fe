@@ -301,8 +301,10 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
     },
   );
 
-  // Typed `void` with callbacks, but Zoom's loader still answers with a promise, which rejects
-  // when its code fails to load and no callback runs.
+  // Typed `void` with callbacks, but 6.10.5 still answers with a promise: it rejects when Zoom's
+  // code fails to load, and otherwise resolves once its init steps have run, after `success`.
+  // Options it refuses ("Init invalid parameter !!!") call neither callback and still resolve
+  // it (L1), so a promise that settles first is a failure; after a callback it changes nothing.
   const initWithCallbacks: (args: Parameters<typeof ZoomMtg.init>[0]) => unknown = ZoomMtg.init;
 
   await new Promise<void>((resolve, reject) => {
@@ -325,7 +327,7 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
     });
 
     if (answer instanceof Promise) {
-      answer.catch(failed);
+      answer.then(failed, failed);
     }
   });
 
