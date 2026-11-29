@@ -41,6 +41,17 @@ describe('LiveClassPage, Client View band (owner, 2026-11-28; A11Y-H1)', () => {
     expect(screen.getByRole('banner', { hidden: true }).closest('[inert]')).not.toBeNull();
   });
 
+  it('wraps «Sair da sala» under the status before it leaves the screen, and keeps an edge in forced colours (M1, L1)', async () => {
+    await joinLiveClass();
+    const { container, exit, status } = band();
+
+    // jsdom has no layout: T9 measures the band at 175% text in 320 px (criterion 19.7).
+    expect(container).toHaveClass('flex-wrap', 'border-b', 'border-transparent');
+    expect(status).toHaveClass('min-w-0', 'grow', 'basis-32');
+    expect(exit).toHaveClass('ml-auto', 'max-w-full');
+    expect(exit).not.toHaveClass('shrink-0');
+  });
+
   it('follows the room in the band: waiting, in class, reconnecting', async () => {
     const { meeting } = await joinLiveClass();
     const seen: string[] = [];

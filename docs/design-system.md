@@ -194,7 +194,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 ### Client View band
 
-On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`, 54 px tall (`py-1` around the 46 px button, with the status on up to two lines beside it): the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
+On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`, 55 px tall (`py-1` around the 46 px button and a 1 px transparent bottom border, with the status on up to two lines beside it): the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band wraps (`flex-wrap`): the status grows from a basis of 8rem (`grow basis-32`), and when large text leaves it less than that beside the button, the button moves under the status, at the right (`ml-auto`), so «Sair da sala» never leaves the screen (175% text at 320 px, criterion 19.7). The border is invisible in the tokens' colours and shows the band's edge in forced colours (see "Forced colours"). The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
 
 ### The room boundary
 
@@ -247,6 +247,7 @@ In forced-colours mode (Windows contrast themes) the browser replaces the tokens
 
 - Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`.
 - Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
+- A surface told apart only by its fill gets a transparent border, which the browser paints in a system colour: the Client View band's 1 px bottom border, its edge against the room.
 - The progress fill opts out with `forced-color-adjust: none` and uses `Highlight`, so the value stays visible.
 
 Autofill is not an exception: browsers paint an autofilled field in their own colours, so `TextField` paints it back with tokens under the `autofill:` variant, an inset `plant-black` box shadow over the browser's fill and an `off-white` `-webkit-text-fill-color` (both through `var(--color-…)`).
