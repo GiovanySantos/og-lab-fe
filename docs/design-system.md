@@ -205,7 +205,7 @@ On a phone or tablet (Client View, chosen at the click) the room covers the view
 ### The room boundary
 
 - Zoom's UI inside the frame is not ours: its colours, type, motion and texts are Zoom's, in pt-PT until the pt-BR overrides land. Our tokens stop at the frame's edge.
-- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind. They mirror `plant-black` (`#101510`) as their background with `color-scheme: dark`, so the frame never flashes white, and a test fails if the token and the mirror differ. They carry the same reduced-motion rule as the app, which reaches Zoom's UI since it renders in that document, and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
+- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind. They mirror `plant-black` (`#101510`) as their background with `color-scheme: dark`, so the frame never flashes white, and a test fails if the token and the mirror differ. They carry the app's reduced-motion rule, which reaches Zoom's UI since it renders in that document, with transitions at 0.01ms instead of 0s, so Zoom's own code still gets the `transitionend` it may wait for; and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
 - Our side shows every state of the room in its own panel, in pt-BR; the room shows no OGLAB text of its own.
 
 ### Async feedback
@@ -245,7 +245,7 @@ One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex
 
 ## Motion
 
-Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it. The live class room's documents carry the same rule (see "The room boundary").
+Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule (`src/styles/index.css`) cuts any animation to a single frame and turns transitions off (`transition-duration: 0s`); future motion must also be meaningful without it. Transitions go to 0s rather than 0.01ms because `transition-property` defaults to `all`: at any duration above zero every style change on the page becomes a one-frame transition, and a layout read in that frame sees the old layout (T9 caught the live page's scroll to the room landing 24 px low, the compact row's old padding). The live class room's documents carry the same rule, except that their transitions stay at 0.01ms (see "The room boundary").
 
 The one movement of ours is the live page's scroll to the room as it opens (see "Live class page", "Layout"): it only shows where the room went, once per entry, and never repeats. A scroll's `behavior` option overrides CSS, so the code reads the media query itself: `instant` under reduced motion, `smooth` otherwise.
 
