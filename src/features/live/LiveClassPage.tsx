@@ -53,7 +53,9 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const actionRef = useRef<HTMLButtonElement>(null);
-  const [checkAsked, setCheckAsked] = useState(false);
+  // «Verificando…» and its failure come only from the read «Verificar de novo» starts; a
+  // background read, such as on window focus, stays silent (A11Y-R N4).
+  const [check, setCheck] = useState<ListCheck>('idle');
   const [lastSeen, setLastSeen] = useState<LiveClass | undefined>(undefined);
   const { attempt, join, retry, exit, reset } = useLiveRoom({
     classId,
@@ -72,7 +74,6 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   }
 
   const shown = liveClass ?? lastSeen;
-  const check: ListCheck = !checkAsked ? 'idle' : query.isFetching ? 'checking' : query.isError ? 'failed' : 'idle';
   const panel = describeLivePanel(
     { liveClass, loaded: query.data !== undefined, failed: query.isError && !query.isFetching, check },
     attempt,
@@ -99,8 +100,12 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
       retry();
     } else if (kind === 'check-again') {
       reset();
-      setCheckAsked(true);
-      void refetch();
+      setCheck('checking');
+      // A second click cancels the first read, whose promise then follows the new one, so
+      // both settle together.
+      void refetch().then((result) => {
+        setCheck(result.isError ? 'failed' : 'idle');
+      });
     } else {
       headingRef.current?.focus();
       void refetch();

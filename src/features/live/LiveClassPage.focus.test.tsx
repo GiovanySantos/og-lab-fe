@@ -1,3 +1,4 @@
+import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -209,6 +210,57 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
     });
     expect(check).toHaveFocus();
     expect(check).toHaveTextContent('Verificar de novo');
+  });
+
+  it('stays silent on a background read, such as on window focus, even when it fails (A11Y-R N4)', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderRoute(liveClassPagePath(scheduledClassId), {
+      meetingClient: fakeMeetingFactory().factory,
+    });
+    const check = await screen.findByRole('button', { name: 'Verificar de novo' });
+    const classText = 'Esta aula começa em 16 nov · 18h00.';
+
+    await user.click(check);
+    await waitFor(() => {
+      expect(roomStatus()).toHaveTextContent(classText);
+    });
+
+    const held = holdList();
+
+    try {
+      act(() => {
+        focusManager.setFocused(true);
+      });
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(1);
+      });
+      expect(roomStatus()).toHaveTextContent(classText);
+
+      held.release('error');
+      await waitFor(() => {
+        expect(queryClient.isFetching()).toBe(0);
+      });
+      expect(roomStatus()).toHaveTextContent(classText);
+    } finally {
+      focusManager.setFocused(undefined);
+    }
+  });
+
+  it('keeps «Verificando…» until the last read it started settles', async () => {
+    const user = userEvent.setup();
+    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    const check = await screen.findByRole('button', { name: 'Verificar de novo' });
+    const held = holdList();
+
+    await user.click(check);
+    await user.click(check);
+    await act(() => Promise.resolve());
+
+    expect(roomStatus()).toHaveTextContent('Verificando…');
+    held.release('list');
+    await waitFor(() => {
+      expect(roomStatus()).toHaveTextContent('Esta aula começa em 16 nov · 18h00.');
+    });
   });
 });
 

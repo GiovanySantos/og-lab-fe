@@ -160,7 +160,7 @@ From the top: the back link «← Voltar à Academia OG» (LIVE-08); the h1, a `
 1. **Loading.** «Carregando aula…».
 2. **List error.** An alert `Panel` and «Tentar novamente», as in the section states.
 3. **Id not in the list** (unknown, or ended, since v1 lists no ended classes). «Esta aula não está disponível agora.» and the back link.
-4. **`scheduled`.** The badge «Agendada», «Esta aula começa em 16 nov · 18h00.» and a secondary «Verificar de novo» that refetches. While it reads, the same status region says «Verificando…», then the class's text again; a failed read says «Não foi possível verificar a aula agora. Tente de novo em instantes.» and keeps the button (UX-M4, A11Y-L3). Nothing polls and nothing joins on its own.
+4. **`scheduled`.** The badge «Agendada», «Esta aula começa em 16 nov · 18h00.» and a secondary «Verificar de novo» that refetches. While it reads, the same status region says «Verificando…», then the class's text again; a failed read says «Não foi possível verificar a aula agora. Tente de novo em instantes.» and keeps the button (UX-M4, A11Y-L3). Both come only from the read the button starts, and «Verificando…» ends when it settles; a background read, such as on window focus, changes neither (A11Y-R N4). Nothing polls and nothing joins on its own.
 5. **`live`, not joined.** The badge «Ao vivo», the primary «Entrar na aula» and the note «A aula abre nesta página, com microfone e câmera desligados.» The status region says «A aula está ao vivo.» to screen readers only (A11Y-H4).
 6. **Sent.** The button reads «Entrando…» and stays focusable. A second activation sends nothing.
 7. **Refused.**

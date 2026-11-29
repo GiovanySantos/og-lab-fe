@@ -206,7 +206,7 @@ Text only: nothing spins, pulses or counts down.
 
 - «Entrando…» while the join request is out: the button's new label, and the status region for a screen reader that is not on the button.
 - «Conectando à sala da aula…» once the request is accepted and the room loads; the waiting text on `waiting`; «Você está na aula.» only once the room reports `connected`. Nothing claims the person is in the class before that.
-- «Verificando…» while «Verificar de novo» reads the list, in the same status region, then the class's text again; a failed read says so there.
+- «Verificando…» while «Verificar de novo» reads the list, in the same status region, then the class's text again; a failed read says so there. Only the read the button starts speaks: a background read, such as on window focus, stays silent.
 
 ### Focus on the live page
 
