@@ -11,7 +11,7 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 | Token | Value | §8 name | Use |
 |---|---|---|---|
 | `plant-black` | `#101510` | Preto vegetal | Page background and panel fill, hover fill of the `bar` button |
-| `oglab-green` | `#173D2B` | Verde OGLAB | Top bar |
+| `oglab-green` | `#173D2B` | Verde OGLAB | Top bar, the live class band above Client View |
 | `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button |
 | `action-green` | `#39865B` | Verde ação | Panel border (mockup 01), secondary button outline, progress track outline, text field border |
 | `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
@@ -49,13 +49,15 @@ Measured contrast (WCAG 2.x ratios):
 | Token | Size | Use |
 |---|---|---|
 | `text-display` | 42 px | Page title, h1 |
-| `text-section` | 26 px | Section title, h2 |
-| `text-card-title` | 20 px | Panel and card title, h3. Kept below the mockup on purpose, for a clear step from the h2 |
+| `text-section` | 26 px | Section title outside a panel, h2 («Cursos», «Aulas ao vivo») |
+| `text-card-title` | 20 px | Panel and card title, whatever its heading level: an h3 card title or an h2 panel title («Sala da aula», «Chat da aula»). Kept below the mockup on purpose, for a clear step from the section h2 |
 | `text-back` | 18 px | Back link of inner screens |
 | `text-button` | 17 px | Button label |
 | `text-base` | 16 px | Body text, navigation |
 | `text-sm` | 14 px | Badge, note under an unavailable action |
 | `text-xs` | 12 px | "Em breve" under a navigation item |
+
+The type rule: a title inside a `Panel` uses `text-card-title`, whatever its heading level; the heading level follows the page outline, the size follows the surface. `text-section` is only for a section title that stands on the page, outside any panel.
 
 ## Container
 
@@ -66,6 +68,10 @@ Measured contrast (WCAG 2.x ratios):
 ## Page header and the back-link space
 
 `PageHeader` renders the h1, a `PageTitle` (see "Focus"), and the subtitle (`green-gray`). Above the h1 it keeps a 28 px slot (`h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04).
+
+The back link is `PageHeader`'s `back` prop (`{ to, label }`): a router link in `text-back` semibold `success-green` (text links' colour), with the arrow «←» drawn before the label and hidden from screen readers (`aria-hidden`), so its name is the label alone («Voltar à Academia OG»). It is a plain link, never a button, and leaving a page through it works like any navigation: the next page's h1 takes focus.
+
+A subtitle that waits for data keeps its line from the first render: the live class page shows «Aula ao vivo» while the class loads and adds the date when it arrives («Aula ao vivo · 12 nov · 19h00»), so nothing below it moves.
 
 ## Components
 
@@ -78,8 +84,11 @@ The OG LAB logo, on the top bar and at the top of the login panel. Until its SVG
 The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 px padding.
 
 - `tone`: `action` (default, action green) or `alert` (alert red, error states).
-- `title` with `headingLevel` 2, 3 (default) or 4; `eyebrow` adds a short label above the title, read as part of it ("Aula 1: Introdução").
-- `as="article"` for a self-contained item such as a card: the article is named by its title. Without a title the panel is a plain container.
+- `title` with `headingLevel` 2, 3 (default) or 4, always in `text-card-title` (see "Type"); `eyebrow` adds a short label above the title, read as part of it ("Aula 1: Introdução").
+- `as="article"` for a self-contained item such as a card, `as="section"` for a part of a page («Sala da aula»): either is named by its title. Without a title the panel is a plain container.
+- `headingRef` makes the title a target of programmatic focus (`tabIndex={-1}`, never a Tab stop), for a panel whose controls can go away (see "Focus"). `headingId` sets the title's id, for a control the title describes.
+- `className` adds layout (`flex`, a grid span, a smaller vertical padding such as `py-3`); it never changes the colours.
+- `panelClasses(tone)` (`src/components/panelClasses.ts`) is the same surface without the padding, for a box that must read as a panel but holds no panel content, such as the live class room's frame host.
 
 ### Button (`src/components/Button.tsx`)
 
@@ -87,8 +96,22 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 
 - `primary`: `success-green` fill with `plant-black` text; hover fill `botanical-green`.
 - `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
-- `bar`: for a button on the `oglab-green` top bar («Sair»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page on the bar.
-- `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover cue.
+- `bar`: for a button on the `oglab-green` top bar («Sair») or the live class band («Sair da sala»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page on the bar.
+- `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover or pointer cue.
+
+The look lives in `buttonClasses(variant, unavailable)` (`src/components/buttonClasses.ts`), shared with `ButtonLink`. The cursor rule: whatever acts shows the pointer, a button or a link styled as one alike (`cursor-pointer` in every variant); an unavailable button keeps the default cursor.
+
+### ButtonLink (`src/components/ButtonLink.tsx`)
+
+A router `Link` with the look of a `Button` of its `variant` (`primary` by default), for an action that leads to another screen, such as a live class card's «Ver aula ao vivo». It takes every `Link` prop (`to`, `aria-describedby`…) and a `className` for placement. It is never `unavailable`: a destination that does not exist yet is an `UnavailableAction`, a disabled button, never a link.
+
+### ErrorMessage (`src/components/QueryStates.tsx`)
+
+An `alert` `Panel` holding the message in `role="alert"` and, when `onRetry` is given, a secondary button described by the message.
+
+- The button reads «Tentar novamente» unless `retryLabel` names another action.
+- Without `onRetry` the message stands alone, for a failure that trying again here cannot fix («Você não tem acesso a esta aula…») or whose action lives elsewhere (an expired access, whose «Entrar de novo» is the panel's own button).
+- `className` places it, such as `self-stretch` inside a column that does not stretch its items, so the alert spans its panel.
 
 ### TextField (`src/components/TextField.tsx`)
 
@@ -115,6 +138,8 @@ A static pill: `forest-green` fill, 1 px border in the tone's colour, 14 px semi
 | `standard` | An ordinary state | `success-green` | "Em andamento", "Concluído", "Agendada" |
 | `emphasis` | Happening now | `og-gold` | "Ao vivo" |
 
+A badge is never the only carrier of a state a screen reader needs: where it stands alone, the status region beside it says the same in words («A aula está ao vivo.», screen readers only).
+
 ### ProgressBar (`src/components/ProgressBar.tsx`)
 
 A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. The percent is also shown as text next to the badge.
@@ -128,7 +153,11 @@ A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance 
 Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
 
 1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot now holds `SessionUser`; the profile page itself is not built.
-2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). The card itself has no link, no `role="button"`, no hover and no pointer cue.
+2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). Course cards use it until the course page exists.
+
+Live class cards are no longer unavailable: their page exists, so their action is a `ButtonLink` («Ver aula ao vivo» on a live class, «Ver detalhes» on a scheduled one) described by the card's title (`aria-describedby` to the title's id, never an `aria-label`), so three cards' links stay distinct in a list of links. The link only opens the page; «Entrar na aula» on the page is the only "Entrar" (owner, 2026-11-28).
+
+Either way the card itself is never interactive: no link around it, no `role="button"`, no hover and no pointer cue. Only its footer action may lead somewhere.
 
 ## Login page
 
@@ -150,9 +179,47 @@ Something designed but not built never looks available (NAV-02), and its state n
 - "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
 - Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 ends the session instead (the person goes to `/entrar` with "Sua sessão expirou…").
 
+## Live class page
+
+`/academia/aula-ao-vivo/:id` (`src/features/live/`), mockup 04. The spec (`docs/specs/live-class-zoom.md`, «Page») holds every state and its exact text; this section holds the patterns.
+
+### Layout
+
+- Below the `PageHeader` (back link, the class title as h1, «Aula ao vivo · 12 nov · 19h00»), a grid of three columns from `lg`: «Sala da aula» spans two, «Chat da aula» one. Both are `Panel as="section"` with an h2 in `text-card-title` and the same structure: the h2, then their content in a column with a 16 px gap. Before joining, the chat panel only says «O chat da aula abre junto com a sala.»; it never shows a fake chat or input.
+- «Sala da aula» holds, in this order: the static badge, the status region, the alert, the panel's own button and its note. The button keeps one place in every state, so focus stays on it when «Entrar na aula» turns into «Entrando…». A status with no visible text is screen-reader only (`sr-only`), so it takes no gap.
+- With the room open, the chat panel goes (Zoom's chat lives in the room) and «Sala da aula» shrinks to one row across the three columns: the h2, the badge and the status, with a 12 px vertical padding. The room follows it.
+- The frame host, on a computer (Component View), is `panelClasses('action')` with no padding, its height bound to the viewport rather than to its width: `calc(100dvh − 25rem)` from `xl` and `calc(100dvh − 28.5rem)` from `lg`, where the top bar takes a second row, never under 20rem. At 1366 × 768 the room so starts where mockup 04's stage starts and ends on screen. Below `lg` it is `80dvh`, never under 30rem, since the room stacks the chat under the video there.
+
+### Client View band
+
+On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`: the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
+
+### The room boundary
+
+- Zoom's UI inside the frame is not ours: its colours, type, motion and texts are Zoom's, in pt-PT until the pt-BR overrides land. Our tokens stop at the frame's edge.
+- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind. They mirror `plant-black` (`#101510`) as their background with `color-scheme: dark`, so the frame never flashes white, and a test fails if the token and the mirror differ. They carry the same reduced-motion rule as the app, which reaches Zoom's UI since it renders in that document, and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
+- Our side shows every state of the room in its own panel, in pt-BR; the room shows no OGLAB text of its own.
+
+### Async feedback
+
+Text only: nothing spins, pulses or counts down.
+
+- «Entrando…» while the join request is out: the button's new label, and the status region for a screen reader that is not on the button.
+- «Conectando à sala da aula…» once the request is accepted and the room loads; the waiting text on `waiting`; «Você está na aula.» only once the room reports `connected`. Nothing claims the person is in the class before that.
+- «Verificando…» while «Verificar de novo» reads the list, in the same status region, then the class's text again; a failed read says so there.
+
+### Focus on the live page
+
+- The h1 on arrival, as on every page.
+- The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert.
+- The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente» and «Entrar de novo» after a failure move focus there first.
+- The frame host shows the focus ring while focus is inside the room (`focus-within`, 2 px `og-gold`), outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's.
+
 ## Focus
 
-Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry) show it too when the person uses a keyboard. The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`focus-within`, see "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+
+When a control that holds focus goes away, focus moves to the nearest heading that stays (the section's or the panel's h2, `tabIndex={-1}`), never to `<body>`; when inert content returns, it is released before that focus moves.
 
 Arrival, one mechanism for every page: the h1 is a `PageTitle` (`src/components/PageTitle.tsx`, `tabIndex={-1}`), which takes focus when the page appears and whenever the path changes. A screen reader then announces the new page, and focus never drops to `<body>` after a navigation: a link, a redirect, signing in or out, the not-found and error pages included. `PageHeader` and the login page use it; a new page does too.
 
@@ -160,7 +227,7 @@ One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex
 
 ## Motion
 
-Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it.
+Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it. The live class room's documents carry the same rule (see "The room boundary").
 
 ## Forced colours
 
