@@ -32,17 +32,17 @@ interface LiveClassCardProps {
  */
 export function LiveClassCard({ liveClass }: LiveClassCardProps) {
   const view = liveClassViews[liveClass.status];
-  const titleId = useId();
+  const headingId = useId();
 
   return (
     <AcademiaCard
       title={liveClass.title}
-      titleId={titleId}
+      headingId={headingId}
       footer={
         <ButtonLink
           to={liveClassPagePath(liveClass.id)}
           variant={view.variant}
-          aria-describedby={titleId}
+          aria-describedby={headingId}
           className="w-full"
         >
           {view.action}
