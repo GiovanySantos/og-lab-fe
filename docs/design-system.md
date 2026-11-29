@@ -215,11 +215,21 @@ Text only: nothing spins, pulses or counts down.
 - The h1 on arrival, as on every page.
 - The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert.
 - The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente», which goes with its alert, moves focus there first. «Entrar de novo», after an expired access as after a closed room, is the panel's own button: focus stays on it as it turns into «Entrando…».
-- The frame host shows the focus ring while the frame matches `:focus-visible` (`has-[iframe:focus-visible]`, 2 px `og-gold`), outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation and not after a pointer click. Whether each browser matches `iframe:focus-visible` is a T9 measurement; where one does not, the fallback is `focus-within`, on a computer only.
+- The frame host shows the kit's ring (2 px `og-gold`) while focus that came from the keyboard is in the frame: outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation (Enter on «Entrar na aula», Tab or Shift+Tab into the frame) and not after a pointer click or tap. See "A frame's ring" below.
+
+### A frame's ring
+
+No engine matches `iframe:focus-visible`, and `:focus-within` on the host matches only in Chromium and lights up after a click too (T9; UX-R N2), so CSS alone cannot draw a frame's ring. `src/features/live/frameFocusRing.ts` gives it in Chromium, Firefox and WebKit alike:
+
+- `trackInputModality(document)` keeps the last input's modality for the document, as the browsers' own `:focus-visible` heuristic does: a key press without Alt, Ctrl or Meta makes it the keyboard, a pointer press the pointer. It runs from the app's start (`roomMeetingClientFactory`), since the key or click that joins comes before the frame exists.
+- `followFrameFocus(host, frame)` sets `data-frame-focus-visible` on the host when focus enters the frame (`document.activeElement` is the frame, read on the frame's `focus`, the document's `focusin`, a tick after the window's `blur`, and through `check()` right after the client's own `frame.focus()`) and the modality is the keyboard, and removes it when focus leaves. A press inside the frame never reaches the page, so the pointer moving into the frame (`pointerover`) counts as the pointer. Only a change of focus decides, so the ring stays while focus stays in the frame.
+- The host draws it with the attribute variant: `data-frame-focus-visible:outline-2 data-frame-focus-visible:outline-og-gold`, plus `outline-offset-2` on a computer or `-outline-offset-2` in Client View.
+
+A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
 
 ## Focus
 
-Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`has-[iframe:focus-visible]`, see "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`data-frame-focus-visible`, see "A frame's ring" under "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
 
 When a control that holds focus goes away, focus moves to the nearest heading that stays (the section's or the panel's h2, `tabIndex={-1}`), never to `<body>`; when inert content returns, it is released before that focus moves.
 

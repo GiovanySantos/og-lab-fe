@@ -111,6 +111,31 @@ describe('LiveClassPage with the room', () => {
     );
   });
 
+  it("rings the frame's host after a join by keyboard, and not after one by click (H2, UX-R N2)", async () => {
+    const user = userEvent.setup();
+
+    renderRoute(liveClassPage, { meetingClient: roomMeetingClientFactory(roomOrigin) });
+    (await screen.findByRole('button', { name: joinText })).focus();
+    await user.keyboard('{Enter}');
+    await within(roomPanel()).findByText('Conectando à sala da aula…');
+
+    const host = frame().parentElement;
+
+    expect(frame()).toHaveFocus();
+    expect(host).toHaveAttribute('data-frame-focus-visible');
+    expect(host).toHaveClass('data-frame-focus-visible:outline-2', 'data-frame-focus-visible:outline-og-gold');
+
+    await user.click(screen.getByRole('link', { name: 'Voltar à Academia OG' }));
+    expect(host).not.toHaveAttribute('data-frame-focus-visible');
+  });
+
+  it("leaves the frame's host without a ring after a join by click", async () => {
+    await joinThroughTheRoom();
+
+    expect(frame()).toHaveFocus();
+    expect(frame().parentElement).not.toHaveAttribute('data-frame-focus-visible');
+  });
+
   it('keeps the join data out of the caches, the address, the frame, storage, cookies and the console (criterion 14)', async () => {
     const consoleCalls = (['log', 'info', 'warn', 'error', 'debug'] as const).map((method) =>
       vi.spyOn(console, method),

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import joinDefault from '../../../contracts/live/v1/join.default.json';
+import { frameFocusAttribute, trackInputModality } from './frameFocusRing';
 import type { MeetingClient, MeetingJoinRequest, MeetingStatus } from './meetingClient';
 import { createRoomMeetingClient, roomMeetingClientFactory } from './roomMeetingClient';
 
@@ -78,6 +79,18 @@ describe('createRoomMeetingClient', () => {
     expect(frameOf()).not.toHaveFocus();
     expect(elsewhere).toHaveFocus();
     elsewhere.remove();
+  });
+
+  it('rings its host while focus from the keyboard is in the frame, and stops when the frame goes (H2)', () => {
+    trackInputModality(document);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    const { client } = startClient();
+
+    expect(frameOf()).toHaveFocus();
+    expect(host).toHaveAttribute(frameFocusAttribute);
+
+    client.leave();
+    expect(host).not.toHaveAttribute(frameFocusAttribute);
   });
 
   it("puts nothing in the frame's address: no query, no fragment, no payload", () => {

@@ -1,4 +1,5 @@
 import { isRecord } from '../../lib/json';
+import { type FrameRing, followFrameFocus, trackInputModality } from './frameFocusRing';
 import {
   type FinalMeetingStatus,
   type MeetingClient,
@@ -52,6 +53,9 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
   let over = false;
   let readyTimer: ReturnType<typeof setTimeout> | undefined;
   let connectTimer: ReturnType<typeof setTimeout> | undefined;
+  let ring: FrameRing | null = null;
+
+  trackInputModality(host.ownerDocument);
 
   const post = (message: unknown): void => {
     frame?.contentWindow?.postMessage(message, roomOrigin);
@@ -63,6 +67,8 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
     clearTimeout(readyTimer);
     clearTimeout(connectTimer);
     window.removeEventListener('message', onMessage);
+    ring?.stop();
+    ring = null;
     frame?.remove();
     frame = null;
   };
@@ -150,6 +156,7 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
       }
       pending = request;
       frame = createFrame(host.ownerDocument);
+      ring = followFrameFocus(host, frame);
       window.addEventListener('message', onMessage);
       // Nothing goes in the URL: the payload travels only in the `join` message.
       frame.src = `${roomOrigin}/`;
@@ -159,6 +166,8 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
       }, readyTimeoutMs);
       if (focus) {
         frame.focus();
+        // Not every engine (nor jsdom) shows the page a focus event when focus enters a frame.
+        ring.check();
       }
     },
     leave,
@@ -180,6 +189,8 @@ export function roomMeetingClientFactory(roomOrigin: string | null): MeetingClie
   if (roomOrigin === null) {
     return null;
   }
+  // From the start: the key or click that joins comes before any client or frame exists.
+  trackInputModality(document);
   return (host) => createRoomMeetingClient({ roomOrigin, host });
 }
 
