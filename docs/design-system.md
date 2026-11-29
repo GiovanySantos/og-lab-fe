@@ -39,7 +39,7 @@ Measured contrast (WCAG 2.x ratios):
 | `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
 | `off-white` on `oglab-green` (signed-in e-mail in the top bar; label and outline of the `bar` button, «Sair») | 10.97 |
-| `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label «Sair» does, and the outline stays (Understanding 1.4.11, Boundaries) |
+| `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label «Sair» does, and the outline stays (Understanding 1.4.11, Hover states) |
 
 ## Type
 
