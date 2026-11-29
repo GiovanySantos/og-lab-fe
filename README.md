@@ -70,12 +70,12 @@ Tests always use the mocks, whatever these say. Development does too, unless `.e
 ## Dependencies
 
 - `typescript` is pinned to patch releases (`~6.0.3`): TypeScript minor releases can change type checking, and `typescript-eslint` 8.74 supports TypeScript only below 6.1 (`>=4.8.4 <6.1.0`). Move both together once `typescript-eslint` accepts a newer TypeScript.
-- `@supabase/auth-js` is pinned to an exact version (`2.119.2`): the session design relies on its source as read for the login spec ("Library facts" in `docs/specs/auth-login.md`). An upgrade re-reads those facts first.
+- `@supabase/auth-js` is pinned to an exact version (`2.119.2`): the session design relies on its source as read for the login spec ([decision log](docs/decisions.md#2026-11-28-supabaseauth-js-alone-at-an-exact-version); the facts are under "Library facts relied on" in `git show 5615f43:docs/specs/auth-login.md`). An upgrade re-reads those facts first.
 - `tsconfig.app.json` sets `skipLibCheck: true`: the declarations of `@supabase/auth-js` 2.119.2 (`lib/webauthn.dom.d.ts`) clash with the WebAuthn types of TypeScript 6's DOM library. The app's own code is still checked against them. `tsconfig.node.json` keeps `skipLibCheck: false`.
 
 ## Documentation
 
 - [Design system](docs/design-system.md): tokens, type, components, states and the accessibility rules they follow.
 - [Decision log](docs/decisions.md): dated decisions with who made them, including the academy v1 contract conventions and what is still open.
-- [Login and session spec](docs/specs/auth-login.md): the session design, the release gate for the backend owner, and the library facts it relies on.
+- [Login and session decisions](docs/decisions.md#2026-11-28-slice-2-is-login-and-session): the entries of 2026-11-28 and 2026-11-29, with the release gate for the backend owner still open. The closed spec, with the session design and the library facts, stays in git history: `git show 5615f43:docs/specs/auth-login.md`.
 - Contracts: the fixtures in `contracts/academy/v1/` and `contracts/auth/v1/`, one per endpoint response and scenario.

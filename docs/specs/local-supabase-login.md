@@ -1,7 +1,7 @@
 # Local Supabase login (development)
 
 - Date: 2026-11-28. Frontend branch `fe/dev-local-supabase`, from `feat/academia-og` 0b6bb08; it is integrated into `feat/academia-og` only after validation round `oglab-2026-11-28` closes. Backend branch `feat/local-supabase-seed`, from og-lab-be `origin/main` 6ca0d61 (worktree `be-local-seed`).
-- Sources: [login spec](auth-login.md) (criteria 11, 18, 19 and 21, the MSW mock rules), [decision log](../decisions.md), og-lab-be `AGENTS.md`, its dependency ledger and its unmerged branch `origin/feat/server-logging-dev-watch`.
+- Sources: the login spec, in git history since its slice closed (`git show 5615f43:docs/specs/auth-login.md`: criteria 11, 18, 19 and 21, the MSW mock rules; its decisions start at [Slice 2 is login and session](../decisions.md#2026-11-28-slice-2-is-login-and-session)), [decision log](../decisions.md), og-lab-be `AGENTS.md`, its dependency ledger and its unmerged branch `origin/feat/server-logging-dev-watch`.
 - Review: an independent review of this spec (2026-11-28: 0 Blocker, 1 High, 8 Medium, 7 Low) is applied in full below. The code review of the frontend branch (2026-11-28: 0 Blocker, 0 High, 2 Medium, 5 Low) amends the frontend files table, F4, F5, F7, F8 and B3.
 
 ## Goal
