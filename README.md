@@ -29,7 +29,7 @@ Each endpoint takes a scenario from the address when the app starts; after the r
 
 ## The live class room
 
-A live class page (`/academia/aula-ao-vivo/<id>`, from «Entrar na live» or «Ver detalhes» on a card) opens Zoom in a frame. Zoom's code runs only in the room, a separate package in `room/` with its own dependencies, served from its own origin. To try the page against the room, run its dev server beside the app's, in a second terminal:
+A live class page (`/academia/aula-ao-vivo/<id>`, from «Ver aula ao vivo» or «Ver detalhes» on a card) opens Zoom in a frame once the person clicks «Entrar na aula» there. Zoom's code runs only in the room, a separate package in `room/` with its own dependencies, served from its own origin. To try the page against the room, run its dev server beside the app's, in a second terminal:
 
 ```sh
 npm --prefix room ci
@@ -37,6 +37,10 @@ npm --prefix room run dev
 ```
 
 The room serves on `http://127.0.0.1:5174`, also with `strictPort`, and accepts messages only from `http://127.0.0.1:5173`, so open the app at that address, not at `localhost`. Without the room's server, «Entrar na aula» ends after 15 s in «Não foi possível abrir a sala da aula neste navegador.». With the mocked join the room gets the fixture's fictitious signature, which Zoom refuses; a real join needs og-lab-be, the local Supabase and a Zoom test meeting (spec `docs/specs/live-class-zoom.md`, criterion 19). To see the page's states without the room, add `meeting=` to the address (table above).
+
+The two dev origins differ only by port, so they are one site to the browser: storage stays apart, but cookies are shared. Production isolation comes from the hosting premises in the spec, not from this setup.
+
+For the browser spike only, `ROOM_CSP_EVAL=wasm npm --prefix room run dev` serves the room with `'wasm-unsafe-eval'` instead of `'unsafe-eval'` in its CSP, to test whether Zoom runs without `eval` (spec, offline spike item 4 and online item 8). It changes nothing else and never reaches a build. Never put a `VITE_` name in a command's environment this way: both guards read the process environment.
 
 Production builds do not include the mocks, so outside development the sections show their error state until a server exists.
 
@@ -76,18 +80,25 @@ Tests always use the mocks, whatever these say. Development does too, unless `.e
 | `npm --prefix room run dev` | The live class room's development server on `http://127.0.0.1:5174` (after `npm --prefix room ci`) |
 | `npm run build` | Type-check and production build into `dist/` |
 | `npm run build:room` | The room's type-check and production build into `room/dist/`, with its own secret scan |
-| `npm run preview` | Serve the production build |
+| `npm run preview` | Serve the production build in `dist/` (see below) |
 | `npm run typecheck` | TypeScript checks |
 | `npm run lint` | ESLint with no warnings allowed; `room/` has its own (`npm --prefix room run lint`) |
 | `npm test` | Vitest, once |
 | `npm run test:watch` | Vitest in watch mode |
-| `npm run check` | Lint, type-check, tests and build of the app, then the room's install, lint, type-check, tests and build |
+| `npm run check` | Lint, type-check, tests and build of the app, then the room's install (`--ignore-scripts`: the SDK's postinstall only prints a notice), lint, type-check, tests and build |
+
+`npm run preview` serves `dist/` on `http://127.0.0.1:4173`. Vite runs it as a `serve` command in `production` mode and takes the dev server's host, `strictPort`, headers and `/academy` proxy, so:
+
+- the public-variable guard applies its development rules: a `VITE_LIVE_ROOM_ORIGIN` in `.env.production` must be loopback or preview refuses to start, and the CSP's `frame-src` names that value or the room's dev server;
+- the build has no mocks, so signing in needs the Supabase pair in the build, and the academy sections show their error unless og-lab-be answers on port 3000;
+- the live class page cannot open a room: a build without `VITE_LIVE_ROOM_ORIGIN` has none, and the room's dev server only trusts `http://127.0.0.1:5173`, never 4173. Preview shows the built bundle and the login screen, not the live class; the room package has no preview script.
 
 ## Dependencies
 
 - `typescript` is pinned to patch releases (`~6.0.3`): TypeScript minor releases can change type checking, and `typescript-eslint` 8.74 supports TypeScript only below 6.1 (`>=4.8.4 <6.1.0`). Move both together once `typescript-eslint` accepts a newer TypeScript.
 - `@supabase/auth-js` is pinned to an exact version (`2.119.2`): the session design relies on its source as read for the login spec ("Library facts" in `docs/specs/auth-login.md`). An upgrade re-reads those facts first.
 - `tsconfig.app.json` sets `skipLibCheck: true`: the declarations of `@supabase/auth-js` 2.119.2 (`lib/webauthn.dom.d.ts`) clash with the WebAuthn types of TypeScript 6's DOM library. The app's own code is still checked against them. `tsconfig.node.json` keeps `skipLibCheck: false`.
+- `room/tsconfig.app.json` sets `skipLibCheck: true` too: `@zoom/meetingsdk` 6.10.5's `index.d.ts` declares `startScreenShare`, `setActiveSpeaker` and `mirrorVideo` without a return type, which strict mode rejects (TS7010). The room's own code is still checked against those declarations, and `room/tsconfig.node.json` keeps it false. Re-check on every SDK upgrade.
 
 ## Documentation
 
