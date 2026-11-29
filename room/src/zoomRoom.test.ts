@@ -447,6 +447,7 @@ describe('Client View', () => {
       patchJsMedia: false,
       leaveOnPageUnload: true,
       disablePreview: true,
+      enableWaitingRoomPreview: false,
     });
     expect(sdk.client.init).not.toHaveBeenCalled();
   });

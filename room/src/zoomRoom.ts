@@ -244,8 +244,10 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
     patchJsMedia: false,
     leaveOnPageUnload: true,
     // The person joins muted with video off (owner, Q1), so Zoom's audio and video preview
-    // has nothing to offer and would only stand between the click and the waiting room.
+    // has nothing to offer: neither before the join nor in the waiting room, where it would
+    // only stand between the click and the class.
     disablePreview: true,
+    enableWaitingRoomPreview: false,
   });
 
   // {meetingStatus}: 1 connecting, 2 connected, 3 disconnected, 4 reconnecting.
