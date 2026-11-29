@@ -229,10 +229,22 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
 
   ZoomMtg.preLoadWasm();
   ZoomMtg.prepareWebSDK();
-  // A failed load leaves Zoom's English, and the document says so (A11Y-H5).
+  // A failed load leaves Zoom's English, and the document says so (A11Y-H5). So does Zoom's
+  // own 3 s timeout (A11Y-R N5): Zoom has drawn its UI in English by then, so a file that
+  // arrives later does not change the document's language (confirm, online spike 15).
+  let languageTimedOut = false;
+
+  ZoomMtg.i18n.onLoad((result) => {
+    if (result === 'timeout') {
+      languageTimedOut = true;
+      setDocumentLanguage(options.root, 'en-US');
+    }
+  });
   void ZoomMtg.i18n.load(zoomLanguage).then(
     () => {
-      setDocumentLanguage(options.root, zoomLanguage);
+      if (!languageTimedOut) {
+        setDocumentLanguage(options.root, zoomLanguage);
+      }
     },
     () => {
       setDocumentLanguage(options.root, 'en-US');

@@ -27,7 +27,10 @@ const sdk = vi.hoisted(() => {
   const zoomMtg = {
     preLoadWasm: vi.fn(),
     prepareWebSDK: vi.fn(),
-    i18n: { load: vi.fn<(language: string) => Promise<void>>(() => Promise.resolve()) },
+    i18n: {
+      load: vi.fn<(language: string) => Promise<void>>(() => Promise.resolve()),
+      onLoad: vi.fn<(callback: (result: 'success' | 'timeout') => void) => void>(),
+    },
     init: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
     join: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
     leaveMeeting: vi.fn<(options: Options) => undefined>(() => undefined),
@@ -538,6 +541,26 @@ describe('Client View', () => {
     await vi.waitFor(() => {
       expect(document.documentElement.lang).toBe('en');
     });
+  });
+
+  it("says English once Zoom stops waiting for the language file, even when it arrives later (A11Y-R N5)", async () => {
+    const { join } = setUp();
+    const file = deferred();
+    let onLoad: ((result: 'success' | 'timeout') => void) | undefined;
+
+    sdk.zoomMtg.i18n.load.mockImplementationOnce(() => file.promise);
+    sdk.zoomMtg.i18n.onLoad.mockImplementationOnce((callback) => {
+      onLoad = callback;
+    });
+    await join('client');
+    expect(document.documentElement.lang).not.toBe('en');
+
+    onLoad?.('timeout');
+    expect(document.documentElement.lang).toBe('en');
+
+    file.resolve();
+    await file.promise;
+    expect(document.documentElement.lang).toBe('en');
   });
 
   it('leaves on request and reports closed', async () => {
