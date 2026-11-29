@@ -80,13 +80,8 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   const view = attempt.kind === 'room' ? attempt.view : 'component';
   const clientRoom = panel.roomOpen && view === 'client';
   const title = shown?.title ?? 'Aula ao vivo';
-  let subtitle: string | undefined = 'Aula ao vivo';
-
-  if (shown !== undefined) {
-    subtitle = `Aula ao vivo · ${formatLiveDate(shown.startsAt)}`;
-  } else if (query.data !== undefined) {
-    subtitle = undefined;
-  }
+  // The line exists from the first render, and the date joins it once known (UX-M1).
+  const subtitle = shown === undefined ? 'Aula ao vivo' : `Aula ao vivo · ${formatLiveDate(shown.startsAt)}`;
 
   // Client View is modal: the rest of the page is inert while it is open, the band and the
   // frame outside it. A layout effect, so its cleanup runs inside the commit that closes the
