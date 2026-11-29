@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { type SubmitEvent, useRef, useState } from 'react';
+import { type SubmitEvent, useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
@@ -31,6 +31,8 @@ export function LoginForm() {
   const [errors, setErrors] = useState<FieldErrors>(noErrors);
   // Text for the field-error alert region, written only when focus cannot announce the error.
   const [fieldAlert, setFieldAlert] = useState('');
+  // The animation frame that will write the next field-error alert, if one is waiting.
+  const alertFrame = useRef(0);
   const submitRef = useRef<HTMLButtonElement>(null);
   // The button's new name «Entrando…» is read only where the button has focus.
   const [announcePending, setAnnouncePending] = useState(false);
@@ -46,6 +48,23 @@ export function LoginForm() {
     // on «Entrando…»; the request is tried instead and fails into the unavailable message.
     networkMode: 'always',
   });
+
+  useEffect(
+    () => () => {
+      cancelAnimationFrame(alertFrame.current);
+    },
+    [],
+  );
+
+  // Emptying the region and writing the same message in one task can reach the screen reader
+  // as no change, so the message waits for the frame after the one that drew the region empty.
+  const writeFieldAlertLater = (message: string) => {
+    alertFrame.current = requestAnimationFrame(() => {
+      alertFrame.current = requestAnimationFrame(() => {
+        setFieldAlert(message);
+      });
+    });
+  };
 
   const failure = mutation.data?.ok === false ? mutation.data.failure.kind : null;
 
@@ -64,6 +83,7 @@ export function LoginForm() {
     };
 
     mutation.reset();
+    cancelAnimationFrame(alertFrame.current);
     // The messages and aria-invalid must be in the DOM before focus lands on the field. The
     // alert region is emptied first, so a repeated message is a change and is read again.
     flushSync(() => {
@@ -76,7 +96,7 @@ export function LoginForm() {
     if (invalid !== null) {
       if (invalid.input !== null && invalid.input === document.activeElement) {
         // Focus is already there, so moving it would announce nothing.
-        setFieldAlert(invalid.message);
+        writeFieldAlertLater(invalid.message);
       } else {
         invalid.input?.focus();
       }

@@ -1,8 +1,8 @@
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
 import { authHandlers, gotrueResponse, sessionResponse } from '../../mocks/authHandlers';
@@ -33,6 +33,45 @@ function passwordField() {
 
 function submitButton() {
   return screen.getByRole('button', { name: /^Entra/ });
+}
+
+/** Lets `count` animation frames and then one task pass, inside `act`. */
+async function afterAnimationFrames(count: number) {
+  await act(async () => {
+    for (let frame = 0; frame < count; frame += 1) {
+      await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+    }
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  });
+}
+
+/**
+ * The region's text at each delivery of its mutation records. Changes made in one task arrive
+ * together, so emptying and rewriting the region in one task leaves a single entry.
+ */
+function recordTexts(region: HTMLElement) {
+  const texts: string[] = [];
+  const observer = new MutationObserver(() => {
+    texts.push(region.textContent);
+  });
+  observer.observe(region, { childList: true, characterData: true, subtree: true });
+  return {
+    stop: () => {
+      observer.disconnect();
+      return texts;
+    },
+  };
+}
+
+/** Focus on the empty e-mail field, Enter, and the field-error alert region once it is written. */
+async function showEmailAlertFromTheField(user: ReturnType<typeof userEvent.setup>) {
+  const fieldAlert = screen.getByRole('alert');
+  await user.click(emailField());
+  await user.keyboard('{Enter}');
+  await waitFor(() => {
+    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
+  });
+  return fieldAlert;
 }
 
 describe('LoginPage: layout and fields', () => {
@@ -122,7 +161,9 @@ describe('LoginPage: validation', () => {
     expect(passwordField()).toHaveAttribute('aria-invalid', 'true');
     expect(passwordField()).toHaveAccessibleDescription('Informe sua senha.');
     expect(emailField()).toHaveFocus();
-    // Moving focus to the field reads its description, so the alert region stays empty.
+    // Moving focus to the field reads its description, so the alert region stays empty, also
+    // after the frames a field-error alert waits for.
+    await afterAnimationFrames(3);
     expect(fieldAlert).toBeEmptyDOMElement();
 
     await user.type(emailField(), 'ana@');
@@ -153,27 +194,50 @@ describe('LoginPage: validation', () => {
 
     expect(emailField()).toHaveFocus();
     expect(emailField()).toHaveAccessibleDescription('Informe seu e-mail.');
-    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
-
-    // The same error again is still a change in the region, so it is read again.
-    const changes: MutationRecord[] = [];
-    const observer = new MutationObserver((records) => {
-      changes.push(...records);
-    });
-    observer.observe(fieldAlert, { childList: true, characterData: true, subtree: true });
-    await user.keyboard('{Enter}');
     await waitFor(() => {
-      expect(changes).not.toHaveLength(0);
+      expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
     });
-    observer.disconnect();
-    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
 
     await user.type(emailField(), 'ana.souza@example.com');
     await user.click(passwordField());
     await user.keyboard('{Enter}');
 
     expect(passwordField()).toHaveFocus();
-    expect(fieldAlert).toHaveTextContent('Informe sua senha.');
+    await waitFor(() => {
+      expect(fieldAlert).toHaveTextContent('Informe sua senha.');
+    });
+  });
+
+  it('empties the alert region, then writes a repeated error in a later frame', async () => {
+    const user = userEvent.setup();
+    await renderLogin();
+    const fieldAlert = await showEmailAlertFromTheField(user);
+
+    const texts = recordTexts(fieldAlert);
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
+    });
+
+    // The region is seen empty before the same message comes back, so it is read again.
+    expect(texts.stop()).toEqual(['', 'Informe seu e-mail.']);
+  });
+
+  it('shows no empty region between two errors written in the same task (negative control)', async () => {
+    const user = userEvent.setup();
+    await renderLogin();
+    const fieldAlert = await showEmailAlertFromTheField(user);
+    // Frames that run at once put the write in the emptying's task, as before the deferral.
+    vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      callback(performance.now());
+      return 0;
+    });
+
+    const texts = recordTexts(fieldAlert);
+    await user.keyboard('{Enter}');
+
+    expect(fieldAlert).toHaveTextContent('Informe seu e-mail.');
+    expect(texts.stop()).toEqual(['Informe seu e-mail.']);
   });
 
   it.each(['ana', '@example.com', 'ana@', 'ana@@example.com', 'a@b@c'])(
