@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { MessagePeer } from './handshake';
 import { type LeftWindow, closeRoom } from './left';
+import { noteRoomEnded, takeRoomEnded } from './roomEnd';
 
 const appOrigin = 'https://app.oglab.example';
 
@@ -31,6 +32,18 @@ describe('closeRoom', () => {
 
     expect(sessionStorage.length + localStorage.length).toBe(0);
     expect(parent.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'status', value: 'closed' }, appOrigin);
+  });
+
+  it('posts nothing after the room already reported its end, as after a refused join (H1)', () => {
+    const { win, parent } = framedWindow();
+
+    writeSdkKeys();
+    noteRoomEnded(window);
+    closeRoom(win, appOrigin);
+
+    expect(sessionStorage.length + localStorage.length).toBe(0);
+    expect(parent.postMessage).not.toHaveBeenCalled();
+    expect(takeRoomEnded(window)).toBe(false);
   });
 
   it('clears the keys but posts nothing without a checked app origin', () => {

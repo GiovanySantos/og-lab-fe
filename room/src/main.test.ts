@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { HandshakeOptions, RoomHandshake } from './handshake';
 import { startRoom } from './main';
+import { noteRoomEnded, takeRoomEnded } from './roomEnd';
 import { testJoin } from './test/testJoin';
 import type { ZoomRoom, ZoomRoomOptions } from './zoomRoom';
 
@@ -94,6 +95,23 @@ describe('startRoom', () => {
 
     handshakeOptions.onLeave();
     expect(mocks.room.leave).toHaveBeenCalledOnce();
+  });
+
+  it('notes a final status for left.html, and a new room document forgets an old note (H1)', () => {
+    noteRoomEnded(window);
+    frameIn({ postMessage: vi.fn() });
+    startRoom(window, appOrigin);
+
+    expect(takeRoomEnded(window)).toBe(false);
+
+    const { report } = lastCall(mocks.createZoomRoom.mock.calls);
+
+    report('connected');
+    expect(takeRoomEnded(window)).toBe(false);
+
+    report('expired');
+    expect(mocks.handshake.postStatus).toHaveBeenLastCalledWith('expired');
+    expect(takeRoomEnded(window)).toBe(true);
   });
 
   it('clears the SDK keys when the document goes away', () => {

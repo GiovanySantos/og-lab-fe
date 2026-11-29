@@ -3,10 +3,32 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { RoomStatus, RoomView } from './handshake';
 import { clearSdkStorage } from './sdkStorage';
 import { testJoin, testSecrets } from './test/testJoin';
-import { createZoomRoom } from './zoomRoom';
+import { createZoomRoom, refusalGraceMs } from './zoomRoom';
 
 type Listener = (payload: unknown) => void;
 type Options = Readonly<Record<string, unknown>>;
+
+function isCallback(value: unknown): value is (payload: unknown) => void {
+  return typeof value === 'function';
+}
+
+/** The options Zoom got, once its two callbacks are checked and set aside. */
+function withCallbacks(options: Options | undefined): Options {
+  const { success, error, ...data } = options ?? {};
+
+  expect(isCallback(success)).toBe(true);
+  expect(isCallback(error)).toBe(true);
+  return data;
+}
+
+/** Calls the SDK option `name` when it is a callback, as Zoom does on success or failure. */
+function callBack(options: Options, name: 'success' | 'error', payload?: unknown): void {
+  const callback = options[name];
+
+  if (isCallback(callback)) {
+    callback(payload);
+  }
+}
 
 // Doubles of the two SDK entry points: nothing here reaches Zoom.
 const sdk = vi.hoisted(() => {
@@ -36,7 +58,11 @@ const sdk = vi.hoisted(() => {
       load: vi.fn<(language: string) => Promise<void>>(() => Promise.resolve()),
       onLoad: vi.fn<(callback: (result: 'success' | 'timeout') => void) => void>(),
     },
-    init: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
+    // With callbacks, Client View's init answers through `success` or `error`.
+    init: vi.fn<(options: Options) => Promise<void>>((options) => {
+      callBack(options, 'success');
+      return Promise.resolve();
+    }),
     join: vi.fn<(options: Options) => Promise<void>>(() => Promise.resolve()),
     leaveMeeting: vi.fn<(options: Options) => undefined>(() => undefined),
     inMeetingServiceListener: vi.fn((event: string, listener: Listener) => {
@@ -500,8 +526,9 @@ describe('Client View', () => {
     let keysAtInit = 'unread';
 
     writeSdkKeys();
-    sdk.zoomMtg.init.mockImplementationOnce(() => {
+    sdk.zoomMtg.init.mockImplementationOnce((options) => {
       keysAtInit = storedText();
+      callBack(options, 'success');
       return Promise.resolve();
     });
 
@@ -512,7 +539,8 @@ describe('Client View', () => {
     expect(sdk.zoomMtg.preLoadWasm).toHaveBeenCalledOnce();
     expect(sdk.zoomMtg.prepareWebSDK).toHaveBeenCalledOnce();
     expect(sdk.zoomMtg.i18n.load).toHaveBeenCalledWith('pt-PT');
-    expect(sdk.zoomMtg.init).toHaveBeenCalledExactlyOnceWith({
+    expect(sdk.zoomMtg.init).toHaveBeenCalledOnce();
+    expect(withCallbacks(sdk.zoomMtg.init.mock.calls[0]?.[0])).toEqual({
       leaveUrl,
       patchJsMedia: false,
       leaveOnPageUnload: true,
@@ -527,7 +555,8 @@ describe('Client View', () => {
 
     await join('client');
 
-    expect(sdk.zoomMtg.join).toHaveBeenCalledExactlyOnceWith({
+    expect(sdk.zoomMtg.join).toHaveBeenCalledOnce();
+    expect(withCallbacks(sdk.zoomMtg.join.mock.calls[0]?.[0])).toEqual({
       meetingNumber: testJoin.meetingNumber,
       passWord: testJoin.passcode,
       signature: testJoin.signature,
@@ -535,6 +564,91 @@ describe('Client View', () => {
       userEmail: testJoin.userEmail,
       tk: testJoin.registrantToken,
     });
+  });
+
+  it.each([
+    ['an expired signature (3705)', { method: 'join', status: false, errorCode: 3705 }, 'expired'],
+    ['a refused registration (3099)', { method: 'join', status: false, errorCode: 3099 }, 'join-failed'],
+    ['an error without a code', { method: 'join', status: false }, 'join-failed'],
+  ] as const)(
+    'turns %s, given after join resolved, into %s and not closed (H1)',
+    async (_case, refusal, expected) => {
+      vi.useFakeTimers();
+      const { statuses, join } = setUp();
+      let refuse: Listener = () => undefined;
+
+      sdk.zoomMtg.join.mockImplementationOnce((options) => {
+        writeSdkKeys();
+        refuse = (payload) => {
+          callBack(options, 'error', payload);
+        };
+        return Promise.resolve();
+      });
+      await join('client');
+      fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 1 });
+      refuse(refusal);
+      fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+      vi.runAllTimers();
+
+      expect(statuses).toEqual(['connecting', expected]);
+      expectNoSdkTrace();
+    },
+  );
+
+  it('lets a refusal that follows the disconnection name the reason (H1)', async () => {
+    vi.useFakeTimers();
+    const { statuses, join } = setUp();
+    let refuse: Listener = () => undefined;
+
+    sdk.zoomMtg.join.mockImplementationOnce((options) => {
+      refuse = (payload) => {
+        callBack(options, 'error', payload);
+      };
+      return Promise.resolve();
+    });
+    await join('client');
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+    vi.advanceTimersByTime(refusalGraceMs - 1);
+    refuse({ errorCode: 3705 });
+    vi.advanceTimersByTime(1);
+
+    expect(statuses).toEqual(['connecting', 'expired']);
+  });
+
+  it('closes when the meeting disconnects before the person got in and no refusal follows', async () => {
+    vi.useFakeTimers();
+    const { statuses, join } = setUp();
+
+    await join('client');
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+    vi.advanceTimersByTime(refusalGraceMs - 1);
+    expect(statuses).toEqual(['connecting']);
+
+    vi.advanceTimersByTime(1);
+    expect(statuses).toEqual(['connecting', 'closed']);
+  });
+
+  it('closes at once when the meeting disconnects after the waiting room', async () => {
+    const { statuses, join } = setUp();
+
+    await join('client');
+    fire(sdk.clientListeners, 'onUserIsInWaitingRoom', { isInWaitingRoom: true, self: true });
+    fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+
+    expect(statuses).toEqual(['connecting', 'waiting', 'closed']);
+  });
+
+  it('reports load-failed and never joins when init answers through its error callback', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.zoomMtg.init.mockImplementationOnce((options) => {
+      callBack(options, 'error', { method: 'init', status: false, errorCode: 1 });
+      return Promise.resolve();
+    });
+    await join('client');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+    expect(sdk.zoomMtg.join).not.toHaveBeenCalled();
   });
 
   it("reports only Zoom's own events: waiting room, admission, reconnection", async () => {
@@ -578,7 +692,7 @@ describe('Client View', () => {
     expect(statuses).toEqual(['connecting', 'expired']);
   });
 
-  it('reports load-failed when init fails', async () => {
+  it("reports load-failed when Zoom's loader rejects and no callback runs", async () => {
     const { statuses, join } = setUp();
 
     sdk.zoomMtg.init.mockImplementationOnce(() => Promise.reject(new Error('wasm blocked')));

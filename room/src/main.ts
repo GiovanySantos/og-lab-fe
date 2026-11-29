@@ -1,4 +1,5 @@
 import { type RoomHandshake, type RoomStatus, startHandshake } from './handshake';
+import { forgetRoomEnded, isFinalRoomStatus, noteRoomEnded } from './roomEnd';
 import { appOrigin } from './roomConfig';
 import { clearSdkStorage } from './sdkStorage';
 import { createZoomRoom } from './zoomRoom';
@@ -19,9 +20,15 @@ export function startRoom(win: Window, origin: string | null): RoomHandshake | n
   const clearStorage = (): void => {
     clearSdkStorage(win);
   };
+  // left.html reads the note, so it never posts `closed` after the room's own final status.
   const report = (status: RoomStatus): void => {
+    if (isFinalRoomStatus(status)) {
+      noteRoomEnded(win);
+    }
     handshake.postStatus(status);
   };
+
+  forgetRoomEnded(win);
   const room = createZoomRoom({
     root,
     chatAnchor,

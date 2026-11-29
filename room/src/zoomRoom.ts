@@ -1,4 +1,5 @@
 import { type JoinPayload, type JoinRequest, type RoomStatus, isRecord } from './handshake';
+import { isFinalRoomStatus } from './roomEnd';
 
 export interface ZoomRoomOptions {
   /** Component View's container, the video column. */
@@ -26,12 +27,13 @@ const zoomLanguage = 'pt-PT';
 /** How long a resize must settle before Component View's video is measured again. */
 export const resizeSettleMs = 150;
 
-const finalStatuses: ReadonlySet<RoomStatus> = new Set<RoomStatus>([
-  'closed',
-  'load-failed',
-  'join-failed',
-  'expired',
-]);
+/**
+ * Client View can report the meeting disconnected (`meetingStatus` 3) around the moment it
+ * refuses the join through `join`'s error callback. Before the person ever reached the waiting
+ * room or the class, the disconnection waits this long for that refusal, which names the
+ * reason (H1).
+ */
+export const refusalGraceMs = 1_000;
 
 /** What a loaded view offers once `init` has passed. */
 interface ViewSession {
@@ -56,7 +58,7 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
   let leaving = false;
   let session: ViewSession | null = null;
 
-  const isOver = (): boolean => last !== null && finalStatuses.has(last);
+  const isOver = (): boolean => last !== null && isFinalRoomStatus(last);
   // A leave can arrive while the SDK loads, so the flag is read again after each await.
   const isLeaving = (): boolean => leaving;
 
@@ -65,7 +67,7 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
       return;
     }
     last = next;
-    if (finalStatuses.has(next)) {
+    if (isFinalRoomStatus(next)) {
       options.clearStorage();
     }
     options.report(next);
@@ -232,13 +234,22 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
   const { ZoomMtg } = await import('@zoom/meetingsdk');
   let inWaitingRoom = false;
   let inMeeting = false;
+  // Whether the person ever reached the waiting room or the class.
+  let reached = false;
 
   const presence = (): void => {
     if (inWaitingRoom) {
+      reached = true;
       status('waiting');
     } else if (inMeeting) {
+      reached = true;
       status('connected');
     }
+  };
+  // `join` resolves once Zoom starts connecting (`meetingStatus` 1); a refusal comes later,
+  // through its error callback (T9, diag5: 3705, then `meetingStatus` 3).
+  const refuse = (error: unknown): void => {
+    status(refusalOf(error));
   };
 
   ZoomMtg.preLoadWasm();
@@ -265,15 +276,32 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
     },
   );
 
-  await ZoomMtg.init({
-    leaveUrl: options.leaveUrl,
-    patchJsMedia: false,
-    leaveOnPageUnload: true,
-    // The person joins muted with video off (owner, Q1), so Zoom's audio and video preview
-    // has nothing to offer: neither before the join nor in the waiting room, where it would
-    // only stand between the click and the class.
-    disablePreview: true,
-    enableWaitingRoomPreview: false,
+  // Typed `void` with callbacks, but Zoom's loader still answers with a promise, which rejects
+  // when its code fails to load and no callback runs.
+  const initWithCallbacks: (args: Parameters<typeof ZoomMtg.init>[0]) => unknown = ZoomMtg.init;
+
+  await new Promise<void>((resolve, reject) => {
+    const failed = (): void => {
+      reject(new Error('Zoom could not start Client View.'));
+    };
+    const answer = initWithCallbacks({
+      leaveUrl: options.leaveUrl,
+      patchJsMedia: false,
+      leaveOnPageUnload: true,
+      // The person joins muted with video off (owner, Q1), so Zoom's audio and video preview
+      // has nothing to offer: neither before the join nor in the waiting room, where it would
+      // only stand between the click and the class.
+      disablePreview: true,
+      enableWaitingRoomPreview: false,
+      success: () => {
+        resolve();
+      },
+      error: failed,
+    });
+
+    if (answer instanceof Promise) {
+      answer.catch(failed);
+    }
   });
 
   // {meetingStatus}: 1 connecting, 2 connected, 3 disconnected, 4 reconnecting.
@@ -283,8 +311,13 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
     if (meetingStatus === 2) {
       inMeeting = true;
       presence();
-    } else if (meetingStatus === 3) {
+    } else if (meetingStatus === 3 && reached) {
       status('closed');
+    } else if (meetingStatus === 3) {
+      // Never in yet: a refusal may still name the reason; status() ignores this once it has.
+      setTimeout(() => {
+        status('closed');
+      }, refusalGraceMs);
     } else if (meetingStatus === 4) {
       status('reconnecting');
     }
@@ -298,14 +331,19 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
 
   return {
     async join(join) {
-      await ZoomMtg.join({
-        meetingNumber: join.meetingNumber,
-        passWord: join.passcode,
-        signature: join.signature,
-        userName: join.userName,
-        userEmail: join.userEmail,
-        tk: join.registrantToken,
-      });
+      await Promise.resolve(
+        ZoomMtg.join({
+          meetingNumber: join.meetingNumber,
+          passWord: join.passcode,
+          signature: join.signature,
+          userName: join.userName,
+          userEmail: join.userEmail,
+          tk: join.registrantToken,
+          // Zoom's own events say when the person is in; only a refusal needs the callback.
+          success: () => undefined,
+          error: refuse,
+        }),
+      );
     },
     async leave() {
       await Promise.resolve(ZoomMtg.leaveMeeting({}));
