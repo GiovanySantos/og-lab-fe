@@ -101,3 +101,84 @@ Decided by: Tech Lead.
 Decided by: owner (validation).
 
 - Validation round `oglab-2026-11-26` approved the entrance screen: the course and live-class cards, and their error and empty states.
+
+## 2026-11-28: Slice 2 is login and session
+
+Decided by: owner.
+
+- The academy's base starts with login and session. The app becomes private: a person signs in with e-mail and password at `/entrar`, the only public route, and every other route requires a session.
+- From the owner's choices of 2026-11-26: login only, with no sign-up, no profiles and no roles. Access by area was barred: there is one area, and the backend has no roles yet.
+- Kept by the owner from the divergence judge of 2026-11-26: the route guard only serves the UI and the API enforces access, and nothing goes to production before the backend owner's changes.
+
+Open:
+
+- The release gate: no deploy before the backend owner confirms the project settings and backend checks listed under "Release gate" in the login spec, kept in git history (`git show 5615f43:docs/specs/auth-login.md`). This log records the go-ahead.
+
+## 2026-11-28: Supabase Auth
+
+Decided by: owner.
+
+- Sign-in and the session use Supabase Auth, the outcome of the owner's talk with the repository owner.
+- The app reaches it through the `AuthClient` adapter (`src/features/auth/authClient.ts`) with `persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false` and an in-memory storage.
+
+## 2026-11-28: Two public VITE_ variables
+
+Decided by: owner.
+
+- Exactly two `VITE_` variables are allowed, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, both public by design. `config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (README, "Environment variables").
+- This amends the 2026-11-26 entry "Academy data contract v1" for these two names only. Its "No Google key, Drive call or `VITE_` variable goes in the SPA" still holds for every other name: a Google key or a Drive variable is still barred.
+
+## 2026-11-28: A lost session returns to the same page
+
+Decided by: owner.
+
+- A lost session, from a reload or a failed refresh, goes back to `/entrar` with the notice «Sua sessão expirou. Entre de novo para continuar.».
+- After signing in, the person returns to the page they were on. `safeRedirect` (`src/features/auth/safeRedirect.ts`) accepts internal paths only.
+
+## 2026-11-28: Login page text and layout
+
+Decided by: owner.
+
+- The help text is «Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.», plain, with no link. There is no password reset.
+- The page is a centred panel with the logo, and no top bar (design system, "Login page").
+
+## 2026-11-28: @supabase/auth-js alone, at an exact version
+
+Decided by: Tech Lead (technical; the owner's provider stands).
+
+- The adapter uses `@supabase/auth-js` alone, pinned to exactly `2.119.2`, instead of `@supabase/supabase-js`. It is the same Supabase Auth and the same `GoTrueClient`, without Realtime (which keeps state in `sessionStorage` by default), PostgREST, Storage and Functions: about 33 KB gzip this slice never uses.
+- The session design relies on that version's source, as read for the login spec ("Library facts relied on", in git history: `git show 5615f43:docs/specs/auth-login.md`). An upgrade re-reads those facts first.
+
+## 2026-11-28: One GoTrueClient per session
+
+Decided by: Tech Lead (technical).
+
+- Each sign-in creates its own `GoTrueClient`, with a storage key of its own (`oglab-auth-<n>`), and disposes it on «Sair» and when the session ends. An old session's pending sign-out can then never remove or revoke a newer session.
+- A session generation number, not a boolean flag, decides which instance's events and results still count. Sign-in, sign-out and the end of a session each bump it before any `await`.
+
+## 2026-11-28: The session lives only in memory
+
+Decided by: Tech Lead (technical), on the owner's 2026-11-26 choice of an in-memory session.
+
+- The access and refresh tokens live only in each session's `GoTrueClient` memory. They are never in `localStorage`, `sessionStorage`, IndexedDB, a cookie, the URL, `history.state`, React state, the query cache or a log, and the tests prove it, with a negative control.
+- A reload therefore means signing in again. That cost is accepted until an httpOnly refresh cookie, which needs a server (owner, 2026-11-26).
+
+## 2026-11-28: skipLibCheck in the app's TypeScript project
+
+Decided by: Tech Lead (technical).
+
+- `tsconfig.app.json` sets `skipLibCheck: true`: the declarations of `@supabase/auth-js` 2.119.2 (`lib/webauthn.dom.d.ts`) clash with the WebAuthn types of TypeScript 6's DOM library.
+- The app's own code is still checked against those types, and `tsconfig.node.json` keeps `skipLibCheck: false`.
+
+## 2026-11-28: The top bar's Tab order below xl
+
+Decided by: Tech Lead.
+
+- Below `xl` the navigation is drawn on the row under the logo and «Sair» but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first.
+- Accepted and documented (design system, "SessionUser"): the bar has only these two stops, and neither one's meaning depends on the order.
+
+## 2026-11-29: Slice 2 validated
+
+Decided by: owner (validation).
+
+- Validation round `oglab-2026-11-28`, closed on 2026-11-29, approved login and session: signing in and returning to the academy, «Sair» and the expired session after a reload, and the sign-in error messages.
