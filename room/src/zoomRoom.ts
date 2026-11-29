@@ -73,33 +73,42 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
 
   const context: ViewContext = { options, status };
 
+  const start = async (request: JoinRequest): Promise<void> => {
+    status('connecting');
+    options.clearStorage();
+
+    let view: ViewSession;
+
+    try {
+      view = request.view === 'component' ? await loadComponentView(context) : await loadClientView(context);
+    } catch {
+      status('load-failed');
+      return;
+    }
+    if (isLeaving()) {
+      await leaveQuietly(view);
+      options.clearStorage();
+      return;
+    }
+    session = view;
+    try {
+      await view.join(request.join);
+    } catch (error) {
+      status(refusalOf(error));
+    }
+  };
+
   return {
     async join(request) {
       if (started || leaving || isOver()) {
         return;
       }
       started = true;
-      status('connecting');
-      options.clearStorage();
-
-      let view: ViewSession;
-
+      // Whatever goes wrong on the way ends in a status, never in a promise nobody reads.
       try {
-        view = request.view === 'component' ? await loadComponentView(context) : await loadClientView(context);
+        await start(request);
       } catch {
         status('load-failed');
-        return;
-      }
-      if (isLeaving()) {
-        await leaveQuietly(view);
-        options.clearStorage();
-        return;
-      }
-      session = view;
-      try {
-        await view.join(request.join);
-      } catch (error) {
-        status(errorCodeOf(error) === signatureExpired ? 'expired' : 'join-failed');
       }
     },
 
@@ -124,30 +133,12 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
 
   // Zoom's waiting room keeps the participant on hold (`isHold`) until the host admits them.
   const presence = (): void => {
-    const user = inMeeting ? client.getCurrentUser() : null;
+    const user = inMeeting ? currentUser(client) : null;
 
     if (user !== null) {
       status(user.isHold ? 'waiting' : 'connected');
     }
   };
-
-  client.on('connection-change', (payload: unknown) => {
-    const state = isRecord(payload) ? payload['state'] : undefined;
-
-    if (state === 'Connected') {
-      inMeeting = true;
-      presence();
-    } else if (state === 'Reconnecting') {
-      status('reconnecting');
-    } else if (state === 'Closed') {
-      status('closed');
-    } else if (state === 'Fail') {
-      status(errorCodeOf(payload) === signatureExpired ? 'expired' : 'join-failed');
-    }
-  });
-  client.on('user-updated', () => {
-    presence();
-  });
 
   const { root } = options;
 
@@ -155,28 +146,51 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
 
   const size = videoSize(root);
 
-  await client.init({
-    zoomAppRoot: root,
-    language: zoomLanguage,
-    patchJsMedia: false,
-    leaveOnPageUnload: true,
-    customize: {
-      video: {
-        isResizable: false,
-        popper: { disableDraggable: true },
-        ...(size === null ? {} : { viewSizes: { default: size } }),
-      },
-      // The chat opens below the top edge of the right column (confirm, online spike 3).
-      chat: {
-        popper: {
-          disableDraggable: true,
-          anchorReference: 'anchorEl',
-          anchorElement: options.chatAnchor,
-          placement: 'bottom-start',
+  try {
+    await client.init({
+      zoomAppRoot: root,
+      language: zoomLanguage,
+      patchJsMedia: false,
+      leaveOnPageUnload: true,
+      customize: {
+        video: {
+          isResizable: false,
+          popper: { disableDraggable: true },
+          ...(size === null ? {} : { viewSizes: { default: size } }),
+        },
+        // The chat opens below the top edge of the right column (confirm, online spike 3).
+        chat: {
+          popper: {
+            disableDraggable: true,
+            anchorReference: 'anchorEl',
+            anchorElement: options.chatAnchor,
+            placement: 'bottom-start',
+          },
         },
       },
-    },
-  });
+    });
+    // Only after init: 6.10.5 throws a TypeError on `on` before it (B1, T9).
+    client.on('connection-change', (payload: unknown) => {
+      const state = isRecord(payload) ? payload['state'] : undefined;
+
+      if (state === 'Connected') {
+        inMeeting = true;
+        presence();
+      } else if (state === 'Reconnecting') {
+        status('reconnecting');
+      } else if (state === 'Closed') {
+        status('closed');
+      } else if (state === 'Fail') {
+        status(refusalOf(payload));
+      }
+    });
+    client.on('user-updated', () => {
+      presence();
+    });
+  } catch (error) {
+    destroyQuietly(ZoomMtgEmbedded);
+    throw error;
+  }
 
   // Zoom says which language it loaded only through the meeting info, so ours is the guess
   // until it does (A11Y-H5).
@@ -305,6 +319,32 @@ async function leaveQuietly(view: ViewSession): Promise<void> {
   } catch {
     // Not in a meeting yet, or already out of it: there is nothing left to leave.
   }
+}
+
+function destroyQuietly(embedded: { readonly destroyClient: () => void }): void {
+  try {
+    embedded.destroyClient();
+  } catch {
+    // The client never started: there is nothing to tear down.
+  }
+}
+
+interface ZoomUser {
+  readonly isHold: boolean;
+}
+
+/** The person in Component View, or `null` while Zoom has none to give. */
+function currentUser(client: { readonly getCurrentUser: () => ZoomUser | null }): ZoomUser | null {
+  try {
+    return client.getCurrentUser();
+  } catch {
+    return null;
+  }
+}
+
+/** Zoom's error 3705 is an expired signature; 3099 and every other refusal fail the join. */
+function refusalOf(error: unknown): 'expired' | 'join-failed' {
+  return errorCodeOf(error) === signatureExpired ? 'expired' : 'join-failed';
 }
 
 interface VideoSize {

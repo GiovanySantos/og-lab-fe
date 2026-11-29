@@ -12,11 +12,16 @@ type Options = Readonly<Record<string, unknown>>;
 const sdk = vi.hoisted(() => {
   const componentListeners = new Map<string, Listener>();
   const clientListeners = new Map<string, Listener>();
+  const componentInit = vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve(''));
   const client = {
+    // As 6.10.5 does: `on` throws a TypeError until `init` has resolved (B1, T9).
     on: vi.fn((event: string, listener: Listener) => {
+      if (!componentInit.mock.settledResults.some((result) => result.type === 'fulfilled')) {
+        throw new TypeError("Cannot read properties of undefined (reading 'on')");
+      }
       componentListeners.set(event, listener);
     }),
-    init: vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve('')),
+    init: componentInit,
     join: vi.fn<(options: Options) => Promise<string>>(() => Promise.resolve('')),
     leaveMeeting: vi.fn(() => Promise.resolve('')),
     getCurrentUser: vi.fn((): { readonly isHold: boolean } | null => ({ isHold: false })),
@@ -294,7 +299,24 @@ describe('Component View', () => {
     expect(statuses).toEqual(['connecting', 'connected', 'expired']);
   });
 
-  it('reports load-failed and never joins when init fails', async () => {
+  it('listens to Zoom only once init has resolved, and joins (B1)', async () => {
+    const { statuses, join } = setUp();
+
+    await join('component');
+
+    expect(sdk.client.on).toHaveBeenCalledWith('connection-change', expect.any(Function));
+    expect(sdk.client.on).toHaveBeenCalledWith('user-updated', expect.any(Function));
+    expect(sdk.client.join).toHaveBeenCalledOnce();
+    expect(statuses).toEqual(['connecting', 'connected']);
+  });
+
+  it('the SDK double refuses a listener before init, as 6.10.5 does (control for B1)', () => {
+    expect(() => {
+      sdk.client.on('connection-change', () => undefined);
+    }).toThrow(TypeError);
+  });
+
+  it('reports load-failed, tears the client down and never joins when init fails', async () => {
     const { statuses, join } = setUp();
 
     sdk.client.init.mockImplementationOnce(() => Promise.reject(new Error('CSP blocked a chunk')));
@@ -302,6 +324,32 @@ describe('Component View', () => {
 
     expect(statuses).toEqual(['connecting', 'load-failed']);
     expect(sdk.client.join).not.toHaveBeenCalled();
+    expect(sdk.embedded.destroyClient).toHaveBeenCalledOnce();
+  });
+
+  it('reports load-failed when Zoom refuses a listener after init', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.on.mockImplementationOnce(() => {
+      throw new TypeError('no emitter');
+    });
+    await join('component');
+
+    expect(statuses).toEqual(['connecting', 'load-failed']);
+    expect(sdk.client.join).not.toHaveBeenCalled();
+    expect(sdk.embedded.destroyClient).toHaveBeenCalledOnce();
+  });
+
+  it('still reports connected when Zoom has no current user to give yet', async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.getCurrentUser.mockImplementationOnce(() => {
+      throw new Error('not in a meeting');
+    });
+    await join('component');
+    fire(sdk.componentListeners, 'user-updated', []);
+
+    expect(statuses).toEqual(['connecting', 'connected']);
   });
 
   it('reports load-failed when the client cannot be created', async () => {
