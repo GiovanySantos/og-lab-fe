@@ -650,6 +650,25 @@ describe('Client View', () => {
     expect(statuses).toEqual(['connecting', 'closed']);
   });
 
+  it.each([
+    ['the waiting room', 'onUserIsInWaitingRoom', { isInWaitingRoom: true, self: true }, 'waiting'],
+    ['the class', 'onMeetingStatus', { meetingStatus: 2 }, 'connected'],
+  ] as const)(
+    'does not close when the person reaches %s within the grace after an early disconnection (M1)',
+    async (_case, event, payload, reached) => {
+      vi.useFakeTimers();
+      const { statuses, join } = setUp();
+
+      await join('client');
+      fire(sdk.clientListeners, 'onMeetingStatus', { meetingStatus: 3 });
+      vi.advanceTimersByTime(refusalGraceMs - 1);
+      fire(sdk.clientListeners, event, payload);
+      vi.runAllTimers();
+
+      expect(statuses).toEqual(['connecting', reached]);
+    },
+  );
+
   it('closes at once when the meeting disconnects after the waiting room', async () => {
     const { statuses, join } = setUp();
 

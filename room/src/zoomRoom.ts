@@ -340,8 +340,11 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
       status('closed');
     } else if (meetingStatus === 3) {
       // Never in yet: a refusal may still name the reason; status() ignores this once it has.
+      // Reaching the waiting room or the class within the grace cancels it (M1).
       setTimeout(() => {
-        status('closed');
+        if (!reached) {
+          status('closed');
+        }
       }, refusalGraceMs);
     } else if (meetingStatus === 4) {
       status('reconnecting');
