@@ -41,8 +41,9 @@ export interface MeetingJoinRequest {
 
 export interface MeetingJoinOptions {
   /**
-   * Moves focus into the room once it is mounted. False when the person has moved focus away
-   * from the panel while the join was under way, so the room never takes it back (A11Y-L1).
+   * Moves focus into the room once it is mounted, without scrolling: the page brings the room
+   * into view itself, once (`revealRoom`). False when the person has moved focus away from the
+   * panel while the join was under way, so the room never takes it back (A11Y-L1).
    */
   readonly focus: boolean;
 }

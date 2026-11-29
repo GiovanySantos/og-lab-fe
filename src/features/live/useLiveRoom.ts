@@ -6,6 +6,7 @@ import type { LiveJoin } from './liveContract';
 import { type MeetingClient, type MeetingStatus, type MeetingView, isFinalStatus } from './meetingClient';
 import { useMeetingClientFactory } from './meetingClientContext';
 import { pickMeetingView } from './meetingView';
+import { revealRoom } from './revealRoom';
 import { useJoinLiveClass } from './useJoinLiveClass';
 
 export type RoomPresence = Exclude<MeetingStatus, 'closed' | 'load-failed' | 'join-failed' | 'expired'>;
@@ -30,6 +31,7 @@ interface Session {
   readonly client: MeetingClient;
   readonly controller: AbortController;
   readonly view: MeetingView;
+  readonly host: HTMLElement;
 }
 
 export interface LiveRoomOptions {
@@ -90,6 +92,11 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
       setAttempt({ kind: 'room', view: session.view, presence: 'connecting' });
     });
     session.client.join({ view: session.view, join }, { focus });
+    // Once per entry, and only with focus: whoever moved elsewhere keeps their view too. Client
+    // View already covers the viewport.
+    if (focus && session.view === 'component') {
+      revealRoom(session.host, window);
+    }
   };
 
   const mutation = useJoinLiveClass(handOff);
@@ -162,7 +169,7 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     }
 
     const view = pickMeetingView(window);
-    const session: Session = { client: factory(host), controller: new AbortController(), view };
+    const session: Session = { client: factory(host), controller: new AbortController(), view, host };
 
     sessionRef.current = session;
     session.client.onStatus((status) => {

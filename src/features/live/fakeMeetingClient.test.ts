@@ -34,6 +34,17 @@ describe('createFakeMeetingClient', () => {
     expect(client.joinCount()).toBe(1);
   });
 
+  it('takes focus without scrolling, as the room client does', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    const { host, client } = setUp();
+
+    client.join(request, { focus: true });
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    expect(focus.mock.contexts[0]).toBe(host.querySelector('[data-fake-room]'));
+    focus.mockRestore();
+  });
+
   it('leaves focus alone when asked not to take it', () => {
     const { host, client } = setUp();
 

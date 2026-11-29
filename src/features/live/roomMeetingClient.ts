@@ -165,7 +165,7 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
         finish('load-failed');
       }, readyTimeoutMs);
       if (focus) {
-        frame.focus();
+        frame.focus({ preventScroll: true });
         // Not every engine (nor jsdom) shows the page a focus event when focus enters a frame.
         ring.check();
       }

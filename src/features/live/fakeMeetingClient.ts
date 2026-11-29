@@ -93,7 +93,7 @@ export function createFakeMeetingClient(
       stand.textContent = 'Sala simulada (desenvolvimento)';
       host.append(stand);
       if (focus) {
-        stand.focus();
+        stand.focus({ preventScroll: true });
       }
       options.onJoin?.(request);
 

@@ -191,8 +191,12 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 - Below the `PageHeader` (back link, the class title as h1, «Aula ao vivo · 12 nov · 19h00»), a grid of three columns from `lg`: «Sala da aula» spans two, «Chat da aula» one. Both are `Panel as="section"` with an h2 in `text-card-title` and the same structure: the h2, then their content in a column with a 16 px gap. Before joining, the chat panel only says «O chat da aula abre junto com a sala.»; it never shows a fake chat or input.
 - «Sala da aula» holds, in this order: the static badge, the status region, the alert, the panel's own button and its note. The button keeps one place in every state, so focus stays on it when «Entrar na aula» turns into «Entrando…». A status with no visible text is screen-reader only (`sr-only`), so it takes no gap.
 - With the room open, the chat panel goes (Zoom's chat lives in the room) and «Sala da aula» shrinks to one row across the three columns: the h2, the badge and the status, with a 12 px vertical padding. The room follows it.
-- The frame host, on a computer (Component View), is `panelClasses('action')` with no padding, its height bound to the viewport rather than to its width: `calc(100dvh − 25rem)` from `xl` and `calc(100dvh − 28.5rem)` from `lg`, where the top bar takes a second row, never under 20rem. Below `lg` it is `80dvh`, never under 30rem, since the room stacks the chat under the video there.
-- Where it lands, from layout arithmetic (top bar, header, the compact row and the gaps; UX-R N1): the compact row, not the frame, starts where mockup 04's stage starts, at about 296 px from the top in `xl` against the stage's 292 px on the mockup's 1536 × 1024 grid. The frame's top is at about 372 px in `xl` and about 424 px in `lg`. "1366 × 768" is the viewport, the browser's content area, not the screen: in a 1366 × 768 viewport the frame is 368 px tall and ends at about 740 px, on screen. A 1366 × 768 screen leaves a smaller viewport, where the 20rem floor can push the frame's bottom edge below the fold; T9 measures 1366 × 657, 1366 × 625 and 1536 × 731 before the layout changes.
+- The frame host, on a computer (Component View), is `panelClasses('action')` with no padding, as tall as the viewport less 8 px (`calc(100dvh − 0.5rem)`), never under 20rem from `lg`, nor under 30rem below it, where the room stacks the chat under the video.
+- **The one scroll to the room** (owner, 2026-11-29; UX-R N1). A 1366 × 768 laptop screen leaves the browser a viewport of 625 to 660 px, where a frame below the header ended under the fold with Zoom's controls. So when the room opens and takes focus, the page scrolls once, putting the host's top 4 px under the viewport's top (`scroll-mt-1`): the room fills the viewport, Zoom's controls are on screen, and the back link, the title and the compact row stay just above, one scroll away. The 4 px at each end keep the ring outside the host's edge on screen. `revealRoom` (`src/features/live/revealRoom.ts`) does it with `scrollIntoView({ block: 'start' })`, instant under `prefers-reduced-motion: reduce` and smooth otherwise (see "Motion").
+  - Once per entry: a later status (the waiting room, the class, «Reconectando…») never scrolls again; a new entry («Entrar de novo») does.
+  - It moves the view, never focus: the frame takes focus with `preventScroll` just before it and keeps it, its ring included.
+  - It does not run when the person moved focus elsewhere during the join (their view stays with their focus), nor in Client View, which already covers the viewport.
+- Before the room opens, the compact row's place still follows mockup 04: it starts where the stage starts, at about 296 px from the top in `xl` against the stage's 292 px on the mockup's 1536 × 1024 grid.
 
 ### Client View band
 
@@ -215,7 +219,7 @@ Text only: nothing spins, pulses or counts down.
 ### Focus on the live page
 
 - The h1 on arrival, as on every page.
-- The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert.
+- The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert. The frame takes it without scrolling; on a computer the page then brings the room into view once (see "Layout").
 - The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente», which goes with its alert, moves focus there first. «Entrar de novo», after an expired access as after a closed room, is the panel's own button: focus stays on it as it turns into «Entrando…».
 - The frame host shows the kit's ring (2 px `og-gold`) while focus that came from the keyboard is in the frame: outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation (Enter on «Entrar na aula», Tab or Shift+Tab into the frame) and not after a pointer click or tap. See "A frame's ring" below.
 
@@ -242,6 +246,8 @@ One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex
 ## Motion
 
 Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule cuts any animation and transition to a single frame; future motion must also be meaningful without it. The live class room's documents carry the same rule (see "The room boundary").
+
+The one movement of ours is the live page's scroll to the room as it opens (see "Live class page", "Layout"): it only shows where the room went, once per entry, and never repeats. A scroll's `behavior` option overrides CSS, so the code reads the media query itself: `instant` under reduced motion, `smooth` otherwise.
 
 ## Forced colours
 

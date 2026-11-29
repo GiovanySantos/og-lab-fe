@@ -69,6 +69,16 @@ describe('createRoomMeetingClient', () => {
     expect(frame).toHaveFocus();
   });
 
+  it('takes focus without scrolling: the page brings the room into view itself (UX-R N1)', () => {
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+
+    startClient();
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
+    expect(focus.mock.contexts[0]).toBe(frameOf());
+    focus.mockRestore();
+  });
+
   it('leaves focus where the person put it when asked not to take it (A11Y-L1)', () => {
     const elsewhere = document.createElement('button');
     document.body.append(elsewhere);

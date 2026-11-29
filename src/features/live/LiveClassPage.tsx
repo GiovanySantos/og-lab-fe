@@ -26,11 +26,12 @@ const layerClasses: Readonly<Record<MeetingView, string>> = {
 };
 
 const hostClasses: Readonly<Record<MeetingView, string>> = {
-  // On a computer the room lays out Zoom's video and docked chat. Its height follows the
-  // viewport: in a 1366 × 768 viewport the compact row above it starts where mockup 04's stage
-  // starts, and the frame (its top at about 372 px in xl, 424 px in lg) ends on screen. Below lg
-  // the room stacks the chat under the video and needs the height.
-  component: `${panelClasses('action')} overflow-hidden h-[80dvh] min-h-120 lg:h-[calc(100dvh-28.5rem)] lg:min-h-80 xl:h-[calc(100dvh-25rem)] ${focusRing} data-frame-focus-visible:outline-offset-2`,
+  // On a computer the room lays out Zoom's video and docked chat. The page scrolls it to the top
+  // once per entry (revealRoom.ts), where it takes the viewport's height, so Zoom's controls
+  // stay on screen in a laptop's 625 to 660 px (UX-R N1). The 4 px left at each end keep the
+  // ring outside its edge on screen. Below lg the room stacks the chat under the video and
+  // needs the height.
+  component: `${panelClasses('action')} overflow-hidden h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 lg:min-h-80 ${focusRing} data-frame-focus-visible:outline-offset-2`,
   client: `min-h-0 flex-1 ${focusRing} data-frame-focus-visible:-outline-offset-2`,
 };
 
