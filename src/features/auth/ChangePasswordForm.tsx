@@ -18,19 +18,24 @@ interface FieldErrors {
 const noErrors: FieldErrors = { password: undefined, confirmation: undefined };
 
 const failureMessages: Readonly<Record<PasswordChangeFailure, string>> = {
-  weak: 'Escolha outra senha: esta não pode ser usada.',
+  weak: 'Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.',
   rateLimited: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   unavailable: 'Não foi possível salvar a senha agora. Tente de novo em instantes.',
 };
 
 const unavailableResult: PasswordChangeResult = { ok: false, failure: 'unavailable' };
 
+interface ChangePasswordFormProps {
+  /** The account's e-mail, in a hidden read-only field, so a password manager files the new password under it. */
+  readonly email: string;
+}
+
 /**
  * «Nova senha», «Repita a nova senha» and «Salvar senha» (criterion 17). Paste and password
  * managers work: no `maxLength` cuts a pasted phrase, the length message says so instead. The
  * new password never reaches the query client: it travels through a ref, like the login form's.
  */
-export function ChangePasswordForm() {
+export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
   const { changePassword } = useSession();
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
@@ -108,6 +113,8 @@ export function ChangePasswordForm() {
           <p role="alert">{failureMessages[failure]}</p>
         </Panel>
       )}
+      {/* The page shows the account in words; this copy is for password managers only. */}
+      <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
       <TextField
         ref={passwordRef}
         label="Nova senha"

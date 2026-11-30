@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import passwordWeak from '../../../contracts/session/v1/password.weak.json';
+import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { anaId, findMockAccount } from '../../mocks/mockDirectory';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { recordRequests } from '../../test/authMocks';
@@ -54,7 +55,10 @@ describe('/trocar-senha (criterion 17)', () => {
     expect(router.state.location.search).toBe('?voltar=%2Fgestao%2Fcargos');
     const title = screen.getByRole('heading', { level: 1, name: 'Trocar senha' });
     expect(title).toHaveFocus();
-    expect(title).toHaveAccessibleDescription('Sua senha atual é temporária. Crie uma senha sua para continuar.');
+    expect(title).toHaveAccessibleDescription(
+      'Sua senha atual é temporária. Crie uma senha sua para continuar. Conta: bruno.lima@example.com',
+    );
+    expect(screen.getByText('Precisa de ajuda? Fale com a equipe OGLAB.')).toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
 
     await router.navigate('/academia');
@@ -75,6 +79,11 @@ describe('/trocar-senha (criterion 17)', () => {
       expect(field).toHaveAttribute('autocomplete', 'new-password');
       expect(field).not.toHaveAttribute('maxlength');
     }
+    // The account, for the password manager: in the same form, read-only and hidden.
+    const username = newPasswordField().closest('form')?.querySelector('input[autocomplete="username"]');
+    expect(username).toHaveValue('bruno.lima@example.com');
+    expect(username).toHaveAttribute('readonly');
+    expect(username).not.toBeVisible();
     expect(newPasswordField()).toHaveAccessibleDescription(
       'Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.',
     );
@@ -93,7 +102,13 @@ describe('/trocar-senha (criterion 17)', () => {
 
   it.each([
     ['14 characters', 'catorze letras', 'catorze letras', 'Nova senha', 'A senha precisa ter pelo menos 15 caracteres.'],
-    ['73 bytes', 'é'.repeat(37), 'é'.repeat(37), 'Nova senha', 'Essa senha é longa demais.'],
+    [
+      '73 bytes',
+      'é'.repeat(37),
+      'é'.repeat(37),
+      'Nova senha',
+      'Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.',
+    ],
     ['two different phrases', longPhrase, `${longPhrase}!`, 'Repita a nova senha', 'As senhas não são iguais.'],
   ])('refuses %s before any request, on the field that failed', async (_case, password, confirmation, label, message) => {
     const user = userEvent.setup();
@@ -104,7 +119,7 @@ describe('/trocar-senha (criterion 17)', () => {
 
     const field = screen.getByLabelText(label);
     expect(field).toHaveAttribute('aria-invalid', 'true');
-    expect(field).toHaveAccessibleDescription(new RegExp(message.replace('.', '\\.')));
+    expect(field).toHaveAccessibleDescription(new RegExp(message.replaceAll('.', '\\.')));
     expect(field).toHaveFocus();
     expect(requests).toHaveLength(0);
   });
@@ -116,7 +131,9 @@ describe('/trocar-senha (criterion 17)', () => {
 
     await submit(user, longPhrase);
 
-    expect(await screen.findByText('Escolha outra senha: esta não pode ser usada.')).toHaveAttribute('role', 'alert');
+    expect(
+      await screen.findByText('Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.'),
+    ).toHaveAttribute('role', 'alert');
     expect(newPasswordField()).toHaveValue(longPhrase);
     expect(screen.queryByText(passwordWeak.body.error)).not.toBeInTheDocument();
   });
@@ -127,7 +144,10 @@ describe('/trocar-senha (criterion 17)', () => {
 
     await submit(user, longPhrase);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    const title = await screen.findByRole('heading', { level: 1, name: 'Academia OG' });
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
     for (const mutation of queryClient.getMutationCache().getAll()) {
@@ -156,5 +176,22 @@ describe('/trocar-senha (criterion 17)', () => {
 
     expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/entrar');
+  });
+
+  it('says in an alert panel, with no button of its own, when «Sair» is not confirmed', async () => {
+    const user = userEvent.setup();
+    server.use(http.post(sessionPaths.logout, () => fixtureResponse(unavailable)));
+    const { router } = await signInAsBruno(user, '/academia');
+    const main = screen.getByRole('main');
+    const signOut = within(main).getByRole('button', { name: 'Sair' });
+
+    await user.click(signOut);
+
+    const message = await within(main).findByText('Não foi possível sair agora. Verifique a conexão e tente de novo.');
+    expect(message).toHaveAttribute('role', 'alert');
+    expect(within(main).queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument();
+    expect(signOut).toHaveTextContent('Sair');
+    expect(signOut).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/trocar-senha');
   });
 });
