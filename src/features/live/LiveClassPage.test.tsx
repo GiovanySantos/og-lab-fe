@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { act, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,28 @@ describe('LiveClassPage, before the click', () => {
     )).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar à Academia OG' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: joinText })).not.toBeInTheDocument();
+  });
+
+  it('shows a restricted class this account cannot access exactly as an unknown id (ACESSO-05, ACESSO-07, criterion 31)', async () => {
+    const roomText = async (path: string) => {
+      const rendered = renderRoute(path, { meetingClient: fakeMeetingFactory().factory });
+      const region = await screen.findByRole('region', { name: 'Sala da aula' });
+      await within(region).findByText('Esta aula não está disponível agora.');
+      const text = { title: document.title, h1: screen.getByRole('heading', { level: 1 }).textContent, region: region.textContent };
+      rendered.router.dispose();
+      cleanup();
+      return text;
+    };
+    // The backend leaves out of the list a class this account cannot access, whatever its status.
+    server.use(listWithout(scheduledClassId));
+    const joins = countJoins();
+
+    const restricted = await roomText(liveClassPagePath(scheduledClassId));
+    const unknown = await roomText('/academia/aula-ao-vivo/lvc_nao_existe');
+
+    expect(restricted).toEqual(unknown);
+    expect(restricted.region).not.toContain('História e cultura');
+    expect(joins()).toBe(0);
   });
 
   it('shows the list error with «Tentar novamente», which moves focus to the panel and reads the list again', async () => {
