@@ -10,7 +10,7 @@ export interface SessionContextValue {
   readonly signOut: () => Promise<boolean>;
   /** «Tentar novamente» of `restoreFailed`: the state stays until the answer arrives. */
   readonly retryRestore: () => Promise<void>;
-  /** «Entrar novamente» of `restoreFailed`: no request, straight to the login form. */
+  /** «Entrar com e-mail e senha» of `restoreFailed`: no request, straight to the login form. */
   readonly abandonRestore: () => void;
   readonly changePassword: (newPassword: string) => Promise<PasswordChangeResult>;
 }

@@ -16,9 +16,9 @@ const notices: Readonly<Record<SignedOutReason, string | null>> = {
 
 function LoginBody({ state }: { readonly state: SessionState }) {
   if (state.status === 'restoring') {
-    return <RestoringStatus />;
+    return <RestoringStatus place="login" />;
   }
-  return state.status === 'restoreFailed' ? <RestoreFailedPanel /> : <LoginForm />;
+  return state.status === 'restoreFailed' ? <RestoreFailedPanel place="login" /> : <LoginForm />;
 }
 
 /** The only public route: a centred panel with no top bar (owner, 2026-11-28). */
@@ -38,8 +38,8 @@ export function LoginPage() {
       <title>Entrar · OGLAB</title>
       {/*
         The h1 takes focus on arrival; describing it by the notice reads both together. A new
-        state swaps the panel's content in place («Entrar novamente» brings the form), so the
-        h1 takes focus again instead of leaving it on a button that went away.
+        state swaps the panel's content in place («Entrar com e-mail e senha» brings the form),
+        so the h1 takes focus again instead of leaving it on a button that went away.
       */}
       <PageTitle className="mt-4" describedBy={notice === null ? undefined : noticeId} focusKey={state.status}>
         Entrar

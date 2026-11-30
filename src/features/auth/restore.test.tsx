@@ -31,7 +31,11 @@ describe('restoring the session after a reload (criterion 13)', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Verificando acesso…');
     held.open();
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    // The h1 takes focus in an effect after it appears, which a loaded machine may run later.
+    const title = await screen.findByRole('heading', { level: 1, name: 'Academia OG' });
+    await waitFor(() => {
+      expect(title).toHaveFocus();
+    });
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
   });
@@ -54,8 +58,10 @@ describe('restoring the session after a reload (criterion 13)', () => {
     const retry = await screen.findByRole('button', { name: 'Tentar novamente' });
     expect(screen.getByRole('alert')).toHaveTextContent(failedText);
     expect(retry).toHaveAccessibleDescription(failedText);
-    expect(screen.getByRole('button', { name: 'Entrar novamente' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Entrar com e-mail e senha' })).toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    // The private page cannot name itself yet: the tab says what is happening.
+    expect(document.title).toBe('Verificando acesso · OGLAB');
     expect(refreshes).toHaveLength(1);
 
     server.resetHandlers();
@@ -107,14 +113,14 @@ describe('restoring the session after a reload (criterion 13)', () => {
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
   });
 
-  it('«Entrar novamente» sends nothing, shows the form keeping voltar, and a sign-in replaces the cookie (N2)', async () => {
+  it('«Entrar com e-mail e senha» sends nothing, shows the form keeping voltar, and a sign-in replaces the cookie (N2)', async () => {
     const user = userEvent.setup();
     resetMockSessions('restore-failed');
     const failingCookie = mockCookie();
     const refreshes = recordRequests(sessionPaths.refresh);
     const { router } = renderAfterReload('/academia?courses=empty');
 
-    await user.click(await screen.findByRole('button', { name: 'Entrar novamente' }));
+    await user.click(await screen.findByRole('button', { name: 'Entrar com e-mail e senha' }));
 
     const title = await screen.findByRole('heading', { level: 1, name: 'Entrar' });
     await waitFor(() => {
@@ -134,12 +140,12 @@ describe('restoring the session after a reload (criterion 13)', () => {
     expect(mockCookie()).not.toBeNull();
   });
 
-  it('«Entrar novamente» on /entrar itself moves focus to the h1, with the form', async () => {
+  it('«Entrar com e-mail e senha» on /entrar itself moves focus to the h1, with the form', async () => {
     const user = userEvent.setup();
     resetMockSessions('restore-failed');
     renderRoute('/entrar?voltar=%2Facademia', { authClient: createTestAuthClient() });
 
-    await user.click(await screen.findByRole('button', { name: 'Entrar novamente' }));
+    await user.click(await screen.findByRole('button', { name: 'Entrar com e-mail e senha' }));
 
     expect(await screen.findByLabelText('E-mail')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toHaveFocus();

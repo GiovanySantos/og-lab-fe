@@ -26,12 +26,25 @@ export function AuthLayout({ children }: AuthLayoutProps) {
 }
 
 /**
- * «Verificando acesso…», text only, where the login form goes. The block keeps the form's
- * height without errors, so the centred panel does not jump when the form replaces it.
+ * Where a restore's state stands: on the login page, in the form's place, keeping the form's
+ * height (350 px), so the centred panel does not jump when the form replaces it; in the guard
+ * of a private page, which has no form to make room for, about 200 px.
  */
-export function RestoringStatus() {
+export type RestorePlace = 'login' | 'gate';
+
+const reservedHeight: Readonly<Record<RestorePlace, string>> = {
+  login: 'min-h-87.5',
+  gate: 'min-h-50',
+};
+
+interface RestorePlaceProps {
+  readonly place: RestorePlace;
+}
+
+/** «Verificando acesso…», text only, where the login form goes or in the guard. */
+export function RestoringStatus({ place }: RestorePlaceProps) {
   return (
-    <div className="mt-8 min-h-87.5">
+    <div className={`mt-8 ${reservedHeight[place]}`}>
       <p role="status" className="text-green-gray">
         Verificando acesso…
       </p>
@@ -42,10 +55,11 @@ export function RestoringStatus() {
 /**
  * `restoreFailed` (spec «Screens», N2): the app could not tell whether a session exists.
  * «Tentar novamente» asks again and keeps its place, reading «Verificando acesso…» until the
- * answer; a new failure mounts the alert again, so it is read again. «Entrar novamente» sends
- * nothing: the login form appears, and a sign-in replaces the cookie that kept failing.
+ * answer; a new failure mounts the alert again, so it is read again. «Entrar com e-mail e
+ * senha» sends nothing: the login form appears, and a sign-in replaces the cookie that kept
+ * failing.
  */
-export function RestoreFailedPanel() {
+export function RestoreFailedPanel({ place }: RestorePlaceProps) {
   const { retryRestore, abandonRestore } = useSession();
   const messageId = useId();
   const inFlight = useRef(false);
@@ -65,7 +79,7 @@ export function RestoreFailedPanel() {
   };
 
   return (
-    <div className="mt-8 flex min-h-87.5 flex-col gap-4">
+    <div className={`mt-8 flex flex-col gap-4 ${reservedHeight[place]}`}>
       <Panel tone="alert">
         <p key={attempt} id={messageId} role="alert">
           Não foi possível verificar seu acesso agora.
@@ -75,7 +89,7 @@ export function RestoreFailedPanel() {
         {pending ? 'Verificando acesso…' : 'Tentar novamente'}
       </Button>
       <Button variant="secondary" onClick={abandonRestore} className="w-full">
-        Entrar novamente
+        Entrar com e-mail e senha
       </Button>
     </div>
   );

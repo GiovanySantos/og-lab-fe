@@ -21,18 +21,21 @@ export function RequireSession({ allowPendingPasswordChange = false, children }:
   const { state } = useSession();
   const location = useLocation();
 
+  // The login page's layout and status block, so the two never look like different screens;
+  // the tab says what is happening until the private page can name itself.
   if (state.status === 'restoring') {
-    // The login page's layout and status block, so the two never look like different screens.
     return (
       <AuthLayout>
-        <RestoringStatus />
+        <title>Verificando acesso · OGLAB</title>
+        <RestoringStatus place="gate" />
       </AuthLayout>
     );
   }
   if (state.status === 'restoreFailed') {
     return (
       <AuthLayout>
-        <RestoreFailedPanel />
+        <title>Verificando acesso · OGLAB</title>
+        <RestoreFailedPanel place="gate" />
       </AuthLayout>
     );
   }
