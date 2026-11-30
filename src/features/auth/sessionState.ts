@@ -1,11 +1,16 @@
 import { isRecord } from '../../lib/json';
-import type { SignedInUser } from './authClient';
+import type { SignedInUser } from './authContract';
 import { isLoginPath } from './safeRedirect';
 
 export type SignedOutReason = 'initial' | 'expired' | 'loggedOut';
 
+/**
+ * `restoreFailed`: the refresh at boot got no answer it could trust (403, 429, 5xx, a timeout,
+ * offline), so the app cannot tell whether a session exists; the person retries or signs in.
+ */
 export type SessionState =
   | { readonly status: 'restoring' }
+  | { readonly status: 'restoreFailed' }
   | { readonly status: 'signedOut'; readonly reason: SignedOutReason }
   | { readonly status: 'signedIn'; readonly user: SignedInUser };
 
@@ -15,8 +20,8 @@ export interface NavigationTimingSource {
 }
 
 /**
- * Why there is no session at boot. The session lives in memory only, so a reload of a
- * private page has just lost it: that reads as an expired session (owner, 2026-11-28).
+ * Why there is no session when `restore()` finds none. A reload of a private page that finds
+ * no live cookie has lost its session: that reads as an expired session (owner, 2026-11-28).
  * Anything else, a reload of the login page included, is a first visit.
  */
 export function initialSignedOutReason(

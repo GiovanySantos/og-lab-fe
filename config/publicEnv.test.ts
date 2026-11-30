@@ -20,21 +20,12 @@ import {
 // From the string, so Vitest's jsdom URL never reaches node:url.
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
-const url = 'https://abcdefghijklmnop.supabase.co';
-const publishableKey = 'sb_publishable_0123456789abcdef';
 const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.c2ln';
 const roomName = 'VITE_LIVE_ROOM_ORIGIN';
 
 describe('checkPublicEnv', () => {
   it.each([
-    ['neither variable', {}, 'build'],
-    ['both empty, as in .env.example', { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '' }, 'build'],
-    ['both, valid', { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey }, 'build'],
-    [
-      'a local http project on the dev server',
-      { VITE_SUPABASE_URL: 'http://127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-      'serve',
-    ],
+    ['no variable', {}, 'build'],
     ['names without the VITE_ prefix', { HOME: '/home/x', SUPABASE_SECRET: 'x' }, 'build'],
   ] as const)('accepts %s', (_case, env, command) => {
     expect(checkPublicEnv(env, command)).toEqual([]);
@@ -42,56 +33,22 @@ describe('checkPublicEnv', () => {
 
   it.each([
     ['another VITE_ name', { VITE_API_KEY: 'value-kept-out-of-logs' }, 'VITE_API_KEY is not allowed'],
+    // The Supabase pair left the app with the auth layer: no Supabase value of any kind in a client.
+    ['the old Supabase URL', { VITE_SUPABASE_URL: 'https://abcdefghijklmnop.supabase.co' }, 'VITE_SUPABASE_URL is not allowed'],
     [
-      'a secret key',
-      { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_0123456789' },
-      'must be a publishable key',
+      'the old publishable key',
+      { VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_0123456789abcdef' },
+      'VITE_SUPABASE_PUBLISHABLE_KEY is not allowed',
     ],
-    [
-      'a legacy JWT key',
-      { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: 'eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.x' },
-      'must be a publishable key',
-    ],
-    [
-      'http in a build',
-      { VITE_SUPABASE_URL: 'http://abcdefghijklmnop.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-      'must use https in a build',
-    ],
-    [
-      'a URL with credentials',
-      { VITE_SUPABASE_URL: 'https://user:pass@abcdefghijklmnop.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-      'must not carry credentials',
-    ],
-    [
-      'a URL that is not http(s)',
-      { VITE_SUPABASE_URL: 'ftp://abcdefghijklmnop.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-      'must be an http(s) URL',
-    ],
-    [
-      'something that is not a URL',
-      { VITE_SUPABASE_URL: 'supabase', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-      'is not a valid URL',
-    ],
-    ['the URL alone', { VITE_SUPABASE_URL: url }, 'Set both'],
-    ['the key alone', { VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey }, 'Set both'],
-    ['the key with an empty URL', { VITE_SUPABASE_URL: ' ', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey }, 'Set both'],
-  ])('rejects %s', (_case, env, problem) => {
-    const problems = checkPublicEnv(env, 'build');
+  ])('rejects %s, naming only VITE_LIVE_ROOM_ORIGIN as allowed', (_case, env, problem) => {
+    const problems = checkPublicEnv(env, 'build').join('\n');
 
-    expect(problems.join('\n')).toContain(problem);
+    expect(problems).toContain(problem);
+    expect(problems).toContain('only VITE_LIVE_ROOM_ORIGIN may use the VITE_ prefix');
     // Names only: a value never reaches the build log.
-    for (const value of Object.values(env).filter((entry) => entry.trim() !== '')) {
-      expect(problems.join('\n')).not.toContain(value);
+    for (const value of Object.values(env)) {
+      expect(problems).not.toContain(value);
     }
-  });
-
-  it('rejects an http URL in development too when it carries credentials', () => {
-    expect(
-      checkPublicEnv(
-        { VITE_SUPABASE_URL: 'http://a:b@127.0.0.1:54321', VITE_SUPABASE_PUBLISHABLE_KEY: publishableKey },
-        'serve',
-      ),
-    ).toEqual(['VITE_SUPABASE_URL must not carry credentials.']);
   });
 });
 
@@ -179,8 +136,14 @@ describe('findSecrets', () => {
     ]);
   });
 
-  it('finds nothing in ordinary code, the publishable key included', () => {
-    expect(findSecrets('const key="sb_publishable_abc";fetch(url,{headers:{apikey:key}})')).toEqual([]);
+  it('finds a publishable key too: no Supabase key of any kind ships in a client (T11)', () => {
+    expect(findSecrets('const key="sb_publishable_abc";fetch(url,{headers:{apikey:key}})')).toEqual([
+      'a Supabase publishable key (sb_publishable_)',
+    ]);
+  });
+
+  it('finds nothing in ordinary code', () => {
+    expect(findSecrets('fetch("/session/refresh",{method:"POST",credentials:"same-origin"})')).toEqual([]);
   });
 });
 
@@ -198,7 +161,7 @@ describe('publicEnvGuard', () => {
     vi.unstubAllEnvs();
   });
 
-  it('fails on a VITE_ name other than the three allowed, naming it and never its value', () => {
+  it('fails on a VITE_ name other than the one allowed, naming it and never its value', () => {
     vi.stubEnv('VITE_EXTRA_FLAG', 'value-kept-out-of-logs');
     const guard = publicEnvGuard();
     const check = () => {

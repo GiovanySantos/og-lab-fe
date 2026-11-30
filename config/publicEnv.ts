@@ -11,15 +11,11 @@ const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 export const liveRoomOriginName = 'VITE_LIVE_ROOM_ORIGIN';
 
 /**
- * The only names that may reach the bundle (owner, 2026-11-28, amended by T7). All three are
- * public by design: the Supabase project URL, its publishable key and the live class room's
- * origin.
+ * The only name that may reach the bundle (owner, 2026-11-28, amended by T7 and by the auth
+ * layer, which took the Supabase pair out: the app holds no Supabase value). It is public by
+ * design: the live class room's origin.
  */
-export const allowedPublicEnvNames: readonly string[] = [
-  'VITE_SUPABASE_URL',
-  'VITE_SUPABASE_PUBLISHABLE_KEY',
-  liveRoomOriginName,
-];
+export const allowedPublicEnvNames: readonly string[] = [liveRoomOriginName];
 
 export const publicEnvPrefix = 'VITE_';
 
@@ -40,27 +36,12 @@ export function checkPublicEnv(
 
   for (const name of Object.keys(env)) {
     if (name.startsWith(publicEnvPrefix) && !allowedPublicEnvNames.includes(name)) {
-      problems.push(
-        `${name} is not allowed: only VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY and ${liveRoomOriginName} may use the VITE_ prefix.`,
-      );
+      problems.push(`${name} is not allowed: only ${liveRoomOriginName} may use the VITE_ prefix.`);
     }
   }
 
-  const url = presentValue(env['VITE_SUPABASE_URL']);
-  const publishableKey = presentValue(env['VITE_SUPABASE_PUBLISHABLE_KEY']);
   const roomOrigin = presentOrigin(env[liveRoomOriginName]);
 
-  if ((url === null) !== (publishableKey === null)) {
-    problems.push('Set both VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, or neither.');
-  }
-  if (publishableKey !== null && !publishableKey.startsWith('sb_publishable_')) {
-    problems.push(
-      'VITE_SUPABASE_PUBLISHABLE_KEY must be a publishable key (sb_publishable_…); secret and legacy JWT keys never go in the bundle.',
-    );
-  }
-  if (url !== null) {
-    problems.push(...checkProjectUrl(url, command));
-  }
   if (roomOrigin !== null) {
     problems.push(...checkPublicOrigin(liveRoomOriginName, roomOrigin, command));
   }
@@ -150,8 +131,10 @@ export function checkEnvPrefix(envPrefix: string | readonly string[] | undefined
     : [`envPrefix must stay "${publicEnvPrefix}".`];
 }
 
+// No Supabase key of any kind ships in a client (spec T11): the publishable key included.
 const secretPatterns: readonly { readonly label: string; readonly pattern: RegExp }[] = [
   { label: 'a Supabase secret key (sb_secret_)', pattern: /sb_secret_/ },
+  { label: 'a Supabase publishable key (sb_publishable_)', pattern: /sb_publishable_/ },
   { label: 'a JWT-shaped string', pattern: /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/ },
 ];
 
@@ -279,31 +262,7 @@ function filesUnder(dir: string): string[] {
     .map((path) => path.split(sep).join('/'));
 }
 
-function presentValue(value: string | undefined): string | null {
-  const trimmed = value?.trim() ?? '';
-  return trimmed === '' ? null : trimmed;
-}
-
 /** An origin is checked as written, so surrounding spaces fail instead of being trimmed away. */
 function presentOrigin(value: string | undefined): string | null {
   return value === undefined || value.trim() === '' ? null : value;
-}
-
-function checkProjectUrl(value: string, command: EnvCommand): string[] {
-  if (!URL.canParse(value)) {
-    return ['VITE_SUPABASE_URL is not a valid URL.'];
-  }
-
-  const url = new URL(value);
-  const problems: string[] = [];
-
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') {
-    problems.push('VITE_SUPABASE_URL must be an http(s) URL.');
-  } else if (url.protocol === 'http:' && command === 'build') {
-    problems.push('VITE_SUPABASE_URL must use https in a build.');
-  }
-  if (url.username !== '' || url.password !== '') {
-    problems.push('VITE_SUPABASE_URL must not carry credentials.');
-  }
-  return problems;
 }

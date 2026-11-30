@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AuthClient, Credentials, SignInResult } from './authClient';
+import type { AuthChange, AuthClient, Credentials, RestoreResult, SignInResult } from './authClient';
 import { SessionContext, type SessionContextValue } from './sessionContext';
 import type { SessionState, SignedOutReason } from './sessionState';
 
@@ -12,6 +12,13 @@ interface AuthProviderProps {
   /** Tests start signed in or out directly, without `restore()`. */
   readonly initialState?: SessionState | undefined;
   readonly children: ReactNode;
+}
+
+function stateAfterRestore(result: RestoreResult, startReason: SignedOutReason): SessionState {
+  if (result.status === 'signedIn') {
+    return { status: 'signedIn', user: result.user };
+  }
+  return result.status === 'signedOut' ? { status: 'signedOut', reason: startReason } : { status: 'restoreFailed' };
 }
 
 /**
@@ -35,10 +42,11 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
     }
     let stale = false;
 
+    // StrictMode runs this twice; the client's restore is single-flight, so one request goes.
     const restore = async () => {
-      const user = await client.restore().catch(() => null);
+      const result = await client.restore().catch((): RestoreResult => ({ status: 'failed' }));
       if (!stale) {
-        commit(user === null ? { status: 'signedOut', reason: startReason } : { status: 'signedIn', user });
+        commit(stateAfterRestore(result, startReason));
       }
     };
     void restore();
@@ -50,13 +58,20 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
 
   useEffect(
     () =>
-      // The only change is `sessionEnded`; it counts only while signed in.
-      client.onChange(() => {
+      // Every change counts only while signed in.
+      client.onChange((change: AuthChange) => {
         if (stateRef.current.status !== 'signedIn') {
           return;
         }
-        commit({ status: 'signedOut', reason: 'expired' });
-        queryClient.clear();
+        if (change.type === 'userChanged') {
+          commit({ status: 'signedIn', user: change.user });
+        } else if (change.type === 'sessionRenewed') {
+          void queryClient.invalidateQueries();
+        } else {
+          // `sessionEnded` or `accountSwitched`: nothing of this session may render again.
+          queryClient.clear();
+          commit({ status: 'signedOut', reason: 'expired' });
+        }
       }),
     [client, commit, queryClient],
   );
@@ -74,15 +89,35 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
     [client, commit, queryClient],
   );
 
-  const signOut = useCallback(() => {
-    commit({ status: 'signedOut', reason: 'loggedOut' });
-    queryClient.clear();
-    void client.signOut();
+  const signOut = useCallback(async () => {
+    const confirmed = await client.signOut();
+
+    if (confirmed) {
+      commit({ status: 'signedOut', reason: 'loggedOut' });
+      queryClient.clear();
+    }
+    return confirmed;
   }, [client, commit, queryClient]);
 
+  const retryRestore = useCallback(async () => {
+    const result = await client.restore().catch((): RestoreResult => ({ status: 'failed' }));
+
+    if (stateRef.current.status === 'restoreFailed') {
+      commit(stateAfterRestore(result, startReason));
+    }
+  }, [client, commit, startReason]);
+
+  const abandonRestore = useCallback(() => {
+    if (stateRef.current.status === 'restoreFailed') {
+      commit({ status: 'signedOut', reason: 'initial' });
+    }
+  }, [commit]);
+
+  const changePassword = useCallback((newPassword: string) => client.changePassword(newPassword), [client]);
+
   const value = useMemo<SessionContextValue>(
-    () => ({ state, signIn, signOut }),
-    [state, signIn, signOut],
+    () => ({ state, signIn, signOut, retryRestore, abandonRestore, changePassword }),
+    [state, signIn, signOut, retryRestore, abandonRestore, changePassword],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

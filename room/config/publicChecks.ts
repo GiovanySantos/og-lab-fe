@@ -64,8 +64,10 @@ function isLocalHost(hostname: string): boolean {
   );
 }
 
+// No Supabase key of any kind ships in a client (spec T11): the publishable key included.
 const secretPatterns: readonly { readonly label: string; readonly pattern: RegExp }[] = [
   { label: 'a Supabase secret key (sb_secret_)', pattern: /sb_secret_/ },
+  { label: 'a Supabase publishable key (sb_publishable_)', pattern: /sb_publishable_/ },
   { label: 'a JWT-shaped string', pattern: /eyJ[\w-]+\.eyJ[\w-]+\.[\w-]*/ },
 ];
 

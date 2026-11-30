@@ -1,11 +1,8 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 
-import {
-  createSupabaseAuthClient,
-  createUnavailableAuthClient,
-} from '../features/auth/authClient';
-import { readAuthConfig, readLiveRoomOrigin } from '../features/auth/authConfig';
+import { createSessionClient } from '../features/auth/authClient';
+import { readLiveRoomOrigin } from '../features/auth/authConfig';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import { initialSignedOutReason } from '../features/auth/sessionState';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
@@ -17,9 +14,8 @@ import { routes } from './routes';
 
 const queryClient = createQueryClient();
 
-const authConfig = readAuthConfig(import.meta.env);
-const authClient =
-  authConfig === null ? createUnavailableAuthClient() : createSupabaseAuthClient(authConfig);
+// The session lives behind og-lab-be's `/session` routes; the app holds no Supabase value.
+const authClient = createSessionClient();
 
 // The room's origin, checked once; without one the live page sends no join (state 9).
 const roomClient = roomMeetingClientFactory(
@@ -35,7 +31,7 @@ const router = createBrowserRouter(routes);
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
     connectSession(null);
-    void authClient.dispose();
+    authClient.dispose();
   });
 }
 

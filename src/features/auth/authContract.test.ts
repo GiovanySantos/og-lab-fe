@@ -1,63 +1,58 @@
-import {
-  AuthApiError,
-  AuthInvalidTokenResponseError,
-  AuthRetryableFetchError,
-  AuthUnknownError,
-} from '@supabase/auth-js';
 import { describe, expect, it } from 'vitest';
 
-import loginDefault from '../../../contracts/auth/v1/login.default.json';
-import loginError from '../../../contracts/auth/v1/login.error.json';
-import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
-import loginInvalidInput from '../../../contracts/auth/v1/login.invalid-input.json';
-import loginRateLimited from '../../../contracts/auth/v1/login.rate-limited.json';
-import { classifyAuthError, toSignedInUser } from './authContract';
+import createDefault from '../../../contracts/session/v1/create.default.json';
+import createMustChange from '../../../contracts/session/v1/create.must-change-password.json';
+import createRemember from '../../../contracts/session/v1/create.remember.json';
+import refreshDefault from '../../../contracts/session/v1/refresh.default.json';
+import refreshRemember from '../../../contracts/session/v1/refresh.remember.json';
+import { parseSessionBody } from './authContract';
 
-describe('classifyAuthError', () => {
+const body = createDefault.body;
+const user = body.session.user;
+
+function withSession(changes: Readonly<Record<string, unknown>>): unknown {
+  return { session: { ...body.session, ...changes } };
+}
+
+function withUser(changes: Readonly<Record<string, unknown>>): unknown {
+  return withSession({ user: { ...user, ...changes } });
+}
+
+describe('parseSessionBody', () => {
   it.each([
-    ['login.invalid-credentials', 400, loginInvalidCredentials.body.code, 'invalidCredentials'],
-    ['login.invalid-input', 400, loginInvalidInput.body.code, 'invalidInput'],
-    ['login.rate-limited', 429, loginRateLimited.body.code, 'rateLimited'],
-    ['a 422 with email_address_invalid', 422, 'email_address_invalid', 'invalidInput'],
-    ['a 400 without a readable code', 400, undefined, 'invalidCredentials'],
-    ['an unconfirmed e-mail (400)', 400, 'email_not_confirmed', 'invalidCredentials'],
-    ['a 422 with another code', 422, 'weak_password', 'unavailable'],
-    ['a 401 (wrong key)', 401, undefined, 'unavailable'],
-    ['a 403', 403, 'user_banned', 'unavailable'],
-    ['a 404 (wrong URL)', 404, undefined, 'unavailable'],
-    ['a 409', 409, undefined, 'unavailable'],
-    ['a 505 outside the retryable set', 505, undefined, 'unavailable'],
-  ] as const)('maps %s to %s', (_case, status, code, kind) => {
-    expect(classifyAuthError(new AuthApiError('server text', status, code))).toBe(kind);
+    ['create.default', createDefault],
+    ['create.remember', createRemember],
+    ['create.must-change-password', createMustChange],
+    ['refresh.default', refreshDefault],
+    ['refresh.remember', refreshRemember],
+  ])('reads the %s fixture as it is', (_name, fixture) => {
+    expect(parseSessionBody(fixture.body)).toEqual(fixture.body.session);
+  });
+
+  it('accepts a person without a display name', () => {
+    expect(parseSessionBody(withUser({ displayName: null }))?.user.displayName).toBeNull();
   });
 
   it.each([
-    ['no response (status 0)', new AuthRetryableFetchError('fetch failed', 0)],
-    ['a retryable 5xx (login.error)', new AuthRetryableFetchError(loginError.body.msg, 500)],
-    ['an unreadable body', new AuthUnknownError('bad json', new SyntaxError('x'))],
-    ['a 200 without a session', new AuthInvalidTokenResponseError()],
-    ['an error that is not from auth-js', new TypeError('boom')],
-    ['a thrown string', 'boom'],
-  ])('maps %s to unavailable', (_case, error) => {
-    expect(classifyAuthError(error)).toBe('unavailable');
-  });
-});
-
-describe('toSignedInUser', () => {
-  it('keeps the id and the e-mail of the login fixture', () => {
-    expect(toSignedInUser(loginDefault.body.user)).toEqual({
-      id: loginDefault.body.user.id,
-      email: 'ana.souza@example.com',
-    });
-  });
-
-  it.each([
-    ['without an e-mail', { id: 'u1' }],
-    ['with an empty e-mail', { id: 'u1', email: '' }],
-    ['without an id', { email: 'ana.souza@example.com' }],
-    ['with a numeric id', { id: 1, email: 'ana.souza@example.com' }],
-    ['that is null', null],
-  ])('rejects a user %s', (_case, user) => {
-    expect(toSignedInUser(user)).toBeNull();
+    ['no body', null],
+    ['an extra top-level key', { ...body, refreshToken: 'x' }],
+    ['no session', {}],
+    ['an extra session key', withSession({ refreshToken: 'secret' })],
+    ['a missing session key', { session: { accessToken: 'x', user } }],
+    ['an empty access token', withSession({ accessToken: '' })],
+    ['an access token with a space', withSession({ accessToken: 'two words' })],
+    ['a string expiresIn', withSession({ expiresIn: '3600' })],
+    ['a zero expiresIn', withSession({ expiresIn: 0 })],
+    ['a fractional expiresIn', withSession({ expiresIn: 3600.5 })],
+    ['an extra user key', withUser({ roles: [] })],
+    ['a missing user key', withSession({ user: { id: user.id, email: user.email, displayName: null, isAdmin: false } })],
+    ['an id that is not a UUID', withUser({ id: 'ana' })],
+    ['an upper-case UUID', withUser({ id: user.id.toUpperCase() })],
+    ['an empty e-mail', withUser({ email: '' })],
+    ['an empty display name', withUser({ displayName: '' })],
+    ['a string isAdmin', withUser({ isAdmin: 'false' })],
+    ['a missing mustChangePassword', withSession({ user: { ...user, mustChangePassword: undefined } })],
+  ])('refuses %s (readings chosen 6)', (_case, data) => {
+    expect(parseSessionBody(data)).toBeNull();
   });
 });

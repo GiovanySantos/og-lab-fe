@@ -2,10 +2,10 @@ import { useId } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
-import { AuthLayout, RestoringStatus } from './AuthLayout';
+import { AuthLayout, RestoreFailedPanel, RestoringStatus } from './AuthLayout';
 import { LoginForm } from './LoginForm';
 import { safeRedirect } from './safeRedirect';
-import type { SignedOutReason } from './sessionState';
+import type { SessionState, SignedOutReason } from './sessionState';
 import { useSession } from './useSession';
 
 const notices: Readonly<Record<SignedOutReason, string | null>> = {
@@ -13,6 +13,13 @@ const notices: Readonly<Record<SignedOutReason, string | null>> = {
   expired: 'Sua sessão expirou. Entre de novo para continuar.',
   loggedOut: 'Você saiu da sua conta.',
 };
+
+function LoginBody({ state }: { readonly state: SessionState }) {
+  if (state.status === 'restoring') {
+    return <RestoringStatus />;
+  }
+  return state.status === 'restoreFailed' ? <RestoreFailedPanel /> : <LoginForm />;
+}
 
 /** The only public route: a centred panel with no top bar (owner, 2026-11-28). */
 export function LoginPage() {
@@ -29,8 +36,12 @@ export function LoginPage() {
   return (
     <AuthLayout>
       <title>Entrar · OGLAB</title>
-      {/* The h1 takes focus on arrival; describing it by the notice reads both together. */}
-      <PageTitle className="mt-4" describedBy={notice === null ? undefined : noticeId}>
+      {/*
+        The h1 takes focus on arrival; describing it by the notice reads both together. A new
+        state swaps the panel's content in place («Entrar novamente» brings the form), so the
+        h1 takes focus again instead of leaving it on a button that went away.
+      */}
+      <PageTitle className="mt-4" describedBy={notice === null ? undefined : noticeId} focusKey={state.status}>
         Entrar
       </PageTitle>
       {notice !== null && (
@@ -38,7 +49,7 @@ export function LoginPage() {
           {notice}
         </p>
       )}
-      {state.status === 'restoring' ? <RestoringStatus /> : <LoginForm />}
+      <LoginBody state={state} />
       <p className="mt-8 text-green-gray">
         Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.
       </p>

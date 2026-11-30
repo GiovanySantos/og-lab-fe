@@ -1,9 +1,9 @@
-import { Button } from '../../components/Button';
+import { SignOutButton } from '../../features/auth/SignOutButton';
 import { useSession } from '../../features/auth/useSession';
 
 /** Right slot of the top bar: who is signed in, and «Sair». A long e-mail wraps, never truncates. */
 export function SessionUser() {
-  const { state, signOut } = useSession();
+  const { state } = useSession();
 
   if (state.status !== 'signedIn') {
     return null;
@@ -15,9 +15,7 @@ export function SessionUser() {
         <span className="sr-only">Conectado como </span>
         {state.user.email}
       </p>
-      <Button variant="bar" onClick={signOut}>
-        Sair
-      </Button>
+      <SignOutButton variant="bar" />
     </div>
   );
 }

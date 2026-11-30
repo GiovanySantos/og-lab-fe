@@ -4,10 +4,17 @@ import { currentSessionLink } from './session';
 /** A request still unanswered after this long fails, so no section loads forever. */
 export const requestTimeoutMs = 10_000;
 
+/**
+ * The `error` of `contracts/auth/v1/password-change-required.json`. The app tells this 403 from
+ * any other by the exact string (`contracts/admin/v1/README.md`, «Shared»).
+ */
+export const passwordChangeRequiredError = 'A password change is required.';
+
 export class HttpError extends Error {
   override readonly name = 'HttpError';
   readonly status: number;
 
+  /** `message` is the contract's `{ error }` text: for logs and for telling answers apart, never for the screen. */
   constructor(status: number, message: string) {
     super(message);
     this.status = status;
@@ -28,50 +35,39 @@ export class NoSessionError extends Error {
   override readonly name = 'NoSessionError';
 }
 
-/** The API is the app's own until a server exists; the access token never goes anywhere else. */
+/** Whether `error` is the contract answer with this status and this exact `error` string. */
+export function isContractError(error: unknown, status: number, text: string): boolean {
+  return error instanceof HttpError && error.status === status && error.message === text;
+}
+
+/** The API is og-lab-be on the app's own origin (the dev proxy forwards it); the token never goes elsewhere. */
 function apiOrigin(): string {
   return window.location.origin;
 }
 
-type JsonMethod = 'GET' | 'POST';
+export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-/**
- * GETs a JSON endpoint of the app's own API with the session's access token and validates
- * the body with `parse`. A non-2xx response throws `HttpError` carrying the contract's
- * `{ error }` text, which is meant for logs, never for the screen; a 401 is also reported to
- * the session. The request is aborted by `signal` (TanStack Query's cancellation) or after
- * `timeoutMs`, whichever comes first, and the timeout covers getting the token too.
- */
-export function getJson<T>(
-  path: string,
-  parse: (data: unknown) => T,
-  signal: AbortSignal,
-  timeoutMs: number = requestTimeoutMs,
-): Promise<T> {
-  return requestJson('GET', path, parse, signal, timeoutMs);
+export interface RequestOptions<T> {
+  /** Sent as JSON; without it a write carries no body, still with the JSON content type. */
+  readonly body?: unknown;
+  /** Validates the body; a 204 passes `null`. */
+  readonly parse: (data: unknown) => T;
+  readonly signal: AbortSignal;
+  readonly timeoutMs?: number | undefined;
 }
 
 /**
- * POSTs to a JSON endpoint of the app's own API, with no body, under the same rules as
- * `getJson`: the same origin only, the session's Bearer, a 401 reported to the session, the
- * body validated by `parse`, and `signal` or `timeoutMs` aborting it. It is never retried here.
+ * Sends a request to a JSON endpoint of the app's own API with the session's access token and
+ * validates the answer with `parse`. Every method but GET sends `Content-Type:
+ * application/json`, a DELETE without a body included, since the backend refuses a write
+ * without it (spec E2). A non-2xx answer throws `HttpError` carrying the contract's
+ * `{ error }` text, meant for logs, never for the screen; a 401 is reported to the session,
+ * and so is the 403 of a pending password change. The request is aborted by `signal`
+ * (TanStack Query's cancellation) or after `timeoutMs`, whichever comes first, and the timeout
+ * covers getting the token too. It is never retried here.
  */
-export function postJson<T>(
-  path: string,
-  parse: (data: unknown) => T,
-  signal: AbortSignal,
-  timeoutMs: number = requestTimeoutMs,
-): Promise<T> {
-  return requestJson('POST', path, parse, signal, timeoutMs);
-}
-
-async function requestJson<T>(
-  method: JsonMethod,
-  path: string,
-  parse: (data: unknown) => T,
-  signal: AbortSignal,
-  timeoutMs: number,
-): Promise<T> {
+export async function requestJson<T>(method: HttpMethod, path: string, options: RequestOptions<T>): Promise<T> {
+  const { signal, parse, timeoutMs = requestTimeoutMs } = options;
   const url = new URL(path, window.location.origin);
 
   if (url.origin !== apiOrigin()) {
@@ -102,17 +98,21 @@ async function requestJson<T>(
       throw new NoSessionError(`${path}: no session, request not sent`);
     }
 
-    const response = await send(method, url, path, token, controller.signal);
+    const response = await send(method, url, path, { token, body: options.body }, controller.signal);
+
+    if (response.ok) {
+      const data: unknown = response.status === 204 ? null : await response.json();
+      return parse(data);
+    }
+
+    const message = await readErrorMessage(response);
 
     if (response.status === 401) {
       session.reportUnauthorized(token);
+    } else if (response.status === 403 && message === passwordChangeRequiredError) {
+      session.reportPasswordChangeRequired();
     }
-    if (!response.ok) {
-      throw new HttpError(response.status, await readErrorMessage(response));
-    }
-
-    const data: unknown = await response.json();
-    return parse(data);
+    throw new HttpError(response.status, message);
   } catch (error) {
     // An abort, by the timer or by the caller, wins over whatever it interrupted.
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : error;
@@ -121,6 +121,26 @@ async function requestJson<T>(
     clearTimeout(timer);
     signal.removeEventListener('abort', forwardAbort);
   }
+}
+
+/** `requestJson('GET', …)`, for the queries. */
+export function getJson<T>(
+  path: string,
+  parse: (data: unknown) => T,
+  signal: AbortSignal,
+  timeoutMs: number = requestTimeoutMs,
+): Promise<T> {
+  return requestJson('GET', path, { parse, signal, timeoutMs });
+}
+
+/** `requestJson('POST', …)` without a body, such as the live class join. */
+export function postJson<T>(
+  path: string,
+  parse: (data: unknown) => T,
+  signal: AbortSignal,
+  timeoutMs: number = requestTimeoutMs,
+): Promise<T> {
+  return requestJson('POST', path, { parse, signal, timeoutMs });
 }
 
 /** Settles like `promise`, or rejects as soon as `signal` aborts. */
@@ -148,17 +168,30 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
   });
 }
 
+interface Outgoing {
+  readonly token: string;
+  readonly body: unknown;
+}
+
 async function send(
-  method: JsonMethod,
+  method: HttpMethod,
   url: URL,
   path: string,
-  token: string,
+  { token, body }: Outgoing,
   signal: AbortSignal,
 ): Promise<Response> {
+  const headers: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+
+  if (method !== 'GET') {
+    headers['Content-Type'] = 'application/json';
+  }
   try {
     return await fetch(url, {
       method,
-      headers: { Accept: 'application/json', Authorization: `Bearer ${token}` },
+      headers,
+      body: body === undefined ? null : JSON.stringify(body),
+      credentials: 'same-origin',
+      cache: 'no-store',
       signal,
     });
   } catch (error) {

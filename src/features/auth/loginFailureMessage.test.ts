@@ -1,21 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import loginError from '../../../contracts/auth/v1/login.error.json';
-import loginInvalidCredentials from '../../../contracts/auth/v1/login.invalid-credentials.json';
-import loginInvalidInput from '../../../contracts/auth/v1/login.invalid-input.json';
-import loginNotFound from '../../../contracts/auth/v1/login.not-found.json';
-import loginRateLimited from '../../../contracts/auth/v1/login.rate-limited.json';
-import loginUnauthorized from '../../../contracts/auth/v1/login.unauthorized.json';
+import createInvalidCredentials from '../../../contracts/session/v1/create.invalid-credentials.json';
+import forbidden from '../../../contracts/session/v1/forbidden.json';
+import invalidInput from '../../../contracts/session/v1/invalid-input.json';
+import rateLimited from '../../../contracts/session/v1/rate-limited.json';
+import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { loginFailureMessage } from './loginFailureMessage';
 
-const serverTexts = [
-  loginInvalidCredentials.body.msg,
-  loginInvalidInput.body.msg,
-  loginRateLimited.body.msg,
-  loginError.body.msg,
-  loginUnauthorized.body.message,
-  loginNotFound.body.message,
-];
+const serverTexts = [createInvalidCredentials, invalidInput, rateLimited, unavailable, forbidden].map(
+  (fixture) => fixture.body.error,
+);
 
 describe('loginFailureMessage', () => {
   it.each([

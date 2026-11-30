@@ -59,8 +59,9 @@ describe('checkPublicOrigin', () => {
 });
 
 describe('findSecrets', () => {
-  it('finds a Supabase secret key and a JWT-shaped string', () => {
+  it('finds a Supabase secret key, a publishable key and a JWT-shaped string', () => {
     expect(findSecrets('const k="sb_secret_abc";')).toEqual(['a Supabase secret key (sb_secret_)']);
+    expect(findSecrets('const k="sb_publishable_abc";')).toEqual(['a Supabase publishable key (sb_publishable_)']);
     expect(findSecrets(`signature:"${jwt}"`)).toEqual(['a JWT-shaped string']);
   });
 

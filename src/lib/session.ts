@@ -1,17 +1,21 @@
 /** The HTTP layer's only view of the session; `lib` never imports a feature. */
 export interface SessionLink {
   /**
-   * Current access token, refreshed when near expiry. Null without a session, and null at once
-   * after a sign-out starts. Throws `NetworkError` when the token has really expired and a
-   * refresh cannot happen now. It may take as long as the auth library's refresh backoff, so
-   * callers bound it with their own timeout.
+   * Current access token, refreshed on demand once it is inside its refresh margin. Null
+   * without a session. Throws `NetworkError` when the token has really expired and a refresh
+   * cannot happen now. Callers bound it with their own timeout.
    */
   getAccessToken(): Promise<string | null>;
   /**
-   * The API answered 401 to `rejectedToken`. Synchronous and idempotent: the session ends only
-   * when that token is still the current one.
+   * The API answered 401 to `rejectedToken`. Synchronous and idempotent: only a 401 for the
+   * current token acts, by running one refresh.
    */
   reportUnauthorized(rejectedToken: string): void;
+  /**
+   * The API answered 403 `password-change-required`: the account must set its own password
+   * before any other request, so the guard sends the person to `/trocar-senha`.
+   */
+  reportPasswordChangeRequired(): void;
 }
 
 let connected: SessionLink | null = null;

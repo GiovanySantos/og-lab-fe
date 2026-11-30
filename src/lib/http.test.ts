@@ -1,8 +1,19 @@
 import { HttpResponse, delay, http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import { server } from '../test/server';
-import { HttpError, NetworkError, NoSessionError, TimeoutError, getJson, postJson } from './http';
+import {
+  HttpError,
+  NetworkError,
+  NoSessionError,
+  TimeoutError,
+  getJson,
+  isContractError,
+  passwordChangeRequiredError,
+  postJson,
+  requestJson,
+} from './http';
 import { type SessionLink, connectSession } from './session';
 
 const path = '/test/resource';
@@ -20,7 +31,11 @@ function neverAnswer() {
 }
 
 function connectLink(getAccessToken: SessionLink['getAccessToken'] = () => Promise.resolve(token)) {
-  const link = { getAccessToken: vi.fn(getAccessToken), reportUnauthorized: vi.fn() };
+  const link = {
+    getAccessToken: vi.fn(getAccessToken),
+    reportUnauthorized: vi.fn(),
+    reportPasswordChangeRequired: vi.fn(),
+  };
   connectSession(link);
   return link;
 }
@@ -149,13 +164,14 @@ describe('getJson', () => {
 });
 
 describe('postJson', () => {
-  it('POSTs with no body and the Bearer header, and returns the parsed body', async () => {
-    const seen: { method: string; authorization: string | null; body: string }[] = [];
+  it('POSTs with no body, the JSON content type and the Bearer header, and returns the parsed body', async () => {
+    const seen: { method: string; authorization: string | null; contentType: string | null; body: string }[] = [];
     server.use(
       http.post(path, async ({ request }) => {
         seen.push({
           method: request.method,
           authorization: request.headers.get('Authorization'),
+          contentType: request.headers.get('Content-Type'),
           body: await request.text(),
         });
         return HttpResponse.json({ ok: true });
@@ -163,7 +179,9 @@ describe('postJson', () => {
     );
 
     await expect(postJson(path, keepBody, openSignal())).resolves.toEqual({ ok: true });
-    expect(seen).toEqual([{ method: 'POST', authorization: `Bearer ${token}`, body: '' }]);
+    expect(seen).toEqual([
+      { method: 'POST', authorization: `Bearer ${token}`, contentType: 'application/json', body: '' },
+    ]);
   });
 
   it('validates the body with parse, so an off-contract body throws', async () => {
@@ -245,5 +263,77 @@ describe('postJson', () => {
     controller.abort(new DOMException('Cancelled', 'AbortError'));
 
     await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('requestJson', () => {
+  it.each(['PUT', 'PATCH'] as const)('sends a %s with its JSON body, content type and Bearer', async (method) => {
+    const seen: unknown[] = [];
+    server.use(
+      http.all(path, async ({ request }) => {
+        seen.push([request.method, request.headers.get('Content-Type'), request.headers.get('Authorization'), await request.json()]);
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+
+    await expect(requestJson(method, path, { body: { name: 'Mentoria' }, parse: keepBody, signal: openSignal() })).resolves.toEqual({ ok: true });
+    expect(seen).toEqual([[method, 'application/json', `Bearer ${token}`, { name: 'Mentoria' }]]);
+  });
+
+  it('sends a DELETE without a body but with the JSON content type, and reads a 204 as null (E2, L7)', async () => {
+    const seen: unknown[] = [];
+    server.use(
+      http.delete(path, async ({ request }) => {
+        seen.push([request.headers.get('Content-Type'), await request.text()]);
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+
+    await expect(requestJson('DELETE', path, { parse: keepBody, signal: openSignal() })).resolves.toBeNull();
+    expect(seen).toEqual([['application/json', '']]);
+  });
+
+  it('sends a GET with no content type', async () => {
+    const contentTypes: (string | null)[] = [];
+    server.use(
+      http.get(path, ({ request }) => {
+        contentTypes.push(request.headers.get('Content-Type'));
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+
+    await requestJson('GET', path, { parse: keepBody, signal: openSignal() });
+    expect(contentTypes).toEqual([null]);
+  });
+
+  it('reports a 403 password-change-required by its exact string, and throws HttpError', async () => {
+    const link = connectLink();
+    server.use(http.get(path, () => HttpResponse.json(passwordChangeRequired.body, { status: 403 })));
+
+    const failure = requestJson('GET', path, { parse: keepBody, signal: openSignal() });
+
+    await expect(failure).rejects.toMatchObject({ name: 'HttpError', status: 403 });
+    expect(link.reportPasswordChangeRequired).toHaveBeenCalledOnce();
+    expect(passwordChangeRequiredError).toBe(passwordChangeRequired.body.error);
+  });
+
+  it('reports nothing for another 403', async () => {
+    const link = connectLink();
+    server.use(http.get(path, () => HttpResponse.json({ error: 'This account cannot join this live class.' }, { status: 403 })));
+
+    const failure = requestJson('GET', path, { parse: keepBody, signal: openSignal() });
+
+    await expect(failure).rejects.toBeInstanceOf(HttpError);
+    expect(link.reportPasswordChangeRequired).not.toHaveBeenCalled();
+    expect(link.reportUnauthorized).not.toHaveBeenCalled();
+  });
+
+  it('tells a contract answer by its status and exact error string', () => {
+    const error = new HttpError(409, 'The role set changed since it was read.');
+
+    expect(isContractError(error, 409, 'The role set changed since it was read.')).toBe(true);
+    expect(isContractError(error, 409, 'Another text.')).toBe(false);
+    expect(isContractError(error, 400, 'The role set changed since it was read.')).toBe(false);
+    expect(isContractError(new Error('The role set changed since it was read.'), 409, 'x')).toBe(false);
   });
 });

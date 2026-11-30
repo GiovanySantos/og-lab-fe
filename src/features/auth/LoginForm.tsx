@@ -1,10 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
-import { type SubmitEvent, useEffect, useRef, useState } from 'react';
+import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
+import { CheckboxField } from '../../components/CheckboxField';
 import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
+import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import type { Credentials, SignInResult } from './authClient';
 import { loginFailureMessage } from './loginFailureMessage';
 import { useSession } from './useSession';
@@ -18,7 +20,10 @@ const noErrors: FieldErrors = { email: undefined, password: undefined };
 
 const unavailableResult: SignInResult = { ok: false, failure: { kind: 'unavailable' } };
 
-/** E-mail, password and «Entrar» (criteria 6 to 9). The redirect belongs to `LoginPage`. */
+/**
+ * E-mail, password, «Manter conectado» and «Entrar» (criteria 6 to 9 of the login spec, 15 of
+ * the auth layer). The redirect belongs to `LoginPage`.
+ */
 export function LoginForm() {
   const { signIn } = useSession();
   const emailRef = useRef<HTMLInputElement>(null);
@@ -29,10 +34,7 @@ export function LoginForm() {
   // Set before the first re-render, so a quick second submit is ignored too.
   const inFlight = useRef(false);
   const [errors, setErrors] = useState<FieldErrors>(noErrors);
-  // Text for the field-error alert region, written only when focus cannot announce the error.
-  const [fieldAlert, setFieldAlert] = useState('');
-  // The animation frame that will write the next field-error alert, if one is waiting.
-  const alertFrame = useRef(0);
+  const fieldAlert = useFieldAlert();
   const submitRef = useRef<HTMLButtonElement>(null);
   // The button's new name «Entrando…» is read only where the button has focus.
   const [announcePending, setAnnouncePending] = useState(false);
@@ -48,23 +50,6 @@ export function LoginForm() {
     // on «Entrando…»; the request is tried instead and fails into the unavailable message.
     networkMode: 'always',
   });
-
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(alertFrame.current);
-    },
-    [],
-  );
-
-  // Emptying the region and writing the same message in one task can reach the screen reader
-  // as no change, so the message waits for the frame after the one that drew the region empty.
-  const writeFieldAlertLater = (message: string) => {
-    alertFrame.current = requestAnimationFrame(() => {
-      alertFrame.current = requestAnimationFrame(() => {
-        setFieldAlert(message);
-      });
-    });
-  };
 
   const failure = mutation.data?.ok === false ? mutation.data.failure.kind : null;
 
@@ -83,27 +68,26 @@ export function LoginForm() {
     };
 
     mutation.reset();
-    cancelAnimationFrame(alertFrame.current);
     // The messages and aria-invalid must be in the DOM before focus lands on the field. The
     // alert region is emptied first, so a repeated message is a change and is read again.
     flushSync(() => {
       setErrors(nextErrors);
-      setFieldAlert('');
+      fieldAlert.clear();
     });
 
-    const invalid = firstInvalidField(nextErrors, emailRef.current, passwordRef.current);
+    const failed = reportFirstInvalid(
+      [
+        { input: emailRef.current, error: nextErrors.email },
+        { input: passwordRef.current, error: nextErrors.password },
+      ],
+      fieldAlert.announceLater,
+    );
 
-    if (invalid !== null) {
-      if (invalid.input !== null && invalid.input === document.activeElement) {
-        // Focus is already there, so moving it would announce nothing.
-        writeFieldAlertLater(invalid.message);
-      } else {
-        invalid.input?.focus();
-      }
+    if (failed) {
       return;
     }
 
-    pendingCredentials.current = { email, password };
+    pendingCredentials.current = { email, password, remember: form.get('remember') === 'on' };
     inFlight.current = true;
     setAnnouncePending(document.activeElement !== submitRef.current);
     mutation.mutate(undefined, {
@@ -119,7 +103,7 @@ export function LoginForm() {
     <form method="post" noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
       {/* Present from the first render, so writing into it is announced (design system). */}
       <p role="alert" className="sr-only">
-        {fieldAlert}
+        {fieldAlert.text}
       </p>
       {/* Sent from a field: says «Entrando…» until the request ends, which empties it. */}
       <p role="status" className="sr-only">
@@ -150,26 +134,18 @@ export function LoginForm() {
         required
         error={errors.password}
       />
+      {/* Unchecked by default: a shared computer must not keep the session (spec decision 2). */}
+      <CheckboxField
+        label="Manter conectado"
+        name="remember"
+        hint="Por até 7 dias neste navegador. Não marque em computador compartilhado."
+        className="-mt-2"
+      />
       <Button ref={submitRef} type="submit" className="w-full">
         {mutation.isPending ? 'Entrando…' : 'Entrar'}
       </Button>
     </form>
   );
-}
-
-/** The field focus goes to on a failed check, with its message; e-mail first. */
-function firstInvalidField(
-  errors: FieldErrors,
-  email: HTMLInputElement | null,
-  password: HTMLInputElement | null,
-): { readonly input: HTMLInputElement | null; readonly message: string } | null {
-  if (errors.email !== undefined) {
-    return { input: email, message: errors.email };
-  }
-  if (errors.password !== undefined) {
-    return { input: password, message: errors.password };
-  }
-  return null;
 }
 
 function readField(form: FormData, name: string): string {

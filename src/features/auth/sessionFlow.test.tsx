@@ -1,140 +1,156 @@
-import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import type { DataRouter, Location } from 'react-router';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import refreshRejected from '../../../contracts/auth/v1/refresh.rejected.json';
+import createDefault from '../../../contracts/session/v1/create.default.json';
+import unavailable from '../../../contracts/session/v1/unavailable.json';
+import { academyPaths } from '../academia/api/academyQueries';
 import { academyHandlers } from '../../mocks/academyHandlers';
-import { gotrueResponse } from '../../mocks/authHandlers';
-import { failRefreshes, grantType, recordRequests, trackSignIns } from '../../test/authMocks';
+import { fixtureResponse, mockCookie } from '../../mocks/sessionHandlers';
+import { issueShortLivedTokens, recordRequests } from '../../test/authMocks';
+import { findTokenLeaks, spyOnEveryLeak, trackLocations } from '../../test/leakChecks';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
+import { type AuthClient, sessionPaths } from './authClient';
 
 const expiredNotice = 'Sua sessão expirou. Entre de novo para continuar.';
-const consoleMethods = ['log', 'info', 'warn', 'error', 'debug', 'trace', 'dir', 'table'] as const;
-// Every mock access token is JWT-shaped; every mock refresh token starts like this.
-const tokenShapes = [/eyJ[\w-]+\.eyJ/, /mock-refresh-/];
 
-async function signIn(user: UserEvent) {
-  await user.type(await screen.findByLabelText('E-mail'), 'ana.souza@example.com');
+async function signIn(user: UserEvent, email = 'ana.souza@example.com') {
+  await user.type(await screen.findByLabelText('E-mail'), email);
   await user.type(screen.getByLabelText('Senha'), 'senha');
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
-function spyOnEveryLeak() {
-  const channelNames: string[] = [];
-  vi.stubGlobal(
-    'BroadcastChannel',
-    class CountingBroadcastChannel extends EventTarget {
-      constructor(name: string) {
-        super();
-        channelNames.push(name);
+function signOutButton() {
+  return within(screen.getByRole('banner')).getByRole('button', { name: /^(Sair|Saindo…)$/ });
+}
+
+/** A client that leaks its token into `sessionStorage`, for the negative control. */
+function leakyClient(client: AuthClient): AuthClient {
+  return {
+    ...client,
+    getAccessToken: async () => {
+      const token = await client.getAccessToken();
+      if (token !== null) {
+        sessionStorage.setItem('leak', token);
       }
-      postMessage() {
-        return undefined;
-      }
-      close() {
-        return undefined;
-      }
+      return token;
     },
-  );
-  const setItem = vi.spyOn(Storage.prototype, 'setItem');
-  const cookieSetter = vi.spyOn(Document.prototype, 'cookie', 'set');
-  const console = consoleMethods.map((method) => vi.spyOn(globalThis.console, method));
+  };
+}
+
+/** Sign-in, a scheduled refresh, a reload that restores, «Sair»; returns what the leak checks saw. */
+async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (client) => client) {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
+  issueShortLivedTokens(90);
+  const leaks = spyOnEveryLeak();
+  const refreshes = recordRequests(sessionPaths.refresh);
+  const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
+  const first = renderRoute('/academia', { authClient: wrap(createTestAuthClient()) });
+  const firstLocations = trackLocations(first.router);
+
+  await signIn(user);
+  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  // The first one is the boot's restore, which found no cookie.
+  expect(refreshes).toHaveLength(1);
+
+  // The refresh is due 30 s after a 90 s token arrives.
+  await vi.advanceTimersByTimeAsync(30_000);
+  await waitFor(() => {
+    expect(refreshes).toHaveLength(2);
+  });
+  const leaksBeforeReload = findTokenLeaks(firstLocations, first.queryClient);
+
+  // A reload: a new app and a new client, and only the mock's cookie jar survives.
+  cleanup();
+  const second = renderRoute('/academia', { authClient: wrap(createTestAuthClient()), startReason: 'expired' });
+  const secondLocations = trackLocations(second.router);
+  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  expect(refreshes).toHaveLength(3);
+
+  await user.click(signOutButton());
+  expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
 
   return {
-    expectNoneTripped() {
-      expect(setItem).not.toHaveBeenCalled();
-      expect(cookieSetter).not.toHaveBeenCalled();
-      expect(channelNames).toEqual([]);
-      for (const method of console) {
-        expect(method).not.toHaveBeenCalled();
-      }
-    },
+    leaks,
+    places: [...leaksBeforeReload, ...findTokenLeaks(secondLocations, second.queryClient)],
+    queryClient: second.queryClient,
   };
-}
-
-/**
- * Every location the router holds from now on. The memory router never writes
- * `window.history` or `window.location`, so its own state is what the app's URL and
- * history state really are.
- */
-function trackLocations(router: DataRouter): Location[] {
-  const seen = [router.state.location];
-  router.subscribe((state) => {
-    seen.push(state.location);
-  });
-  return seen;
-}
-
-/** The places, other than auth-js memory, that hold a token-shaped string. */
-function findTokenLeaks(locations: readonly Location[], queryClient: QueryClient): string[] {
-  const places: Readonly<Record<string, unknown>> = {
-    'router locations': locations.map((location) => [
-      location.pathname,
-      location.search,
-      location.hash,
-      JSON.stringify(location.state),
-    ]),
-    'query cache': queryClient
-      .getQueryCache()
-      .getAll()
-      .map((query) => ({ key: query.queryKey, state: query.state })),
-    'mutation cache': queryClient
-      .getMutationCache()
-      .getAll()
-      .map((mutation) => mutation.state),
-  };
-
-  return Object.entries(places)
-    .filter(([, value]) => tokenShapes.some((shape) => shape.test(JSON.stringify(value))))
-    .map(([place]) => place);
-}
-
-function expectNoTokenOutsideMemory(locations: readonly Location[], queryClient: QueryClient) {
-  expect(localStorage.length).toBe(0);
-  expect(sessionStorage.length).toBe(0);
-  expect(document.cookie).toBe('');
-  expect(findTokenLeaks(locations, queryClient)).toEqual([]);
 }
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  localStorage.clear();
+  sessionStorage.clear();
 });
 
-describe('session flow', () => {
-  it('keeps the tokens in memory only through sign-in, /academia, a refresh and «Sair»', async () => {
-    const leaks = spyOnEveryLeak();
-    const user = userEvent.setup();
-    // 60 s is inside the refresh margin, so the first academy call refreshes the token.
-    trackSignIns([60]);
-    const tokenRequests = recordRequests('/token');
-    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
-    const locations = trackLocations(router);
+describe('session flow: memory only (criterion 12)', () => {
+  it('keeps the access token in memory through sign-in, a scheduled refresh, a reload and «Sair»', async () => {
+    const { leaks, places, queryClient } = await fullSessionRound();
 
-    await signIn(user);
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
-    expect(tokenRequests.map(grantType)).toEqual(['password', 'refresh_token']);
-    expectNoTokenOutsideMemory(locations, queryClient);
-
-    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
-    expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/entrar');
-    expectNoTokenOutsideMemory(locations, queryClient);
-
+    expect(places).toEqual([]);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(mockCookie()).toBeNull();
     leaks.expectNoneTripped();
   });
 
-  it('ends the session on a 401 from the API and returns to the same page after signing in', async () => {
-    const leaks = spyOnEveryLeak();
+  it('negative control: a client that writes its token to sessionStorage trips the same check', async () => {
+    const { leaks } = await fullSessionRound(leakyClient);
+
+    expect(leaks.findings()).toEqual(['Storage.prototype.setItem', 'web storage']);
+  });
+});
+
+describe('session flow: «Sair» (criterion 16)', () => {
+  it('keeps the session and says so when the server does not confirm', async () => {
     const user = userEvent.setup();
-    const { router, queryClient } = renderRoute('/academia', {
-      authClient: createTestAuthClient(),
-    });
-    const locations = trackLocations(router);
+    server.use(http.post(sessionPaths.logout, () => fixtureResponse(unavailable)));
+    const { router } = renderRoute('/academia', { authClient: createTestAuthClient() });
+    await signIn(user);
+    await screen.findAllByRole('article');
+
+    await user.click(signOutButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível sair agora. Verifique a conexão e tente de novo.',
+    );
+    expect(signOutButton()).toHaveTextContent('Sair');
+    expect(signOutButton()).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/academia');
+    expect(screen.getAllByRole('article')).not.toHaveLength(0);
+  });
+
+  it('reads «Saindo…» while the request runs, then lands on /entrar with the notice and an empty cache', async () => {
+    const user = userEvent.setup();
+    let release = (): void => undefined;
+    server.use(
+      http.post(sessionPaths.logout, async () => {
+        await new Promise<void>((resolve) => {
+          release = resolve;
+        });
+        return new HttpResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
+      }),
+    );
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
+    await signIn(user);
+    await screen.findAllByRole('article');
+
+    await user.click(signOutButton());
+    expect(signOutButton()).toHaveTextContent('Saindo…');
+    release();
+
+    expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/entrar');
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+});
+
+describe('session flow: a lost session', () => {
+  it('ends the session on a 401 the refresh cannot fix and returns to the same page after signing in', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'default', session: 'expired' }));
 
     await signIn(user);
@@ -143,8 +159,6 @@ describe('session flow', () => {
     expect(router.state.location.pathname).toBe('/entrar');
     expect(router.state.location.search).toBe('?voltar=%2Facademia');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-    expectNoTokenOutsideMemory(locations, queryClient);
-    // Focus moves from the academy page to the login h1, read with the expired notice.
     const loginTitle = screen.getByRole('heading', { level: 1, name: 'Entrar' });
     expect(loginTitle).toHaveFocus();
     expect(loginTitle).toHaveAccessibleDescription(expiredNotice);
@@ -154,73 +168,36 @@ describe('session flow', () => {
 
     expect(await screen.findAllByRole('article')).not.toHaveLength(0);
     expect(router.state.location.pathname).toBe('/academia');
-    expectNoTokenOutsideMemory(locations, queryClient);
-    leaks.expectNoneTripped();
   });
 
-  it('ends the session when Supabase rejects the refresh of an expired token', async () => {
+  it('signs the tab out when a refresh brings another account, and never shows its data (M10, criterion 18)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    const leaks = spyOnEveryLeak();
     const user = userEvent.setup();
-    const { router, queryClient } = renderRoute('/academia', {
-      authClient: createTestAuthClient(),
-    });
-    const locations = trackLocations(router);
-
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
-    expectNoTokenOutsideMemory(locations, queryClient);
+    await screen.findAllByRole('article');
+    const otherAccountReads: string[] = [];
+    server.use(
+      http.post(sessionPaths.refresh, () =>
+        HttpResponse.json({
+          session: {
+            ...createDefault.body.session,
+            accessToken: 'token-of-another-account',
+            user: { ...createDefault.body.session.user, id: '3b9e7d21-5a4f-4e8c-b6d0-2c7f1e9a8b35' },
+          },
+        }),
+      ),
+      http.get(academyPaths.courses, ({ request }) => {
+        otherAccountReads.push(request.headers.get('Authorization') ?? '');
+      }),
+    );
 
-    failRefreshes(() => gotrueResponse(refreshRejected));
-    vi.setSystemTime(Date.now() + 3_601_000);
-    // The next API call ("Tentar novamente", a refocus) needs the token, which needs the refresh.
+    vi.setSystemTime(Date.now() + 3_541_000);
     void queryClient.refetchQueries();
 
     expect(await screen.findByText(expiredNotice)).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?voltar=%2Facademia');
-    await waitFor(() => {
-      expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-    });
-    expectNoTokenOutsideMemory(locations, queryClient);
-    leaks.expectNoneTripped();
-  });
-});
-
-describe('the token check itself', () => {
-  async function signedInOnAcademia() {
-    const user = userEvent.setup();
-    const issued = trackSignIns();
-    const rendered = renderRoute('/academia', { authClient: createTestAuthClient() });
-    const locations = trackLocations(rendered.router);
-
-    await signIn(user);
-    await screen.findAllByRole('article');
-    const [token = ''] = issued;
-    expect(findTokenLeaks(locations, rendered.queryClient)).toEqual([]);
-    return { ...rendered, locations, token };
-  }
-
-  it.each([
-    ['search', (router: DataRouter, token: string) => router.navigate(`/academia?t=${token}`)],
-    ['hash', (router: DataRouter, token: string) => router.navigate(`/academia#${token}`)],
-    ['state', (router: DataRouter, token: string) => router.navigate('/academia', { state: { token } })],
-  ])('negative control: a navigation carrying the token in its %s fails it', async (_part, go) => {
-    const { router, queryClient, locations, token } = await signedInOnAcademia();
-
-    await go(router, token);
-
-    expect(findTokenLeaks(locations, queryClient)).toEqual(['router locations']);
-  });
-
-  it('negative control: a token in the query cache or the mutation cache fails it', async () => {
-    const { queryClient, locations, token } = await signedInOnAcademia();
-
-    queryClient.setQueryData(['leak'], { token });
-    const mutation = queryClient
-      .getMutationCache()
-      .build(queryClient, { mutationFn: (value: string) => Promise.resolve(value.length) });
-    await mutation.execute(token);
-
-    expect(findTokenLeaks(locations, queryClient)).toEqual(['query cache', 'mutation cache']);
+    expect(router.state.location.pathname).toBe('/entrar');
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+    expect(otherAccountReads).not.toContain('Bearer token-of-another-account');
   });
 });

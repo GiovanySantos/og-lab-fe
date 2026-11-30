@@ -1,499 +1,384 @@
-import { GoTrueClient, type GoTrueClientOptions } from '@supabase/auth-js';
-import { HttpResponse, http } from 'msw';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { HttpResponse, delay, http } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import loginDefault from '../../../contracts/auth/v1/login.default.json';
-import refreshRejected from '../../../contracts/auth/v1/refresh.rejected.json';
 import unauthorized from '../../../contracts/auth/v1/unauthorized.json';
+import createDefault from '../../../contracts/session/v1/create.default.json';
+import forbidden from '../../../contracts/session/v1/forbidden.json';
+import passwordWeak from '../../../contracts/session/v1/password.weak.json';
+import rateLimited from '../../../contracts/session/v1/rate-limited.json';
+import refreshNoSession from '../../../contracts/session/v1/refresh.no-session.json';
+import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { getJson } from '../../lib/http';
 import { connectSession } from '../../lib/session';
-import { authHandlers, gotrueResponse, sessionResponse } from '../../mocks/authHandlers';
-import { isLiveMockAccessToken, issueMockSession } from '../../mocks/mockSessions';
-import {
-  authBase,
-  bearerOf,
-  failRefreshes,
-  gate,
-  grantType,
-  recordRequests,
-  trackSignIns,
-} from '../../test/authMocks';
-import { disposeAfterTest } from '../../test/disposables';
+import { fixtureResponse, mockCookie, resetMockSessions, sessionHandlers } from '../../mocks/sessionHandlers';
+import { answerRefreshes, bearerOf, failRoute, issueShortLivedTokens, recordRequests } from '../../test/authMocks';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
-import { authClientOptions, createSupabaseAuthClient, fetchWithTimeout } from './authClient';
-import { mockAuthConfig, readDevAuthSource } from './authConfig';
+import { type AuthChange, refreshDelaySeconds, sessionPaths } from './authClient';
 
-const { constructedOptions } = vi.hoisted(() => {
-  const options: GoTrueClientOptions[] = [];
-  return { constructedOptions: options };
-});
+const credentials = { email: 'ana.souza@example.com', password: ' senha com espaços ', remember: false };
+const ana = createDefault.body.session.user;
 
-// Records the options of every GoTrueClient the adapter creates; behaviour is unchanged.
-vi.mock('@supabase/auth-js', async (importOriginal) => {
-  const original = await importOriginal<typeof import('@supabase/auth-js')>();
+function listen(client: ReturnType<typeof createTestAuthClient>) {
+  const changes: AuthChange[] = [];
+  client.onChange((change) => {
+    changes.push(change);
+  });
+  return changes;
+}
 
-  class RecordingGoTrueClient extends original.GoTrueClient {
-    constructor(options: GoTrueClientOptions) {
-      constructedOptions.push(options);
-      super(options);
-    }
+async function signedIn() {
+  const client = createTestAuthClient();
+  const changes = listen(client);
+  const result = await client.signIn(credentials);
+
+  if (!result.ok) {
+    throw new Error('The mock refused the sign-in');
   }
-  return { ...original, GoTrueClient: RecordingGoTrueClient };
-});
-
-const credentials = { email: 'ana.souza@example.com', password: ' senha com espaços ' };
-const unavailable = { ok: false, failure: { kind: 'unavailable' } };
-
-function spyOnBrowserStorage() {
-  const channelNames: string[] = [];
-  vi.stubGlobal(
-    'BroadcastChannel',
-    class CountingBroadcastChannel extends EventTarget {
-      constructor(name: string) {
-        super();
-        channelNames.push(name);
-      }
-      postMessage() {
-        return undefined;
-      }
-      close() {
-        return undefined;
-      }
-    },
-  );
-  return {
-    setItem: vi.spyOn(Storage.prototype, 'setItem'),
-    cookieSetter: vi.spyOn(Document.prototype, 'cookie', 'set'),
-    channelNames,
-  };
+  const token = await client.getAccessToken();
+  return { client, changes, token: token ?? '' };
 }
-
-function expectNothingStored() {
-  expect(localStorage.length).toBe(0);
-  expect(sessionStorage.length).toBe(0);
-  expect(document.cookie).toBe('');
-}
-
-beforeEach(() => {
-  constructedOptions.length = 0;
-});
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
-  localStorage.clear();
 });
 
-describe('createSupabaseAuthClient: options and requests', () => {
-  it('creates one GoTrueClient per session, with the fixed options and a storage key of its own', async () => {
+describe('createSessionClient: sign-in', () => {
+  it('posts the credentials and «Manter conectado» as JSON, with no Bearer, and keeps the session', async () => {
+    const requests = recordRequests(sessionPaths.create);
     const client = createTestAuthClient();
 
-    await client.signIn(credentials);
-    await client.signOut();
-    await client.signIn(credentials);
+    await expect(client.signIn({ ...credentials, remember: true })).resolves.toEqual({ ok: true, user: ana });
 
-    expect(authClientOptions).toEqual({
-      persistSession: false,
-      autoRefreshToken: true,
-      detectSessionInUrl: false,
-      debug: false,
-      skipAutoInitialize: true,
-    });
-    expect(constructedOptions).toHaveLength(2);
-    for (const options of constructedOptions) {
-      expect(options).toMatchObject(authClientOptions);
-      expect(options.url).toBe(`${mockAuthConfig.url}/auth/v1`);
-      expect(options.headers).toEqual({ apikey: mockAuthConfig.publishableKey });
-      expect(options.storageKey).toMatch(/^oglab-auth-\d+$/);
-      expect(options.storage).toBeDefined();
-      expect(options.fetch).toBeTypeOf('function');
-    }
-    expect(new Set(constructedOptions.map((options) => options.storageKey)).size).toBe(2);
-  });
-
-  it('sends the password grant with the publishable key as apikey and no Authorization header', async () => {
-    const tokenRequests = recordRequests('/token');
-    const client = createTestAuthClient();
-
-    await expect(client.signIn(credentials)).resolves.toMatchObject({
-      ok: true,
-      user: { id: loginDefault.body.user.id, email: loginDefault.body.user.email },
-    });
-
-    expect(tokenRequests).toHaveLength(1);
-    for (const request of tokenRequests) {
-      const url = new URL(request.url);
-      expect(`${url.origin}${url.pathname}`).toBe(`${authBase}/token`);
-      expect(grantType(request)).toBe('password');
-      expect(request.headers.get('apikey')).toBe(mockAuthConfig.publishableKey);
+    expect(requests).toHaveLength(1);
+    for (const request of requests) {
+      expect(request.method).toBe('POST');
+      expect(new URL(request.url).pathname).toBe('/session');
+      expect(request.headers.get('Content-Type')).toBe('application/json');
       expect(request.headers.has('Authorization')).toBe(false);
-      await expect(request.json()).resolves.toMatchObject(credentials);
+      expect(request.credentials).toBe('same-origin');
+      await expect(request.json()).resolves.toEqual({ ...credentials, remember: true });
     }
+    expect(await client.getAccessToken()).toMatch(/^mock-access-/);
+    expect(mockCookie()).not.toBeNull();
   });
 
   it.each([
     ['invalid-credentials', 'invalidCredentials'],
     ['invalid-input', 'invalidInput'],
     ['rate-limited', 'rateLimited'],
-    ['unauthorized', 'unavailable'],
-    ['not-found', 'unavailable'],
-    ['error', 'unavailable'],
-  ] as const)('answers the %s fixture with the %s kind', async (scenario, kind) => {
-    server.use(...authHandlers(mockAuthConfig, { login: scenario }));
+    ['forbidden', 'unavailable'],
+    ['unavailable', 'unavailable'],
+  ] as const)('answers the %s fixture with the %s kind and no session', async (scenario, kind) => {
+    server.use(...sessionHandlers(scenario));
     const client = createTestAuthClient();
 
     await expect(client.signIn(credentials)).resolves.toEqual({ ok: false, failure: { kind } });
     expect(await client.getAccessToken()).toBeNull();
   });
 
-  it('reads a 400 whose code cannot be trusted (no API version header) as wrong credentials', async () => {
-    server.use(
-      http.post(`${authBase}/token`, () =>
-        HttpResponse.json({ code: 'validation_failed', msg: 'missing email' }, { status: 400 }),
-      ),
-    );
+  it.each([
+    ['no response', () => HttpResponse.error()],
+    ['a 200 that is not JSON', () => HttpResponse.text('<!doctype html>')],
+    ['a 200 with an extra key', () => HttpResponse.json({ ...createDefault.body, refreshToken: 'x' })],
+  ])('answers unavailable, without rejecting, to %s', async (_case, answer) => {
+    server.use(http.post(sessionPaths.create, answer));
     const client = createTestAuthClient();
 
-    await expect(client.signIn(credentials)).resolves.toEqual({
-      ok: false,
-      failure: { kind: 'invalidCredentials' },
+    await expect(client.signIn(credentials)).resolves.toEqual({ ok: false, failure: { kind: 'unavailable' } });
+    expect(await client.getAccessToken()).toBeNull();
+  });
+});
+
+describe('createSessionClient: refresh', () => {
+  it('schedules the refresh at max(expiresIn − 60, 30) seconds', () => {
+    expect(refreshDelaySeconds(3600)).toBe(3540);
+    expect(refreshDelaySeconds(90)).toBe(30);
+    expect(refreshDelaySeconds(60)).toBe(30);
+  });
+
+  it('refreshes on its timer, sending an empty JSON body and no Bearer', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    issueShortLivedTokens(90);
+    const refreshes = recordRequests(sessionPaths.refresh);
+    const { client, token } = await signedIn();
+
+    await vi.advanceTimersByTimeAsync(29_000);
+    expect(refreshes).toHaveLength(0);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await vi.waitFor(() => {
+      expect(refreshes).toHaveLength(1);
+    });
+    for (const request of refreshes) {
+      expect(request.headers.has('Authorization')).toBe(false);
+      await expect(request.json()).resolves.toEqual({});
+    }
+    await vi.waitFor(async () => {
+      expect(await client.getAccessToken()).not.toBe(token);
     });
   });
 
-  it('signs a 200 without a usable user out again and answers unavailable', async () => {
-    const tokens = issueMockSession();
-    const logouts = recordRequests('/logout');
+  it('refreshes on demand inside the margin, once for parallel callers', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const refreshes = recordRequests(sessionPaths.refresh);
+    const { client, token } = await signedIn();
+
+    vi.setSystemTime(Date.now() + 3_541_000);
+    const [first, second] = await Promise.all([client.getAccessToken(), client.getAccessToken()]);
+
+    expect(refreshes).toHaveLength(1);
+    expect(first).toBe(second);
+    expect(first).not.toBe(token);
+  });
+
+  it('keeps a valid token through a failed refresh, then throws NetworkError once it expired', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { client, changes, token } = await signedIn();
+    answerRefreshes(unavailable);
+
+    vi.setSystemTime(Date.now() + 3_541_000);
+    await expect(client.getAccessToken()).resolves.toBe(token);
+
+    vi.setSystemTime(Date.now() + 60_000);
+    await expect(client.getAccessToken()).rejects.toMatchObject({ name: 'NetworkError' });
+    expect(changes).toEqual([]);
+  });
+
+  it('ends the session once when the refresh answers 401', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { client, changes } = await signedIn();
+    answerRefreshes(refreshNoSession);
+
+    vi.setSystemTime(Date.now() + 3_600_001);
+
+    expect(await client.getAccessToken()).toBeNull();
+    expect(await client.getAccessToken()).toBeNull();
+    expect(changes).toEqual([{ type: 'sessionEnded' }]);
+  });
+
+  it('signs the tab out when a refresh returns another account (M10)', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    const { client, changes } = await signedIn();
     server.use(
-      http.post(`${authBase}/token`, () =>
-        sessionResponse(tokens, 3600, {
-          ...loginDefault.body,
-          user: { ...loginDefault.body.user, email: '' },
+      http.post(sessionPaths.refresh, () =>
+        HttpResponse.json({
+          session: { ...createDefault.body.session, user: { ...ana, id: '3b9e7d21-5a4f-4e8c-b6d0-2c7f1e9a8b35' } },
         }),
       ),
     );
-    const client = createTestAuthClient();
 
-    await expect(client.signIn(credentials)).resolves.toEqual(unavailable);
+    vi.setSystemTime(Date.now() + 3_541_000);
+
     expect(await client.getAccessToken()).toBeNull();
-    await vi.waitFor(() => {
-      expect(logouts.map(bearerOf)).toEqual([tokens.accessToken]);
-    });
-    expect(isLiveMockAccessToken(tokens.accessToken)).toBe(false);
+    expect(changes).toEqual([{ type: 'accountSwitched' }]);
   });
 
-  it('answers unavailable, without rejecting, to a 200 that is not JSON', async () => {
-    server.use(http.post(`${authBase}/token`, () => HttpResponse.text('<!doctype html>')));
-    const client = createTestAuthClient();
-
-    await expect(client.signIn(credentials)).resolves.toEqual(unavailable);
-  });
-});
-
-describe('createSupabaseAuthClient: storage', () => {
-  it('writes nothing to browser storage through sign-in, refresh and sign-out', async () => {
-    const spies = spyOnBrowserStorage();
-    const issued = trackSignIns([60]);
-    const tokenRequests = recordRequests('/token');
-    const client = createTestAuthClient();
-
-    expect((await client.signIn(credentials)).ok).toBe(true);
-    expectNothingStored();
-
-    // 60 s is inside the 90 s margin, so this read goes through the refresh grant.
-    const refreshed = await client.getAccessToken();
-    expect(tokenRequests.map(grantType)).toEqual(['password', 'refresh_token']);
-    expect(refreshed).not.toBe(issued[0]);
-    expectNothingStored();
-
-    await client.signOut();
-    expect(await client.getAccessToken()).toBeNull();
-    expectNothingStored();
-
-    expect(spies.setItem).not.toHaveBeenCalled();
-    expect(spies.cookieSetter).not.toHaveBeenCalled();
-    expect(spies.channelNames).toEqual([]);
-  });
-
-  it('writes nothing either with the DEV config of the local Supabase', async () => {
-    const spies = spyOnBrowserStorage();
-    const { config } = readDevAuthSource({
-      VITE_SUPABASE_URL: 'http://127.0.0.1:54321',
-      VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_local_test',
-    });
-    const grants: (string | null)[] = [];
-    server.use(
-      http.post(`${config.url}/auth/v1/token`, ({ request }) => {
-        grants.push(grantType(request));
-      }),
-      ...authHandlers(config, { login: 'default', expiresIn: 60 }),
-    );
-    const client = createSupabaseAuthClient(config);
-    disposeAfterTest(client);
-
-    expect((await client.signIn(credentials)).ok).toBe(true);
-    expect(await client.getAccessToken()).not.toBeNull();
-    await client.signOut();
-
-    expect(constructedOptions.map((options) => options.url)).toEqual(['http://127.0.0.1:54321/auth/v1']);
-    expect(grants).toEqual(['password', 'refresh_token']);
-    expectNothingStored();
-    expect(spies.setItem).not.toHaveBeenCalled();
-    expect(spies.cookieSetter).not.toHaveBeenCalled();
-    expect(spies.channelNames).toEqual([]);
-  });
-
-  it('negative control: a GoTrueClient that persists its session trips the same spies', async () => {
-    const spies = spyOnBrowserStorage();
-    const auth = new GoTrueClient({
-      url: authBase,
-      headers: { apikey: mockAuthConfig.publishableKey },
-      storageKey: 'oglab-negative-control',
-      persistSession: true,
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    });
-
-    await auth.initialize();
-    await auth.signInWithPassword(credentials);
-
-    expect(spies.setItem).toHaveBeenCalled();
-    expect(localStorage.length).toBeGreaterThan(0);
-    expect(spies.channelNames).toEqual(['oglab-negative-control']);
-    await auth.dispose();
-  });
-});
-
-describe('createSupabaseAuthClient: session end', () => {
-  it('ends the session once when a refresh is rejected after the token expired', async () => {
+  it('tells the UI when a refresh brings a new name or flag of the same person', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
-    trackSignIns([60]);
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-    failRefreshes(() => gotrueResponse(refreshRejected));
-
-    vi.setSystemTime(Date.now() + 61_000);
-
-    expect(await client.getAccessToken()).toBeNull();
-    expect(await client.getAccessToken()).toBeNull();
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it('ends the session when the token expires while auth-js caches a rejected proactive refresh', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    const issued = trackSignIns([30]);
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-    failRefreshes(() => gotrueResponse(refreshRejected));
-    const refreshes = recordRequests('/token');
-
-    // Proactive: the token is still valid, so auth-js keeps it and caches the failure for 60 s.
-    expect(await client.getAccessToken()).toBe(issued[0]);
-    expect(ended).not.toHaveBeenCalled();
-
-    // Expired inside the cooldown: no new request and no SIGNED_OUT, only a missing session.
-    vi.setSystemTime(Date.now() + 31_000);
-
-    expect(await client.getAccessToken()).toBeNull();
-    expect(refreshes).toHaveLength(1);
-    expect(ended).toHaveBeenCalledOnce();
-  });
-
-  it('keeps the session through a retryable refresh failure: the valid token, then NetworkError', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-    const issued = trackSignIns([60]);
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-    failRefreshes(() => HttpResponse.error());
-
-    // Inside the margin but still valid: the backoff ends and the stored token is used.
-    const stillValid = client.getAccessToken();
-    await vi.advanceTimersByTimeAsync(30_000);
-    await expect(stillValid).resolves.toBe(issued[0]);
-
-    // Really expired, still offline: NetworkError, so the section can offer a retry.
-    vi.setSystemTime(Date.now() + 61_000);
-    const expired = client.getAccessToken();
-    const expiredSettled = expired.catch((error: unknown) => error);
-    await vi.advanceTimersByTimeAsync(30_000);
-    expect(await expiredSettled).toMatchObject({ name: 'NetworkError' });
-
-    // Back online after the 60 s cooldown: the same session refreshes.
-    server.resetHandlers();
-    vi.setSystemTime(Date.now() + 61_000);
-    const back = await client.getAccessToken();
-    expect(back !== null && isLiveMockAccessToken(back)).toBe(true);
-    expect(ended).not.toHaveBeenCalled();
-  });
-
-  it('acts on a 401 only for the current token', async () => {
-    const issued = trackSignIns([60]);
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-    const [firstToken = ''] = issued;
-
-    const refreshed = await client.getAccessToken();
-    expect(refreshed).not.toBe(firstToken);
-
-    client.reportUnauthorized(firstToken);
-    expect(ended).not.toHaveBeenCalled();
-    expect(await client.getAccessToken()).toBe(refreshed);
-
-    client.reportUnauthorized(refreshed ?? '');
-    client.reportUnauthorized(refreshed ?? '');
-    expect(ended).toHaveBeenCalledOnce();
-    expect(await client.getAccessToken()).toBeNull();
-  });
-
-  it('acts on a 401 for a refreshed token even when no auth event reported it', async () => {
-    // No forwarder runs, so only getAccessToken can keep the slot's token current.
-    vi.spyOn(GoTrueClient.prototype, 'onAuthStateChange').mockReturnValue({
-      data: { subscription: { id: 'silenced', callback: () => undefined, unsubscribe: () => undefined } },
-    });
-    const issued = trackSignIns([60]);
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-
-    const refreshed = await client.getAccessToken();
-    expect(refreshed).not.toBe(issued[0]);
-
-    client.reportUnauthorized(refreshed ?? '');
-    expect(ended).toHaveBeenCalledOnce();
-    expect(await client.getAccessToken()).toBeNull();
-  });
-
-  it('ends the session once for two parallel 401s', async () => {
-    const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    connectSession(client);
-    await client.signIn(credentials);
+    const { client, changes } = await signedIn();
+    const renamed = { ...ana, displayName: 'Ana Lima' };
     server.use(
-      http.get('/test/protected', () => HttpResponse.json(unauthorized.body, { status: 401 })),
-    );
-    const signal = new AbortController().signal;
-
-    const results = await Promise.allSettled([
-      getJson('/test/protected', (data) => data, signal),
-      getJson('/test/protected', (data) => data, signal),
-    ]);
-
-    expect(results.map((result) => result.status)).toEqual(['rejected', 'rejected']);
-    expect(ended).toHaveBeenCalledOnce();
-  });
-});
-
-describe('fetchWithTimeout', () => {
-  it('times out a response whose headers arrived but whose body never ends', async () => {
-    server.use(
-      http.get(`${authBase}/stalled`, () => {
-        const neverEnds = new ReadableStream<Uint8Array>({
-          start: () => undefined,
-        });
-        return new HttpResponse(neverEnds, { status: 200 });
-      }),
-    );
-
-    await expect(fetchWithTimeout(50)(`${authBase}/stalled`)).rejects.toMatchObject({
-      name: 'TimeoutError',
-    });
-  });
-
-  it('hands back the status, headers and body it read, and a 204 without a body', async () => {
-    server.use(
-      http.get(`${authBase}/answer`, () =>
-        HttpResponse.json({ code: 'x' }, { status: 400, headers: { 'X-Supabase-Api-Version': '2024-01-01' } }),
+      http.post(sessionPaths.refresh, () =>
+        HttpResponse.json({ session: { ...createDefault.body.session, accessToken: 'renamed-token', user: renamed } }),
       ),
-      http.post(`${authBase}/empty`, () => new HttpResponse(null, { status: 204 })),
     );
-    const timedFetch = fetchWithTimeout(1000);
 
-    const answer = await timedFetch(`${authBase}/answer`);
-    expect(answer.status).toBe(400);
-    expect(answer.headers.get('X-Supabase-Api-Version')).toBe('2024-01-01');
-    await expect(answer.json()).resolves.toEqual({ code: 'x' });
+    vi.setSystemTime(Date.now() + 3_541_000);
 
-    const empty = await timedFetch(`${authBase}/empty`, { method: 'POST' });
-    expect(empty.status).toBe(204);
-    expect(empty.body).toBeNull();
+    expect(await client.getAccessToken()).toBe('renamed-token');
+    expect(changes).toEqual([{ type: 'userChanged', user: renamed }]);
+  });
+
+  it('gives up on a refresh with no answer after 10 s, keeping the session', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    const { client, changes } = await signedIn();
+    server.use(
+      http.post(sessionPaths.refresh, async () => {
+        await delay('infinite');
+      }),
+    );
+
+    vi.setSystemTime(Date.now() + 3_600_001);
+    const token = client.getAccessToken().catch((error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await token).toMatchObject({ name: 'NetworkError' });
+    expect(changes).toEqual([]);
   });
 });
 
-describe('createSupabaseAuthClient: «Sair»', () => {
-  it('drops the session even when the logout request fails', async () => {
+describe('createSessionClient: restore', () => {
+  it('restores the session of a live cookie through the refresh route', async () => {
+    resetMockSessions('remember');
     const client = createTestAuthClient();
-    await client.signIn(credentials);
-    server.use(http.post(`${authBase}/logout`, () => HttpResponse.error()));
-    const logouts = recordRequests('/logout');
 
-    await client.signOut();
-
-    expect(await client.getAccessToken()).toBeNull();
-    expect(logouts).toHaveLength(1);
+    await expect(client.restore()).resolves.toEqual({ status: 'signedIn', user: ana });
+    expect(await client.getAccessToken()).toMatch(/^mock-access-/);
   });
 
-  it('never lets the old sign-out, still refreshing, undo a new sign-in', async () => {
-    const issued = trackSignIns([60]);
-    const refreshArrived = gate();
-    const releaseRefresh = gate();
-    server.use(
-      http.post(`${authBase}/token`, async ({ request }) => {
-        if (grantType(request) !== 'refresh_token') {
-          return undefined;
-        }
-        refreshArrived.open();
-        await releaseRefresh.opened;
-        return gotrueResponse(refreshRejected);
-      }),
-    );
-    const logouts = recordRequests('/logout');
+  it('answers signedOut to a 401', async () => {
     const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
 
-    const signingOut = client.signOut();
-    expect(await client.getAccessToken()).toBeNull();
-
-    // The old session is inside the margin, so its sign-out refreshes first.
-    await refreshArrived.opened;
-    expect((await client.signIn(credentials)).ok).toBe(true);
-    releaseRefresh.open();
-    await signingOut;
-
-    const [oldToken, newToken = ''] = issued;
-    expect(await client.getAccessToken()).toBe(newToken);
-    expect(isLiveMockAccessToken(newToken)).toBe(true);
-    expect(logouts.map(bearerOf)).toEqual([oldToken]);
-    expect(ended).not.toHaveBeenCalled();
+    await expect(client.restore()).resolves.toEqual({ status: 'signedOut' });
   });
 
-  it('drops the session at once when «Sair» happens offline inside the refresh margin', async () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
-    trackSignIns([60]);
+  it.each([
+    ['a 403', () => fixtureResponse(forbidden)],
+    ['a 429', () => fixtureResponse(rateLimited)],
+    ['a 503', () => fixtureResponse(unavailable)],
+    ['no response', () => HttpResponse.error()],
+    ['an off-contract 200', () => HttpResponse.json({ session: {} })],
+  ])('answers failed to %s', async (_case, answer) => {
+    answerRefreshes(answer);
     const client = createTestAuthClient();
-    const ended = vi.fn();
-    client.onChange(ended);
-    await client.signIn(credentials);
-    failRefreshes(() => HttpResponse.error());
-    server.use(http.post(`${authBase}/logout`, () => HttpResponse.error()));
 
-    const signingOut = client.signOut();
+    await expect(client.restore()).resolves.toEqual({ status: 'failed' });
+  });
 
+  it('sends one request for parallel restores, as StrictMode makes (criterion 14)', async () => {
+    resetMockSessions('remember');
+    const refreshes = recordRequests(sessionPaths.refresh);
+    const client = createTestAuthClient();
+
+    const results = await Promise.all([client.restore(), client.restore()]);
+
+    expect(results.map((result) => result.status)).toEqual(['signedIn', 'signedIn']);
+    expect(refreshes).toHaveLength(1);
+  });
+});
+
+describe('createSessionClient: a 401 from the API', () => {
+  function protectedRoute() {
+    server.use(http.get('/test/protected', () => HttpResponse.json(unauthorized.body, { status: 401 })));
+    return () => getJson('/test/protected', (data) => data, new AbortController().signal);
+  }
+
+  it('runs one refresh for two parallel 401s of the current token and keeps the session (criterion 14)', async () => {
+    const { client, changes, token } = await signedIn();
+    connectSession(client);
+    const refreshes = recordRequests(sessionPaths.refresh);
+    const read = protectedRoute();
+
+    await Promise.allSettled([read(), read()]);
+
+    await vi.waitFor(() => {
+      expect(changes).toEqual([{ type: 'sessionRenewed' }]);
+    });
+    expect(refreshes).toHaveLength(1);
+    expect(await client.getAccessToken()).not.toBe(token);
+  });
+
+  it('ignores a 401 for a token that is no longer the current one', async () => {
+    const { client, changes } = await signedIn();
+
+    client.reportUnauthorized('an-old-token');
+
+    expect(changes).toEqual([]);
+  });
+
+  it.each([
+    ['a refused refresh', refreshNoSession],
+    ['a refresh that fails', unavailable],
+  ])('ends the session after %s', async (_case, fixture) => {
+    const { client, changes, token } = await signedIn();
+    answerRefreshes(fixture);
+
+    client.reportUnauthorized(token);
+
+    await vi.waitFor(() => {
+      expect(changes).toEqual([{ type: 'sessionEnded' }]);
+    });
     expect(await client.getAccessToken()).toBeNull();
-    await vi.advanceTimersByTimeAsync(30_000);
-    await signingOut;
+  });
+
+  it('ends the session when the token a 401 renewed gets a 401 too, instead of looping', async () => {
+    const { client, changes, token } = await signedIn();
+
+    client.reportUnauthorized(token);
+    await vi.waitFor(() => {
+      expect(changes).toEqual([{ type: 'sessionRenewed' }]);
+    });
+    client.reportUnauthorized((await client.getAccessToken()) ?? '');
+
+    expect(changes).toEqual([{ type: 'sessionRenewed' }, { type: 'sessionEnded' }]);
+  });
+
+  it('marks a pending password change when the API asks for it', async () => {
+    const { client, changes } = await signedIn();
+
+    client.reportPasswordChangeRequired();
+    client.reportPasswordChangeRequired();
+
+    expect(changes).toEqual([{ type: 'userChanged', user: { ...ana, mustChangePassword: true } }]);
+  });
+});
+
+describe('createSessionClient: «Sair»', () => {
+  it('ends the session only once the server confirmed, sending the Bearer', async () => {
+    const logouts = recordRequests(sessionPaths.logout);
+    const { client, token } = await signedIn();
+
+    await expect(client.signOut()).resolves.toBe(true);
+
+    expect(logouts.map(bearerOf)).toEqual([token]);
     expect(await client.getAccessToken()).toBeNull();
-    expect(ended).not.toHaveBeenCalled();
+    expect(mockCookie()).toBeNull();
+  });
+
+  it.each([
+    [
+      'a 503',
+      () => {
+        server.use(http.post(sessionPaths.logout, () => fixtureResponse(unavailable)));
+      },
+    ],
+    [
+      'no response',
+      () => {
+        failRoute(sessionPaths.logout);
+      },
+    ],
+  ])('keeps the session when the logout gets %s', async (_case, arrange) => {
+    const { client, token } = await signedIn();
+    arrange();
+
+    await expect(client.signOut()).resolves.toBe(false);
+    expect(await client.getAccessToken()).toBe(token);
+  });
+});
+
+describe('createSessionClient: the forced password change', () => {
+  async function signedInAsBruno() {
+    const client = createTestAuthClient();
+    const changes = listen(client);
+    await client.signIn({ ...credentials, email: 'bruno.lima@example.com' });
+    return { client, changes };
+  }
+
+  it('sends the new password with the Bearer, then clears the pending change', async () => {
+    const requests = recordRequests(sessionPaths.password);
+    const { client, changes } = await signedInAsBruno();
+    const token = await client.getAccessToken();
+
+    await expect(client.changePassword('uma frase longa e minha')).resolves.toEqual({ ok: true });
+
+    expect(requests.map(bearerOf)).toEqual([token]);
+    await expect(requests[0]?.json()).resolves.toEqual({ newPassword: 'uma frase longa e minha' });
+    expect(changes).toHaveLength(1);
+    expect(changes).toMatchObject([{ type: 'userChanged', user: { mustChangePassword: false } }]);
+  });
+
+  it.each([
+    ['a weak password', () => fixtureResponse(passwordWeak), 'weak'],
+    ['a rate limit', () => fixtureResponse(rateLimited), 'rateLimited'],
+    ['a 503', () => fixtureResponse(unavailable), 'unavailable'],
+    ['no response', () => HttpResponse.error(), 'unavailable'],
+  ] as const)('answers %s with the %s failure', async (_case, answer, failure) => {
+    server.use(http.post(sessionPaths.password, answer));
+    const { client, changes } = await signedInAsBruno();
+
+    await expect(client.changePassword('uma frase longa e minha')).resolves.toEqual({ ok: false, failure });
+    expect(changes).toEqual([]);
   });
 });
