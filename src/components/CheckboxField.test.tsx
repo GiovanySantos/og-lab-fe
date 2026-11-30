@@ -24,6 +24,20 @@ describe('CheckboxField', () => {
     expect(box).not.toBeChecked();
   });
 
+  it('wraps the box and its text in one label, so the whole row is the target', async () => {
+    const user = userEvent.setup();
+    render(<CheckboxField label="Turma 2026" />);
+    const box = screen.getByRole('checkbox', { name: 'Turma 2026' });
+    const row = box.closest('label');
+
+    expect(row).toHaveTextContent('Turma 2026');
+    expect(row).toHaveClass('min-h-11');
+    if (row !== null) {
+      await user.click(row);
+    }
+    expect(box).toBeChecked();
+  });
+
   it('has no description without a hint', () => {
     render(<CheckboxField label="Turma 2026" />);
 
