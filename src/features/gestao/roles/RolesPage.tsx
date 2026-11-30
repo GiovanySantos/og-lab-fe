@@ -1,7 +1,9 @@
 import { useId, useRef, useState } from 'react';
 
 import { Button } from '../../../components/Button';
-import { useAdminLiveClasses, useRoles } from '../api/adminApi';
+import { DataTable, dataCell, lastDataCell } from '../../../components/DataTable';
+import { useLiveText } from '../../../components/useLiveText';
+import { readFailed, useAdminLiveClasses, useRoles } from '../api/adminApi';
 import type { AdminRole } from '../api/adminContract';
 import { GestaoHeader } from '../GestaoHeader';
 import { ReadFailure } from '../ReadFailure';
@@ -13,30 +15,35 @@ type RolesDialog =
   | { readonly kind: 'rename'; readonly role: AdminRole }
   | { readonly kind: 'delete'; readonly role: AdminRole };
 
-const cell = 'border-b border-forest-green py-3 pr-4 align-top';
+const columns = ['Nome', 'Pessoas', 'Aulas ao vivo', 'Ações'] as const;
+
+function countText(count: number): string {
+  return count === 1 ? '1 cargo.' : `${String(count)} cargos.`;
+}
 
 /**
  * `/gestao/cargos` (spec «Screens»): each role with its people and live class counts, «Novo
  * cargo», «Renomear» and «Excluir». The system role `admin` shows «Cargo do sistema» and no
- * action.
+ * action. Laid out like «Pessoas»: the list's h2, its status lines, then the table.
  */
 export function RolesPage() {
   const roles = useRoles();
   const liveClasses = useAdminLiveClasses();
   const [dialog, setDialog] = useState<RolesDialog | null>(null);
-  const [actionStatus, setActionStatus] = useState('');
+  const actionStatus = useLiveText();
   const newRoleRef = useRef<HTMLButtonElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const afterDeleteFocus = useRef<HTMLElement | null>(null);
-  const captionId = useId();
+  const failed = readFailed(roles);
 
   const open = (next: RolesDialog) => {
     afterDeleteFocus.current = null;
-    setActionStatus('');
+    actionStatus.clear();
     setDialog(next);
   };
   const done = (status: string) => {
     setDialog(null);
-    setActionStatus(status);
+    actionStatus.announceLater(status);
   };
 
   return (
@@ -53,55 +60,42 @@ export function RolesPage() {
           Novo cargo
         </Button>
       </div>
-      <p role="status" className="mt-4 empty:sr-only">
-        {actionStatus}
+      <h2 ref={headingRef} tabIndex={-1} className="mt-10 text-section font-semibold">
+        Cargos cadastrados
+      </h2>
+      {/* Present from the first render, so a confirmed action is announced. */}
+      <p role="status" className="mt-2 empty:sr-only">
+        {actionStatus.text}
       </p>
       <p role="status" className="mt-2 text-green-gray empty:sr-only">
-        {roles.isPending ? 'Carregando cargos…' : ''}
+        {roles.data !== undefined ? countText(roles.data.length) : failed ? '' : 'Carregando cargos…'}
       </p>
-      {roles.isError && (
+      {failed && (
         <div className="mt-4">
-          <ReadFailure error={roles.error} message="Não foi possível carregar os cargos." onRetry={() => void roles.refetch()} />
+          <ReadFailure
+            key={roles.errorUpdatedAt}
+            error={roles.error}
+            message="Não foi possível carregar os cargos."
+            focusRef={headingRef}
+            onRetry={() => void roles.refetch()}
+          />
         </div>
       )}
       {roles.data !== undefined && (
-        <div role="region" aria-labelledby={captionId} tabIndex={0} className="mt-4 overflow-x-auto rounded-sm">
-          <table className="w-full min-w-xl border-collapse text-left">
-            <caption id={captionId} className="sr-only">
-              Cargos
-            </caption>
-            <thead>
-              <tr className="border-b border-action-green">
-                <th scope="col" className="py-2 pr-4 font-semibold">
-                  Nome
-                </th>
-                <th scope="col" className="py-2 pr-4 font-semibold">
-                  Pessoas
-                </th>
-                <th scope="col" className="py-2 pr-4 font-semibold">
-                  Aulas ao vivo
-                </th>
-                <th scope="col" className="py-2 font-semibold">
-                  Ações
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {roles.data.map((role) => (
-                <RoleRow
-                  key={role.id}
-                  role={role}
-                  onRename={() => {
-                    open({ kind: 'rename', role });
-                  }}
-                  onDelete={() => {
-                    open({ kind: 'delete', role });
-                  }}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable caption="Cargos cadastrados" columns={columns} minWidth="min-w-xl" className="mt-4">
+          {roles.data.map((role) => (
+            <RoleRow
+              key={role.id}
+              role={role}
+              onRename={() => {
+                open({ kind: 'rename', role });
+              }}
+              onDelete={() => {
+                open({ kind: 'delete', role });
+              }}
+            />
+          ))}
+        </DataTable>
       )}
       {(dialog?.kind === 'create' || dialog?.kind === 'rename') && (
         <RoleNameDialog
@@ -115,7 +109,7 @@ export function RolesPage() {
       {dialog?.kind === 'delete' && (
         <DeleteRoleDialog
           role={dialog.role}
-          liveClasses={liveClasses.data ?? []}
+          liveClasses={liveClasses.data}
           afterDeleteFocusRef={afterDeleteFocus}
           onDone={(status) => {
             // The row and its «Excluir» go away; «Novo cargo» stays.
@@ -142,12 +136,12 @@ function RoleRow({ role, onRename, onDelete }: RoleRowProps) {
 
   return (
     <tr>
-      <th scope="row" id={nameId} className={`${cell} font-normal wrap-anywhere`}>
+      <th scope="row" id={nameId} className={`${dataCell} font-normal wrap-anywhere`}>
         {role.name}
       </th>
-      <td className={cell}>{role.accountCount}</td>
-      <td className={cell}>{role.liveClassCount}</td>
-      <td className="border-b border-forest-green py-3 align-top">
+      <td className={dataCell}>{role.accountCount}</td>
+      <td className={dataCell}>{role.liveClassCount}</td>
+      <td className={lastDataCell}>
         {role.isSystem ? (
           <span className="text-green-gray">Cargo do sistema</span>
         ) : (

@@ -2,8 +2,11 @@ import { useId, useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
+import { useLiveText } from '../../components/useLiveText';
 
 interface TemporaryPasswordDialogProps {
+  /** After «Nova pessoa»: the description starts with «Conta criada.». */
+  readonly created: boolean;
   /** Whose password it is: «Elisa Prado». */
   readonly personName: string;
   readonly password: string;
@@ -17,27 +20,45 @@ interface TemporaryPasswordDialogProps {
  * T10). It lives only in the page's dialog state while this dialog is open: never in the query
  * cache, a mutation's variables or data, the URL or a log. Closing it forgets it.
  */
-export function TemporaryPasswordDialog({ personName, password, accountInactive, onClose }: TemporaryPasswordDialogProps) {
+export function TemporaryPasswordDialog({
+  created,
+  personName,
+  password,
+  accountInactive,
+  onClose,
+}: TemporaryPasswordDialogProps) {
   const noteId = useId();
-  const [copyStatus, setCopyStatus] = useState('');
+  const inactiveId = useId();
+  const copyStatus = useLiveText();
+  const [copyFailed, setCopyFailed] = useState(false);
 
+  // Emptied, then written a frame later, so a second «Senha copiada.» is read again.
   const copy = async () => {
+    copyStatus.clear();
     try {
       await navigator.clipboard.writeText(password);
-      setCopyStatus('Senha copiada.');
+      setCopyFailed(false);
+      copyStatus.announceLater('Senha copiada.');
     } catch {
-      setCopyStatus('Não foi possível copiar. Selecione a senha e copie.');
+      setCopyFailed(true);
+      copyStatus.announceLater('Não foi possível copiar. Selecione a senha e copie.');
     }
   };
 
   return (
-    <Dialog title={`Senha temporária de ${personName}`} describedBy={noteId} onDismiss={onClose}>
+    <Dialog
+      title={`Senha temporária de ${personName}`}
+      describedBy={accountInactive ? `${noteId} ${inactiveId}` : noteId}
+      onDismiss={onClose}
+    >
       <p id={noteId} className="mt-4">
-        Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no primeiro acesso ela cria uma senha
-        própria. Vale por 7 dias.
+        {created ? 'Conta criada. ' : ''}Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no
+        primeiro acesso ela cria uma senha própria. Vale por 7 dias.
       </p>
       {accountInactive && (
-        <p className="mt-3">A conta continua desativada: a pessoa só consegue entrar depois de «Reativar».</p>
+        <p id={inactiveId} className="mt-3">
+          A conta continua desativada: a pessoa só consegue entrar depois de «Reativar».
+        </p>
       )}
       <p className="mt-4 rounded-lg border border-action-green px-4 py-3 text-card-title font-semibold tracking-wider break-all">
         <span className="sr-only">Senha temporária: </span>
@@ -49,14 +70,15 @@ export function TemporaryPasswordDialog({ personName, password, accountInactive,
           {password}
         </span>
       </p>
-      <p role="status" className="mt-2 min-h-6 text-green-gray">
-        {copyStatus}
+      {/* A failed copy is an error, in the fields' alert red; success stays quiet. */}
+      <p role="status" className={`mt-2 min-h-6 ${copyFailed ? 'text-alert-red' : 'text-green-gray'}`}>
+        {copyStatus.text}
       </p>
-      <div className="mt-4 flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={() => void copy()}>
-          Copiar senha
+      <div className="mt-6 flex flex-wrap gap-3">
+        <Button onClick={() => void copy()}>Copiar senha</Button>
+        <Button variant="secondary" onClick={onClose}>
+          Fechar
         </Button>
-        <Button onClick={onClose}>Fechar</Button>
       </div>
     </Dialog>
   );

@@ -9,7 +9,7 @@ import { type NewAccount, adminApi } from '../api/adminApi';
 import type { AdminAccount, AdminRole } from '../api/adminContract';
 import { adminFailureMessage } from '../api/adminErrors';
 import { displayNameError, emailError, normalizeEmail, normalizeName, readText } from '../inputRules';
-import { RoleCheckboxes } from '../RoleCheckboxes';
+import { RoleCheckboxes, adminHint } from '../RoleCheckboxes';
 import { toRoleIds, toggled } from '../roleSets';
 import { useAccountCache } from './useAccountCache';
 
@@ -96,6 +96,7 @@ export function CreateAccountDialog({ roles, onCreated, onCancel }: CreateAccoun
         legend="Cargos"
         roles={roles}
         selected={selected}
+        adminHint={adminHint}
         onChange={(roleId, checked) => {
           setSelected((current) => toggled(current, roleId, checked));
         }}

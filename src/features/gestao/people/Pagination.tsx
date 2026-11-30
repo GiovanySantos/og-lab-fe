@@ -5,6 +5,8 @@ interface PaginationProps {
   readonly search: string | null;
   readonly page: number;
   readonly pageCount: number;
+  /** The id of «Página X de Y», which also describes the list's heading. */
+  readonly lineId: string;
 }
 
 function pageHref(search: string | null, page: number): string {
@@ -21,11 +23,14 @@ function pageHref(search: string | null, page: number): string {
   return query === '' ? gestaoPaths.people : `${gestaoPaths.people}?${query}`;
 }
 
-/** «Página X de Y», with «Anterior» and «Próxima» only where there is a page to go to (`?pagina=`). */
-export function Pagination({ search, page, pageCount }: PaginationProps) {
+/**
+ * «Página X de Y», with «Anterior» and «Próxima» only where there is a page to go to
+ * (`?pagina=`). The page renders it only when there is more than one page.
+ */
+export function Pagination({ search, page, pageCount, lineId }: PaginationProps) {
   return (
     <nav aria-label="Páginas de contas" className="mt-6 flex flex-wrap items-center gap-4">
-      <p>
+      <p id={lineId}>
         Página {page} de {pageCount}
       </p>
       {page > 1 && (

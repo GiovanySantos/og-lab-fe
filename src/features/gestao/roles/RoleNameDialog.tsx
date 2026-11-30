@@ -53,7 +53,7 @@ export function RoleNameDialog({ role, onDone, onCancel }: RoleNameDialogProps) 
     <FormDialog
       title={role === undefined ? 'Novo cargo' : `Renomear o cargo ${role.name}`}
       submitLabel={role === undefined ? 'Criar cargo' : 'Salvar'}
-      pendingLabel="Salvando…"
+      pendingLabel={role === undefined ? 'Criando…' : 'Salvando…'}
       pending={mutation.isPending}
       error={mutation.isError ? adminFailureMessage(mutation.error) : undefined}
       fieldAlert={fieldAlert.text}

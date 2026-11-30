@@ -72,6 +72,21 @@ export function useAdminLiveClasses() {
   });
 }
 
+/** The part of a staff read a screen looks at to choose its state. */
+export interface StaffRead {
+  readonly data: unknown;
+  readonly isError: boolean;
+  readonly isFetching: boolean;
+}
+
+/**
+ * A read with nothing to show that failed and is not running again: the screen shows its
+ * `ReadFailure`. While it runs again the failure is hidden and the status says «Carregando…».
+ */
+export function readFailed(read: StaffRead): boolean {
+  return read.data === undefined && read.isError && !read.isFetching;
+}
+
 /** Writes are never cancelled from the screen: once sent, their answer always lands. */
 function writeSignal(): AbortSignal {
   return new AbortController().signal;

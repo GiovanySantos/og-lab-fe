@@ -5,13 +5,15 @@ import { FormDialog } from '../../../components/FormDialog';
 import { type RoleSetChange, adminApi } from '../api/adminApi';
 import type { AdminAccount, AdminRole } from '../api/adminContract';
 import { adminFailureMessage, adminRefusal, staleMessage } from '../api/adminErrors';
-import { RoleCheckboxes } from '../RoleCheckboxes';
+import { RoleCheckboxes, adminHint, ownAdminHint } from '../RoleCheckboxes';
 import { toRoleIds, toggled } from '../roleSets';
 import { personName, useAccountCache } from './useAccountCache';
 
 interface AccountRolesDialogProps {
   readonly account: AdminAccount;
   readonly roles: readonly AdminRole[];
+  /** The signed-in admin's own account: the `admin` box warns that leaving it loses «Gestão». */
+  readonly own: boolean;
   /** Reads the list again and returns this account as it is now, or `undefined` when it left the page. */
   readonly refetchAccount: () => Promise<AdminAccount | undefined>;
   readonly onDone: (status: string) => void;
@@ -19,11 +21,12 @@ interface AccountRolesDialogProps {
 }
 
 /**
- * «Cargos» of one person. The write carries the set this dialog showed (`expectedRoleIds`,
- * M3); when someone changed it meanwhile, the answer is 409 `stale.json`, nothing changes, and
- * the dialog shows the current set with «Os cargos mudaram enquanto você editava…».
+ * «Editar cargos» of one person. The write carries the set this dialog showed
+ * (`expectedRoleIds`, M3); when someone changed it meanwhile, the answer is 409 `stale.json`,
+ * nothing changes, and the dialog shows the current set with «Os cargos mudaram enquanto você
+ * editava…».
  */
-export function AccountRolesDialog({ account, roles, refetchAccount, onDone, onCancel }: AccountRolesDialogProps) {
+export function AccountRolesDialog({ account, roles, own, refetchAccount, onDone, onCancel }: AccountRolesDialogProps) {
   const firstRef = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useState<readonly string[]>(account.roleIds);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(account.roleIds));
@@ -56,7 +59,7 @@ export function AccountRolesDialog({ account, roles, refetchAccount, onDone, onC
 
   return (
     <FormDialog
-      title={`Cargos de ${personName(account)}`}
+      title={`Editar cargos de ${personName(account)}`}
       submitLabel="Salvar"
       pendingLabel="Salvando…"
       pending={mutation.isPending}
@@ -72,6 +75,7 @@ export function AccountRolesDialog({ account, roles, refetchAccount, onDone, onC
         legend="Cargos"
         roles={roles}
         selected={selected}
+        adminHint={own ? ownAdminHint : adminHint}
         firstRef={firstRef}
         onChange={(roleId, checked) => {
           setSelected((current) => toggled(current, roleId, checked));

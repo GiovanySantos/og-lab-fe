@@ -4,6 +4,7 @@ import { type SubmitEvent, useId, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Panel } from '../../../components/Panel';
+import { useLiveText } from '../../../components/useLiveText';
 import { formatLiveDate } from '../../academia/formatLiveDate';
 import { type RoleSetChange, adminApi, adminKeys } from '../api/adminApi';
 import type { AdminLiveClass, AdminRole } from '../api/adminContract';
@@ -19,40 +20,30 @@ interface LiveClassAccessFormProps {
 }
 
 /**
- * One class: a `fieldset` named by its title and date, the rule in force, a box per role and
- * «Salvar». The write carries the set this form showed (M3); a 409 `stale.json` reads the list
+ * One class: a `fieldset` whose legend holds the class's h2 (title and date), the rule in
+ * force, a box per role and «Salvar», described by that h2 so each class's button stays
+ * distinct. The write carries the set this form showed (M3); a 409 `stale.json` reads the list
  * again, shows the current set and says so. Saving with no box checked asks first, since the
- * class then opens to every active account.
+ * class then opens to every active account; a failure there stays in that dialog.
  */
 export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClassAccessFormProps) {
   const queryClient = useQueryClient();
   const ruleId = useId();
+  const titleId = useId();
   const [shown, setShown] = useState<readonly string[]>(liveClass.roleIds);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(liveClass.roleIds));
   const [confirming, setConfirming] = useState(false);
-  const [notice, setNotice] = useState<{ readonly text: string; readonly alert: boolean } | null>(null);
+  const [confirmError, setConfirmError] = useState<string | undefined>(undefined);
+  const [alertText, setAlertText] = useState<string | null>(null);
+  const status = useLiveText();
   const mutation = useMutation({
     mutationFn: (change: RoleSetChange) => adminApi.setLiveClassRoles(liveClass.id, change),
     onSuccess: (saved) => {
       setShown(saved.roleIds);
       setSelected(new Set(saved.roleIds));
       setConfirming(false);
-      setNotice({ text: `Acesso salvo. ${ruleText(saved.roleIds, roles)}`, alert: false });
-    },
-    onError: async (error) => {
-      setConfirming(false);
-      if (adminRefusal(error) !== 'stale') {
-        setNotice({ text: adminFailureMessage(error), alert: true });
-        return;
-      }
-
-      const current = await refetchClass();
-
-      if (current !== undefined) {
-        setShown(current.roleIds);
-        setSelected(new Set(current.roleIds));
-      }
-      setNotice({ text: staleMessage, alert: true });
+      // Written after the dialog, if any, gave focus back to «Salvar».
+      status.announceLater(`Acesso salvo. ${ruleText(saved.roleIds, roles)}`);
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: adminKeys.liveClasses() });
@@ -61,9 +52,40 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
     gcTime: 0,
   });
 
-  const save = () => {
-    setNotice(null);
-    mutation.mutate({ roleIds: toRoleIds(selected), expectedRoleIds: [...shown] });
+  const handleFailure = async (error: unknown, fromDialog: boolean) => {
+    if (adminRefusal(error) !== 'stale') {
+      // The dialog stays open with its own alert, so the person reads it and chooses.
+      if (fromDialog) {
+        setConfirmError(adminFailureMessage(error));
+      } else {
+        setAlertText(adminFailureMessage(error));
+      }
+      return;
+    }
+
+    // The set on screen is out of date: the dialog closes and the form shows the current one.
+    setConfirming(false);
+    const current = await refetchClass();
+
+    if (current !== undefined) {
+      setShown(current.roleIds);
+      setSelected(new Set(current.roleIds));
+    }
+    setAlertText(staleMessage);
+  };
+
+  const save = (fromDialog: boolean) => {
+    setAlertText(null);
+    setConfirmError(undefined);
+    status.clear();
+    mutation.mutate(
+      { roleIds: toRoleIds(selected), expectedRoleIds: [...shown] },
+      {
+        onError: (error) => {
+          void handleFailure(error, fromDialog);
+        },
+      },
+    );
   };
 
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
@@ -72,10 +94,11 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
       return;
     }
     if (selected.size === 0 && shown.length > 0) {
+      setConfirmError(undefined);
       setConfirming(true);
       return;
     }
-    save();
+    save(false);
   };
 
   const legend = `${liveClass.title} · ${formatLiveDate(liveClass.startsAt)}`;
@@ -84,7 +107,12 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
     <Panel>
       <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
         <fieldset aria-describedby={ruleId} className="flex min-w-0 flex-col gap-2">
-          <legend className="text-card-title font-semibold wrap-break-word">{legend}</legend>
+          {/* A heading inside the legend: it names the group and gives the page its outline. */}
+          <legend className="wrap-break-word">
+            <h2 id={titleId} className="text-card-title font-semibold">
+              {legend}
+            </h2>
+          </legend>
           <p id={ruleId} className="text-green-gray">
             {ruleText(shown, roles)}
           </p>
@@ -98,17 +126,17 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
           />
         </fieldset>
         <div role="alert" className="empty:sr-only">
-          {notice?.alert === true && (
+          {alertText !== null && (
             <Panel tone="alert">
-              <p>{notice.text}</p>
+              <p>{alertText}</p>
             </Panel>
           )}
         </div>
         <p role="status" className="empty:sr-only">
-          {notice?.alert === false ? notice.text : ''}
+          {status.text}
         </p>
         <div>
-          <Button type="submit" variant="secondary">
+          <Button type="submit" variant="secondary" aria-describedby={titleId}>
             {mutation.isPending ? 'Salvando…' : 'Salvar'}
           </Button>
         </div>
@@ -120,8 +148,12 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
           confirmLabel="Salvar sem cargos"
           pendingLabel="Salvando…"
           pending={mutation.isPending}
-          onConfirm={save}
+          error={confirmError}
+          onConfirm={() => {
+            save(true);
+          }}
           onCancel={() => {
+            setConfirmError(undefined);
             setConfirming(false);
           }}
         />

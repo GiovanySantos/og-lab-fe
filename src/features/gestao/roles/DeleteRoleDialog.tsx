@@ -1,10 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useId, useRef } from 'react';
-import { Link } from 'react-router';
 
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Dialog } from '../../../components/Dialog';
+import { TextLink } from '../../../components/TextLink';
 import { formatLiveDate } from '../../academia/formatLiveDate';
 import { adminApi, adminKeys } from '../api/adminApi';
 import type { AdminLiveClass, AdminRole } from '../api/adminContract';
@@ -14,8 +14,11 @@ import { classesGuardedBy } from '../roleSets';
 
 interface DeleteRoleDialogProps {
   readonly role: AdminRole;
-  /** Every not-ended class, as «Acesso às aulas ao vivo» shows them. */
-  readonly liveClasses: readonly AdminLiveClass[];
+  /**
+   * Every not-ended class, as «Acesso às aulas ao vivo» shows them, or `undefined` while that
+   * list has not arrived: the server's own check then stands alone.
+   */
+  readonly liveClasses: readonly AdminLiveClass[] | undefined;
   /**
    * Empty until the deletion succeeds; the page then points it at a control that stays, since
    * the role's row, and the button that opened this dialog, go away.
@@ -57,7 +60,7 @@ export function DeleteRoleDialog({ role, liveClasses, afterDeleteFocusRef, onDon
     },
     gcTime: 0,
   });
-  const guarded = classesGuardedBy(role.id, liveClasses);
+  const guarded = classesGuardedBy(role.id, liveClasses ?? []);
 
   if (guarded.length > 0 || adminRefusal(mutation.error) === 'roleGuardsLive') {
     return <GuardedClassesDialog role={role} classes={guarded} onClose={onCancel} />;
@@ -80,6 +83,18 @@ export function DeleteRoleDialog({ role, liveClasses, afterDeleteFocusRef, onDon
   );
 }
 
+/**
+ * Why the deletion cannot go on. The classes come from the list on screen; when the server
+ * refused before that list names any (it changed meanwhile, or had not arrived), the sentence
+ * stays neutral until the list read again names them.
+ */
+function guardMessage(count: number): string {
+  if (count === 0) {
+    return 'Este cargo é o único de uma aula ao vivo que ainda não terminou: sem ele, a aula ficaria aberta a todas as contas ativas. Mude o acesso antes de excluir o cargo.';
+  }
+  return `Sem este cargo, ${count === 1 ? 'esta aula ao vivo ficaria aberta' : 'estas aulas ao vivo ficariam abertas'} a todas as contas ativas. Mude o acesso antes de excluir o cargo.`;
+}
+
 interface GuardedClassesDialogProps {
   readonly role: AdminRole;
   readonly classes: readonly AdminLiveClass[];
@@ -98,8 +113,7 @@ function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogPr
       initialFocusRef={closeRef}
     >
       <p id={messageId} className="mt-4">
-        Sem este cargo, {classes.length === 1 ? 'esta aula ao vivo ficaria aberta' : 'estas aulas ao vivo ficariam abertas'}{' '}
-        a todas as contas ativas. Mude o acesso antes de excluir o cargo.
+        {guardMessage(classes.length)}
       </p>
       {classes.length > 0 && (
         <ul className="mt-4 list-disc pl-6">
@@ -110,13 +124,11 @@ function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogPr
           ))}
         </ul>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-4">
+      <div className="mt-6 flex flex-wrap items-center gap-3">
         <Button ref={closeRef} variant="secondary" onClick={onClose}>
           Fechar
         </Button>
-        <Link to={gestaoPaths.liveClasses} className="rounded-sm font-semibold text-success-green underline underline-offset-4">
-          Ir para Acesso às aulas ao vivo
-        </Link>
+        <TextLink to={gestaoPaths.liveClasses}>Ir para Acesso às aulas ao vivo</TextLink>
       </div>
     </Dialog>
   );
