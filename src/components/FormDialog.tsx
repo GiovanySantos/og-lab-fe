@@ -1,4 +1,4 @@
-import type { ReactNode, RefObject, SubmitEvent } from 'react';
+import { type ReactNode, type RefObject, type SubmitEvent, useRef, useState } from 'react';
 
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -29,8 +29,10 @@ interface FormDialogProps {
  * A small form on the kit's `Dialog` («Editar nome», «Novo cargo»…): the fields, the
  * request's alert, then the submit button and «Cancelar». Like `ConfirmDialog`, the submit
  * button keeps its place and reads `pendingLabel` while the request runs, when a second submit,
- * «Cancelar» and Escape do nothing. Browser validation stays off (`noValidate`): the parent
- * checks the fields and moves focus to the first invalid one.
+ * «Cancelar» and Escape do nothing. A screen reader reads the button's new label only where it
+ * has focus, so a submit from a field (Enter) also says `pendingLabel` in a status region, as
+ * the login form does. Browser validation stays off (`noValidate`): the parent checks the
+ * fields and moves focus to the first invalid one.
  */
 export function FormDialog({
   title,
@@ -47,9 +49,13 @@ export function FormDialog({
   returnFocusRef,
   children,
 }: FormDialogProps) {
+  const submitRef = useRef<HTMLButtonElement>(null);
+  const [sentFromField, setSentFromField] = useState(false);
+
   const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!pending) {
+      setSentFromField(document.activeElement !== submitRef.current);
       onSubmit(new FormData(event.currentTarget));
     }
   };
@@ -67,6 +73,9 @@ export function FormDialog({
         <p role="alert" className="sr-only">
           {fieldAlert}
         </p>
+        <p role="status" className="sr-only">
+          {pending && sentFromField ? pendingLabel : ''}
+        </p>
         {children}
         {/* Present from the first render, so writing into it is announced; empty, it takes no room. */}
         <div role="alert" className="empty:sr-only">
@@ -77,7 +86,9 @@ export function FormDialog({
           )}
         </div>
         <div className="flex flex-wrap gap-3">
-          <Button type="submit">{pending ? pendingLabel : submitLabel}</Button>
+          <Button ref={submitRef} type="submit">
+            {pending ? pendingLabel : submitLabel}
+          </Button>
           <Button
             variant="secondary"
             onClick={() => {

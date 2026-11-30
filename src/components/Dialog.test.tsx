@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -30,7 +30,7 @@ function ConfirmHarness({ pending = false, onConfirm = vi.fn(), error }: { pendi
   );
 }
 
-function FormHarness({ onSubmit }: { onSubmit: (form: FormData) => void }) {
+function FormHarness({ onSubmit, pending = false }: { onSubmit: (form: FormData) => void; pending?: boolean }) {
   const [open, setOpen] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -42,6 +42,7 @@ function FormHarness({ onSubmit }: { onSubmit: (form: FormData) => void }) {
           title="Editar nome de Ana Souza"
           submitLabel="Salvar"
           pendingLabel="Salvando…"
+          pending={pending}
           onSubmit={onSubmit}
           onCancel={() => { setOpen(false); }}
           initialFocusRef={inputRef}
@@ -98,6 +99,47 @@ describe('ConfirmDialog', () => {
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
+  it('stops Escape before it becomes `cancel` while busy, and only then', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ConfirmHarness pending />);
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+    const dialog = screen.getByRole('dialog');
+
+    const busyEscape = createEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent(dialog, busyEscape);
+    expect(busyEscape.defaultPrevented).toBe(true);
+
+    rerender(<ConfirmHarness />);
+    const idleEscape = createEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent(dialog, idleEscape);
+    expect(idleEscape.defaultPrevented).toBe(false);
+  });
+
+  it('opens again when the browser closes it while busy, and closes like Escape otherwise', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ConfirmHarness pending />);
+    const invoker = screen.getByRole('button', { name: 'Desativar' });
+    await user.click(invoker);
+    const dialog = screen.getByRole('dialog');
+    if (!(dialog instanceof HTMLDialogElement)) {
+      throw new Error('not a dialog');
+    }
+
+    // Chromium closes a modal by itself, with no `cancel`, on a second Escape.
+    act(() => {
+      dialog.close();
+    });
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).toBeInTheDocument();
+
+    rerender(<ConfirmHarness />);
+    act(() => {
+      dialog.close();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invoker).toHaveFocus();
+  });
+
   it('shows a refusal in its alert region, which exists from the start', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<ConfirmHarness />);
@@ -126,5 +168,25 @@ describe('FormDialog', () => {
     expect(onSubmit).toHaveBeenCalledOnce();
     expect(onSubmit.mock.calls[0]?.[0]).toBeInstanceOf(FormData);
     expect(screen.getByRole('dialog', { name: 'Editar nome de Ana Souza' })).toBeInTheDocument();
+  });
+
+  it('says the pending label in a status region when sent from a field, not from its button', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    const { rerender } = render(<FormHarness onSubmit={onSubmit} />);
+    await user.click(screen.getByRole('button', { name: 'Editar nome' }));
+    const status = screen.getByRole('status');
+    expect(status).toBeEmptyDOMElement();
+
+    await user.type(screen.getByRole('textbox', { name: 'Nome' }), '{Enter}');
+    rerender(<FormHarness onSubmit={onSubmit} pending />);
+    expect(status).toHaveTextContent('Salvando…');
+
+    rerender(<FormHarness onSubmit={onSubmit} />);
+    expect(status).toBeEmptyDOMElement();
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    rerender(<FormHarness onSubmit={onSubmit} pending />);
+    expect(status).toBeEmptyDOMElement();
+    expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 });
