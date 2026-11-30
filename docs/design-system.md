@@ -120,16 +120,35 @@ An `alert` `Panel` holding the message in `role="alert"` and, when `onRetry` is 
 
 A labelled single-line input: the visible label above, 16 px semibold (`font-semibold`), tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
 
-- `error`: the message goes below the input in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
+- `hint`: a short rule below the input in `green-gray` `text-sm` («Pelo menos 15 caracteres…», «O novo nome aparece para a pessoa em até 1 hora.»), which describes the input; with an error, the input is described by the hint, then the error.
+- `error`: the message goes below the input (and its hint) in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
 - `ref` reaches the input, so a form can move focus to the first invalid field.
-- Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label.
+- Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label, and no `maxLength` cuts what a person pastes: a length rule is a message.
 - An autofilled field keeps the token colours (see "Forced colours").
+
+### CheckboxField (`src/components/CheckboxField.tsx`)
+
+A native checkbox: a 20 px box (`size-5`) drawn by the browser with `accent-color` `success-green` when checked, its visible label after it (tied by `htmlFor`, so a click on the label toggles it), in a row at least 44 px tall (`min-h-11`), so the label is the large target. `hint` adds a `green-gray` `text-sm` note under the label, indented to it, which describes the box. Native, so Space, form data and forced colours work as the browser does them. Used by «Manter conectado» on the login page and by every role set of «Gestão» (`RoleCheckboxes`, a `fieldset` whose `legend` names the group). Other input attributes pass through (`name`, `checked`, `onChange`…).
+
+### Dialog, ConfirmDialog and FormDialog (`src/components/`)
+
+The kit's modal is the native `<dialog>` opened with `showModal()`, so the browser makes the rest of the page inert, keeps Tab inside and draws the backdrop (`plant-black` at 85 %). Its surface is `panelClasses('action')` with 24 px padding, at most 512 px wide (`max-w-lg`) and 2 rem narrower than the viewport, scrolling inside when taller than the viewport, so it reflows at 320 px. Mounted means open: the parent unmounts it to close it.
+
+- `Dialog` (`Dialog.tsx`): an h2 title in `text-card-title` that names it (`aria-labelledby`), and `describedBy` for the text that says what it is about. Focus goes to `initialFocusRef` (or the title, `tabIndex={-1}`) on opening, and back to the control that opened it on closing; `returnFocusRef`, read when it closes, sends focus elsewhere when that control is about to go away (a deleted role's row: focus goes to «Novo cargo»). Escape fires `cancel`, which calls `onDismiss`, except while `busy`. A click on the backdrop does nothing.
+- `ConfirmDialog` (`ConfirmDialog.tsx`): the title is the question («Desativar a conta de Ana Souza?»), the message says what happens and describes the dialog, then the primary confirm button and a secondary «Cancelar», on which focus starts, since it changes nothing. While the request runs, the confirm button keeps its place and reads its pending label («Desativando…»), and Escape and both buttons do nothing, so the answer always lands. A refusal shows in an `alert` `Panel` inside the dialog, in a region present from the first render, and the dialog stays open.
+- `FormDialog` (`FormDialog.tsx`): a small form with the same rules: its fields, the request's alert, then the submit button (pending label while the request runs) and «Cancelar». Fields check on submit, with `TextField`'s `error` and focus on the first invalid field; when that field already has focus, its message goes to a screen-reader-only `alert` region, as on the login page (`useFieldAlert`, `src/components/useFieldAlert.ts`).
+
+### NavItemLink (`src/components/NavItemLink.tsx`)
+
+A navigation item: its name on top and, under the current one, the 4 px `success-green` indicator (a border, so it survives forced colours); the current name is semibold `success-green`, and the router sets `aria-current="page"` on it, for its path or any path under it. Used by the main navigation, by «Gestão» in the top bar's session slot (`align="center"`, so it sits level with the e-mail and «Sair») and by the «Gestão» area's own navigation.
 
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
-The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length.
+The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), «Gestão» for an admin only (a `NavItemLink`, current on every `/gestao` page), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length. The «Gestão» link only serves the UI: `/admin` checks the admin role on every request.
 
-Keyboard order below `xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first. Accepted (Tech Lead, 2026-11-28): the bar has only these two stops, and neither one's meaning depends on the order.
+«Sair» (`SignOutButton`, `src/features/auth/SignOutButton.tsx`) waits for the server: it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the button reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.» (in `off-white` on the bar; inserted with its text, like `ErrorMessage`, and inserted anew on a repeated failure, so it is read again).
+
+Keyboard order below `xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Gestão» for an admin, then «Sair», while the eye meets the session slot first. Accepted (Tech Lead, 2026-11-28): the bar has only these stops, and none's meaning depends on the order.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
@@ -164,13 +183,41 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 ## Login page
 
-`/entrar` (`src/features/auth/LoginPage.tsx`) is the only screen without the top bar (owner, 2026-11-28). Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
+`/entrar` (`src/features/auth/LoginPage.tsx`) has no top bar (owner, 2026-11-28), like `/trocar-senha` after it. Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
 
-- On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Entrar. When there is a notice, the h1 is described by it (`aria-describedby`), so «Sua sessão expirou…» or «Você saiu da sua conta.» is read with the title after a session ends or «Sair».
+- On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Manter conectado, Entrar. When there is a notice, the h1 is described by it (`aria-describedby`), so «Sua sessão expirou…» or «Você saiu da sua conta.» is read with the title after a session ends or «Sair».
+- «Manter conectado» is a `CheckboxField` after «Senha», unchecked, with the hint «Por até 7 dias neste navegador. Não marque em computador compartilhado.».
 - A failed sign-in shows one `alert` `Panel` at the top of the form, its text in `role="alert"`; the server's text is never shown and the fields keep their values.
 - Field errors use `TextField`'s `error`; focus moves to the first invalid field, which reads its message. When that field already has focus (Enter in an empty field), moving focus announces nothing, so the form writes the message into a screen-reader-only `role="alert"` region that exists from the first render. The form empties the region first and writes the message in the frame after the one that drew it empty, so a repeated error is a change the screen reader reads again.
 - While the request is pending the button reads «Entrando…» and stays focusable. Nothing spins and nothing moves. A screen reader reads the new name only where the button has focus, so when the form is sent from a field (Enter), a screen-reader-only `role="status"` region, present from the first render, says «Entrando…» until the request ends.
-- While the session is being restored, «Verificando acesso…» (`RestoringStatus`, text only, no spinner) stands where the form goes, in a block that keeps the form's height (`min-h-62.5`, 250 px), so the centred panel does not jump when the form replaces it. The login page shows it under its h1, between the notice and the help text; the guard of every private page shows it in the same `AuthLayout`, under the logo, with no h1.
+- While the session is being restored (a reload asks og-lab-be's refresh route), «Verificando acesso…» (`RestoringStatus`, text only, no spinner) stands where the form goes, in a block that keeps about the form's height (`min-h-87.5`, 350 px), so the centred panel does not jump when the form replaces it. The login page shows it under its h1, between the notice and the help text; the guard of every private page shows it in the same `AuthLayout`, under the logo, with no h1.
+- When the restore gets no answer it can trust (`restoreFailed`: 403, 429, 5xx, a timeout, offline), `RestoreFailedPanel` stands in the same place, on every route, `/entrar` included: an `alert` `Panel` «Não foi possível verificar seu acesso agora.», a primary «Tentar novamente» described by it, and a secondary «Entrar novamente». «Tentar novamente» keeps its place and reads «Verificando acesso…» while it asks; a new failure inserts the alert again, so it is read again. «Entrar novamente» sends nothing and shows the form, keeping `voltar`; since the path may not change, the login page's h1 takes focus on every change of the session's state (`PageTitle`'s `focusKey`), so focus never stays on a button that went away.
+
+## Password change page
+
+`/trocar-senha` (`src/features/auth/ChangePasswordPage.tsx`) is the second screen in `AuthLayout`, with no top bar: the h1 «Trocar senha», described by «Sua senha atual é temporária. Crie uma senha sua para continuar.», then «Nova senha» (hint «Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.») and «Repita a nova senha», both `type="password"` with `autoComplete="new-password"`, «Salvar senha», and a secondary «Sair» under the form. While a change is pending, the guard sends every private page here, keeping `voltar`.
+
+- It follows the login form's patterns: field errors with focus on the first invalid field and the screen-reader-only alert region, one `alert` `Panel` for the server's refusal («Escolha outra senha: esta não pode ser usada.»), «Salvando…» on the button and in a status region when sent from a field.
+- Paste and password managers always work: no `maxLength`, no paste blocking; a phrase too long gets «Essa senha é longa demais.».
+- The new password never reaches the query client: like the login's credentials, it travels through a ref.
+
+## Gestão
+
+The staff area (`src/features/gestao/`, `/gestao`), for admins only: anyone else gets the not-found page, with no `/admin` request. Every screen starts with `GestaoHeader`: the `PageHeader` (h1 and subtitle), then the area's own `nav` «Gestão» of `NavItemLink`s, Pessoas, Cargos and Acesso às aulas ao vivo, with `aria-current` on the current one.
+
+- **Tables.** «Pessoas» and «Cargos» are real tables (`caption`, `th scope="col"`, the name as the row's `th scope="row"`), inside a focusable region named by the caption that scrolls sideways when the window is narrower than the table: a data table may scroll at 320 px (WCAG 1.4.10). Headers sit on an `action-green` rule, rows on `forest-green` rules (decorative: the cells carry the meaning). Status is text: a `StatusBadge` «Ativa» (`standard`) or «Inativa» (`muted`), plus «Troca de senha pendente» in `green-gray`; an account without a name shows «Sem nome», and the admin's own row «(você)». A row's actions are secondary buttons described by the row's name, so a list of the page's buttons stays distinct; «Desativar» and «Reativar» are one element whose label changes, so focus stays on it.
+- **States.** Each list has a `role="status"` line present from the first render: «Carregando pessoas…», then the count («4 contas.», «Nenhuma pessoa encontrada para «x».»). A confirmed action writes its result into a second status line («Conta de Ana Souza desativada.»): the answer is the database's state, so the row is updated from it at once and the list is read again. A failed read is an `ErrorMessage` with «Tentar novamente», except a 403, «Sua conta não tem acesso à gestão.», which trying again cannot fix.
+- **Search and pages.** «Buscar» is a `form role="search"` whose term goes to the address (`?busca=`), so Back and Forward keep it; «Página X de Y» with «Anterior» and «Próxima» (`?pagina=`, secondary `ButtonLink`s) appear only where they lead somewhere, and a page change sends focus to the list's h2 «Contas», since the link that was used may be gone.
+- **Writes.** Every change goes through a `ConfirmDialog` or a `FormDialog`. A role set (a person's, a class's) carries the set the screen showed; when someone changed it meanwhile, the dialog or form reads the current set again, shows it, and says «Os cargos mudaram enquanto você editava. Confira e salve de novo.» A deletion that would leave a live class with no role is refused before any request, in a `Dialog` that names those classes and links to «Acesso às aulas ao vivo».
+- **«Acesso às aulas ao vivo».** One `Panel` per class that has not ended, holding a form: a `fieldset` whose `legend` is the title and date («História e cultura · 16 nov · 18h00»), described by the rule in force, always in words («Aberta a todas as contas ativas.» or «Só para: Turma 2026.»), the role boxes (`RoleCheckboxes`, every box enabled for an admin) and a secondary «Salvar», with its own alert and status. Saving with no box checked asks first: «Sem cargos marcados, a aula fica aberta a todas as contas ativas.».
+
+### The one-time temporary password
+
+After «Nova pessoa» or «Redefinir senha», `TemporaryPasswordDialog` (`src/features/gestao/TemporaryPasswordDialog.tsx`) shows the temporary password once, in a `Dialog` titled «Senha temporária de …» and described by «Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no primeiro acesso ela cria uma senha própria. Vale por 7 dias.»; a reset of an inactive account adds that the account stays deactivated.
+
+- The password stands alone on a line in a 1 px `action-green` box, `text-card-title` semibold with wider letter spacing, selectable as one word, never translated or spell-checked (`translate="no"`), with «Senha temporária:» before it for screen readers only. The alphabet has no look-alikes (`0 O 1 l I`).
+- «Copiar senha» (secondary) writes it to the clipboard and says «Senha copiada.» in a status line under it; when the clipboard refuses, «Não foi possível copiar. Selecione a senha e copie.». «Fechar» (primary) is the only way on.
+- It lives only in this dialog's state while it is open: the write hands it over and returns nothing, so it is never in the query cache, a mutation's variables or data, the URL or a log, and closing the dialog forgets it.
 
 ## Section states
 
@@ -180,7 +227,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 - While loading, the section body keeps a minimum height of about one row of cards, so the next section does not jump.
 - On error: an `alert` Panel with a pt-BR message and a secondary "Tentar novamente" button described by that message. The server's text is never shown.
 - "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
-- Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 ends the session instead (the person goes to `/entrar` with "Sua sessão expirou…").
+- Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 runs one refresh of the session: when it succeeds the sections read again, otherwise the session ends (the person goes to `/entrar` with "Sua sessão expirou…"). A 403 `password-change-required` sends the person to `/trocar-senha`.
 
 ## Live class page
 
@@ -205,7 +252,7 @@ On a phone or tablet (Client View, chosen at the click) the room covers the view
 ### The room boundary
 
 - Zoom's UI inside the frame is not ours: its colours, type, motion and texts are Zoom's, in pt-PT until the pt-BR overrides land. Our tokens stop at the frame's edge.
-- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind. They mirror `plant-black` (`#101510`) as their background with `color-scheme: dark`, so the frame never flashes white, and a test fails if the token and the mirror differ. They carry the app's reduced-motion rule, which reaches Zoom's UI since it renders in that document, with transitions at 0.01ms instead of 0s, so Zoom's own code still gets the `transitionend` it may wait for; and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
+- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind and no inline style: they link `room/src/room.css` in their head (render-blocking, so the frame still never flashes white). It mirrors `plant-black` (`#101510`) as their background with `color-scheme: dark`, and a test fails if the token and the mirror differ. They carry the app's reduced-motion rule, which reaches Zoom's UI since it renders in that document, with transitions at 0.01ms instead of 0s, so Zoom's own code still gets the `transitionend` it may wait for; and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
 - Our side shows every state of the room in its own panel, in pt-BR; the room shows no OGLAB text of its own.
 
 ### Async feedback
