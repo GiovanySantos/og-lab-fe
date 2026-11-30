@@ -39,10 +39,13 @@ export function TemporaryPasswordDialog({ personName, password, accountInactive,
       {accountInactive && (
         <p className="mt-3">A conta continua desativada: a pessoa só consegue entrar depois de «Reativar».</p>
       )}
-      <p className="mt-4 rounded-lg border border-action-green px-4 py-3 text-card-title font-semibold tracking-wider break-all select-all">
+      <p className="mt-4 rounded-lg border border-action-green px-4 py-3 text-card-title font-semibold tracking-wider break-all">
         <span className="sr-only">Senha temporária: </span>
-        {/* Never translated or spell-checked by the browser: it is read and typed as is. */}
-        <span translate="no" spellCheck={false}>
+        {/*
+          Never translated or spell-checked by the browser: it is read and typed as is. Only the
+          password selects as one word, so a copy never carries the screen-reader prefix.
+        */}
+        <span translate="no" spellCheck={false} className="select-all">
           {password}
         </span>
       </p>
