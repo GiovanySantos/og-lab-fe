@@ -11,7 +11,7 @@ import { useJoinLiveClass } from './useJoinLiveClass';
 
 export type RoomPresence = Exclude<MeetingStatus, 'closed' | 'load-failed' | 'join-failed' | 'expired'>;
 
-/** Why the API refused the join (state 7); a 404 is `not-found` and a 401 ends the session. */
+/** Why the API refused the join (state 7); a 404 is `not-found` and a 401 goes to the session. */
 export type JoinRefusal = 'forbidden' | 'not-open' | 'rate-limited' | 'unavailable';
 
 /** `room` is state 9; `join-failed` and `expired` are state 10. */
@@ -143,7 +143,8 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     const refusal = refusalOf(error);
 
     if (refusal === 'signed-out') {
-      // The 401 has ended the session, and the guard takes the person to /entrar.
+      // The 401 runs one refresh of the session: either it ends and the guard takes the person
+      // to /entrar, or the token is renewed and «Entrar na aula» is there to try again.
       setAttempt({ kind: 'idle' });
     } else if (refusal === 'not-found') {
       setAttempt({ kind: 'not-found' });
