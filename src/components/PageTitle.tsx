@@ -21,12 +21,14 @@ export function PageTitle({ children, describedBy, className = '' }: PageTitlePr
     ref.current?.focus();
   }, [pathname]);
 
+  // `wrap-break-word`: a word longer than the line, such as «especialistas» at 320 px with
+  // text spacing, breaks instead of overflowing the page (criterion 19.14).
   return (
     <h1
       ref={ref}
       tabIndex={-1}
       aria-describedby={describedBy}
-      className={`text-display font-bold ${className}`}
+      className={`text-display font-bold wrap-break-word ${className}`}
     >
       {children}
     </h1>

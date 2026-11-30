@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="color-scheme" content="dark" />
+    <title>Sala da aula ao vivo</title>
+    <style>
+      /* #101510 mirrors the app's plant-black token (src/styles/index.css); keep both in step. */
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        background: #101510;
+        color-scheme: dark;
+      }
+      /*
+       * The app's reduced-motion rule, with transitions at 0.01ms instead of its 0s, so Zoom's
+       * UI, which renders here, still gets its `transitionend` (design system, «Motion»).
+       */
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        ::before,
+        ::after {
+          animation-duration: 0.01ms !important;
+          animation-iteration-count: 1 !important;
+          transition-duration: 0.01ms !important;
+          scroll-behavior: auto !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <script type="module" src="/src/left.ts"></script>
+  </body>
+</html>

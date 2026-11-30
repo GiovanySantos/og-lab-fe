@@ -6,6 +6,7 @@ import loginInvalidCredentials from '../../contracts/auth/v1/login.invalid-crede
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import { academyPaths } from '../features/academia/api/academyQueries';
 import { type AuthConfig, mockAuthConfig, readDevAuthSource } from '../features/auth/authConfig';
+import { liveJoinPath } from '../features/live/livePaths';
 import { devHandlers } from './devHandlers';
 import { issueMockSession } from './mockSessions';
 
@@ -76,17 +77,25 @@ describe('devHandlers', () => {
   });
 
   it.each([
-    ['the auth mock', mockSource],
-    ['the local Supabase', localSource],
-  ])('answers the academy paths with %s', async (_name, source) => {
+    ['the auth mock', mockSource, Object.values(academyPaths)],
+    ['the local Supabase', localSource, [academyPaths.courses]],
+  ])('answers the academy paths it mocks with %s', async (_name, source, paths) => {
     const handlers = devHandlers(new URLSearchParams(), source);
 
-    for (const path of Object.values(academyPaths)) {
+    for (const path of paths) {
       const response = await getResponse(handlers, academyRequest(path));
 
       expect(response?.status).toBe(unauthorized.status);
       await expect(response?.json()).resolves.toEqual(unauthorized.body);
     }
+  });
+
+  it('lets the live class list and join through to og-lab-be with the local Supabase', async () => {
+    const handlers = devHandlers(new URLSearchParams('liveClasses=error&liveJoin=forbidden'), localSource);
+    const join = new Request(new URL(liveJoinPath('lvc_4h7q1r'), window.location.origin), { method: 'POST' });
+
+    await expect(getResponse(handlers, academyRequest(academyPaths.liveClasses))).resolves.toBeUndefined();
+    await expect(getResponse(handlers, join)).resolves.toBeUndefined();
   });
 
   it('serves the academy scenarios to a live mock token with the auth mock', async () => {

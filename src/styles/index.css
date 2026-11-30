@@ -72,13 +72,16 @@
     outline-offset: 2px;
   }
 
+  /* Transitions go to 0s, not 0.01ms: `transition-property` defaults to `all`, so any other
+     duration would make every style change a one-frame transition, and a layout read in that
+     frame (the live page's scroll to the room) would see the old layout. */
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
-      transition-duration: 0.01ms !important;
+      transition-duration: 0s !important;
       scroll-behavior: auto !important;
     }
   }

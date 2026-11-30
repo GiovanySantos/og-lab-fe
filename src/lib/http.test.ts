@@ -2,7 +2,7 @@ import { HttpResponse, delay, http } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../test/server';
-import { HttpError, NetworkError, NoSessionError, TimeoutError, getJson } from './http';
+import { HttpError, NetworkError, NoSessionError, TimeoutError, getJson, postJson } from './http';
 import { type SessionLink, connectSession } from './session';
 
 const path = '/test/resource';
@@ -141,6 +141,106 @@ describe('getJson', () => {
     connectLink(() => new Promise<string | null>(() => undefined));
     const controller = new AbortController();
     const request = getJson(path, keepBody, controller.signal, 5_000);
+
+    controller.abort(new DOMException('Cancelled', 'AbortError'));
+
+    await expect(request).rejects.toMatchObject({ name: 'AbortError' });
+  });
+});
+
+describe('postJson', () => {
+  it('POSTs with no body and the Bearer header, and returns the parsed body', async () => {
+    const seen: { method: string; authorization: string | null; body: string }[] = [];
+    server.use(
+      http.post(path, async ({ request }) => {
+        seen.push({
+          method: request.method,
+          authorization: request.headers.get('Authorization'),
+          body: await request.text(),
+        });
+        return HttpResponse.json({ ok: true });
+      }),
+    );
+
+    await expect(postJson(path, keepBody, openSignal())).resolves.toEqual({ ok: true });
+    expect(seen).toEqual([{ method: 'POST', authorization: `Bearer ${token}`, body: '' }]);
+  });
+
+  it('validates the body with parse, so an off-contract body throws', async () => {
+    server.use(http.post(path, () => HttpResponse.json({ unexpected: true })));
+    const parse = () => {
+      throw new Error('off contract');
+    };
+
+    await expect(postJson(path, parse, openSignal())).rejects.toThrow('off contract');
+  });
+
+  it('reports a 401 with the token it carried and throws HttpError', async () => {
+    const link = connectLink();
+    server.use(
+      http.post(path, () => HttpResponse.json({ error: 'Missing or invalid access token.' }, { status: 401 })),
+    );
+
+    await expect(postJson(path, keepBody, openSignal())).rejects.toMatchObject({ name: 'HttpError', status: 401 });
+    expect(link.reportUnauthorized).toHaveBeenCalledExactlyOnceWith(token);
+  });
+
+  it('throws HttpError with the status of a non-2xx response, once, with no retry', async () => {
+    let requests = 0;
+    server.use(
+      http.post(path, () => {
+        requests += 1;
+        return HttpResponse.json({ error: 'Down' }, { status: 503 });
+      }),
+    );
+
+    await expect(postJson(path, keepBody, openSignal())).rejects.toMatchObject({ name: 'HttpError', status: 503 });
+    expect(requests).toBe(1);
+  });
+
+  it('throws before fetch, without asking for the token, for another origin', async () => {
+    const link = connectLink();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    await expect(postJson('https://evil.example/academy/live-classes/x/join', keepBody, openSignal())).rejects.toThrow(
+      /not the API origin/,
+    );
+    expect(fetchSpy).not.toHaveBeenCalled();
+    expect(link.getAccessToken).not.toHaveBeenCalled();
+  });
+
+  it('throws NoSessionError and sends nothing without a token', async () => {
+    connectLink(() => Promise.resolve(null));
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+
+    await expect(postJson(path, keepBody, openSignal())).rejects.toBeInstanceOf(NoSessionError);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('throws NetworkError when the request gets no response', async () => {
+    server.use(http.post(path, () => HttpResponse.error()));
+
+    await expect(postJson(path, keepBody, openSignal())).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('throws TimeoutError after its own timeout', async () => {
+    server.use(
+      http.post(path, async () => {
+        await delay('infinite');
+      }),
+    );
+
+    await expect(postJson(path, keepBody, openSignal(), 20)).rejects.toBeInstanceOf(TimeoutError);
+  });
+
+  it("passes the caller's cancellation on unchanged", async () => {
+    server.use(
+      http.post(path, async () => {
+        await delay('infinite');
+      }),
+    );
+    const controller = new AbortController();
+    const request = postJson(path, keepBody, controller.signal, 5_000);
 
     controller.abort(new DOMException('Cancelled', 'AbortError'));
 
