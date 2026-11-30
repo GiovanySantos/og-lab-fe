@@ -6,60 +6,8 @@
     <meta name="referrer" content="no-referrer" />
     <meta name="color-scheme" content="dark" />
     <title>Sala da aula ao vivo</title>
-    <style>
-      /*
-       * #101510 mirrors the app's plant-black token (src/styles/index.css), so the frame never
-       * flashes white before Zoom paints. The room has no Tailwind: keep both values in step.
-       */
-      html,
-      body {
-        margin: 0;
-        height: 100%;
-        background: #101510;
-        color-scheme: dark;
-      }
-      /* Component View: Zoom's video on the left, its chat docked on the right. */
-      html[data-view='component'] body {
-        display: flex;
-      }
-      html[data-view='component'] #zoom-root {
-        flex: 1 1 auto;
-        min-width: 0;
-      }
-      html[data-view='component'] #zoom-chat {
-        flex: 0 0 22rem;
-        height: 0;
-      }
-      /* A narrow frame: the chat goes under the video, at full width (A11Y-H2, UX-M6). */
-      @media (max-width: 47.99rem) {
-        html[data-view='component'] body {
-          flex-direction: column;
-        }
-        html[data-view='component'] #zoom-root {
-          flex: 0 0 auto;
-          aspect-ratio: 16 / 9;
-          max-height: 60%;
-        }
-        html[data-view='component'] #zoom-chat {
-          flex: 0 0 auto;
-          width: 100%;
-        }
-      }
-      /*
-       * The app's reduced-motion rule, with transitions at 0.01ms instead of its 0s, so Zoom's
-       * UI, which renders here, still gets its `transitionend` (design system, «Motion»).
-       */
-      @media (prefers-reduced-motion: reduce) {
-        *,
-        ::before,
-        ::after {
-          animation-duration: 0.01ms !important;
-          animation-iteration-count: 1 !important;
-          transition-duration: 0.01ms !important;
-          scroll-behavior: auto !important;
-        }
-      }
-    </style>
+    <!-- The plant-black background and the layout, before Zoom paints; no inline style. -->
+    <link rel="stylesheet" href="/src/room.css" />
   </head>
   <body>
     <div id="zoom-root"></div>
