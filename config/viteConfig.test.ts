@@ -1,9 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { appViteConfig } from '../vite.config';
+import { apiProxyKey, appViteConfig, devApiTarget, inlineLimit } from '../vite.config';
+import { devServerHeaders, securityHeaders } from './securityHeaders';
 
-function cspOf(config: ReturnType<typeof appViteConfig>): string {
-  const header = config.server?.headers?.['Content-Security-Policy'];
+function cspOf(headers: Readonly<Record<string, unknown>> | undefined): string {
+  const header = headers?.['Content-Security-Policy'];
   return typeof header === 'string' ? header : '';
 }
 
@@ -20,16 +21,30 @@ describe('the app Vite config', () => {
     expect(server?.strictPort).toBe(true);
   });
 
-  it('frames only the room dev server when no origin is set, and nothing frames the app', () => {
-    expect(cspOf(appViteConfig({ command: 'serve', mode: 'test' }))).toBe(
-      "frame-src http://127.0.0.1:5174; frame-ancestors 'none'",
-    );
+  it('previews on the same origin with strictPort, sending the whole CSP of E4 (N4, criterion 37)', () => {
+    const { preview } = appViteConfig({ command: 'serve', mode: 'production' });
+
+    expect(preview?.host).toBe('127.0.0.1');
+    expect(preview?.port).toBe(5173);
+    expect(preview?.strictPort).toBe(true);
+    expect(preview?.headers).toEqual(securityHeaders('http://127.0.0.1:5174'));
+    // Unset, so preview inherits the dev server's proxy.
+    expect(preview?.proxy).toBeUndefined();
   });
 
-  it('builds the header from the checked VITE_LIVE_ROOM_ORIGIN', () => {
-    vi.stubEnv('VITE_LIVE_ROOM_ORIGIN', 'http://[::1]:5174');
+  it('keeps only the two CSP directives on the dev server, where React Refresh runs inline', () => {
+    const { server } = appViteConfig({ command: 'serve', mode: 'test' });
 
-    expect(cspOf(appViteConfig({ command: 'serve', mode: 'test' }))).toContain('frame-src http://[::1]:5174;');
+    expect(server?.headers).toEqual(devServerHeaders('http://127.0.0.1:5174'));
+    expect(cspOf(server?.headers)).toBe("frame-src http://127.0.0.1:5174; frame-ancestors 'none'");
+  });
+
+  it('builds the headers from the checked VITE_LIVE_ROOM_ORIGIN', () => {
+    vi.stubEnv('VITE_LIVE_ROOM_ORIGIN', 'http://[::1]:5174');
+    const config = appViteConfig({ command: 'serve', mode: 'test' });
+
+    expect(cspOf(config.server?.headers)).toContain('frame-src http://[::1]:5174;');
+    expect(cspOf(config.preview?.headers)).toContain('frame-src http://[::1]:5174;');
   });
 
   it('fails before any header exists on an origin that breaks the rule', () => {
@@ -40,10 +55,32 @@ describe('the app Vite config', () => {
     );
   });
 
-  it('sends /academy to the backend dev server when MSW lets a request through', () => {
-    expect(appViteConfig({ command: 'serve', mode: 'test' }).server?.proxy).toEqual({
-      '/academy': 'http://127.0.0.1:3000',
+  it('sends /session, /admin and /academy to og-lab-be by one key, as sent, with no X-Forwarded-*', () => {
+    expect(appViteConfig({ command: 'serve', mode: 'be' }).server?.proxy).toEqual({
+      [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false },
     });
+    expect(devApiTarget).toBe('http://127.0.0.1:3000');
+  });
+
+  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes'])(
+    'proxies %s',
+    (path) => {
+      expect(new RegExp(apiProxyKey).test(path)).toBe(true);
+    },
+  );
+
+  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha'])(
+    'leaves %s to the app',
+    (path) => {
+      expect(new RegExp(apiProxyKey).test(path)).toBe(false);
+    },
+  );
+
+  it('never inlines a font as a data: URL, and leaves other assets to the default', () => {
+    expect(appViteConfig({ command: 'build', mode: 'production' }).build?.assetsInlineLimit).toBe(inlineLimit);
+    expect(inlineLimit('/x/inter-latin-wght-normal.woff2')).toBe(false);
+    expect(inlineLimit('/x/font.ttf')).toBe(false);
+    expect(inlineLimit('/x/logo.svg')).toBeUndefined();
   });
 
   it('runs the public environment guard', () => {

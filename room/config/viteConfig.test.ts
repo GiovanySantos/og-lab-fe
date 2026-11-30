@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import { roomViteConfig } from '../vite.config';
+import { roomCsp } from './roomCsp';
 
 const roomDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -39,6 +40,47 @@ describe('the room Vite config', () => {
 
     expect(() => roomViteConfig({ command: 'serve', mode: 'test' })).toThrow(
       'VITE_APP_ORIGIN must point at 127.0.0.1 or [::1]',
+    );
+  });
+
+  it('previews on 127.0.0.1:5174 with strictPort and the policy without the dev socket (N4)', () => {
+    const { preview } = roomViteConfig({ command: 'serve', mode: 'production' });
+
+    expect(preview?.host).toBe('127.0.0.1');
+    expect(preview?.port).toBe(5174);
+    expect(preview?.strictPort).toBe(true);
+    expect(preview?.headers).toEqual({
+      'Content-Security-Policy': roomCsp({ appOrigin: 'http://127.0.0.1:5173' }),
+    });
+    expect(JSON.stringify(preview?.headers)).not.toContain('ws://');
+  });
+
+  it("allows only E4's documented exceptions, which Zoom's SDK needs", () => {
+    const policy = roomCsp({ appOrigin: 'http://127.0.0.1:5173' });
+    const exceptions = policy.split('; ').flatMap((directive) => {
+      const [name = '', ...sources] = directive.split(' ');
+      return sources
+        .filter((source) => source.startsWith("'unsafe-") || source.includes('*') || source === 'https:')
+        .map((source) => `${name} ${source}`);
+    });
+
+    expect(exceptions.sort()).toEqual(
+      [
+        "style-src 'unsafe-inline'",
+        'style-src https://*.zoom.us',
+        "script-src 'unsafe-inline'",
+        "script-src 'unsafe-eval'",
+        'script-src https://*.zoom.us',
+        'connect-src https://*.zoom.us',
+        'connect-src wss://*.zoom.us',
+        'connect-src https://*.zoom.com',
+        'connect-src wss://*.zoom.com',
+        'connect-src https://*.zoom.com.cn',
+        'connect-src wss://*.zoom.com.cn',
+        'img-src https:',
+        'media-src https:',
+        'font-src https:',
+      ].sort(),
     );
   });
 

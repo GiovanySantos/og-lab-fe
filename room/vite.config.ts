@@ -15,9 +15,10 @@ export const roomHost = '127.0.0.1';
 export const roomPort = 5174;
 
 /**
- * The room's own origin in development is `http://127.0.0.1:5174`, with `strictPort` so a
- * taken port fails instead of moving it (spec L4). In production the room's headers are a
- * hosting premise built from the same checked origin.
+ * The room's own origin is `http://127.0.0.1:5174` on the dev server and on `vite preview`
+ * alike, with `strictPort` so a taken port fails instead of moving it (spec L4, N4). Preview
+ * sends the same policy without the dev server's socket. In production the room's headers are
+ * a hosting premise built from the same checked origin.
  */
 export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
   const appOrigin = checkedAppOrigin(loadEnv(mode, roomDir, publicEnvPrefix), command);
@@ -38,6 +39,12 @@ export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       port: roomPort,
       strictPort: true,
       headers: { 'Content-Security-Policy': csp },
+    },
+    preview: {
+      host: roomHost,
+      port: roomPort,
+      strictPort: true,
+      headers: { 'Content-Security-Policy': roomCsp({ appOrigin }) },
     },
     build: {
       rolldownOptions: {
