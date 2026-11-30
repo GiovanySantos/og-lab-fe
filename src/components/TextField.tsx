@@ -8,6 +8,8 @@ interface TextFieldProps
   /** Visible label, tied to the input. */
   readonly label: string;
   readonly name: string;
+  /** A short rule under the input, in green-gray, that describes it (`aria-describedby`). */
+  readonly hint?: string | undefined;
   /** Shown below the input in alert red, described by it and marked `aria-invalid`. */
   readonly error?: string | undefined;
   readonly ref?: Ref<HTMLInputElement>;
@@ -24,10 +26,14 @@ const inputClasses =
  * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
  * on top, never colour alone.
  */
-export function TextField({ label, error, ref, className = '', ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, ref, className = '', ...inputProps }: TextFieldProps) {
   const inputId = useId();
+  const hintId = `${inputId}-dica`;
   const errorId = `${inputId}-erro`;
   const invalid = error !== undefined;
+  const describedBy = [hint === undefined ? null : hintId, invalid ? errorId : null]
+    .filter((id) => id !== null)
+    .join(' ');
 
   return (
     <div className={`flex flex-col gap-2 ${className}`}>
@@ -39,9 +45,14 @@ export function TextField({ label, error, ref, className = '', ...inputProps }: 
         ref={ref}
         id={inputId}
         aria-invalid={invalid ? true : undefined}
-        aria-describedby={invalid ? errorId : undefined}
+        aria-describedby={describedBy === '' ? undefined : describedBy}
         className={`${inputClasses} ${invalid ? 'border-alert-red' : 'border-action-green'}`}
       />
+      {hint !== undefined && (
+        <p id={hintId} className="text-sm text-green-gray">
+          {hint}
+        </p>
+      )}
       {invalid && (
         <p id={errorId} className="text-alert-red">
           {error}

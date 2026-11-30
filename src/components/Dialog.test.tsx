@@ -1,0 +1,130 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { useRef, useState } from 'react';
+import { describe, expect, it, vi } from 'vitest';
+
+import { Button } from './Button';
+import { ConfirmDialog } from './ConfirmDialog';
+import { FormDialog } from './FormDialog';
+import { TextField } from './TextField';
+
+function ConfirmHarness({ pending = false, onConfirm = vi.fn(), error }: { pending?: boolean; onConfirm?: () => void; error?: string }) {
+  const [open, setOpen] = useState(false);
+
+  return (
+    <>
+      <Button onClick={() => { setOpen(true); }}>Desativar</Button>
+      {open && (
+        <ConfirmDialog
+          title="Desativar a conta de Ana Souza?"
+          message="A pessoa sai de todas as sessões."
+          confirmLabel="Desativar"
+          pendingLabel="Desativando…"
+          pending={pending}
+          error={error}
+          onConfirm={onConfirm}
+          onCancel={() => { setOpen(false); }}
+        />
+      )}
+    </>
+  );
+}
+
+function FormHarness({ onSubmit }: { onSubmit: (form: FormData) => void }) {
+  const [open, setOpen] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  return (
+    <>
+      <Button onClick={() => { setOpen(true); }}>Editar nome</Button>
+      {open && (
+        <FormDialog
+          title="Editar nome de Ana Souza"
+          submitLabel="Salvar"
+          pendingLabel="Salvando…"
+          onSubmit={onSubmit}
+          onCancel={() => { setOpen(false); }}
+          initialFocusRef={inputRef}
+        >
+          <TextField ref={inputRef} label="Nome" name="displayName" defaultValue="Ana Souza" />
+        </FormDialog>
+      )}
+    </>
+  );
+}
+
+describe('ConfirmDialog', () => {
+  it('opens as a modal named by its question, described by its message, with focus on «Cancelar»', async () => {
+    const user = userEvent.setup();
+    render(<ConfirmHarness />);
+
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+
+    const dialog = screen.getByRole('dialog', { name: 'Desativar a conta de Ana Souza?' });
+    expect(dialog).toHaveAttribute('open');
+    expect(dialog).toHaveAccessibleDescription('A pessoa sai de todas as sessões.');
+    expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+  });
+
+  it('closes on «Cancelar» and on Escape, returning focus to the control that opened it', async () => {
+    const user = userEvent.setup();
+    render(<ConfirmHarness />);
+    const invoker = screen.getByRole('button', { name: 'Desativar' });
+
+    await user.click(invoker);
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invoker).toHaveFocus();
+
+    await user.click(invoker);
+    // The browser fires `cancel` on Escape; jsdom does not, so the test does.
+    fireEvent(screen.getByRole('dialog'), new Event('cancel', { cancelable: true }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(invoker).toHaveFocus();
+  });
+
+  it('keeps the confirm button in place reading the pending label, and ignores Escape and «Cancelar» meanwhile', async () => {
+    const user = userEvent.setup();
+    const onConfirm = vi.fn();
+    render(<ConfirmHarness pending onConfirm={onConfirm} />);
+
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+    const dialog = screen.getByRole('dialog');
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
+    await user.click(screen.getByRole('button', { name: 'Desativando…' }));
+
+    expect(dialog).toBeInTheDocument();
+    expect(onConfirm).not.toHaveBeenCalled();
+  });
+
+  it('shows a refusal in its alert region, which exists from the start', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ConfirmHarness />);
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+    const region = screen.getByRole('alert');
+
+    expect(region).toBeEmptyDOMElement();
+    rerender(<ConfirmHarness error="Você não pode desativar a sua própria conta." />);
+    expect(region).toHaveTextContent('Você não pode desativar a sua própria conta.');
+  });
+});
+
+describe('FormDialog', () => {
+  it('starts on its first field and hands the form data over on submit', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn();
+    render(<FormHarness onSubmit={onSubmit} />);
+
+    await user.click(screen.getByRole('button', { name: 'Editar nome' }));
+    const field = screen.getByRole('textbox', { name: 'Nome' });
+    expect(field).toHaveFocus();
+
+    await user.clear(field);
+    await user.type(field, 'Ana Lima{Enter}');
+
+    expect(onSubmit).toHaveBeenCalledOnce();
+    expect(onSubmit.mock.calls[0]?.[0]).toBeInstanceOf(FormData);
+    expect(screen.getByRole('dialog', { name: 'Editar nome de Ana Souza' })).toBeInTheDocument();
+  });
+});
