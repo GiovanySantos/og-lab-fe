@@ -1,6 +1,5 @@
 import { type JsonBodyType, HttpResponse, delay, http } from 'msw';
 
-import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import joinDefault from '../../contracts/live/v1/join.default.json';
 import joinForbidden from '../../contracts/live/v1/join.forbidden.json';
 import joinNotFound from '../../contracts/live/v1/join.not-found.json';
@@ -9,9 +8,8 @@ import joinRateLimited from '../../contracts/live/v1/join.rate-limited.json';
 import joinUnavailable from '../../contracts/live/v1/join.unavailable.json';
 import type { FakeMeetingScript } from '../features/live/fakeMeetingClient';
 import { liveJoinPattern } from '../features/live/livePaths';
-import type { LiveTokenCheck, SessionScenario } from './academyHandlers';
-import { bearerToken } from './authHandlers';
-import { isLiveMockAccessToken } from './mockSessions';
+import { type AccessCheck, mockAccessCheck, refuseRequest } from './accessCheck';
+import type { SessionScenario } from './sessionHandlers';
 
 /** The answer to `POST /academy/live-classes/{id}/join`, one per fixture of `contracts/live/v1/`. */
 export type LiveJoinScenario =
@@ -63,32 +61,21 @@ export const liveJoinFixtures: Readonly<Record<LiveJoinScenario, LiveFixture>> =
   unavailable: joinUnavailable,
 };
 
-// The contract's «Readings chosen» 5: the 401 sends no-store too, though its fixture has no headers.
-const unauthorizedHeaders = { 'Cache-Control': 'no-store' };
-
 /**
  * Serves the live v1 join, headers included, to a live access token only, as the backend
- * must; any other token gets the auth contract's 401.
+ * must; any other token gets the auth contract's 401 (with `no-store`, the contract's
+ * «Readings chosen» 5), and a pending password change its 403.
  */
-export function liveHandlers(
-  scenarios: LiveScenarios,
-  isLiveToken: LiveTokenCheck = isLiveMockAccessToken,
-) {
+export function liveHandlers(scenarios: LiveScenarios, check: AccessCheck = mockAccessCheck) {
   const fixture = liveJoinFixtures[scenarios.liveJoin];
-  const session = scenarios.session ?? 'default';
+  const expired = scenarios.session === 'expired';
 
   return [
     http.post(liveJoinPattern, async ({ request }) => {
       await delay();
-      const token = bearerToken(request);
+      const refused = await refuseRequest(request, expired, check);
 
-      if (session === 'expired' || token === null || !(await isLiveToken(token))) {
-        return HttpResponse.json(unauthorized.body, {
-          status: unauthorized.status,
-          headers: unauthorizedHeaders,
-        });
-      }
-      return HttpResponse.json(fixture.body, { status: fixture.status, headers: fixture.headers });
+      return refused ?? HttpResponse.json(fixture.body, { status: fixture.status, headers: fixture.headers });
     }),
   ];
 }

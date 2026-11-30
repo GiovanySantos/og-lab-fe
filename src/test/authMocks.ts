@@ -1,56 +1,41 @@
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 
-import { mockAuthConfig } from '../features/auth/authConfig';
-import { sessionResponse } from '../mocks/authHandlers';
-import { issueMockSession } from '../mocks/mockSessions';
+import { sessionPaths } from '../features/auth/authClient';
+import { type ContractFixture, fixtureResponse, sessionHandlers } from '../mocks/sessionHandlers';
 import { server } from './server';
 
-/** Test helpers over the auth mock; each one prepends handlers for the current test only. */
-export const authBase = `${mockAuthConfig.url}/auth/v1`;
-
-export function grantType(request: Request): string | null {
-  return new URL(request.url).searchParams.get('grant_type');
-}
+/** Test helpers over the session mock; each one prepends handlers for the current test only. */
 
 export function bearerOf(request: Request): string | null {
   return request.headers.get('Authorization')?.replace(/^Bearer /, '') ?? null;
 }
 
-/** Records the requests to an auth path, then lets the next handler answer them. */
+/** Records the requests to a path, then lets the next handler answer them. */
 export function recordRequests(path: string): Request[] {
   const requests: Request[] = [];
   server.use(
-    http.all(`${authBase}${path}`, ({ request }) => {
+    http.all(path, ({ request }) => {
       requests.push(request.clone());
     }),
   );
   return requests;
 }
 
-/** Password grants issue tracked tokens, with the given lifetimes in order (then 3600 s). */
-export function trackSignIns(lifetimes: readonly number[] = []): string[] {
-  const issued: string[] = [];
-  server.use(
-    http.post(`${authBase}/token`, ({ request }) => {
-      if (grantType(request) !== 'password') {
-        return undefined;
-      }
-      const tokens = issueMockSession();
-      const lifetime = lifetimes[issued.length] ?? 3600;
-      issued.push(tokens.accessToken);
-      return sessionResponse(tokens, lifetime);
-    }),
-  );
-  return issued;
+/** The session mock with access tokens that live `expiresIn` seconds. */
+export function issueShortLivedTokens(expiresIn: number): void {
+  server.use(...sessionHandlers('default', { expiresIn }));
 }
 
-/** Answers every refresh grant with `answer`; other grants go on to the next handler. */
-export function failRefreshes(answer: () => Response): void {
+/** Answers every refresh with `fixture`, or with what `answer` returns. */
+export function answerRefreshes(answer: ContractFixture | (() => Response)): void {
   server.use(
-    http.post(`${authBase}/token`, ({ request }) =>
-      grantType(request) === 'refresh_token' ? answer() : undefined,
-    ),
+    http.post(sessionPaths.refresh, () => (typeof answer === 'function' ? answer() : fixtureResponse(answer))),
   );
+}
+
+/** Answers the route with a network failure: no response at all. */
+export function failRoute(path: string): void {
+  server.use(http.post(path, () => HttpResponse.error()));
 }
 
 /** A promise the test opens when it chooses, to hold a request in flight. */

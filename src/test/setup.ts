@@ -3,13 +3,17 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
-import { resetMockSessions } from '../mocks/mockSessions';
+import { resetMockDirectory } from '../mocks/mockDirectory';
+import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
+import { installDialogPolyfill } from './dialogPolyfill';
 import { server } from './server';
 
-// msw's 'error' strategy only logs and fails the request, so an unexpected call (such as
-// GET /auth/v1/user) is recorded here and fails the test that made it.
+// msw's 'error' strategy only logs and fails the request, so an unexpected call is recorded
+// here and fails the test that made it.
 const unhandledRequests: string[] = [];
+
+installDialogPolyfill();
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
@@ -24,6 +28,7 @@ afterEach(async () => {
   connectSession(null);
   await disposeTestResources();
   resetMockSessions();
+  resetMockDirectory();
 
   const unexpected = unhandledRequests.splice(0);
   if (unexpected.length > 0) {

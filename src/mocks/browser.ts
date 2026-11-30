@@ -1,22 +1,29 @@
 import { setupWorker } from 'msw/browser';
 
-import type { DevAuthSource } from '../features/auth/authConfig';
 import { createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
-import { devHandlers } from './devHandlers';
+import { type DevApiMode, devHandlers } from './devHandlers';
 import { readMeetingScenario } from './liveHandlers';
+import { resetMockDirectory } from './mockDirectory';
+import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 
 /**
- * Development only, until a server exists. The scenario of each endpoint comes from the
- * address at startup, for example `/academia?courses=empty&login=invalid-credentials`.
- * A reload of `/entrar` finds them again inside `voltar`.
+ * Development only. The scenario of each endpoint comes from the address at startup, for
+ * example `/academia?courses=empty&session=remember`. A reload of `/entrar` finds them again
+ * inside `voltar`. The mocks' state (the cookie jar, the directory) lives in this page's memory,
+ * so a reload starts from the scenario again.
  */
-export async function startMockWorker(search: string, source: DevAuthSource): Promise<void> {
-  const worker = setupWorker(...devHandlers(readScenarioParams(search), source));
+export async function startMockWorker(search: string, mode: DevApiMode): Promise<void> {
+  const params = readScenarioParams(search);
 
-  // Unhandled requests go to the network: that is how auth-js reaches the local GoTrue. Against
-  // it the worker stays quiet, because its request log would print the real Bearer.
-  await worker.start({ onUnhandledFrame: 'bypass', quiet: source.kind === 'local' });
+  resetMockDirectory();
+  resetMockSessions(readSessionScenario(params.get('session')));
+
+  const worker = setupWorker(...devHandlers(params, mode));
+
+  // Unhandled requests go to the network, which the dev proxy sends to og-lab-be. Against it the
+  // worker stays quiet, because its request log would print the real Bearer.
+  await worker.start({ onUnhandledFrame: 'bypass', quiet: mode === 'be' });
 }
 
 /**

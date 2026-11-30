@@ -1,8 +1,8 @@
 import { getResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
-import { readDevAuthSource } from '../features/auth/authConfig';
 import { liveJoinPath } from '../features/live/livePaths';
 import { devHandlers } from './devHandlers';
 import {
@@ -12,7 +12,8 @@ import {
   readLiveJoinScenario,
   readMeetingScenario,
 } from './liveHandlers';
-import { issueMockSession } from './mockSessions';
+import { brunoId } from './mockDirectory';
+import { issueMockSession } from './sessionHandlers';
 
 const classId = 'lvc_4h7q1r';
 
@@ -33,9 +34,8 @@ describe('liveHandlers', () => {
 
   it.each(scenarios)('answers the %s scenario with its fixture, headers included', async (scenario: LiveJoinScenario) => {
     const fixture = liveJoinFixtures[scenario];
-    const token = issueMockSession().accessToken;
 
-    const response = await getResponse(liveHandlers({ liveJoin: scenario }), joinRequest(token));
+    const response = await getResponse(liveHandlers({ liveJoin: scenario }), joinRequest(issueMockSession()));
 
     expect(response?.status).toBe(fixture.status);
     await expect(response?.json()).resolves.toEqual(fixture.body);
@@ -46,7 +46,7 @@ describe('liveHandlers', () => {
 
   it.each([
     ['no token', undefined],
-    ['a token the auth mock never issued', 'not-a-live-token'],
+    ['a token the session mock never issued', 'not-a-live-token'],
   ])('answers the 401 with no-store to %s', async (_case, token) => {
     const response = await getResponse(liveHandlers({ liveJoin: 'default' }), joinRequest(token));
 
@@ -56,11 +56,19 @@ describe('liveHandlers', () => {
   });
 
   it('answers 401 to a live token in the expired session scenario', async () => {
-    const token = issueMockSession().accessToken;
-
-    const response = await getResponse(liveHandlers({ liveJoin: 'default', session: 'expired' }), joinRequest(token));
+    const response = await getResponse(
+      liveHandlers({ liveJoin: 'default', session: 'expired' }),
+      joinRequest(issueMockSession()),
+    );
 
     expect(response?.status).toBe(401);
+  });
+
+  it('answers the 403 password-change-required while the account must change its password', async () => {
+    const response = await getResponse(liveHandlers({ liveJoin: 'default' }), joinRequest(issueMockSession(brunoId)));
+
+    expect(response?.status).toBe(passwordChangeRequired.status);
+    await expect(response?.json()).resolves.toEqual(passwordChangeRequired.body);
   });
 
   it('reads the scenarios from the address, falling back to default and to the real room', () => {
@@ -72,11 +80,10 @@ describe('liveHandlers', () => {
     expect(readMeetingScenario(null)).toBeNull();
   });
 
-  it('serves the join scenario of liveJoin= with the auth mock', async () => {
-    const token = issueMockSession().accessToken;
-    const handlers = devHandlers(new URLSearchParams('liveJoin=forbidden'), readDevAuthSource({}));
+  it('serves the join scenario of liveJoin= with the mocks', async () => {
+    const handlers = devHandlers(new URLSearchParams('liveJoin=forbidden'), 'mock');
 
-    const response = await getResponse(handlers, joinRequest(token));
+    const response = await getResponse(handlers, joinRequest(issueMockSession()));
 
     expect(response?.status).toBe(403);
   });
