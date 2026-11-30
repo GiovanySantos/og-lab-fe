@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -9,11 +9,13 @@ import { fixtureResponse } from '../../../mocks/sessionHandlers';
 import { recordRequests } from '../../../test/authMocks';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
-import { adminPaths } from '../api/adminApi';
+import { adminKeys, adminPaths } from '../api/adminApi';
+import type { AdminLiveClass } from '../api/adminContract';
 // Loaded up front, so the route's lazy import resolves at once.
 import './LiveAccessPage';
 
 const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
+const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
 const history = 'História e cultura · 16 nov · 18h00';
 
 async function openLiveAccess() {
@@ -111,6 +113,51 @@ describe('/gestao/aulas-ao-vivo', () => {
     expect(within(group).getByRole('checkbox', { name: 'Turma 2026' })).toBeChecked();
     expect(within(group).getByRole('checkbox', { name: 'Mentoria' })).not.toBeChecked();
     expect(group).toHaveAccessibleDescription('Só para: Turma 2026.');
+  });
+
+  it('follows a class changed meanwhile once the list is read again, when it is not being edited (CR-L8)', async () => {
+    const { user } = await openLiveAccess();
+    const historyGroup = classGroup(history);
+    // Another admin adds «Mentoria» to «História e cultura».
+    mockLiveClasses().find((liveClass) => liveClass.id === 'lvc_8n2w5t')?.roleIds.push(mentoriaId);
+
+    // Saving another class reads the list again.
+    const talk = classGroup('Conversa com especialistas · 12 nov · 19h00');
+    await user.click(within(talk).getByRole('checkbox', { name: 'Mentoria' }));
+    await user.click(saveButton(talk));
+    expect(await screen.findByText('Acesso salvo. Só para: Mentoria.')).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(historyGroup).toHaveAccessibleDescription('Só para: Mentoria, Turma 2026.');
+    });
+    expect(within(historyGroup).getByRole('checkbox', { name: 'Mentoria' })).toBeChecked();
+    expect(screen.queryByText('Os cargos mudaram enquanto você editava. Confira e salve de novo.')).not.toBeInTheDocument();
+  });
+
+  it('keeps an edit in progress when the list is read again, and its save then reads the change (CR-L8)', async () => {
+    const { user, queryClient } = await openLiveAccess();
+    const historyGroup = classGroup(history);
+    await user.click(within(historyGroup).getByRole('checkbox', { name: 'admin' }));
+    mockLiveClasses().find((liveClass) => liveClass.id === 'lvc_8n2w5t')?.roleIds.push(mentoriaId);
+
+    const talk = classGroup('Conversa com especialistas · 12 nov · 19h00');
+    await user.click(within(talk).getByRole('checkbox', { name: 'Mentoria' }));
+    await user.click(saveButton(talk));
+    expect(await screen.findByText('Acesso salvo. Só para: Mentoria.')).toBeInTheDocument();
+    // The list read again already holds the other admin's change.
+    await waitFor(() => {
+      const classes = queryClient.getQueryData<readonly AdminLiveClass[]>(adminKeys.liveClasses());
+      expect(classes?.find((liveClass) => liveClass.id === 'lvc_8n2w5t')?.roleIds).toContain(mentoriaId);
+    });
+
+    expect(historyGroup).toHaveAccessibleDescription('Só para: Turma 2026.');
+    expect(within(historyGroup).getByRole('checkbox', { name: 'admin' })).toBeChecked();
+    expect(within(historyGroup).getByRole('checkbox', { name: 'Mentoria' })).not.toBeChecked();
+
+    await user.click(saveButton(historyGroup));
+
+    expect(await screen.findByText('Os cargos mudaram enquanto você editava. Confira e salve de novo.')).toBeInTheDocument();
+    expect(historyGroup).toHaveAccessibleDescription('Só para: Mentoria, Turma 2026.');
   });
 
   it('moves focus to the h1 before reading again after a failed read (A2)', async () => {

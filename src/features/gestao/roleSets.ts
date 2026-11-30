@@ -5,6 +5,11 @@ export function classesGuardedBy(roleId: string, liveClasses: readonly AdminLive
   return liveClasses.filter((liveClass) => liveClass.roleIds.length === 1 && liveClass.roleIds[0] === roleId);
 }
 
+/** One string per role set, whatever the ids' order, to tell two sets apart. */
+export function roleSetKey(roleIds: Iterable<string>): string {
+  return [...roleIds].sort().join(',');
+}
+
 /** A role set as the contract sends it: distinct ids in ascending order. */
 export function toRoleIds(selected: ReadonlySet<string>): string[] {
   return [...selected].sort();

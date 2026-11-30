@@ -10,7 +10,7 @@ import { type RoleSetChange, adminApi, adminKeys } from '../api/adminApi';
 import type { AdminLiveClass, AdminRole } from '../api/adminContract';
 import { adminFailureMessage, adminRefusal, staleMessage } from '../api/adminErrors';
 import { RoleCheckboxes } from '../RoleCheckboxes';
-import { ruleText, toRoleIds, toggled } from '../roleSets';
+import { roleSetKey, ruleText, toRoleIds, toggled } from '../roleSets';
 
 interface LiveClassAccessFormProps {
   readonly liveClass: AdminLiveClass;
@@ -32,6 +32,8 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
   const titleId = useId();
   const [shown, setShown] = useState<readonly string[]>(liveClass.roleIds);
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set(liveClass.roleIds));
+  // The class's set this form last took from the list (see the resync below).
+  const [syncedKey, setSyncedKey] = useState(() => roleSetKey(liveClass.roleIds));
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState<string | undefined>(undefined);
   const [alertText, setAlertText] = useState<string | null>(null);
@@ -51,6 +53,20 @@ export function LiveClassAccessForm({ liveClass, roles, refetchClass }: LiveClas
     },
     gcTime: 0,
   });
+
+  /*
+   * The list is read again after every write, another class's included. A form with no edit in
+   * progress follows the class's current set, so its rule in words is never an old one; an edit
+   * in progress keeps its boxes, and its save then meets the 409 `stale.json` and reads again.
+   */
+  const listKey = roleSetKey(liveClass.roleIds);
+  const editing = mutation.isPending || confirming || roleSetKey(selected) !== roleSetKey(shown);
+
+  if (listKey !== syncedKey && !editing) {
+    setSyncedKey(listKey);
+    setShown(liveClass.roleIds);
+    setSelected(new Set(liveClass.roleIds));
+  }
 
   const handleFailure = async (error: unknown, fromDialog: boolean) => {
     if (adminRefusal(error) !== 'stale') {
