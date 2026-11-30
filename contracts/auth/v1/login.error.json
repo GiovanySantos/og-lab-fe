@@ -1,8 +1,0 @@
-{
-  "endpoint": "POST /auth/v1/token?grant_type=password",
-  "status": 500,
-  "body": {
-    "code": "unexpected_failure",
-    "msg": "Unexpected failure, please check server logs for more information"
-  }
-}
