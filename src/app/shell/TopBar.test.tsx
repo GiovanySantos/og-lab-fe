@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { renderRoute } from '../../test/renderRoute';
+// Loaded up front, so the lazy route of «Cargos» resolves at once.
+import '../../features/gestao/roles/RolesPage';
 import { testUser } from '../../test/testAuthClient';
 
 const unbuiltAreas = ['Início', 'Curadoria', 'Biblioteca', 'Comunidade', 'Eventos'];
@@ -60,6 +62,31 @@ describe('TopBar', () => {
 
     await user.tab();
     expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveFocus();
+  });
+
+  it('shows «Gestão» to an admin only, before «Sair», marked current inside the area', async () => {
+    const user = userEvent.setup();
+    renderRoute('/gestao/cargos', { session: 'admin' });
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cargos' })).toHaveFocus();
+    const banner = screen.getByRole('banner');
+    const gestao = within(banner).getByRole('link', { name: 'Gestão' });
+
+    expect(gestao).toHaveAttribute('href', '/gestao');
+    expect(gestao).toHaveAttribute('aria-current', 'page');
+
+    screen.getByRole('heading', { level: 1 }).blur();
+    await user.tab();
+    await user.tab();
+    await user.tab();
+    expect(gestao).toHaveFocus();
+    await user.tab();
+    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveFocus();
+  });
+
+  it('shows no «Gestão» link to a student', () => {
+    const { banner } = renderTopBar();
+
+    expect(within(banner).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
   });
 
   it('signs out with «Sair» and lands on /entrar with its notice', async () => {

@@ -1,9 +1,31 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
+import type { RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
+import type { RestoreResult } from '../features/auth/authClient';
+import { apiPathPattern } from '../lib/apiPaths';
 import { renderRoute } from '../test/renderRoute';
 import { createFakeAuthClient, createTestAuthClient } from '../test/testAuthClient';
+import { routes } from './routes';
+
+/** Every path the router knows, joined with its parents'. */
+function routePaths(children: readonly RouteObject[], parent = ''): string[] {
+  return children.flatMap((route) => {
+    const path = route.path === undefined ? parent : `${parent}/${route.path}`.replace(/\/+/g, '/');
+    return [...(route.path === undefined ? [] : [path]), ...routePaths(route.children ?? [], path)];
+  });
+}
+
+describe('the app routes and the backend', () => {
+  it('has no path the dev proxy and hosting send to og-lab-be (/session, /admin, /academy)', () => {
+    const proxied = new RegExp(apiPathPattern);
+    const paths = routePaths(routes);
+
+    expect(paths).toContain('/gestao/pessoas');
+    expect(paths.filter((path) => proxied.test(path))).toEqual([]);
+  });
+});
 
 async function signIn(user: UserEvent) {
   await user.type(await screen.findByLabelText('E-mail'), 'ana.souza@example.com');
@@ -73,8 +95,8 @@ describe('the session guard', () => {
 
   it('shows only «Verificando acesso…» while the session is being restored', () => {
     const authClient = {
-      ...createFakeAuthClient(false),
-      restore: () => new Promise<null>(() => undefined),
+      ...createFakeAuthClient(null),
+      restore: () => new Promise<RestoreResult>(() => undefined),
     };
     renderRoute('/academia', { authClient });
 
@@ -88,8 +110,8 @@ describe('the session guard', () => {
 
   it('shows «Verificando acesso…» on the login page in place of the form while restoring', () => {
     const authClient = {
-      ...createFakeAuthClient(false),
-      restore: () => new Promise<null>(() => undefined),
+      ...createFakeAuthClient(null),
+      restore: () => new Promise<RestoreResult>(() => undefined),
     };
     renderRoute('/entrar', { authClient });
 
