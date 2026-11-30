@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { Link } from 'react-router';
 
 import { PageTitle } from './PageTitle';
@@ -14,9 +15,11 @@ interface PageHeaderProps {
   readonly subtitle?: string | undefined;
   /** The way back of an inner screen, above the title (§8, mockups 02 and 04). */
   readonly back?: PageBackLink | undefined;
+  /** The h1, for a page that sends focus back to it (`PageTitle`'s `titleRef`). */
+  readonly titleRef?: RefObject<HTMLHeadingElement | null> | undefined;
 }
 
-export function PageHeader({ title, subtitle, back }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, back, titleRef }: PageHeaderProps) {
   return (
     <div className="pt-8">
       {/*
@@ -35,7 +38,9 @@ export function PageHeader({ title, subtitle, back }: PageHeaderProps) {
           </Link>
         )}
       </div>
-      <PageTitle className="mt-4">{title}</PageTitle>
+      <PageTitle className="mt-4" titleRef={titleRef}>
+        {title}
+      </PageTitle>
       {/* An empty subtitle keeps its line (one line of text-lg), so nothing moves when it arrives. */}
       {subtitle !== undefined && <p className="mt-2 min-h-7 text-lg text-green-gray">{subtitle}</p>}
     </div>
