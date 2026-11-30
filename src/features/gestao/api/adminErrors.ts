@@ -44,7 +44,7 @@ const refusalMessages: Readonly<Record<AdminRefusal, string>> = {
   notFound: 'Não encontramos este item. A lista foi atualizada.',
   emailTaken: 'Já existe uma conta com este e-mail.',
   self: 'Você não pode fazer isso na sua própria conta.',
-  lastAdmin: 'Esta é a última conta ativa com o cargo admin.',
+  lastAdmin: 'Esta é a última conta ativa com o cargo admin: dê o cargo admin a outra conta antes.',
   stale: staleMessage,
   nameTaken: 'Já existe um cargo com este nome.',
   systemRole: 'O cargo admin não pode ser renomeado nem excluído.',

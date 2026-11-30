@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { newPasswordError } from '../auth/passwordRule';
+import { newPasswordError, passwordTooLongMessage } from '../auth/passwordRule';
 import { displayNameError, emailError, normalizeName, readPage, readSearch, roleNameError, searchError } from './inputRules';
 
 describe('the staff input rules (contracts/admin/v1, «Requests»)', () => {
@@ -48,9 +48,12 @@ describe('the password rule (spec «Password rule»)', () => {
     expect(newPasswordError('quinze letras a')).toBeUndefined();
     expect(newPasswordError('catorze letras')).toBe('A senha precisa ter pelo menos 15 caracteres.');
     expect(newPasswordError('a'.repeat(72))).toBeUndefined();
-    expect(newPasswordError('a'.repeat(73))).toBe('Essa senha é longa demais.');
+    expect(newPasswordError('a'.repeat(73))).toBe(passwordTooLongMessage);
     expect(newPasswordError('é'.repeat(36))).toBeUndefined();
-    expect(newPasswordError('é'.repeat(37))).toBe('Essa senha é longa demais.');
+    expect(newPasswordError('é'.repeat(37))).toBe(passwordTooLongMessage);
+    expect(passwordTooLongMessage).toBe(
+      'Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.',
+    );
     // 15 emoji are 15 code points, though 30 UTF-16 units.
     expect(newPasswordError('😀'.repeat(15))).toBeUndefined();
     expect(newPasswordError('😀'.repeat(14))).toBe('A senha precisa ter pelo menos 15 caracteres.');

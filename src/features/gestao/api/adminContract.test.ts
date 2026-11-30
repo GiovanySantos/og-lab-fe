@@ -101,7 +101,7 @@ describe('the staff refusals', () => {
       'Você não pode desativar a sua própria conta.',
     );
     expect(adminFailureMessage(new HttpError(lastAdmin.status, lastAdmin.body.error))).toBe(
-      'Esta é a última conta ativa com o cargo admin.',
+      'Esta é a última conta ativa com o cargo admin: dê o cargo admin a outra conta antes.',
     );
     expect(adminFailureMessage(new HttpError(503, 'Staff area is temporarily unavailable.'))).toBe(
       'Não foi possível concluir agora. Tente de novo em instantes.',
