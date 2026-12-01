@@ -49,7 +49,7 @@ Measured contrast (WCAG 2.x ratios):
 | Token | Size | Use |
 |---|---|---|
 | `text-display` | 42 px | Page title, h1 |
-| `text-section` | 26 px | Section title outside a panel, h2 («Cursos», «Aulas ao vivo») |
+| `text-section` | 26 px | Section title outside a panel, h2 («Cursos gravados», «Aulas ao vivo») |
 | `text-card-title` | 20 px | Panel and card title, whatever its heading level: an h3 card title or an h2 panel title («Sala da aula», «Chat da aula»). Kept below the mockup on purpose, for a clear step from the section h2 |
 | `text-back` | 18 px | Back link of inner screens |
 | `text-lg` | 18 px | Page subtitle under the h1 (Tailwind's own size, 28 px line, so `min-h-7` is one line) |
