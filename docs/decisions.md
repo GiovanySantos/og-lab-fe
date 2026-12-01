@@ -1,6 +1,6 @@
 # Decision log
 
-The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces.
+The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces, and the earlier one ends with a "Later:" line that points to it.
 
 - **Owner**: the person who directs this work and validates each slice.
 - **Repository owner**: the owner of the `og-lab-fe` repository on GitHub.
@@ -56,6 +56,8 @@ Open:
 - Server and API base URL: paths are relative to the app's origin until a server exists, so outside development the sections show their error state.
 - Ended live classes and their recordings (AOV-06, requirements decision 14) are not in v1.
 
+Later: og-lab-be serves `GET /academy/live-classes` on the app's origin since the live class batch, filtered per account since the auth layer ("Roles and the live-class rule", 2026-11-30); the courses still have no server route. The "no `VITE_` variable" rule gave way for public names only ("Two public VITE_ variables", 2026-11-28; "No Supabase value in the app", 2026-11-30).
+
 ## 2026-11-26: Videos are login-only
 
 Decided by: owner.
@@ -96,6 +98,8 @@ Decided by: Tech Lead.
 - Colours come only from the §8 tokens. System colours under forced colours are the only exception (see "Forced colours" in the design system).
 - Carried over from the slice 1 spec: a state never rests on colour alone (EXP-03), so the current navigation item is marked by `aria-current="page"`, weight and an underline indicator; visible text is in Brazilian Portuguese.
 
+Later: a data table may scroll sideways at 320 CSS px, inside a focusable region, which WCAG 1.4.10 allows ("«Gestão» after the reviews", 2026-11-30).
+
 ## 2026-11-26: Slice 1 validated
 
 Decided by: owner (validation).
@@ -114,12 +118,16 @@ Open:
 
 - The release gate: no deploy before the backend owner confirms the project settings and backend checks listed under "Release gate" in the login spec, kept in git history (`git show 5615f43:docs/specs/auth-login.md`). This log records the go-ahead.
 
+Later: roles exist since "Roles and the live-class rule" (2026-11-30), which amends "no roles"; sign-up stays closed and there are still no profiles. The release gate grows with the auth layer's ("Supabase Auth on the Free plan", 2026-11-30).
+
 ## 2026-11-28: Supabase Auth
 
 Decided by: owner.
 
 - Sign-in and the session use Supabase Auth, the outcome of the owner's talk with the repository owner.
 - The app reaches it through the `AuthClient` adapter (`src/features/auth/authClient.ts`) with `persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false` and an in-memory storage.
+
+Later: Supabase Auth stays ("Supabase Auth on the Free plan", 2026-11-30), but the app no longer reaches it: `createSessionClient` talks to og-lab-be's `/session` routes, and the adapter options above are gone ("No Supabase value in the app", 2026-11-30).
 
 ## 2026-11-28: Two public VITE_ variables
 
@@ -128,12 +136,16 @@ Decided by: owner.
 - Exactly two `VITE_` variables are allowed, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, both public by design. `config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (README, "Environment variables").
 - This amends the 2026-11-26 entry "Academy data contract v1" for these two names only. Its "No Google key, Drive call or `VITE_` variable goes in the SPA" still holds for every other name: a Google key or a Drive variable is still barred.
 
+Later: three names with `VITE_LIVE_ROOM_ORIGIN` ("The live class happens inside the platform", 2026-11-28); then only `VITE_LIVE_ROOM_ORIGIN`, since the Supabase pair left ("No Supabase value in the app", 2026-11-30).
+
 ## 2026-11-28: A lost session returns to the same page
 
 Decided by: owner.
 
 - A lost session, from a reload or a failed refresh, goes back to `/entrar` with the notice «Sua sessão expirou. Entre de novo para continuar.».
 - After signing in, the person returns to the page they were on. `safeRedirect` (`src/features/auth/safeRedirect.ts`) accepts internal paths only.
+
+Later: a reload restores the session through og-lab-be, and only a session that cannot be restored goes to `/entrar` with the notice ("A session that survives a reload, through og-lab-be", 2026-11-30).
 
 ## 2026-11-28: Login page text and layout
 
@@ -142,12 +154,16 @@ Decided by: owner.
 - The help text is «Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.», plain, with no link. There is no password reset.
 - The page is a centred panel with the logo, and no top bar (design system, "Login page").
 
+Later: the team resets passwords in «Gestão» («Redefinir senha»), so "There is no password reset" no longer holds; the help text stays ("«Gestão», temporary passwords and the password rule", 2026-11-30).
+
 ## 2026-11-28: @supabase/auth-js alone, at an exact version
 
 Decided by: Tech Lead (technical; the owner's provider stands).
 
 - The adapter uses `@supabase/auth-js` alone, pinned to exactly `2.119.2`, instead of `@supabase/supabase-js`. It is the same Supabase Auth and the same `GoTrueClient`, without Realtime (which keeps state in `sessionStorage` by default), PostgREST, Storage and Functions: about 33 KB gzip this slice never uses.
 - The session design relies on that version's source, as read for the login spec ("Library facts relied on", in git history: `git show 5615f43:docs/specs/auth-login.md`). An upgrade re-reads those facts first.
+
+Later: superseded; the app has no Supabase package ("No Supabase value in the app", 2026-11-30).
 
 ## 2026-11-28: One GoTrueClient per session
 
@@ -156,12 +172,16 @@ Decided by: Tech Lead (technical).
 - Each sign-in creates its own `GoTrueClient`, with a storage key of its own (`oglab-auth-<n>`), and disposes it on «Sair» and when the session ends. An old session's pending sign-out can then never remove or revoke a newer session.
 - A session generation number, not a boolean flag, decides which instance's events and results still count. Sign-in, sign-out and the end of a session each bump it before any `await`.
 
+Later: superseded; the app creates no `GoTrueClient` ("No Supabase value in the app", 2026-11-30).
+
 ## 2026-11-28: The session lives only in memory
 
 Decided by: Tech Lead (technical), on the owner's 2026-11-26 choice of an in-memory session.
 
 - The access and refresh tokens live only in each session's `GoTrueClient` memory. They are never in `localStorage`, `sessionStorage`, IndexedDB, a cookie, the URL, `history.state`, React state, the query cache or a log, and the tests prove it, with a negative control.
 - A reload therefore means signing in again. That cost is accepted until an httpOnly refresh cookie, which needs a server (owner, 2026-11-26).
+
+Later: superseded as to the refresh token, which lives in og-lab-be's httpOnly cookie, so a reload restores the session; the access token still lives only in the app's memory ("A session that survives a reload, through og-lab-be", 2026-11-30).
 
 ## 2026-11-28: skipLibCheck in the app's TypeScript project
 
@@ -170,12 +190,16 @@ Decided by: Tech Lead (technical).
 - `tsconfig.app.json` sets `skipLibCheck: true`: the declarations of `@supabase/auth-js` 2.119.2 (`lib/webauthn.dom.d.ts`) clash with the WebAuthn types of TypeScript 6's DOM library.
 - The app's own code is still checked against those types, and `tsconfig.node.json` keeps `skipLibCheck: false`.
 
+Later: superseded; `tsconfig.app.json` sets `skipLibCheck: false` again since `@supabase/auth-js` left ("No Supabase value in the app", 2026-11-30).
+
 ## 2026-11-28: The top bar's Tab order below xl
 
 Decided by: Tech Lead.
 
 - Below `xl` the navigation is drawn on the row under the logo and «Sair» but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first.
 - Accepted and documented (design system, "SessionUser"): the bar has only these two stops, and neither one's meaning depends on the order.
+
+Later: for an admin the bar has three stops, «Gestão» between the two ("«Gestão» after the reviews", 2026-11-30).
 
 ## 2026-11-28: A seeded account on the local Supabase
 
@@ -278,6 +302,7 @@ Decided by: owner; the admins' trust by the Tech Lead.
 
 - Roles («Cargos») are data, managed in «Gestão», plus one rule per live class. A person may hold several roles, and any one of them opens a class. A class with no role is open to every active account. A restricted class the person cannot access is absent from the list, and its direct link answers as an unknown id does (404).
 - This amends "Slice 2 is login and session" ("no profiles and no roles"): roles now exist, in this cut. Sign-up stays closed, and there are still no profiles.
+- The academy v1 shapes do not change, but `GET /academy/live-classes` is now filtered per account, and while a password change is pending every `/academy` and `/admin` route answers 403 with `contracts/auth/v1/password-change-required.json`.
 - Tech Lead (technical): admins are fully trusted, and anti-escalation is between admin and non-admin. Only an admin manages roles and grants admin, the last active admin is protected, and roles are read from the database on every request, never from token claims. The first admin is granted only by og-lab-be's versioned script, `supabase/scripts/grant-first-admin.sql`.
 
 ## 2026-11-30: Protections and the versioned CSP
@@ -312,6 +337,8 @@ Decided by: Tech Lead.
 - Texts: the failed-restore panel's way back to the form reads «Entrar com e-mail e senha»; a person's roles action reads «Editar cargos»; the password that is too long names the 72-character limit, with accented letters and emojis counting as more than one; the refused password adds «Evite senhas comuns, seu nome ou seu e-mail.».
 - A data table («Contas», «Cargos cadastrados») may scroll sideways at 320 CSS px, inside a focusable region named by its caption (design system, "DataTable"). This is an exception to "Accessibility target"'s "no horizontal scrolling", which WCAG 1.4.10 allows for data tables.
 - For an admin the top bar has three stops: Academia OG, «Gestão» and «Sair». This amends "The top bar's Tab order below xl"; its order and its reasoning stand.
+
+Later: each person's actions move behind one «Gerenciar» ("One «Gerenciar» per person", 2026-12-01).
 
 ## 2026-12-01: The auth layer validated
 
