@@ -4,12 +4,19 @@ import { Button } from './Button';
 import { Dialog } from './Dialog';
 import { Panel } from './Panel';
 
+export type ConfirmTone = 'primary' | 'danger';
+
 interface ConfirmDialogProps {
   /** A question that names the action and its target: «Desativar a conta de Ana Souza?». */
   readonly title: string;
   /** What happens, in the person's words; it describes the dialog. */
   readonly message: string;
   readonly confirmLabel: string;
+  /**
+   * `danger` draws the confirm button in the kit's `danger` look, for an action that ends
+   * sessions or deletes («Desativar», «Redefinir senha», «Excluir»); `primary` otherwise.
+   */
+  readonly tone?: ConfirmTone;
   /** The confirm button's label while the request runs, such as «Desativando…». */
   readonly pendingLabel: string;
   readonly cancelLabel?: string;
@@ -25,7 +32,7 @@ interface ConfirmDialogProps {
 
 /**
  * A confirmation on the kit's `Dialog`. Focus starts on «Cancelar», the action that changes
- * nothing; the confirm button keeps its place and reads `pendingLabel` while the request runs,
+ * nothing, whatever the `tone`; the confirm button keeps its place and reads `pendingLabel` while the request runs,
  * when Escape and both buttons do nothing. A refusal shows in the dialog's alert, and the
  * dialog stays open so the person reads it and chooses.
  */
@@ -33,6 +40,7 @@ export function ConfirmDialog({
   title,
   message,
   confirmLabel,
+  tone = 'primary',
   pendingLabel,
   cancelLabel = 'Cancelar',
   pending = false,
@@ -67,6 +75,7 @@ export function ConfirmDialog({
       </div>
       <div className="mt-6 flex flex-wrap gap-3">
         <Button
+          variant={tone}
           onClick={() => {
             if (!pending) {
               onConfirm();

@@ -5,6 +5,7 @@ import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import unavailable from '../../../../contracts/admin/v1/unavailable.json';
+import { buttonClasses } from '../../../components/buttonClasses';
 import { connectSession } from '../../../lib/session';
 import { adminHandlers } from '../../../mocks/adminHandlers';
 import { brunoId, mockAccounts } from '../../../mocks/mockDirectory';
@@ -20,12 +21,19 @@ import './PeoplePage';
 
 const anaRow = () => screen.getByRole('row', { name: /^Ana Souza/ });
 const ownRow = () => screen.getByRole('row', { name: /^Bruno Lima/ });
+const carlaRow = () => screen.getByRole('row', { name: /^Carla Mendes/ });
+const manage = (row: HTMLElement) => within(row).getByRole('button', { name: /^Gerenciar/ });
 
 async function openPeople(path = '/gestao/pessoas') {
   const user = userEvent.setup();
   const rendered = renderRoute(path, { session: 'admin' });
   await screen.findByRole('row', { name: /^Ana Souza/ });
-  return { ...rendered, user };
+  /** Opens the row's «Gerenciar» and chooses `action` in its menu. */
+  const choose = async (row: HTMLElement, action: string) => {
+    await user.click(manage(row));
+    await user.click(within(row).getByRole('menuitem', { name: action }));
+  };
+  return { ...rendered, user, choose };
 }
 
 function addAccounts(count: number) {
@@ -94,7 +102,7 @@ describe('/gestao/pessoas: the roles come first (H1)', () => {
     expect(screen.getByText('Carregando contas…')).toHaveAttribute('role', 'status');
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nova pessoa' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Editar cargos' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Gerenciar/ })).not.toBeInTheDocument();
 
     held.open();
 
@@ -154,13 +162,14 @@ describe('/gestao/pessoas: the roles come first (H1)', () => {
 
 describe('/gestao/pessoas: the list', () => {
   it('shows status, pending change and roles as text', async () => {
-    await openPeople();
+    const { user } = await openPeople();
 
     expect(within(anaRow()).getByText('Ativa')).toBeInTheDocument();
     expect(within(anaRow()).getByText('Turma 2026')).toBeInTheDocument();
-    const carla = screen.getByRole('row', { name: /^Carla Mendes/ });
+    const carla = carlaRow();
     expect(within(carla).getByText('Inativa')).toBeInTheDocument();
-    expect(within(carla).getByRole('button', { name: 'Reativar' })).toBeInTheDocument();
+    await user.click(manage(carla));
+    expect(within(carla).getByRole('menuitem', { name: 'Reativar' })).toBeInTheDocument();
     const daniel = screen.getByRole('row', { name: /^Sem nome/ });
     expect(within(daniel).getByText('daniel.rocha@example.com')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /^Bruno Lima \(você\)/ })).toBeInTheDocument();
@@ -169,26 +178,40 @@ describe('/gestao/pessoas: the list', () => {
     expect(screen.queryByRole('navigation', { name: 'Páginas de contas' })).not.toBeInTheDocument();
   });
 
-  it('describes each row action by the name and e-mail, or the e-mail alone (B5)', async () => {
+  it('names each row\'s one «Gerenciar» by the name and e-mail, or the e-mail alone (B5, owner P2)', async () => {
     await openPeople();
 
-    expect(within(anaRow()).getByRole('button', { name: 'Editar nome' })).toHaveAccessibleDescription(
-      'Ana Souza ana.souza@example.com',
-    );
+    expect(within(anaRow()).getAllByRole('button')).toEqual([manage(anaRow())]);
+    expect(manage(anaRow())).toHaveAccessibleName('Gerenciar Ana Souza ana.souza@example.com');
     const daniel = screen.getByRole('row', { name: /^Sem nome/ });
-    expect(within(daniel).getByRole('button', { name: 'Editar cargos' })).toHaveAccessibleDescription(
-      'daniel.rocha@example.com',
-    );
+    expect(manage(daniel)).toHaveAccessibleName('Gerenciar daniel.rocha@example.com');
   });
 
-  it('marks the own row «Sua conta», with no «Desativar» or «Redefinir senha» (M6)', async () => {
-    await openPeople();
+  it('marks the own row «Sua conta», with no «Desativar» or «Redefinir senha» in its menu (M6)', async () => {
+    const { user } = await openPeople();
 
     expect(within(ownRow()).getByText('Sua conta')).toBeInTheDocument();
-    expect(within(ownRow()).queryByRole('button', { name: 'Desativar' })).not.toBeInTheDocument();
-    expect(within(ownRow()).queryByRole('button', { name: 'Redefinir senha' })).not.toBeInTheDocument();
-    expect(within(ownRow()).getByRole('button', { name: 'Editar nome' })).toBeInTheDocument();
-    expect(within(ownRow()).getByRole('button', { name: 'Editar cargos' })).toBeInTheDocument();
+    expect(manage(ownRow())).toHaveAccessibleDescription('Sua conta');
+    await user.click(manage(ownRow()));
+    expect(within(ownRow()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual(['Editar nome', 'Editar cargos']);
+  });
+
+  it('opens «Gerenciar» from the keyboard, moves with the arrows, and Escape returns focus to it', async () => {
+    const { user } = await openPeople();
+    const button = manage(anaRow());
+
+    button.focus();
+    await user.keyboard('{ArrowDown}');
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(within(anaRow()).getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(within(anaRow()).getByRole('menuitem', { name: 'Desativar' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(within(anaRow()).queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('searches through the address, keeps the term in the field, and clears it (criterion 25)', async () => {
@@ -308,11 +331,11 @@ describe('/gestao/pessoas: actions', () => {
     expect(await screen.findByRole('row', { name: /^Elisa Prado/ })).toBeInTheDocument();
   });
 
-  it('resets an inactive account, saying it stays deactivated', async () => {
-    const { user } = await openPeople();
-    const carla = screen.getByRole('row', { name: /^Carla Mendes/ });
+  it('resets an inactive account, saying it stays deactivated, and returns focus to its «Gerenciar»', async () => {
+    const { user, choose } = await openPeople();
+    const button = manage(carlaRow());
 
-    await user.click(within(carla).getByRole('button', { name: 'Redefinir senha' }));
+    await choose(carlaRow(), 'Redefinir senha');
     const confirm = screen.getByRole('dialog', { name: 'Redefinir a senha de Carla Mendes?' });
     expect(confirm).toHaveAccessibleDescription(/A conta continua desativada\.$/);
     await user.click(within(confirm).getByRole('button', { name: 'Redefinir senha' }));
@@ -324,22 +347,54 @@ describe('/gestao/pessoas: actions', () => {
     await user.click(within(shown).getByRole('button', { name: 'Fechar' }));
 
     expect(await screen.findByText('Senha de Carla Mendes redefinida.')).toHaveAttribute('role', 'status');
+    // Through the confirmation and the password after it, focus ends where the person started.
+    expect(button).toHaveFocus();
     const row = await screen.findByRole('row', { name: /^Carla Mendes/ });
     expect(within(row).getByText('Inativa')).toBeInTheDocument();
     expect(await within(row).findByText('Troca de senha pendente')).toBeInTheDocument();
   });
 
-  it('deactivates after a confirmation, keeping focus on the row\'s button, which now reads «Reativar»', async () => {
-    const { user } = await openPeople();
-    const deactivate = within(anaRow()).getByRole('button', { name: 'Desativar' });
+  it('deactivates after a confirmation, with focus back on the row\'s «Gerenciar», whose menu now offers «Reativar»', async () => {
+    const { user, choose } = await openPeople();
+    const button = manage(anaRow());
 
-    await user.click(deactivate);
+    await choose(anaRow(), 'Desativar');
     await user.click(within(screen.getByRole('dialog', { name: 'Desativar a conta de Ana Souza?' })).getByRole('button', { name: 'Desativar' }));
 
     expect(await screen.findByText('Conta de Ana Souza desativada.')).toHaveAttribute('role', 'status');
-    expect(deactivate).toHaveTextContent('Reativar');
-    expect(deactivate).toHaveFocus();
+    expect(button).toHaveFocus();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(within(anaRow()).getByText('Inativa')).toBeInTheDocument();
+
+    await user.keyboard('{Enter}');
+    expect(within(anaRow()).getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Editar nome',
+      'Editar cargos',
+      'Reativar',
+      'Redefinir senha',
+    ]);
+  });
+
+  it('confirms «Desativar» and «Redefinir senha» on a danger button and «Reativar» on a primary one, focus back on «Gerenciar» after «Cancelar» (owner, P1)', async () => {
+    const { user, choose } = await openPeople();
+    const confirmButton = async (row: HTMLElement, action: string, dialogName: string) => {
+      await choose(row, action);
+      const dialog = screen.getByRole('dialog', { name: dialogName });
+      expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+      const confirm = within(dialog).getByRole('button', { name: action });
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(manage(row)).toHaveFocus();
+      return confirm.className;
+    };
+
+    expect(await confirmButton(anaRow(), 'Desativar', 'Desativar a conta de Ana Souza?')).toContain(buttonClasses('danger'));
+    expect(await confirmButton(anaRow(), 'Redefinir senha', 'Redefinir a senha de Ana Souza?')).toContain(
+      buttonClasses('danger'),
+    );
+    expect(await confirmButton(carlaRow(), 'Reativar', 'Reativar a conta de Carla Mendes?')).toContain(
+      buttonClasses('primary'),
+    );
   });
 
   it('still words the server\'s own-account refusal, should a deactivation reach it', async () => {
@@ -361,9 +416,9 @@ describe('/gestao/pessoas: actions', () => {
   });
 
   it('renames, with the note about the next hour, and checks the name first', async () => {
-    const { user } = await openPeople();
+    const { user, choose } = await openPeople();
 
-    await user.click(within(anaRow()).getByRole('button', { name: 'Editar nome' }));
+    await choose(anaRow(), 'Editar nome');
     const dialog = screen.getByRole('dialog', { name: 'Editar nome de Ana Souza' });
     const field = within(dialog).getByRole('textbox', { name: 'Nome' });
     expect(field).toHaveAccessibleDescription('O novo nome aparece para a pessoa em até 1 hora.');
@@ -378,13 +433,16 @@ describe('/gestao/pessoas: actions', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
     expect(await screen.findByText('Nome atualizado: Ana Lima.')).toBeInTheDocument();
-    expect(screen.getByRole('row', { name: /^Ana Lima/ })).toBeInTheDocument();
+    // The same «Gerenciar» keeps focus and now names the new name.
+    const renamed = manage(screen.getByRole('row', { name: /^Ana Lima/ }));
+    expect(renamed).toHaveFocus();
+    expect(renamed).toHaveAccessibleName('Gerenciar Ana Lima ana.souza@example.com');
   });
 
   it('warns on the own roles that leaving «admin» loses «Gestão» (M11)', async () => {
-    const { user } = await openPeople();
+    const { choose } = await openPeople();
 
-    await user.click(within(ownRow()).getByRole('button', { name: 'Editar cargos' }));
+    await choose(ownRow(), 'Editar cargos');
     const dialog = screen.getByRole('dialog', { name: 'Editar cargos de Bruno Lima' });
 
     expect(within(dialog).getByRole('checkbox', { name: 'admin' })).toHaveAccessibleDescription(
@@ -393,10 +451,10 @@ describe('/gestao/pessoas: actions', () => {
   });
 
   it('refetches and says so when the roles changed meanwhile (409 stale, criterion 25)', async () => {
-    const { user } = await openPeople();
+    const { user, choose } = await openPeople();
     const roleWrites = recordRequests(`${adminPaths.accounts}/:id/roles`);
 
-    await user.click(within(anaRow()).getByRole('button', { name: 'Editar cargos' }));
+    await choose(anaRow(), 'Editar cargos');
     const dialog = screen.getByRole('dialog', { name: 'Editar cargos de Ana Souza' });
     expect(within(dialog).getByRole('group', { name: 'Cargos' })).toBeInTheDocument();
     expect(within(dialog).getByRole('checkbox', { name: 'admin' })).toHaveAccessibleDescription('Dá acesso à Gestão.');

@@ -1,0 +1,169 @@
+import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+
+import { Button } from './Button';
+import type { ButtonVariant } from './buttonClasses';
+
+export interface MenuAction {
+  /** The item's name, unique in its menu: «Editar nome». */
+  readonly label: string;
+  /** `danger` for an action that ends sessions or deletes; `secondary` by default. */
+  readonly variant?: Extract<ButtonVariant, 'secondary' | 'danger'>;
+  readonly onSelect: () => void;
+}
+
+interface MenuButtonProps {
+  /** The button's visible label, first in its name: «Gerenciar». */
+  readonly label: string;
+  /**
+   * The ids of the text that, after the label, names the button and its menu: whose actions
+   * they are (a person's name and e-mail), so a list of the page's buttons stays distinct.
+   */
+  readonly targetIds: string;
+  /** The id of a note that describes the button, such as «Sua conta». */
+  readonly describedBy?: string | undefined;
+  readonly items: readonly MenuAction[];
+  /** Placement and width: wide enough for the widest item, so opening never reflows the page. */
+  readonly className?: string;
+}
+
+/** Where the arrow keys and Home and End send focus among `count` items; they wrap. */
+function nextIndex(key: string, current: number, count: number): number | undefined {
+  switch (key) {
+    case 'ArrowDown':
+      return (current + 1) % count;
+    case 'ArrowUp':
+      return (current - 1 + count) % count;
+    case 'Home':
+      return 0;
+    case 'End':
+      return count - 1;
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * The WAI-ARIA APG menu button: a secondary button that opens a `menu` of actions, drawn as
+ * the kit's buttons, under it and in the flow, since a floating menu would be clipped by a
+ * table's scroll region. Enter, Space and ↓ open it on the first item, ↑ on the last; the
+ * arrows, Home and End move and wrap; Escape closes it and focus returns to the button; Tab
+ * closes it and goes on from the button. Choosing an item closes the menu and sends focus to
+ * the button before the action runs, so a dialog it opens returns focus there.
+ */
+export function MenuButton({ label, targetIds, describedBy, items, className = '' }: MenuButtonProps) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const labelId = useId();
+  const menuId = useId();
+  const labelledBy = `${labelId} ${targetIds}`;
+
+  const menuItems = (): HTMLElement[] => [...(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') ?? [])];
+
+  const openAt = (edge: 'first' | 'last') => {
+    flushSync(() => {
+      setOpen(true);
+    });
+    const found = menuItems();
+    (edge === 'first' ? found[0] : found.at(-1))?.focus();
+  };
+
+  const close = () => {
+    setOpen(false);
+    buttonRef.current?.focus();
+  };
+
+  const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      close();
+      return;
+    }
+    if (event.key === 'Tab') {
+      // Not prevented: from the button, Tab goes on as if the menu were not there.
+      close();
+      return;
+    }
+
+    const found = menuItems();
+    const next = nextIndex(
+      event.key,
+      found.findIndex((item) => item === document.activeElement),
+      found.length,
+    );
+
+    if (next !== undefined) {
+      event.preventDefault();
+      found[next]?.focus();
+    }
+  };
+
+  // Focus leaving for anything outside, a click elsewhere included, closes the menu.
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (open && !event.currentTarget.contains(event.relatedTarget)) {
+      setOpen(false);
+    }
+  };
+
+  return (
+    <div className={className} onBlur={handleBlur}>
+      <Button
+        ref={buttonRef}
+        variant="secondary"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        aria-labelledby={labelledBy}
+        aria-describedby={describedBy}
+        // While open, focus stays in the menu, so this click closes it instead of a blur closing it first.
+        onMouseDown={(event) => {
+          if (open) {
+            event.preventDefault();
+          }
+        }}
+        onClick={() => {
+          if (open) {
+            close();
+          } else {
+            openAt('first');
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+            event.preventDefault();
+            openAt(event.key === 'ArrowDown' ? 'first' : 'last');
+          }
+        }}
+      >
+        <span id={labelId}>{label}</span>
+      </Button>
+      {open && (
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="menu"
+          aria-labelledby={labelledBy}
+          onKeyDown={handleMenuKeyDown}
+          className="mt-2 flex flex-col gap-2"
+        >
+          {items.map((item) => (
+            <Button
+              key={item.label}
+              variant={item.variant ?? 'secondary'}
+              role="menuitem"
+              tabIndex={-1}
+              onClick={() => {
+                close();
+                item.onSelect();
+              }}
+            >
+              {item.label}
+            </Button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

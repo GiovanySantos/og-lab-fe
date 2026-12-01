@@ -1,14 +1,25 @@
-import { act, createEvent, fireEvent, render, screen } from '@testing-library/react';
+import { act, createEvent, fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRef, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { Button } from './Button';
-import { ConfirmDialog } from './ConfirmDialog';
+import { buttonClasses } from './buttonClasses';
+import { ConfirmDialog, type ConfirmTone } from './ConfirmDialog';
 import { FormDialog } from './FormDialog';
 import { TextField } from './TextField';
 
-function ConfirmHarness({ pending = false, onConfirm = vi.fn(), error }: { pending?: boolean; onConfirm?: () => void; error?: string }) {
+function ConfirmHarness({
+  pending = false,
+  onConfirm = vi.fn(),
+  error,
+  tone = 'primary',
+}: {
+  pending?: boolean;
+  onConfirm?: () => void;
+  error?: string;
+  tone?: ConfirmTone;
+}) {
   const [open, setOpen] = useState(false);
 
   return (
@@ -19,6 +30,7 @@ function ConfirmHarness({ pending = false, onConfirm = vi.fn(), error }: { pendi
           title="Desativar a conta de Ana Souza?"
           message="A pessoa sai de todas as sessões."
           confirmLabel="Desativar"
+          tone={tone}
           pendingLabel="Desativando…"
           pending={pending}
           error={error}
@@ -65,6 +77,24 @@ describe('ConfirmDialog', () => {
     expect(dialog).toHaveAttribute('open');
     expect(dialog).toHaveAccessibleDescription('A pessoa sai de todas as sessões.');
     expect(screen.getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+  });
+
+  it('draws the confirm button primary by default and danger with `tone="danger"`, focus still on «Cancelar»', async () => {
+    const user = userEvent.setup();
+    const { rerender } = render(<ConfirmHarness />);
+
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('button', { name: 'Desativar' }).className).toContain(buttonClasses('primary'));
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    rerender(<ConfirmHarness tone="danger" />);
+    await user.click(screen.getByRole('button', { name: 'Desativar' }));
+    const danger = screen.getByRole('dialog');
+    expect(within(danger).getByRole('button', { name: 'Desativar' }).className).toContain(buttonClasses('danger'));
+    // «Cancelar» stays the safe default; «Desativar» keeps its place, first.
+    expect(within(danger).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    expect(within(danger).getAllByRole('button').map((button) => button.textContent)).toEqual(['Desativar', 'Cancelar']);
   });
 
   it('closes on «Cancelar» and on Escape, returning focus to the control that opened it', async () => {
