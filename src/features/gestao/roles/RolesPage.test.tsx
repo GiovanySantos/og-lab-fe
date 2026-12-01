@@ -4,6 +4,7 @@ import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import unavailable from '../../../../contracts/admin/v1/unavailable.json';
+import { buttonClasses } from '../../../components/buttonClasses';
 import { mockLiveClasses } from '../../../mocks/mockDirectory';
 import { fixtureResponse } from '../../../mocks/sessionHandlers';
 import { gate } from '../../../test/authMocks';
@@ -47,6 +48,24 @@ describe('/gestao/cargos', () => {
       '2',
       'RenomearExcluir',
     ]);
+  });
+
+  it('draws «Excluir» in danger, on the row and on the confirm button, and leaves «Renomear» secondary (owner, P1)', async () => {
+    const { user } = await openRoles();
+    const mentoria = row(/^Mentoria/);
+
+    expect(within(mentoria).getByRole('button', { name: 'Renomear' }).className).toContain(buttonClasses('secondary'));
+    const remove = within(mentoria).getByRole('button', { name: 'Excluir' });
+    expect(remove.className).toContain(buttonClasses('danger'));
+    expect(remove).toHaveAccessibleDescription('Mentoria');
+
+    await user.click(remove);
+    const dialog = screen.getByRole('dialog', { name: 'Excluir o cargo Mentoria?' });
+    expect(within(dialog).getByRole('button', { name: 'Excluir' }).className).toContain(buttonClasses('danger'));
+    expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(remove).toHaveFocus();
   });
 
   it('moves focus to the list\'s heading before reading the roles again (A2)', async () => {

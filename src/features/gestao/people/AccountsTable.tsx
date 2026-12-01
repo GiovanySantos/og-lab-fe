@@ -88,10 +88,14 @@ function AccountRow({ account, roles, own, onAction }: AccountRowProps) {
           ) : (
             <>
               {/* One element whose label changes, so focus stays on it after the change. */}
-              <Button variant="secondary" aria-describedby={describedBy} onClick={act(active ? 'deactivate' : 'reactivate')}>
+              <Button
+                variant={active ? 'danger' : 'secondary'}
+                aria-describedby={describedBy}
+                onClick={act(active ? 'deactivate' : 'reactivate')}
+              >
                 {active ? 'Desativar' : 'Reativar'}
               </Button>
-              <Button variant="secondary" aria-describedby={describedBy} onClick={act('reset')}>
+              <Button variant="danger" aria-describedby={describedBy} onClick={act('reset')}>
                 Redefinir senha
               </Button>
             </>

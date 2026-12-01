@@ -32,6 +32,7 @@ export function DeactivateDialog({ account, onDone, onCancel }: StatusDialogProp
       title={`Desativar a conta de ${personName(account)}?`}
       message="A pessoa sai de todas as sessões e não consegue mais entrar. Nada é apagado: «Reativar» devolve o acesso."
       confirmLabel="Desativar"
+      tone="danger"
       pendingLabel="Desativando…"
       pending={mutation.isPending}
       error={
@@ -108,6 +109,7 @@ export function ResetPasswordDialog({ account, onPassword, onCancel }: ResetPass
       title={`Redefinir a senha de ${personName(account)}?`}
       message={`A senha atual deixa de valer e as sessões abertas da pessoa terminam. Uma senha temporária aparece em seguida, uma única vez.${inactiveNote}`}
       confirmLabel="Redefinir senha"
+      tone="danger"
       pendingLabel="Redefinindo…"
       pending={mutation.isPending}
       error={

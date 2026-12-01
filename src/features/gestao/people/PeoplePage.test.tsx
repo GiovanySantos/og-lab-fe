@@ -5,6 +5,7 @@ import { http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
 import unavailable from '../../../../contracts/admin/v1/unavailable.json';
+import { buttonClasses } from '../../../components/buttonClasses';
 import { connectSession } from '../../../lib/session';
 import { adminHandlers } from '../../../mocks/adminHandlers';
 import { brunoId, mockAccounts } from '../../../mocks/mockDirectory';
@@ -340,6 +341,25 @@ describe('/gestao/pessoas: actions', () => {
     expect(deactivate).toHaveTextContent('Reativar');
     expect(deactivate).toHaveFocus();
     expect(within(anaRow()).getByText('Inativa')).toBeInTheDocument();
+  });
+
+  it('confirms «Desativar» and «Redefinir senha» on a danger button and «Reativar» on a primary one (owner, P1)', async () => {
+    const { user } = await openPeople();
+    const confirmButton = async (row: HTMLElement, action: string, dialogName: string) => {
+      await user.click(within(row).getByRole('button', { name: action }));
+      const dialog = screen.getByRole('dialog', { name: dialogName });
+      expect(within(dialog).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+      const confirm = within(dialog).getByRole('button', { name: action });
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      return confirm.className;
+    };
+    const carla = screen.getByRole('row', { name: /^Carla Mendes/ });
+
+    expect(await confirmButton(anaRow(), 'Desativar', 'Desativar a conta de Ana Souza?')).toContain(buttonClasses('danger'));
+    expect(await confirmButton(anaRow(), 'Redefinir senha', 'Redefinir a senha de Ana Souza?')).toContain(
+      buttonClasses('danger'),
+    );
+    expect(await confirmButton(carla, 'Reativar', 'Reativar a conta de Carla Mendes?')).toContain(buttonClasses('primary'));
   });
 
   it('still words the server\'s own-account refusal, should a deactivation reach it', async () => {

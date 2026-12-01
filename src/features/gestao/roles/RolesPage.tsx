@@ -149,7 +149,7 @@ function RoleRow({ role, onRename, onDelete }: RoleRowProps) {
             <Button variant="secondary" aria-describedby={nameId} onClick={onRename}>
               Renomear
             </Button>
-            <Button variant="secondary" aria-describedby={nameId} onClick={onDelete}>
+            <Button variant="danger" aria-describedby={nameId} onClick={onDelete}>
               Excluir
             </Button>
           </div>

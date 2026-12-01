@@ -71,6 +71,7 @@ export function DeleteRoleDialog({ role, liveClasses, afterDeleteFocusRef, onDon
       title={`Excluir o cargo ${role.name}?`}
       message={`${peopleImpact(role.accountCount)} e ${classesImpact(role.liveClassCount)}.`}
       confirmLabel="Excluir"
+      tone="danger"
       pendingLabel="Excluindo…"
       pending={mutation.isPending}
       error={mutation.isError ? adminFailureMessage(mutation.error) : undefined}
