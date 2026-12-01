@@ -1,0 +1,152 @@
+import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
+
+import { buttonClasses } from './buttonClasses';
+import { type MenuAction, MenuButton } from './MenuButton';
+
+function renderMenu(onSelect: (label: string) => void = vi.fn()) {
+  const items: MenuAction[] = [
+    { label: 'Editar nome', onSelect: () => { onSelect('Editar nome'); } },
+    { label: 'Editar cargos', onSelect: () => { onSelect('Editar cargos'); } },
+    { label: 'Desativar', variant: 'danger', onSelect: () => { onSelect('Desativar'); } },
+    { label: 'Redefinir senha', variant: 'danger', onSelect: () => { onSelect('Redefinir senha'); } },
+  ];
+  const user = userEvent.setup();
+
+  render(
+    <>
+      <span id="ana-name">Ana Souza</span>
+      <span id="ana-email">ana.souza@example.com</span>
+      <MenuButton label="Gerenciar" targetIds="ana-name ana-email" items={items} />
+      <button type="button">Depois</button>
+      <p>Fora</p>
+    </>,
+  );
+  const button = screen.getByRole('button', { name: 'Gerenciar Ana Souza ana.souza@example.com' });
+
+  return { user, button };
+}
+
+const itemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
+
+describe('MenuButton', () => {
+  it('is a collapsed button named by its label and whose actions they are, with no menu yet', () => {
+    const { button } = renderMenu();
+
+    expect(button).toHaveAttribute('aria-haspopup', 'menu');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).not.toHaveAttribute('aria-controls');
+    expect(button.className).toContain(buttonClasses('secondary'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it.each(['{Enter}', ' ', '{ArrowDown}'])('opens on the first item with %s', async (key) => {
+    const { user, button } = renderMenu();
+
+    button.focus();
+    await user.keyboard(key);
+
+    const menu = screen.getByRole('menu', { name: 'Gerenciar Ana Souza ana.souza@example.com' });
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(button).toHaveAttribute('aria-controls', menu.id);
+    expect(itemNames()).toEqual(['Editar nome', 'Editar cargos', 'Desativar', 'Redefinir senha']);
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+  });
+
+  it('opens on the last item with ↑, and on the first with a click', async () => {
+    const { user, button } = renderMenu();
+
+    button.focus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Redefinir senha' })).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    await user.click(button);
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+  });
+
+  it('moves with the arrows, wrapping, and with Home and End; the items are no Tab stops', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Desativar' })).toHaveFocus();
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('menuitem', { name: 'Redefinir senha' })).toHaveFocus();
+    await user.keyboard('{Home}');
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+    await user.keyboard('{End}');
+    expect(screen.getByRole('menuitem', { name: 'Redefinir senha' })).toHaveFocus();
+    for (const item of screen.getAllByRole('menuitem')) {
+      expect(item).toHaveAttribute('tabindex', '-1');
+    }
+  });
+
+  it('closes on Escape, with focus back on the button', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+    await user.keyboard('{ArrowDown}{Escape}');
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveFocus();
+  });
+
+  it('runs a chosen item once, closing the menu and sending focus to the button first', async () => {
+    const focusedOnSelect: (Element | null)[] = [];
+    const onSelect = vi.fn(() => {
+      focusedOnSelect.push(document.activeElement);
+    });
+    const { user, button } = renderMenu(onSelect);
+
+    button.focus();
+    await user.keyboard('{ArrowDown}{ArrowUp}{Enter}');
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('Redefinir senha');
+    expect(focusedOnSelect).toEqual([button]);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    await user.click(screen.getByRole('menuitem', { name: 'Editar cargos' }));
+    expect(onSelect).toHaveBeenLastCalledWith('Editar cargos');
+    expect(button).toHaveFocus();
+  });
+
+  it('closes on Tab, which goes on to the next control', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+    await user.tab();
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Depois' })).toHaveFocus();
+  });
+
+  it('closes on a second click on the button and on a click elsewhere', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+    await user.click(button);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+
+    await user.click(button);
+    await user.click(screen.getByText('Fora'));
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('draws each item as a kit button of its variant, secondary by default', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' }).className).toContain(buttonClasses('secondary'));
+    expect(screen.getByRole('menuitem', { name: 'Desativar' }).className).toContain(buttonClasses('danger'));
+    expect(screen.getByRole('menuitem', { name: 'Redefinir senha' }).className).toContain(buttonClasses('danger'));
+  });
+});
