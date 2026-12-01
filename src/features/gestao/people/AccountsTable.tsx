@@ -1,12 +1,12 @@
 import { useId } from 'react';
 
-import { Button } from '../../../components/Button';
 import { DataTable, dataCell, lastDataCell } from '../../../components/DataTable';
+import { type MenuAction, MenuButton } from '../../../components/MenuButton';
 import { StatusBadge } from '../../../components/StatusBadge';
 import type { AdminAccount, AdminRole } from '../api/adminContract';
 import { roleNames } from '../roleSets';
 
-/** What a row's button asks the page to open. */
+/** What a row's «Gerenciar» item asks the page to open. */
 export type AccountAction = 'rename' | 'roles' | 'deactivate' | 'reactivate' | 'reset';
 
 interface AccountsTableProps {
@@ -41,20 +41,35 @@ interface AccountRowProps {
 }
 
 /**
- * One account. Each action is described by the person's name and e-mail (the e-mail alone for
- * an account without a name), so a list of the page's buttons stays distinct even between two
- * people of the same name. The admin's own row has no «Desativar» or «Redefinir senha», which
- * the server refuses anyway: «Sua conta» stands in their place, like «Cargo do sistema».
+ * One account. Its actions sit behind one «Gerenciar» (owner, 2026-12-01), named by the person's
+ * name and e-mail (the e-mail alone for an account without a name), so a list of the page's
+ * buttons stays distinct even between two people of the same name; a dialog an item opens
+ * returns focus to it. The admin's own row has no «Desativar» or «Redefinir senha», which the
+ * server refuses anyway: «Sua conta» stands in their place and describes «Gerenciar».
  */
 function AccountRow({ account, roles, own, onAction }: AccountRowProps) {
   const nameId = useId();
   const emailId = useId();
+  const ownNoteId = useId();
   const names = roleNames(account.roleIds, roles);
   const active = account.status === 'active';
-  const describedBy = account.displayName === null ? emailId : `${nameId} ${emailId}`;
-  const act = (action: AccountAction) => () => {
-    onAction(action, account);
-  };
+  const item = (label: string, action: AccountAction, variant: MenuAction['variant'] = 'secondary'): MenuAction => ({
+    label,
+    variant,
+    onSelect: () => {
+      onAction(action, account);
+    },
+  });
+  const items = [
+    item('Editar nome', 'rename'),
+    item('Editar cargos', 'roles'),
+    ...(own
+      ? []
+      : [
+          active ? item('Desativar', 'deactivate', 'danger') : item('Reativar', 'reactivate'),
+          item('Redefinir senha', 'reset', 'danger'),
+        ]),
+  ];
 
   return (
     <tr>
@@ -76,31 +91,19 @@ function AccountRow({ account, roles, own, onAction }: AccountRowProps) {
       </td>
       <td className={dataCell}>{names.length === 0 ? <span className="text-green-gray">Nenhum</span> : names.join(', ')}</td>
       <td className={lastDataCell}>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button variant="secondary" aria-describedby={describedBy} onClick={act('rename')}>
-            Editar nome
-          </Button>
-          <Button variant="secondary" aria-describedby={describedBy} onClick={act('roles')}>
-            Editar cargos
-          </Button>
-          {own ? (
-            <span className="text-green-gray">Sua conta</span>
-          ) : (
-            <>
-              {/* One element whose label changes, so focus stays on it after the change. */}
-              <Button
-                variant={active ? 'danger' : 'secondary'}
-                aria-describedby={describedBy}
-                onClick={act(active ? 'deactivate' : 'reactivate')}
-              >
-                {active ? 'Desativar' : 'Reativar'}
-              </Button>
-              <Button variant="danger" aria-describedby={describedBy} onClick={act('reset')}>
-                Redefinir senha
-              </Button>
-            </>
-          )}
-        </div>
+        {/* As wide as «Redefinir senha», so opening a menu never reflows the table. */}
+        <MenuButton
+          label="Gerenciar"
+          targetIds={account.displayName === null ? emailId : `${nameId} ${emailId}`}
+          describedBy={own ? ownNoteId : undefined}
+          items={items}
+          className="w-48"
+        />
+        {own && (
+          <p id={ownNoteId} className="mt-2 text-green-gray">
+            Sua conta
+          </p>
+        )}
       </td>
     </tr>
   );
