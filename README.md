@@ -1,112 +1,200 @@
 # og-lab-fe
-OG Lab social media project
 
-## Requirements
+Frontend da Academia OG, do OG Lab: React, TypeScript estrito, Vite, Tailwind CSS v4, TanStack Query e React Router. O app conversa só com o [og-lab-be](https://github.com/GiovanySantos/og-lab-be), na própria origem, e não guarda nenhum valor do Supabase. A sala da aula ao vivo, onde roda o SDK do Zoom, é um pacote à parte, em `room/`.
 
-- Node.js 24.15.0 or later (`.nvmrc` selects 24), or Node.js 22 from 22.22.2 on. This is the `engines` range of `package.json`: `^22.22.2 || >=24.15.0`.
-- npm.
+## O que roda onde
 
-## Getting started
+| Peça | Endereço | Como sobe |
+|---|---|---|
+| og-lab-be | `http://127.0.0.1:3000` | No og-lab-be, pelo README dele |
+| Supabase local | `http://127.0.0.1:54321`, usado só pelo og-lab-be | No og-lab-be, com Docker |
+| App (este repositório) | `http://127.0.0.1:5173` | `npm run dev` ou `npm run dev:be` |
+| Sala da aula ao vivo (`room/`) | `http://127.0.0.1:5174` | `npm --prefix room run dev` |
+
+Abra sempre `http://127.0.0.1:5173`, nunca `http://localhost:5173`: a sala e o og-lab-be confiam só nessa origem exata. Os dois servidores do Vite usam `strictPort`: se a porta estiver ocupada, eles param em vez de mudar de porta.
+
+## Pré-requisitos
+
+- **Node.js 24**, a partir da 24.15.0. O `.nvmrc` pede a 24: com o nvm, rode `nvm install` e `nvm use` na raiz. O app também aceita o Node 22 a partir da 22.22.2 (o `engines` do `package.json` é `^22.22.2 || >=24.15.0`), mas o og-lab-be pede o Node 24, então use o 24 nos dois.
+- **npm**, o que vem com o Node.
+- **Git.**
+- **Docker**, só para o Supabase local, que o og-lab-be sobe. O modo simulado (`npm run dev`) não precisa de Docker nem do backend.
+- **No Windows:** use o WSL 2 com uma distribuição Linux (por exemplo, Ubuntu) e rode tudo dentro dele. Clone os repositórios no sistema de arquivos do Linux (por exemplo, `~/projetos/og-lab-fe`), não em `/mnt/c/…`: ali o Vite fica lento e não percebe quando um arquivo muda. O navegador pode ser o do Windows; veja [Problemas comuns](#problemas-comuns).
+
+## Instalação
 
 ```sh
-npm install
-npm run dev
+git clone https://github.com/GiovanySantos/og-lab-fe.git
+cd og-lab-fe
+npm ci
+npm --prefix room ci
 ```
 
-Open `http://127.0.0.1:5173`. The dev server listens only there, with `strictPort`: when port 5173 is taken it stops instead of moving, because the live class room and og-lab-be's `APP_ORIGIN` trust that exact origin (see [The live class room](#the-live-class-room)). Every page except `/entrar` needs a session, so the app first shows the login page; after signing in, `/` redirects to `/academia`.
+A sala tem as próprias dependências, e o SDK do Zoom fica só nela. No fim, o `npm --prefix room ci` mostra um aviso do SDK do Zoom: é só um aviso.
 
-The app talks only to og-lab-be, on its own origin: the session routes (`/session`), the staff routes (`/admin`) and the academy (`/academy`). It holds no Supabase value. The refresh token lives only in og-lab-be's httpOnly cookie and the access token only in the app's memory; a reload restores the session through `POST /session/refresh` while «Verificando acesso…» shows.
+## Variáveis de ambiente
 
-With `npm run dev`, [MSW](https://mswjs.io) serves every contract: `contracts/session/v1/` (with a cookie jar held in the mock, never `document.cookie`), `contracts/admin/v1/`, `contracts/academy/v1/` and the live v1 join from `contracts/live/v1/`. Any e-mail and password sign in as Ana Souza, a student; `bruno.lima@example.com` signs in as Bruno Lima, an admin at his first sign-in, who goes to `/trocar-senha` and then to «Gestão»; Carla Mendes and `daniel.rocha@example.com` are inactive and get the sign-in error. The mocks keep their state in the page's memory, so a reload starts the scenario again.
+Para rodar na sua máquina, **não crie nenhum arquivo `.env`**. Com as variáveis vazias, o app abre a sala em `http://127.0.0.1:5174`, e a sala aceita o app em `http://127.0.0.1:5173`.
 
-Each endpoint takes a scenario from the address when the app starts; after the redirect to `/entrar`, the `voltar` parameter keeps it. For example `http://127.0.0.1:5173/academia?courses=empty&liveClasses=error`:
+Cada pacote tem um único nome público, de propósito sem segredo nenhum:
 
-| Parameter | Values | What it does |
-|---|---|---|
-| `courses`, `liveClasses` | `default`, `empty`, `error` | The academy sections |
-| `login` | `default`, `invalid-credentials`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | The answer to the sign-in |
-| `session` | `default`, `expired`, `remember`, `must-change`, `restore-failed` | `default`: no cookie, so the login page. `expired`: every refresh and API call answers 401, so the first call after signing in ends the session. `remember`: Ana's remembered cookie is there, so the start (and «Tentar novamente») restores her session. `must-change`: Bruno's cookie, with his password change pending. `restore-failed`: a cookie whose refresh answers 503, so «Não foi possível verificar seu acesso agora.» shows until a sign-in replaces it |
-| `admin` | `default`, `error`, `forbidden` | The staff routes: `error` answers 503 everywhere, `forbidden` 403 |
-| `liveJoin` | `default`, `forbidden`, `not-found`, `not-live`, `rate-limited`, `unavailable` | The answer to «Entrar na aula» on a live class page, one per fixture of `contracts/live/v1/`, headers included |
-| `meeting` | `default`, `waiting`, `load-fail`, `join-fail`, `expired`, `closed` | Replaces the room with a fake that plays this scenario after the join, so the page's states show without the room or Zoom |
+| Pacote | Variável | Modelo | O que faz |
+|---|---|---|---|
+| App | `VITE_LIVE_ROOM_ORIGIN` | `.env.example` | A origem da sala que o app abre num frame. Vazia, o servidor de desenvolvimento e os testes usam `http://127.0.0.1:5174` |
+| Sala | `VITE_APP_ORIGIN` | `room/.env.example` | A origem do app, a única de que a sala aceita mensagens. Vazia, o servidor de desenvolvimento e os testes usam `http://127.0.0.1:5173` |
 
-MSW logs the requests it mocks in the browser console, the sign-in and the password change included, so the typed password shows there. Against og-lab-be (below) the worker logs nothing.
+Os guards (`config/publicEnv.ts` no app e `room/config/roomEnv.ts` na sala) derrubam o build, o servidor de desenvolvimento e os testes quando:
 
-## Against og-lab-be
+- aparece qualquer outro nome `VITE_`, num arquivo `.env*` ou no ambiente do processo. Isso inclui as antigas `VITE_SUPABASE_URL` e `VITE_SUPABASE_PUBLISHABLE_KEY` e o nome do outro pacote. Se você tem um `.env.development.local` antigo com as duas do Supabase, apague-o;
+- o valor não é exatamente uma origem: tem caminho, barra no fim, query, hash ou credenciais;
+- no servidor de desenvolvimento, no `vite preview` e nos testes, o host não é `127.0.0.1` nem `[::1]` (`localhost` não serve);
+- num build, o valor não é `https` num host fora da própria máquina, como `https://sala.exemplo`.
 
-`npm run dev:be` (Vite's mode `be`, read only by `src/main.tsx`) leaves every backend route to og-lab-be: the dev server's proxy forwards `/session`, `/admin` and `/academy` (the one key `^/(session|admin|academy)(/|\?|$)`, so `/gestao` and `/sessions` stay with the app) to `http://127.0.0.1:3000`, keeping the browser's `Origin` and adding no `X-Forwarded-*` header. MSW then serves only the courses, which og-lab-be has no route for yet; it asks the backend whether the Bearer may read the academy, through `GET /academy/live-classes`, and fails closed.
+Valor vazio conta como ausente: um build sem ele passa, mas a página da aula ao vivo não consegue abrir a sala. Nenhuma mensagem mostra o valor. O build do app também falha quando um arquivo que ele escreve em `dist/` contém `sb_secret_`, `sb_publishable_` ou um texto com cara de JWT: nenhuma chave do Supabase vai para um cliente.
 
-1. Start og-lab-be as its README says (`NODE_ENV=development npm run watch`, with `APP_ORIGIN=http://127.0.0.1:5173` and the local secret key in its `.env`), after its local Supabase.
-2. Run `npm run dev:be` and sign in with an account of the local Supabase.
+Onde pôr um valor de produção: só no passo de build do pacote dele ou num `.env.production.local` desse pacote (o `.gitignore` ignora todo `.env.*`, menos o `.env.example`). Nunca o exporte para o job inteiro, porque o guard de um pacote recusa o nome do outro. O Vite lê `.env` e `.env.local` em todos os modos (testes, desenvolvimento, build e preview), e o `npm run preview` lê também o `.env.production.local`, com as regras de desenvolvimento. Por isso um valor `https` num desses arquivos derruba os testes ou o preview, e um valor em `127.0.0.1` no `.env` ou no `.env.local` derruba o build.
 
-`.env.development.local` is no longer used: the app reads no Supabase value.
+## Primeira execução, na ordem
 
-## The live class room
+### 1. O og-lab-be primeiro
 
-A live class page (`/academia/aula-ao-vivo/<id>`, from «Ver aula ao vivo» or «Ver detalhes» on a card) opens Zoom in a frame once the person clicks «Entrar na aula» there. Zoom's code runs only in the room, a separate package in `room/` with its own dependencies, served from its own origin. To try the page against the room, run its dev server beside the app's, in a second terminal:
+Siga o README do [og-lab-be](https://github.com/GiovanySantos/og-lab-be): ele explica o Docker, a chave de assinatura, o Supabase local com o seed, o `.env` do backend e como subir o servidor. Use a branch do og-lab-be que traz a camada de autenticação (`feat/auth-layer`, enquanto ela não entrar na `main`): o app precisa das rotas `/session`, `/admin` e `/academy` dela.
+
+Do lado do app, só duas coisas importam:
+
+- o backend escuta em `127.0.0.1:3000`, para onde o proxy do Vite manda as rotas dele;
+- o `APP_ORIGIN` do backend é exatamente `http://127.0.0.1:5173`, com `NODE_ENV=development`. Com outro valor, o backend recusa o login e toda escrita, e a tela de login mostra «Não foi possível entrar agora. Tente de novo em instantes.».
+
+### 2. O app contra o backend
 
 ```sh
-npm --prefix room ci
+npm run dev:be
+```
+
+Abra `http://127.0.0.1:5173`. Toda página, menos `/entrar`, exige sessão; depois de entrar, `/` leva a `/academia`.
+
+O modo `be` do Vite (lido só em `src/main.tsx`) deixa as rotas do backend para o og-lab-be. O proxy do servidor de desenvolvimento manda `/session`, `/admin` e `/academy` para `http://127.0.0.1:3000`, por uma só chave, `^/(session|admin|academy)(/|\?|$)`, então `/gestao` e `/sessions` ficam com o app. Ele mantém o `Origin` do navegador e não acrescenta cabeçalho `X-Forwarded-*`. O MSW continua servindo só os cursos, que o og-lab-be ainda não tem: antes, pergunta ao backend se o token pode ler a academia (`GET /academy/live-classes`) e recusa se não puder. Nesse modo, o MSW não registra nada no console.
+
+A sessão: o refresh token fica só no cookie httpOnly do og-lab-be, e o access token só na memória do app. Um recarregamento restaura a sessão por `POST /session/refresh` enquanto aparece «Verificando acesso…». Com «Manter conectado» marcado, a sessão dura até 7 dias; sem marcar, até fechar o navegador.
+
+### 3. A sala da aula ao vivo (opcional)
+
+Num segundo terminal:
+
+```sh
 npm --prefix room run dev
 ```
 
-The room serves on `http://127.0.0.1:5174`, also with `strictPort`, and accepts messages only from `http://127.0.0.1:5173`, so open the app at that address, not at `localhost`. Without the room's server, «Entrar na aula» ends after 15 s in «Não foi possível abrir a sala da aula neste navegador.». With the mocked join the room gets the fixture's fictitious signature, which Zoom refuses; a real join needs og-lab-be, the local Supabase and a Zoom test meeting (spec `docs/specs/live-class-zoom.md`, criterion 19). To see the page's states without the room, add `meeting=` to the address (table above).
+Veja [Aula ao vivo e Zoom](#aula-ao-vivo-e-zoom) para o que dá para testar sem e com o Zoom.
 
-The two dev origins differ only by port, so they are one site to the browser: storage stays apart, but cookies are shared. The session cookie still stays with the app: `Path=/session` and `HttpOnly` keep the room from reading or receiving it. Production isolation comes from the hosting premises in the specs, not from this setup.
+### 4. Primeiro acesso
 
-For the browser spike only, `ROOM_CSP_EVAL=wasm npm --prefix room run dev` serves the room with `'wasm-unsafe-eval'` instead of `'unsafe-eval'` in its CSP, to test whether Zoom runs without `eval` (spec, offline spike item 4 and online item 8). It changes nothing else and never reaches a build. Never put a `VITE_` name in a command's environment this way: both guards read the process environment.
+- **A conta de teste do seed:** `default@example.com`, com a senha `123@Mudar`. Ela só existe no Supabase local, criada pelo seed do og-lab-be: a senha é pública e só vale na sua máquina. É uma conta de aluno, que vê a Academia OG e as aulas ao vivo abertas.
+- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be, como o README dele explica, com o e-mail de uma conta ativa do Supabase local. Depois, saia («Sair») e entre de novo com essa conta. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas, com senha temporária.
 
-Production builds do not include the mocks.
+## Modo simulado (sem backend)
 
-## Environment variables
+```sh
+npm run dev
+```
 
-Production builds read exactly one variable, public by design (see `.env.example`):
+Abra `http://127.0.0.1:5173`. O [MSW](https://mswjs.io) serve todos os contratos: `contracts/session/v1/` (com um pote de cookies guardado no mock, nunca em `document.cookie`), `contracts/admin/v1/`, `contracts/academy/v1/` e o join de `contracts/live/v1/`.
 
-| Name | Value |
+As contas fictícias:
+
+- qualquer e-mail e senha entram como Ana Souza, aluna;
+- `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a «Gestão»;
+- `carla.mendes@example.com` e `daniel.rocha@example.com` estão inativas e recebem o erro de login.
+
+Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.
+
+Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/academia?courses=empty&liveClasses=error`:
+
+| Parâmetro | Valores | O que faz |
+|---|---|---|
+| `courses`, `liveClasses` | `default`, `empty`, `error` | As seções da academia |
+| `login` | `default`, `invalid-credentials`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta do login |
+| `session` | `default`, `expired`, `remember`, `must-change`, `restore-failed` | `default`: sem cookie, então a página de login. `expired`: todo refresh e toda chamada à API respondem 401, então a primeira chamada depois de entrar encerra a sessão. `remember`: o cookie lembrado da Ana está lá, então a abertura (e «Tentar novamente») restaura a sessão dela. `must-change`: o cookie do Bruno, com a troca de senha pendente. `restore-failed`: um cookie cujo refresh responde 503, então «Não foi possível verificar seu acesso agora.» aparece até um login substituí-lo |
+| `admin` | `default`, `error`, `forbidden` | As rotas da equipe: `error` responde 503 em tudo, `forbidden` responde 403 |
+| `liveJoin` | `default`, `forbidden`, `not-found`, `not-live`, `rate-limited`, `unavailable` | A resposta a «Entrar na aula» na página de uma aula ao vivo, uma por fixture de `contracts/live/v1/`, com os cabeçalhos |
+| `meeting` | `default`, `waiting`, `load-fail`, `join-fail`, `expired`, `closed` | Troca a sala por uma simulação que roda esse cenário depois do join, para ver os estados da página sem a sala e sem o Zoom |
+
+Os builds de produção não levam os mocks.
+
+## Aula ao vivo e Zoom
+
+A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, por «Ver aula ao vivo» ou «Ver detalhes» num cartão) abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
+
+**As variáveis do Zoom são opcionais para rodar o resto.** Elas ficam só no `.env` do og-lab-be (veja o `.env.example` e o README dele), nunca no app nem na sala. Login, academia e Gestão funcionam sem elas. Sem elas, a sala não entra na aula:
+
+- com `npm run dev:be`, o join responde 503, e a página mostra «Não foi possível entrar na aula agora. Tente de novo em instantes.»;
+- com `npm run dev`, o join simulado entrega à sala uma assinatura fictícia, que o Zoom recusa: «A sala da aula recusou a entrada. Tente de novo.»;
+- sem o servidor da sala, «Entrar na aula» termina depois de 15 s em «Não foi possível abrir a sala da aula neste navegador.»;
+- para ver os estados da página sem sala, acrescente `meeting=` ao endereço (tabela acima).
+
+Uma entrada de verdade precisa do og-lab-be com as variáveis do Zoom, de uma aula no catálogo do og-lab-be ligada a uma reunião de teste da conta Zoom da OGLAB e de uma conta com nome (na Gestão, «Editar nome»). Numa base nova, a lista de aulas ao vivo vem vazia: ainda não há tela para cadastrar aulas. O roteiro está na [spec da aula ao vivo](docs/specs/live-class-zoom.md), critério 19.
+
+As duas origens de desenvolvimento diferem só pela porta, então são um mesmo site para o navegador: o armazenamento fica separado, mas os cookies são compartilhados. O cookie da sessão continua só com o app, porque `Path=/session` e `HttpOnly` impedem a sala de lê-lo ou recebê-lo. O isolamento de produção vem das premissas de hospedagem da spec, não desta configuração.
+
+Só para o teste do navegador da spec, `ROOM_CSP_EVAL=wasm npm --prefix room run dev` serve a sala com `'wasm-unsafe-eval'` no lugar de `'unsafe-eval'` na CSP, para ver se o Zoom roda sem `eval`. Não muda mais nada e nunca chega a um build. Nunca ponha um nome `VITE_` no ambiente de um comando assim: os dois guards leem o ambiente do processo.
+
+## Preview do build
+
+`npm run preview` serve o `dist/` em `http://127.0.0.1:5173`, com `strictPort`, na mesma origem do servidor de desenvolvimento: pare o `npm run dev` antes. O Vite roda o preview como `serve` no modo `production`, então:
+
+- ele manda a CSP versionada do app (`config/securityHeaders.ts`: tudo de `'self'`, imagens também de `data:`, frames só da sala, nada pode emoldurar o app, sem `'unsafe-inline'`, `'unsafe-eval'` nem curinga), mais `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`. O servidor de desenvolvimento manda só o `frame-src` e o `frame-ancestors` da CSP, porque o React Refresh precisa de um script inline ali. A hospedagem copia esses valores depois;
+- ele herda o proxy do servidor de desenvolvimento, então as rotas de sessão, da equipe e da academia chegam ao og-lab-be na porta 3000. O build não tem mocks, então a seção de cursos mostra o erro até o backend ter uma rota de cursos;
+- o guard aplica as regras de desenvolvimento: um `VITE_LIVE_ROOM_ORIGIN` precisa estar em `127.0.0.1` ou `[::1]`, senão o preview não sobe.
+
+**A sala não abre no preview.** O build só aceita uma origem `https` fora da máquina, e o preview só aceita uma em `127.0.0.1`; o único valor que os dois aceitam é o vazio, e aí o app buildado fica sem a origem da sala. O preview serve para conferir a CSP no console; para a aula ao vivo, use os servidores de desenvolvimento. O defeito está anotado como follow-up na [spec da aula ao vivo](docs/specs/live-class-zoom.md). `npm --prefix room run preview` serve o build da sala (`room/dist/`) em `http://127.0.0.1:5174`, com a CSP da sala sem o socket do servidor de desenvolvimento.
+
+## Testes e checagens
+
+```sh
+npm run check
+```
+
+O `check` roda, em ordem: o lint do app, a checagem de tipos, os testes (Vitest), o build (`dist/`), a instalação da sala (`npm --prefix room ci --ignore-scripts`; o postinstall do SDK só imprime um aviso), o lint, os tipos, os testes e o build da sala (`room/dist/`) e, no fim, o `test:dist`. Ele precisa de rede para instalar as dependências da sala.
+
+Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e recria o `room/node_modules`, e o preview do app, porque o build recria o `dist/`.
+
+| Comando | O que faz |
 |---|---|
-| `VITE_LIVE_ROOM_ORIGIN` | The live class room's origin, such as `https://room.example`: https, a host that is not this machine, and nothing after the host and port |
+| `npm run dev` | Servidor de desenvolvimento em `http://127.0.0.1:5173`, com todos os contratos simulados |
+| `npm run dev:be` | O mesmo servidor contra o og-lab-be em `127.0.0.1:3000`, só os cursos simulados |
+| `npm --prefix room run dev` | O servidor de desenvolvimento da sala em `http://127.0.0.1:5174` (depois do `npm --prefix room ci`) |
+| `npm run build` | Checagem de tipos e build de produção em `dist/` |
+| `npm run build:room` | Checagem de tipos e build de produção da sala em `room/dist/`, com a própria varredura de segredos |
+| `npm run preview` | Serve o build de `dist/` em `http://127.0.0.1:5173` (veja [Preview do build](#preview-do-build)) |
+| `npm --prefix room run preview` | Serve o build da sala de `room/dist/` em `http://127.0.0.1:5174` |
+| `npm run typecheck` | Checagem de tipos do TypeScript |
+| `npm run lint` | ESLint sem nenhum aviso permitido; a sala tem o dela (`npm --prefix room run lint`) |
+| `npm test` | Vitest, uma vez |
+| `npm run test:watch` | Vitest em modo watch |
+| `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app e nenhuma chave do Supabase ou texto com cara de JWT. Rode depois dos dois builds |
+| `npm run check` | Tudo acima, na ordem descrita |
 
-A build without it passes, and its live class page cannot open the room; development and tests use `http://127.0.0.1:5174` when it is empty. The room's origin is never the app's own. The room reads the app's origin from its own variable, `VITE_APP_ORIGIN` in `room/.env.example`; each name goes only into its own package's env file or build step, never exported at job level.
+## Problemas comuns
 
-`config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (from `.env` files or the process environment, the old `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` included), a Vite `envPrefix` other than `VITE_`, and a `VITE_LIVE_ROOM_ORIGIN` that is not exactly an origin (a path, a trailing slash, a query, a hash or credentials), that is not https on a non-loopback host in a build, or that is not `127.0.0.1` or `[::1]` on the dev server and in tests; an empty value counts as not set. No message prints a value. The build also fails when a text file it writes to `dist/` contains `sb_secret_`, `sb_publishable_` or a JWT-shaped string: the bundle, `index.html` and the files copied from `public/`. No Supabase key of any kind ships in a client.
+- **No WSL, o navegador do Windows não abre uma porta.** O Windows alcança as portas que o Vite abre em `127.0.0.1` dentro do WSL, então abra `http://127.0.0.1:5173` (e a sala, `http://127.0.0.1:5174`) no navegador do Windows. Já as portas que o Docker publica em `0.0.0.0`, como a `54321` do Supabase, não chegam ao Windows, e você não precisa delas: o navegador só fala com a 5173 e a 5174, o proxy do Vite fala com o og-lab-be na 3000, e o og-lab-be fala com o Supabase, tudo dentro do WSL. Para olhar o Supabase, use o terminal do WSL. Se a 5173 responde dentro do WSL (`curl -I http://127.0.0.1:5173`) mas não no Windows, o repasse de portas do WSL parou: rode `wsl --shutdown` no PowerShell, abra o WSL de novo e suba os servidores outra vez (ou reinicie o computador).
+- **«Port 5173 is already in use».** Outro servidor (um `npm run dev`, um `npm run dev:be` ou um `npm run preview`) já está na porta. Pare-o; não mude a porta, porque a sala e o `APP_ORIGIN` do og-lab-be confiam nela.
+- **«Public environment check failed».** Um nome `VITE_` que não é permitido, ou um valor fora das regras, num arquivo `.env*` ou no ambiente. A mensagem diz o nome, nunca o valor. Veja [Variáveis de ambiente](#variáveis-de-ambiente).
+- **«Não foi possível entrar agora.» no `dev:be`.** O og-lab-be não está na porta 3000, o Supabase local está parado ou o `APP_ORIGIN` do backend não é exatamente `http://127.0.0.1:5173`. Confira também se você abriu o app em `127.0.0.1`, não em `localhost`.
+- **«Muitas tentativas de entrar.»** O og-lab-be limita as tentativas de login por endereço e por e-mail. Os limites ficam na memória do processo: espere alguns minutos ou reinicie o backend.
+- **«Não foi possível verificar seu acesso agora.»** Ao recarregar a página, o backend não respondeu. Suba o og-lab-be e clique em «Tentar novamente».
+- **A seção de cursos mostra erro no preview.** Esperado: o og-lab-be ainda não tem rota de cursos, e o build não leva os mocks.
 
-## Scripts
+## Dependências
 
-| Command | What it does |
-|---|---|
-| `npm run dev` | Development server on `http://127.0.0.1:5173`, with every contract mocked |
-| `npm run dev:be` | The same server against og-lab-be on `127.0.0.1:3000`, only the courses mocked |
-| `npm --prefix room run dev` | The live class room's development server on `http://127.0.0.1:5174` (after `npm --prefix room ci`) |
-| `npm run build` | Type-check and production build into `dist/` |
-| `npm run build:room` | The room's type-check and production build into `room/dist/`, with its own secret scan |
-| `npm run preview` | Serve the production build in `dist/` on `http://127.0.0.1:5173` (see below) |
-| `npm --prefix room run preview` | Serve the room's build in `room/dist/` on `http://127.0.0.1:5174` |
-| `npm run typecheck` | TypeScript checks |
-| `npm run lint` | ESLint with no warnings allowed; `room/` has its own (`npm --prefix room run lint`) |
-| `npm test` | Vitest, once |
-| `npm run test:watch` | Vitest in watch mode |
-| `npm run test:dist` | The static audit of `dist/` and `room/dist/` (spec `docs/specs/auth-layer.md`, criterion 37): no inline script or style, event-handler attribute or `javascript:` URL in the HTML, every script and stylesheet from the same origin, no `data:` font, no `eval(` or `new Function(` in the app's chunks, no Supabase key or JWT-shaped string. Run it after both builds |
-| `npm run check` | Lint, type-check, tests and build of the app, then the room's install (`--ignore-scripts`: the SDK's postinstall only prints a notice), lint, type-check, tests and build, then `test:dist` |
+- O `typescript` fica preso a versões de correção (`~6.0.3`): versões menores do TypeScript podem mudar a checagem de tipos, e o `typescript-eslint` 8.74 só suporta o TypeScript abaixo da 6.1 (`>=4.8.4 <6.1.0`). Atualize os dois juntos quando o `typescript-eslint` aceitar um TypeScript mais novo.
+- Os projetos TypeScript do app checam também as declarações das bibliotecas (`skipLibCheck: false`), desde que o `@supabase/auth-js`, cujas declarações conflitavam com a biblioteca DOM do TypeScript 6, saiu com a camada de autenticação.
+- O `room/tsconfig.app.json` usa `skipLibCheck: true`: o `index.d.ts` do `@zoom/meetingsdk` 6.10.5 declara `startScreenShare`, `setActiveSpeaker` e `mirrorVideo` sem tipo de retorno, o que o modo estrito recusa (TS7010). O código da própria sala continua checado contra essas declarações, e o `room/tsconfig.node.json` mantém `false`. Confira de novo a cada atualização do SDK.
 
-`npm run preview` serves `dist/` on `http://127.0.0.1:5173` with `strictPort`, the dev server's own origin, which the room and og-lab-be's `APP_ORIGIN` trust; stop the dev server first. Vite runs it as a `serve` command in `production` mode, so:
+## Documentação
 
-- it sends the app's whole versioned CSP (`config/securityHeaders.ts`: everything from `'self'`, images also from `data:`, frames only from the room, nothing framing the app, no `'unsafe-inline'`, `'unsafe-eval'` or wildcard), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and `Referrer-Policy: no-referrer`; the dev server keeps only the CSP's `frame-src` and `frame-ancestors`, since React Refresh needs an inline script there. Hosting copies these values later;
-- it inherits the dev server's proxy, so the session, staff and academy routes reach og-lab-be on port 3000; the build has no mocks, so the courses section shows its error until the backend has a courses route;
-- the public-variable guard applies its development rules: a `VITE_LIVE_ROOM_ORIGIN` must be loopback or preview refuses to start, and the CSP's `frame-src` names that value or the room's dev server.
+Os documentos de engenharia ficam em inglês:
 
-To try the built app with the built room (the validation round of the auth layer spec, «The round on preview»): build the app with `VITE_LIVE_ROOM_ORIGIN=http://127.0.0.1:5174` and serve it with `npm run preview`; build the room with `VITE_APP_ORIGIN=http://127.0.0.1:5173` and serve it with `npm --prefix room run preview`, which sends the room's CSP without the dev server's socket.
-
-## Dependencies
-
-- `typescript` is pinned to patch releases (`~6.0.3`): TypeScript minor releases can change type checking, and `typescript-eslint` 8.74 supports TypeScript only below 6.1 (`>=4.8.4 <6.1.0`). Move both together once `typescript-eslint` accepts a newer TypeScript.
-- The app's TypeScript projects check library declarations too (`skipLibCheck: false`) since `@supabase/auth-js`, whose declarations clashed with TypeScript 6's DOM library, left with the auth layer.
-- `room/tsconfig.app.json` sets `skipLibCheck: true`: `@zoom/meetingsdk` 6.10.5's `index.d.ts` declares `startScreenShare`, `setActiveSpeaker` and `mirrorVideo` without a return type, which strict mode rejects (TS7010). The room's own code is still checked against those declarations, and `room/tsconfig.node.json` keeps it false. Re-check on every SDK upgrade.
-
-## Documentation
-
-- [Design system](docs/design-system.md): tokens, type, components, states and the accessibility rules they follow.
-- [Decision log](docs/decisions.md): dated decisions with who made them, including the academy v1 contract conventions and what is still open.
-- [Login and session decisions](docs/decisions.md#2026-11-28-slice-2-is-login-and-session): the entries of 2026-11-28 and 2026-11-29. The closed login spec stays in git history: `git show 5615f43:docs/specs/auth-login.md`.
-- [Authentication layer spec](docs/specs/auth-layer.md): the session through og-lab-be, «Gestão», roles and the live class rule, the protections and the release gate.
-- [Live class spec](docs/specs/live-class-zoom.md): the embedded Zoom class, the room, the handshake and the page's states.
-- Contracts: the fixtures in `contracts/academy/v1/`, `contracts/session/v1/`, `contracts/admin/v1/`, `contracts/auth/v1/` (the shared 401 and the pending password change's 403) and `contracts/live/v1/`, one per endpoint response and scenario, each folder with its README where it has one.
+- [Design system](docs/design-system.md): tokens, tipografia, componentes, estados e as regras de acessibilidade que eles seguem.
+- [Registro de decisões](docs/decisions.md): as decisões datadas, com quem as tomou, inclusive o portão de lançamento (release gate) e o que está em aberto. As specs de lotes fechados ficam no histórico do git: a do login em `git show 5615f43:docs/specs/auth-login.md`, a do login no Supabase local em `git show 0876de5:docs/specs/local-supabase-login.md` e a da camada de autenticação em `git show 4ecd1a5:docs/specs/auth-layer.md`.
+- [Spec da aula ao vivo](docs/specs/live-class-zoom.md): o Zoom embutido, a sala, o handshake e os estados da página. Continua aberta até o teste na conta Zoom da OGLAB.
+- Contratos: as fixtures em `contracts/academy/v1/`, `contracts/session/v1/`, `contracts/admin/v1/`, `contracts/auth/v1/` (o 401 compartilhado e o 403 da troca de senha pendente) e `contracts/live/v1/`, uma por resposta e cenário de cada rota, cada pasta com o seu README quando tem um. O og-lab-be guarda cópias idênticas: uma mudança aqui é uma mudança de contrato.
