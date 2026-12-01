@@ -177,8 +177,58 @@ Decided by: Tech Lead.
 - Below `xl` the navigation is drawn on the row under the logo and «Sair» but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first.
 - Accepted and documented (design system, "SessionUser"): the bar has only these two stops, and neither one's meaning depends on the order.
 
+## 2026-11-28: A seeded account on the local Supabase
+
+Decided by: owner.
+
+- One account, `default@example.com`, exists only on og-lab-be's local Supabase, created by its seed. The scope was the seed plus the app signing in to it. The seed runs only on a database that carries the Supabase CLI's default local secret; og-lab-be's README holds the account and its warnings.
+- The backend part started on a new og-lab-be branch from the repository owner's `main`.
+- The agents touched the local stack only under the owner's exceptions for oglab: one start, one restart to apply a `config.toml` fix, and one preparation for the live class (the ES256 signing key, the live-class migrations and the display name). `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
+
+From the local login spec (Tech Lead):
+
+- The Supabase CLI is pinned to exactly 2.122.1 (og-lab-be's DD-002).
+- The app's local mode, which read the two `VITE_SUPABASE_*` values from `.env.development.local`, gave way to `npm run dev:be` on 2026-11-30 (see "No Supabase value in the app"). The spec stays in git history: `git show 0876de5:docs/specs/local-supabase-login.md`.
+
+## 2026-11-28: The live class happens inside the platform
+
+Decided by: owner.
+
+- The live class happens inside OGLAB with Zoom's Meeting SDK embedded, never a link out to Zoom. It opened the next batch, the backend included: the owner kept "everything now, the backend included" after a judge rated it worse, under three conditions: local only, no migration on the repository owner's Supabase project, and the Zoom keys only on the server.
+- A paid OGLAB Zoom account hosts the classes, with the instructors as its users and the Meeting SDK app in that account. Kept on 2026-11-29 against each instructor using their own account.
+- Access is a per-student registration plus Zoom's waiting room. A class is live from its scheduled start until the planned end the team registers.
+- Students write in Zoom's chat, and the instructor grants voice to whoever raises a hand.
+- On a phone or tablet, Zoom's Client View fills the screen under a thin OGLAB band with the room's status and «Sair da sala», and the rest of the page is inert.
+- Zoom shows a display name the team registers, in a field only the server writes; an account without one does not join.
+- A live class card's action reads «Ver aula ao vivo» and only opens the class's page; «Entrar na aula» on the page is the only join.
+- Zoom's pt-PT is accepted until production, where pt-BR is a gate. Zoom's automatic captions in Portuguese are turned on in the account. The browser checks run with Playwright in Docker.
+- Each package has its own public allowlist: the app allows `VITE_LIVE_ROOM_ORIGIN` beside the Supabase pair, three names, and the room's build allows only `VITE_APP_ORIGIN`. This amends "Two public VITE_ variables"; "No Supabase value in the app" (2026-11-30) later removed the pair.
+- The details, the review ids and the open questions are in the [live class spec](specs/live-class-zoom.md), which stays open until the test on the OGLAB account.
+
+## 2026-11-28: The live class's room and backend
+
+Decided by: Tech Lead (technical, after the live spec's review).
+
+- Zoom's code runs only in a room document on its own origin: `room/`, its own package on React 18 with the pinned Meeting SDK, framed by the app. The app never loads Zoom's code.
+- og-lab-be is the single status source for the class list and the join, over a Supabase table that only its server key reads.
+- Zoom gets the display name and a pseudonymous e-mail derived from the account id with an HMAC, never the person's e-mail.
+- og-lab-be verifies access tokens with `jose` 6 (its DD-003).
+
 ## 2026-11-29: Slice 2 validated
 
 Decided by: owner (validation).
 
 - Validation round `oglab-2026-11-28`, closed on 2026-11-29, approved login and session: signing in and returning to the academy, «Sair» and the expired session after a reload, and the sign-in error messages.
+
+## 2026-11-29: The raised hand and the scroll to the room
+
+Decided by: owner, after the test on a free Zoom account.
+
+- The test stopped so the room's defects it showed were fixed first. It ran from a harness outside the repositories; a bypass mode in og-lab-be for it was judged unsafe and not built.
+- The chat and voice decision stands, and the hand is one click away: Component View opens in speaker view, where Zoom keeps «Levantar a mão» on the toolbar, and the account turns "Non-verbal feedback" on and "Meeting reactions" (the emoji) off. Client View is unchanged.
+- When the room opens on a computer, the page scrolls to it once, and the room takes the viewport's height (design system, "The one scroll to the room").
+
+From the Tech Lead (technical):
+
+- `refusalGraceMs` stays at 1 s, with its gap written in the live spec: Zoom reports the waiting room 1.5 s late. If the test on the OGLAB account shows a disconnection before the waiting room, it goes up to about 2 s.
+- Client View's `init` counts as failed at once when its promise settles before any callback.
