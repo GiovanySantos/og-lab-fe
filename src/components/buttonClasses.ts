@@ -1,4 +1,4 @@
-export type ButtonVariant = 'primary' | 'secondary' | 'bar';
+export type ButtonVariant = 'primary' | 'secondary' | 'bar' | 'danger';
 
 // §8: 46 px tall, 17 px text; every variant shares the geometry.
 const baseClasses =
@@ -11,6 +11,12 @@ const variantClasses: Readonly<Record<ButtonVariant, string>> = {
   secondary: 'cursor-pointer border-action-green bg-plant-black text-off-white hover:bg-forest-green',
   // On the oglab-green top bar, where the secondary fill and hover barely differ from the bar.
   bar: 'cursor-pointer border-off-white bg-transparent text-off-white hover:bg-plant-black',
+  /*
+   * An action that ends sessions or deletes (owner, 2026-12-01). Hover and press invert to an
+   * alert-red fill: alert-red text on any other token fill falls under 4.5:1.
+   */
+  danger:
+    'cursor-pointer border-alert-red bg-plant-black text-alert-red hover:bg-alert-red hover:text-plant-black active:bg-alert-red active:text-plant-black',
 };
 
 // Whatever the variant: no fill, a dashed outline, no hover or pointer cue, so it never looks available.

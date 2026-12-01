@@ -17,10 +17,30 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledOnce();
   });
 
-  it.each(['primary', 'secondary', 'bar'] as const)('shows the pointer, like a link, as %s', (variant) => {
+  it.each(['primary', 'secondary', 'bar', 'danger'] as const)('shows the pointer, like a link, as %s', (variant) => {
     render(<Button variant={variant}>Entrar na aula</Button>);
 
     expect(screen.getByRole('button', { name: 'Entrar na aula' }).className).toContain('cursor-pointer');
+  });
+
+  it('draws danger in alert red, outline and label, inverting to an alert-red fill on hover and press', () => {
+    render(<Button variant="danger">Excluir</Button>);
+
+    const classes = screen.getByRole('button', { name: 'Excluir' }).classList;
+
+    // An outline, not a fill alone, so forced colours keep the edge; the label carries the meaning.
+    expect([...classes]).toEqual(
+      expect.arrayContaining([
+        'border',
+        'border-alert-red',
+        'bg-plant-black',
+        'text-alert-red',
+        'hover:bg-alert-red',
+        'hover:text-plant-black',
+        'active:bg-alert-red',
+        'active:text-plant-black',
+      ]),
+    );
   });
 
   it('is disabled, with no hover or pointer cue, when unavailable', () => {
