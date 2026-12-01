@@ -58,12 +58,12 @@ Onde pôr um valor de produção: só no passo de build do pacote dele ou num `.
 
 ### 1. O og-lab-be primeiro
 
-Siga o README do [og-lab-be](https://github.com/GiovanySantos/og-lab-be): ele explica o Docker, a chave de assinatura, o Supabase local com o seed, o `.env` do backend e como subir o servidor. Use a branch do og-lab-be que traz a camada de autenticação (`feat/auth-layer`, enquanto ela não entrar na `main`): o app precisa das rotas `/session`, `/admin` e `/academy` dela.
+Suba o backend pelo README do [og-lab-be](https://github.com/GiovanySantos/og-lab-be), que ensina tudo do lado dele; este README não repete os comandos de lá. Siga, na ordem, as seções «1. Pré-requisitos», «2. Instalar», «3. Banco local (Supabase)», «4. Variáveis de ambiente» e «5. Build e start». A seção «8. Com o frontend» junta os dois. Use a branch do og-lab-be que traz a camada de autenticação (`feat/auth-layer`, enquanto ela não entrar na `main`): o app precisa das rotas `/session`, `/admin` e `/academy` dela.
 
-Do lado do app, só duas coisas importam:
+Do lado do app, só duas coisas importam, e o README do og-lab-be já as configura assim:
 
 - o backend escuta em `127.0.0.1:3000`, para onde o proxy do Vite manda as rotas dele;
-- o `APP_ORIGIN` do backend é exatamente `http://127.0.0.1:5173`, com `NODE_ENV=development`. Com outro valor, o backend recusa o login e toda escrita, e a tela de login mostra «Não foi possível entrar agora. Tente de novo em instantes.».
+- o `APP_ORIGIN` do backend é exatamente `http://127.0.0.1:5173`, com `NODE_ENV=development` (seção «4. Variáveis de ambiente» de lá). Com outro valor, o backend recusa o login e toda escrita, e a tela de login mostra «Não foi possível entrar agora. Tente de novo em instantes.».
 
 ### 2. O app contra o backend
 
@@ -89,8 +89,8 @@ Veja [Aula ao vivo e Zoom](#aula-ao-vivo-e-zoom) para o que dá para testar sem 
 
 ### 4. Primeiro acesso
 
-- **A conta de teste do seed:** `default@example.com`, com a senha `123@Mudar`. Ela só existe no Supabase local, criada pelo seed do og-lab-be: a senha é pública e só vale na sua máquina. É uma conta de aluno, que vê a Academia OG e as aulas ao vivo abertas.
-- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be, como o README dele explica, com o e-mail de uma conta ativa do Supabase local. Depois, saia («Sair») e entre de novo com essa conta. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas, com senha temporária.
+- **A conta de teste do seed:** `default@example.com`, com a senha `123@Mudar` (seção «3.3 Usuário de teste do seed» do README do og-lab-be). Ela só existe no Supabase local, criada pelo seed do og-lab-be: a senha é pública e só vale na sua máquina. É uma conta de aluno, que vê a Academia OG e as aulas ao vivo abertas.
+- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be como a seção «6. Primeiro admin para a Gestão» do README de lá ensina, com o e-mail de uma conta ativa do Supabase local. Se você já tinha entrado com essa conta, saia («Sair») e entre de novo. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas, com senha temporária.
 
 ## Modo simulado (sem backend)
 
@@ -125,14 +125,14 @@ Os builds de produção não levam os mocks.
 
 A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, por «Ver aula ao vivo» ou «Ver detalhes» num cartão) abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
 
-**As variáveis do Zoom são opcionais para rodar o resto.** Elas ficam só no `.env` do og-lab-be (veja o `.env.example` e o README dele), nunca no app nem na sala. Login, academia e Gestão funcionam sem elas. Sem elas, a sala não entra na aula:
+**As variáveis do Zoom são opcionais para rodar o resto.** Elas ficam só no `.env` do og-lab-be (seção «4. Variáveis de ambiente» do README de lá), nunca no app nem na sala. Login, academia e Gestão funcionam sem elas. Sem elas, a sala não entra na aula:
 
 - com `npm run dev:be`, o join responde 503, e a página mostra «Não foi possível entrar na aula agora. Tente de novo em instantes.»;
 - com `npm run dev`, o join simulado entrega à sala uma assinatura fictícia, que o Zoom recusa: «A sala da aula recusou a entrada. Tente de novo.»;
 - sem o servidor da sala, «Entrar na aula» termina depois de 15 s em «Não foi possível abrir a sala da aula neste navegador.»;
 - para ver os estados da página sem sala, acrescente `meeting=` ao endereço (tabela acima).
 
-Uma entrada de verdade precisa do og-lab-be com as variáveis do Zoom, de uma aula no catálogo do og-lab-be ligada a uma reunião de teste da conta Zoom da OGLAB e de uma conta com nome (na Gestão, «Editar nome»). Numa base nova, a lista de aulas ao vivo vem vazia: ainda não há tela para cadastrar aulas. O roteiro está na [spec da aula ao vivo](docs/specs/live-class-zoom.md), critério 19.
+Uma entrada de verdade precisa do og-lab-be com as variáveis do Zoom, de uma aula no catálogo do og-lab-be ligada a uma reunião de teste da conta Zoom da OGLAB e de uma conta com nome (na Gestão, «Editar nome»). Numa base nova, a lista de aulas ao vivo vem vazia: ainda não há tela para cadastrar aulas, e a seção «8. Com o frontend» do README do og-lab-be mostra como gravar uma aula de teste. O roteiro está na [spec da aula ao vivo](docs/specs/live-class-zoom.md), critério 19.
 
 As duas origens de desenvolvimento diferem só pela porta, então são um mesmo site para o navegador: o armazenamento fica separado, mas os cookies são compartilhados. O cookie da sessão continua só com o app, porque `Path=/session` e `HttpOnly` impedem a sala de lê-lo ou recebê-lo. O isolamento de produção vem das premissas de hospedagem da spec, não desta configuração.
 
