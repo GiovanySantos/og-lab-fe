@@ -232,3 +232,105 @@ From the Tech Lead (technical):
 
 - `refusalGraceMs` stays at 1 s, with its gap written in the live spec: Zoom reports the waiting room 1.5 s late. If the test on the OGLAB account shows a disconnection before the waiting room, it goes up to about 2 s.
 - Client View's `init` counts as failed at once when its promise settles before any callback.
+
+## 2026-11-30: Supabase Auth on the Free plan
+
+Decided by: owner.
+
+- Supabase Auth stays, on the Free plan, with no Supabase session limits (time-box, inactivity and single session are Pro only). The owner chose it over the recommended Laravel and MySQL; a judge rated it equivalent under conditions that are now release-gate items: our own backup (a scheduled `pg_dump`) or Pro before real data, the minimum password length below, and the stack question taken to the repository owner before launch.
+- Not adopted: the own login of the repository owner's `feat/server-logging-dev-watch` branch and Clerk, since Supabase Auth already covers sign-in (the owner's rule against rebuilding what a tool already does); MySQL alone, which a judge rated unsafe.
+
+Open:
+
+- The release gate: the login spec's gate stands, plus the auth layer's data and stack items, its hosted Supabase settings and checks, and its hosting items, kept in git history under "Release gate" and "Dependencies" in `git show 4ecd1a5:docs/specs/auth-layer.md`. Nothing goes to production before it.
+
+## 2026-11-30: A session that survives a reload, through og-lab-be
+
+Decided by: owner.
+
+- The app talks only to og-lab-be, on its own origin: `/session` signs in, refreshes, signs out and takes the forced password change. The refresh token lives only in an httpOnly, Secure, SameSite=Strict cookie restricted to `/session`, and the access token only in the app's memory. A reload restores the session through a refresh while «Verificando acesso…» shows.
+- «Manter conectado» is optional: unchecked, the session lasts until the browser closes; checked, 7 days. The server enforces the 7 days too.
+- «Sair» revokes the session on the server, and the app waits for it: when the server does not confirm, the person stays signed in and is told so.
+- This supersedes "The session lives only in memory" as to the refresh token; the access token still never leaves memory. It amends "A lost session returns to the same page": a reload now restores the session, and only a session that cannot be restored goes to `/entrar` with the notice.
+
+## 2026-11-30: No Supabase value in the app
+
+Decided by: Tech Lead (technical, following the owner's session decision).
+
+- The app holds no Supabase SDK, key or URL. `@supabase/auth-js` left, and `tsconfig.app.json` checks library declarations again (`skipLibCheck: false`). The public allowlist keeps only `VITE_LIVE_ROOM_ORIGIN`, and the build fails on `sb_secret_`, `sb_publishable_` or a JWT-shaped string in what it writes.
+- This supersedes "@supabase/auth-js alone, at an exact version", "One GoTrueClient per session", "skipLibCheck in the app's TypeScript project", the adapter options of "Supabase Auth" and the Supabase pair of "Two public VITE_ variables".
+- Development against the backend is `npm run dev:be`: the Vite proxy forwards `/session`, `/admin` and `/academy` to og-lab-be (README).
+
+## 2026-11-30: «Gestão», temporary passwords and the password rule
+
+Decided by: owner.
+
+- A staff area, «Gestão» at `/gestao`, for OG LAB's team without a technical profile, admins only: list and search accounts, create an account already confirmed, rename, deactivate and reactivate, never delete, and reset a password. The name «Gestão» was the owner's choice.
+- A password the team sets is a temporary one the server generates, shown once and valid 7 days, with a forced change at the next sign-in.
+- Every password a person chooses has at least 15 characters (Unicode code points), is checked against a blocklist of common and leaked passwords, has no composition rule and may be pasted (NIST SP 800-63B-4). The owner first chose 12; a judge rated it worse, and he moved to 15.
+- This amends "Login page text and layout": "There is no password reset" no longer holds, since the team resets passwords now. The login page's help text stays.
+
+From the Tech Lead (technical): an admin may reset the password of an inactive account, which stays inactive.
+
+## 2026-11-30: Roles and the live-class rule
+
+Decided by: owner; the admins' trust by the Tech Lead.
+
+- Roles («Cargos») are data, managed in «Gestão», plus one rule per live class. A person may hold several roles, and any one of them opens a class. A class with no role is open to every active account. A restricted class the person cannot access is absent from the list, and its direct link answers as an unknown id does (404).
+- This amends "Slice 2 is login and session" ("no profiles and no roles"): roles now exist, in this cut. Sign-up stays closed, and there are still no profiles.
+- Tech Lead (technical): admins are fully trusted, and anti-escalation is between admin and non-admin. Only an admin manages roles and grants admin, the last active admin is protected, and roles are read from the database on every request, never from token claims. The first admin is granted only by og-lab-be's versioned script, `supabase/scripts/grant-first-admin.sql`.
+
+## 2026-11-30: Protections and the versioned CSP
+
+Decided by: owner; the proof by the Tech Lead.
+
+- Now: og-lab-be's security headers, CSRF checks (an exact `Origin`, a JSON body, `Sec-Fetch-Site`) and rate limits on the session and staff routes, and a CSP versioned in this repository (`config/securityHeaders.ts`, and `room/config/roomCsp.ts` for the room) that `vite preview` sends.
+- Deferred to hosting: HSTS and TLS, how the headers are served, CORS (only if the origins ever differ) and the room's domain.
+- Tech Lead (technical): the CSP is proven by a static audit of `dist/` and `room/dist/` (`npm run test:dist`, run by `check`), a test that the app's headers hold no `'unsafe-inline'`, `'unsafe-eval'` or `*`, and the browser console in the validation round. The room keeps the exceptions the Zoom SDK needs, listed in `roomCsp.ts`.
+
+## 2026-11-30: Accounts fail closed, one sign-in failure, the live class merged first
+
+Decided by: Tech Lead (technical).
+
+- An account with no status row in og-lab-be has no access until «Gestão» activates it.
+- An unknown e-mail, a wrong password and a deactivated account get the same sign-in failure.
+- `fe/live-zoom` was merged into `fe/auth-layer` before the auth layer's frontend code.
+
+## 2026-11-30: The local database for the auth batch
+
+Decided by: owner (a `!Dados` card).
+
+- For this batch only, and on the local Supabase only, keeping the volume, the agents could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the card's words.
+- A later card allowed replacing the old dev server with the new stack and creating one test live class for the round.
+- `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
+
+## 2026-11-30: «Gestão» after the reviews
+
+Decided by: Tech Lead.
+
+- The admin's own row in «Pessoas» shows «Sua conta» in place of «Desativar» and «Redefinir senha», which the server refuses on one's own account.
+- Texts: the failed-restore panel's way back to the form reads «Entrar com e-mail e senha»; a person's roles action reads «Editar cargos»; the password that is too long names the 72-character limit, with accented letters and emojis counting as more than one; the refused password adds «Evite senhas comuns, seu nome ou seu e-mail.».
+- A data table («Contas», «Cargos cadastrados») may scroll sideways at 320 CSS px, inside a focusable region named by its caption (design system, "DataTable"). This is an exception to "Accessibility target"'s "no horizontal scrolling", which WCAG 1.4.10 allows for data tables.
+- For an admin the top bar has three stops: Academia OG, «Gestão» and «Sair». This amends "The top bar's Tab order below xl"; its order and its reasoning stand.
+
+## 2026-12-01: The auth layer validated
+
+Decided by: owner (validation).
+
+- Validation round `oglab-2026-12-01` approved all seven items: signing in with the seeded local account through og-lab-be, «Manter conectado», an admin's first access with the forced password change, creating a person with a temporary password, deactivating and reactivating, roles and access to live classes, and the keyboard in «Gestão»'s dialogs.
+- Entering a live class was not part of the round: on `vite preview` the room does not open (a follow-up in the live class spec).
+
+## 2026-12-01: Dangerous actions in red
+
+Decided by: owner (a taste card, against the recommendation).
+
+- The actions that end sessions or delete, «Desativar», «Redefinir senha» and deleting a role («Excluir»), are red where they start and on their dialog's confirm button, through a new kit variant, `danger`: `alert-red` outline and text. «Reativar», «Editar nome», «Editar cargos» and «Renomear» do not change.
+- The recommendation was to keep them green, since requirements §8 keeps red for alerts and errors. The owner chose red so the dangerous action stands apart by colour. The label stays the signal: a state never rests on colour alone (EXP-03).
+- Built after the round, on its own branch, with the design system.
+
+## 2026-12-01: One «Gerenciar» per person
+
+Decided by: owner (a taste card, against the recommendation).
+
+- In «Gestão»'s people table each row has one «Gerenciar» button, which leads to «Editar nome», «Editar cargos», «Desativar» or «Reativar», and «Redefinir senha». The recommendation was to keep the four buttons on the row. «Cargos» keeps «Renomear» and «Excluir» on each row.
+- This replaces the four actions on each row that the auth layer built. Built after the round, on its own branch, with the design system.
