@@ -1,5 +1,5 @@
 import { getResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import coursesDefault from '../../contracts/academy/v1/courses.default.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
@@ -72,5 +72,16 @@ describe('devHandlers', () => {
     for (const request of passThrough) {
       await expect(getResponse(handlers, request)).resolves.toBeUndefined();
     }
+  });
+
+  it('with dev:be, asks og-lab-be about the courses even with session=expired', async () => {
+    const backend = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ liveClasses: [] }));
+    const handlers = devHandlers(new URLSearchParams('session=expired'), 'be');
+
+    const served = await getResponse(handlers, get(academyPaths.courses, 'be-access-token'));
+
+    expect(backend).toHaveBeenCalledOnce();
+    expect(served?.status).toBe(200);
+    await expect(served?.json()).resolves.toEqual(coursesDefault.body);
   });
 });

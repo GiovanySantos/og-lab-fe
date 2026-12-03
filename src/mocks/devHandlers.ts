@@ -19,16 +19,16 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
   const academy = {
     courses: readMockScenario(params.get('courses')),
     liveClasses: readMockScenario(params.get('liveClasses')),
-    session,
   };
 
   if (mode === 'be') {
+    // No mock session scenario here: `session=expired` would answer 401 before og-lab-be is asked.
     return academyHandlers(academy, beAccessCheck(), ['courses']);
   }
   return [
     ...sessionHandlers(readLoginScenario(params.get('login'))),
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
-    ...academyHandlers(academy),
+    ...academyHandlers({ ...academy, session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
   ];
 }
