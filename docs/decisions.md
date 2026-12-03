@@ -112,7 +112,7 @@ Decided by: owner.
 
 - The academy's base starts with login and session. The app becomes private: a person signs in with e-mail and password at `/entrar`, the only public route, and every other route requires a session.
 - From the owner's choices of 2026-11-26: login only, with no sign-up, no profiles and no roles. Access by area was barred: there is one area, and the backend has no roles yet.
-- Kept by the owner from the divergence judge of 2026-11-26: the route guard only serves the UI and the API enforces access, and nothing goes to production before the backend owner's changes.
+- Kept by the owner from the independent review of his choices of 2026-11-26: the route guard only serves the UI and the API enforces access, and nothing goes to production before the backend owner's changes.
 
 Open:
 
@@ -218,7 +218,7 @@ From the local login spec (Tech Lead):
 
 Decided by: owner.
 
-- The live class happens inside OGLAB with Zoom's Meeting SDK embedded, never a link out to Zoom. It opened the next batch, the backend included: the owner kept "everything now, the backend included" after a judge rated it worse, under three conditions: local only, no migration on the repository owner's Supabase project, and the Zoom keys only on the server.
+- The live class happens inside OGLAB with Zoom's Meeting SDK embedded, never a link out to Zoom. It opened the next batch, the backend included: the owner kept "everything now, the backend included" after an independent review rated it worse, under three conditions: local only, no migration on the repository owner's Supabase project, and the Zoom keys only on the server.
 - A paid OGLAB Zoom account hosts the classes, with the instructors as its users and the Meeting SDK app in that account. Kept on 2026-11-29 against each instructor using their own account.
 - Access is a per-student registration plus Zoom's waiting room. A class is live from its scheduled start until the planned end the team registers.
 - Students write in Zoom's chat, and the instructor grants voice to whoever raises a hand.
@@ -248,7 +248,7 @@ Decided by: owner (validation).
 
 Decided by: owner, after the test on a free Zoom account.
 
-- The test stopped so the room's defects it showed were fixed first. It ran from a harness outside the repositories; a bypass mode in og-lab-be for it was judged unsafe and not built.
+- The test stopped so the room's defects it showed were fixed first. It ran from a temporary test setup outside the repositories; a bypass mode in og-lab-be for it was judged unsafe and not built.
 - The chat and voice decision stands, and the hand is one click away: Component View opens in speaker view, where Zoom keeps «Levantar a mão» on the toolbar, and the account turns "Non-verbal feedback" on and "Meeting reactions" (the emoji) off. Client View is unchanged.
 - When the room opens on a computer, the page scrolls to it once, and the room takes the viewport's height (design system, "The one scroll to the room").
 
@@ -261,8 +261,8 @@ From the Tech Lead (technical):
 
 Decided by: owner.
 
-- Supabase Auth stays, on the Free plan, with no Supabase session limits (time-box, inactivity and single session are Pro only). The owner chose it over the recommended Laravel and MySQL; a judge rated it equivalent under conditions that are now release-gate items: our own backup (a scheduled `pg_dump`) or Pro before real data, the minimum password length below, and the stack question taken to the repository owner before launch.
-- Not adopted: the own login of the repository owner's `feat/server-logging-dev-watch` branch and Clerk, since Supabase Auth already covers sign-in (the owner's rule against rebuilding what a tool already does); MySQL alone, which a judge rated unsafe.
+- Supabase Auth stays, on the Free plan, with no Supabase session limits (time-box, inactivity and single session are Pro only). The owner chose it over the recommended Laravel and MySQL; an independent review rated it equivalent under conditions that are now release-gate items: our own backup (a scheduled `pg_dump`) or Pro before real data, the minimum password length below, and the stack question taken to the repository owner before launch.
+- Not adopted: the own login of the repository owner's `feat/server-logging-dev-watch` branch and Clerk, since Supabase Auth already covers sign-in (the owner's rule against rebuilding what a tool already does); MySQL alone, which an independent review rated unsafe.
 
 Open:
 
@@ -291,7 +291,7 @@ Decided by: owner.
 
 - A staff area, «Gestão» at `/gestao`, for OG LAB's team without a technical profile, admins only: list and search accounts, create an account already confirmed, rename, deactivate and reactivate, never delete, and reset a password. The name «Gestão» was the owner's choice.
 - A password the team sets is a temporary one the server generates, shown once and valid 7 days, with a forced change at the next sign-in.
-- Every password a person chooses has at least 15 characters (Unicode code points), is checked against a blocklist of common and leaked passwords, has no composition rule and may be pasted (NIST SP 800-63B-4). The owner first chose 12; a judge rated it worse, and he moved to 15.
+- Every password a person chooses has at least 15 characters (Unicode code points), is checked against a blocklist of common and leaked passwords, has no composition rule and may be pasted (NIST SP 800-63B-4). The owner first chose 12; an independent review rated it worse, and he moved to 15.
 - This amends "Login page text and layout": "There is no password reset" no longer holds, since the team resets passwords now. The login page's help text stays.
 
 From the Tech Lead (technical): an admin may reset the password of an inactive account, which stays inactive.
