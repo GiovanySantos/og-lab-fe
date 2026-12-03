@@ -5,27 +5,49 @@ import { describe, expect, it, vi } from 'vitest';
 import { buttonClasses } from './buttonClasses';
 import { type MenuAction, MenuButton } from './MenuButton';
 
-function renderMenu(onSelect: (label: string) => void = vi.fn()) {
-  const items: MenuAction[] = [
-    { label: 'Editar nome', onSelect: () => { onSelect('Editar nome'); } },
-    { label: 'Editar cargos', onSelect: () => { onSelect('Editar cargos'); } },
-    { label: 'Desativar', variant: 'danger', onSelect: () => { onSelect('Desativar'); } },
-    { label: 'Redefinir senha', variant: 'danger', onSelect: () => { onSelect('Redefinir senha'); } },
+/** Ana's actions; an inactive account offers «Reativar» where an active one offers «Desativar». */
+function anaItems(onSelect: (label: string) => void, active = true): MenuAction[] {
+  const item = (id: string, label: string, variant: MenuAction['variant'] = 'secondary'): MenuAction => ({
+    id,
+    label,
+    variant,
+    onSelect: () => {
+      onSelect(label);
+    },
+  });
+  return [
+    item('rename', 'Editar nome'),
+    item('roles', 'Editar cargos'),
+    active ? item('status', 'Desativar', 'danger') : item('status', 'Reativar'),
+    item('reset', 'Redefinir senha', 'danger'),
   ];
-  const user = userEvent.setup();
+}
 
-  render(
+function page(items: readonly MenuAction[]) {
+  return (
     <>
       <span id="ana-name">Ana Souza</span>
       <span id="ana-email">ana.souza@example.com</span>
+      <button type="button">Antes</button>
       <MenuButton label="Gerenciar" targetIds="ana-name ana-email" items={items} />
       <button type="button">Depois</button>
       <p>Fora</p>
-    </>,
+    </>
   );
+}
+
+function renderMenu(onSelect: (label: string) => void = vi.fn()) {
+  const user = userEvent.setup();
+  const { rerender } = render(page(anaItems(onSelect)));
   const button = screen.getByRole('button', { name: 'Gerenciar Ana Souza ana.souza@example.com' });
 
-  return { user, button };
+  return {
+    user,
+    button,
+    rerender: (items: readonly MenuAction[]) => {
+      rerender(page(items));
+    },
+  };
 }
 
 const itemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
@@ -138,6 +160,25 @@ describe('MenuButton', () => {
     await user.click(button);
     await user.click(screen.getByText('Fora'));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('keeps an item whose label follows a status, and its focus, when the status changes', async () => {
+    const onSelect = vi.fn();
+    const { user, button, rerender } = renderMenu(onSelect);
+
+    await user.click(button);
+    await user.keyboard('{ArrowDown}{ArrowDown}');
+    const status = screen.getByRole('menuitem', { name: 'Desativar' });
+    expect(status).toHaveFocus();
+
+    // A refetch finds the account deactivated elsewhere.
+    rerender(anaItems(onSelect, false));
+
+    const reactivate = screen.getByRole('menuitem', { name: 'Reativar' });
+    expect(reactivate).toBe(status);
+    expect(reactivate).toHaveFocus();
+    expect(reactivate.className).toContain(buttonClasses('secondary'));
+    expect(itemNames()).toEqual(['Editar nome', 'Editar cargos', 'Reativar', 'Redefinir senha']);
   });
 
   it('draws each item as a kit button of its variant, secondary by default', async () => {

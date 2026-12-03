@@ -5,6 +5,11 @@ import { Button } from './Button';
 import type { ButtonVariant } from './buttonClasses';
 
 export interface MenuAction {
+  /**
+   * The item's key, unique in its menu and the same across renders: an item whose label follows
+   * a status («Desativar», then «Reativar») stays the same element, so focus stays on it.
+   */
+  readonly id: string;
   /** The item's name, unique in its menu: «Editar nome». */
   readonly label: string;
   /** `danger` for an action that ends sessions or deletes; `secondary` by default. */
@@ -150,7 +155,7 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
         >
           {items.map((item) => (
             <Button
-              key={item.label}
+              key={item.id}
               variant={item.variant ?? 'secondary'}
               role="menuitem"
               tabIndex={-1}

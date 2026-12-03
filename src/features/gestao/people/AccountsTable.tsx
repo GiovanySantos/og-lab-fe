@@ -53,21 +53,28 @@ function AccountRow({ account, roles, own, onAction }: AccountRowProps) {
   const ownNoteId = useId();
   const names = roleNames(account.roleIds, roles);
   const active = account.status === 'active';
-  const item = (label: string, action: AccountAction, variant: MenuAction['variant'] = 'secondary'): MenuAction => ({
+  const item = (
+    id: string,
+    label: string,
+    action: AccountAction,
+    variant: MenuAction['variant'] = 'secondary',
+  ): MenuAction => ({
+    id,
     label,
     variant,
     onSelect: () => {
       onAction(action, account);
     },
   });
+  // «Desativar» and «Reativar» share one id: a refetch that flips the status keeps the item and its focus.
   const items = [
-    item('Editar nome', 'rename'),
-    item('Editar cargos', 'roles'),
+    item('rename', 'Editar nome', 'rename'),
+    item('roles', 'Editar cargos', 'roles'),
     ...(own
       ? []
       : [
-          active ? item('Desativar', 'deactivate', 'danger') : item('Reativar', 'reactivate'),
-          item('Redefinir senha', 'reset', 'danger'),
+          active ? item('status', 'Desativar', 'deactivate', 'danger') : item('status', 'Reativar', 'reactivate'),
+          item('reset', 'Redefinir senha', 'reset', 'danger'),
         ]),
   ];
 
