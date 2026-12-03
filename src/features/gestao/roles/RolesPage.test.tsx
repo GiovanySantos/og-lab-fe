@@ -1,5 +1,5 @@
 import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { createEvent, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
@@ -192,12 +192,11 @@ describe('/gestao/cargos', () => {
     expect(await screen.findByText('Cargo Monitoria criado.')).toBeInTheDocument();
   });
 
-  it('tries a new role while the browser reports offline, so the failure shows and «Cancelar» closes', async () => {
+  it('tries a new role while the browser reports offline, so the failure shows and Escape or «Cancelar» closes', async () => {
     server.use(http.post(adminPaths.roles, () => HttpResponse.error()));
     const { user } = await openRoles();
 
-    onlineManager.setOnline(false);
-    try {
+    const failNewRole = async () => {
       await user.click(screen.getByRole('button', { name: 'Novo cargo' }));
       const dialog = screen.getByRole('dialog', { name: 'Novo cargo' });
       await user.type(within(dialog).getByRole('textbox', { name: 'Nome do cargo' }), 'Monitoria');
@@ -207,8 +206,21 @@ describe('/gestao/cargos', () => {
         await within(dialog).findByText('Não foi possível concluir agora. Tente de novo em instantes.'),
       ).toBeInTheDocument();
       expect(within(dialog).getByRole('button', { name: 'Criar cargo' })).toBeInTheDocument();
+      return dialog;
+    };
 
-      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    onlineManager.setOnline(false);
+    try {
+      const first = await failNewRole();
+      const escape = createEvent.keyDown(first, { key: 'Escape' });
+      fireEvent(first, escape);
+      expect(escape.defaultPrevented).toBe(false);
+      // The browser turns that Escape into `cancel`; jsdom does not, so the test does.
+      fireEvent(first, new Event('cancel', { cancelable: true }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+      const second = await failNewRole();
+      await user.click(within(second).getByRole('button', { name: 'Cancelar' }));
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     } finally {
       onlineManager.setOnline(true);

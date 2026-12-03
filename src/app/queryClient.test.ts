@@ -51,7 +51,21 @@ describe('createQueryClient', () => {
     const observer = new MutationObserver(createQueryClient(), {
       mutationFn: () => Promise.reject(new NetworkError('offline')),
     });
+    // A paused mutation never settles: this sentinel ends the race at once instead of the test timeout.
+    let unsubscribe = () => {};
+    const paused = new Promise<'paused'>((resolve) => {
+      unsubscribe = observer.subscribe((result) => {
+        if (result.isPaused) {
+          resolve('paused');
+        }
+      });
+    });
 
-    await expect(observer.mutate()).rejects.toBeInstanceOf(NetworkError);
+    try {
+      const outcome = await Promise.race([observer.mutate().catch((error: unknown) => error), paused]);
+      expect(outcome).toBeInstanceOf(NetworkError);
+    } finally {
+      unsubscribe();
+    }
   });
 });

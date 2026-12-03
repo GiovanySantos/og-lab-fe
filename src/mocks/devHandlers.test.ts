@@ -50,6 +50,15 @@ describe('devHandlers', () => {
     expect(refused?.status).toBe(unauthorized.status);
   });
 
+  it('with session=expired, refuses the courses even to a live mock token', async () => {
+    const handlers = devHandlers(new URLSearchParams('session=expired'), 'mock');
+
+    const refused = await getResponse(handlers, get(academyPaths.courses, issueMockSession()));
+
+    expect(refused?.status).toBe(unauthorized.status);
+    await expect(refused?.json()).resolves.toEqual(unauthorized.body);
+  });
+
   it('answers the staff routes with the mocks', async () => {
     const response = await getResponse(devHandlers(new URLSearchParams(), 'mock'), get(adminPaths.roles));
 
