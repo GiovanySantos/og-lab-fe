@@ -141,7 +141,7 @@ A native checkbox: a 20 px box (`size-5`) drawn by the browser with `accent-colo
 
 ### DataTable (`src/components/DataTable.tsx`)
 
-A real table for a list a person compares across rows («Contas», «Cargos cadastrados»): a screen-reader-only `caption` that names it, `th scope="col"` headers on an `action-green` rule, and rows on `forest-green` rules (decorative: the cells carry the meaning). The table sits inside a focusable `region` named by the caption, which scrolls sideways when the window is narrower than `minWidth` (`min-w-xl` or `min-w-3xl`): a data table may scroll at 320 px (WCAG 1.4.10). The page writes the rows: the row's name in a `th scope="row"`, the other cells with `dataCell`, the last one (usually its actions) with `lastDataCell`.
+A real table for a list a person compares across rows («Contas», «Cargos cadastrados»): a screen-reader-only `caption` that names it, `th scope="col"` headers on an `action-green` rule, and rows on `forest-green` rules (decorative: the cells carry the meaning). The table sits inside a focusable `region` named by the caption, which scrolls sideways when the window is narrower than `minWidth` (`min-w-xl` or `min-w-3xl`): a data table may scroll at 320 px (WCAG 1.4.10). The page writes the rows: the row's name in a `th scope="row"`, the other cells with `dataCell`, the last one (usually its actions) with `lastDataCell`, whose 4 px on the right (`pr-1`) hold the focus ring (2 px offset, 2 px outline) of a control that fills the cell, such as a `MenuButton`'s items, which the scroll region would otherwise clip.
 
 ### MenuButton (`src/components/MenuButton.tsx`)
 

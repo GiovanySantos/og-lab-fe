@@ -19,8 +19,12 @@ interface DataTableProps {
 /** A body cell's look: a `forest-green` rule under it, decorative, since the cells carry the meaning. */
 export const dataCell = 'border-b border-forest-green py-3 pr-4 align-top';
 
-/** The last cell of a row, usually its actions: the same rule, no gap after it. */
-export const lastDataCell = 'border-b border-forest-green py-3 align-top';
+/**
+ * The last cell of a row, usually its actions: the same rule, and only 4 px after it, room for
+ * the focus ring (2 px offset, 2 px outline) of a control that fills the cell, which the scroll
+ * region would otherwise clip.
+ */
+export const lastDataCell = 'border-b border-forest-green py-3 pr-1 align-top';
 
 /**
  * A real table (`caption`, `th scope="col"`) inside a focusable region named by the caption,
