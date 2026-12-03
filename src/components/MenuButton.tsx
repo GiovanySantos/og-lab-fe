@@ -166,6 +166,7 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
         aria-controls={open ? menuId : undefined}
         aria-labelledby={labelledBy}
         aria-describedby={describedBy}
+        className="w-full"
         // While open, focus stays in the menu, so this click closes it instead of a blur closing it first.
         onMouseDown={(event) => {
           if (open) {

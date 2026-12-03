@@ -62,6 +62,7 @@ describe('MenuButton', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
     expect(button).not.toHaveAttribute('aria-controls');
     expect(button.className).toContain(buttonClasses('secondary'));
+    expect(button.className).toContain('w-full');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
   });
 
