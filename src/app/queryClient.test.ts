@@ -1,9 +1,9 @@
-import { QueryClient, onlineManager } from '@tanstack/react-query';
+import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { ContractError } from '../features/academia/api/academyContract';
 import { HttpError, NetworkError, NoSessionError, TimeoutError } from '../lib/http';
-import { queryDefaults, shouldRetry } from './queryClient';
+import { createQueryClient, queryDefaults, shouldRetry } from './queryClient';
 
 describe('shouldRetry', () => {
   it.each([
@@ -38,5 +38,20 @@ describe('queryDefaults', () => {
         queryFn: () => Promise.reject(new NetworkError('offline')),
       }),
     ).rejects.toBeInstanceOf(NetworkError);
+  });
+});
+
+describe('createQueryClient', () => {
+  afterEach(() => {
+    onlineManager.setOnline(true);
+  });
+
+  it('sends a mutation while the browser reports offline, so it fails instead of pausing', async () => {
+    onlineManager.setOnline(false);
+    const observer = new MutationObserver(createQueryClient(), {
+      mutationFn: () => Promise.reject(new NetworkError('offline')),
+    });
+
+    await expect(observer.mutate()).rejects.toBeInstanceOf(NetworkError);
   });
 });

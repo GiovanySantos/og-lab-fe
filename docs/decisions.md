@@ -368,3 +368,9 @@ Decided by: owner (validation).
 
 - The owner's validation of 2026-12-03 approved the red `danger` actions and the «Gerenciar» menu: with the mouse, moving from one row's menu to another's, and with the keyboard.
 - The click in Safari on macOS (design system, "MenuButton", "Pointer") was checked by tests and analysis only, since no Mac was available.
+
+## 2026-12-03: Writes are tried while the browser reports offline
+
+Decided by: Tech Lead (technical, after the pull request review).
+
+- Every mutation is sent even when the browser reports offline (TanStack Query's `networkMode: 'always'`, the default in `src/app/queryClient.ts`), as the queries, the sign-in, the password change and the live-class join already were. A «Gestão» write then ends in its dialog's error within the request timeout, instead of pausing with «Cancelar» and Escape blocked until the connection returns.

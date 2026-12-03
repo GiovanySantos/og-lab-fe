@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
-import { queryDefaults } from '../app/queryClient';
+import { mutationDefaults, queryDefaults } from '../app/queryClient';
 import { routes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
@@ -43,7 +43,7 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
   const initialState = options.authClient === undefined ? initialStateOf(session, startReason) : undefined;
   const router = createMemoryRouter(routes, { initialEntries: [path] });
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { ...queryDefaults, retry: false } },
+    defaultOptions: { queries: { ...queryDefaults, retry: false }, mutations: mutationDefaults },
   });
 
   // Like App.tsx: connected before the first render.

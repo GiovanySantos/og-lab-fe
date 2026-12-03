@@ -1,6 +1,7 @@
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import unavailable from '../../../../contracts/admin/v1/unavailable.json';
@@ -189,6 +190,29 @@ describe('/gestao/cargos', () => {
     held.open();
 
     expect(await screen.findByText('Cargo Monitoria criado.')).toBeInTheDocument();
+  });
+
+  it('tries a new role while the browser reports offline, so the failure shows and «Cancelar» closes', async () => {
+    server.use(http.post(adminPaths.roles, () => HttpResponse.error()));
+    const { user } = await openRoles();
+
+    onlineManager.setOnline(false);
+    try {
+      await user.click(screen.getByRole('button', { name: 'Novo cargo' }));
+      const dialog = screen.getByRole('dialog', { name: 'Novo cargo' });
+      await user.type(within(dialog).getByRole('textbox', { name: 'Nome do cargo' }), 'Monitoria');
+      await user.click(within(dialog).getByRole('button', { name: 'Criar cargo' }));
+
+      expect(
+        await within(dialog).findByText('Não foi possível concluir agora. Tente de novo em instantes.'),
+      ).toBeInTheDocument();
+      expect(within(dialog).getByRole('button', { name: 'Criar cargo' })).toBeInTheDocument();
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    } finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it('renames a role', async () => {
