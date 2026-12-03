@@ -1,7 +1,6 @@
 import { useId } from 'react';
 
-import { ButtonLink } from '../../components/ButtonLink';
-import type { ButtonVariant } from '../../components/buttonClasses';
+import { ButtonLink, type ButtonLinkVariant } from '../../components/ButtonLink';
 import { type StatusTone, StatusBadge } from '../../components/StatusBadge';
 import { liveClassPagePath } from '../live/livePaths';
 import { AcademiaCard } from './AcademiaCard';
@@ -12,7 +11,7 @@ interface LiveClassView {
   readonly label: string;
   readonly tone: StatusTone;
   readonly action: string;
-  readonly variant: ButtonVariant;
+  readonly variant: ButtonLinkVariant;
 }
 
 // «Ver aula ao vivo» only opens the page; «Entrar na aula» there is the only "Entrar" (owner, 2026-11-28).

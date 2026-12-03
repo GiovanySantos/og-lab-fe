@@ -110,7 +110,7 @@ The look lives in `buttonClasses(variant, unavailable)` (`src/components/buttonC
 
 ### ButtonLink (`src/components/ButtonLink.tsx`)
 
-A router `Link` with the look of a `Button` of its `variant` (`primary` by default), for an action that leads to another screen, such as a live class card's «Ver aula ao vivo». It takes every `Link` prop (`to`, `aria-describedby`…) and a `className` for placement. It is never `unavailable`: a destination that does not exist yet is an `UnavailableAction`, a disabled button, never a link.
+A router `Link` with the look of a `Button` of its `variant` (`primary` by default), for an action that leads to another screen, such as a live class card's «Ver aula ao vivo». It takes every `Link` prop (`to`, `aria-describedby`…) and a `className` for placement. It is never `unavailable`: a destination that does not exist yet is an `UnavailableAction`, a disabled button, never a link. Nor is it `danger`: its `variant` type (`ButtonLinkVariant`) leaves it out, since leading to a screen ends nothing.
 
 ### TextLink (`src/components/TextLink.tsx`)
 
