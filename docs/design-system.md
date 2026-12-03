@@ -18,7 +18,7 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 | `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
 | `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button |
 | `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section and list status text, field and checkbox hints, a row's notes («Troca de senha pendente», «Sem nome», «(você)») and the text that stands in for its actions («Sua conta», «Cargo do sistema»), the help text under the login and password forms |
-| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border, a text field's error message and border, a failed copy of the temporary password, the `danger` button's outline and label and its hover and press fill |
+| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border, a text field's error message and border, a failed copy of the temporary password, the `danger` button's outline and label and its hover and press fill. The `danger` use (P1) takes the red outside its sense in requirements §8, which keeps it for alerts and errors, by the owner's decision of 2026-12-01 |
 | `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links (`TextLink`, the back link), a checked checkbox |
 | `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
 
