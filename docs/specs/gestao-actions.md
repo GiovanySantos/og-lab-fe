@@ -1,7 +1,7 @@
 # «Gestão» row actions: the `danger` look and one «Gerenciar» per person
 
-- Date: 2026-12-01. Frontend branch `fe/gestao-actions` from `fe/auth-layer` b42ff29 (worktree `fe-gestao-actions`).
-- Sources: the owner's taste card of 2026-12-01 (P1 and P2, both chosen against the recommendation); the [design system](../design-system.md) («Button», «Dialog, ConfirmDialog and FormDialog», «Gestão», «Forced colours»); the [decision log](../decisions.md) (2026-11-26, a state never rests on colour alone); the [authentication layer spec](auth-layer.md) («Screens»).
+- Date: 2026-12-01. Frontend branch `fe/gestao-actions` from `fe/auth-layer` b42ff29.
+- Sources: the owner's taste card of 2026-12-01 (P1 and P2, both chosen against the recommendation); the [design system](../design-system.md) («Button», «Dialog, ConfirmDialog and FormDialog», «Gestão», «Forced colours»); the [decision log](../decisions.md) (2026-11-26, a state never rests on colour alone); the authentication layer spec («Screens»; removed after its batch closed, `git show 4ecd1a5:docs/specs/auth-layer.md`).
 - No contract, route or backend change: only how the existing actions look and are reached.
 
 ## Decisions (owner, 2026-12-01)
