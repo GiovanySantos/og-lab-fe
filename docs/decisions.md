@@ -373,4 +373,5 @@ Decided by: owner (validation).
 
 Decided by: Tech Lead (technical, after the pull request review).
 
-- Every mutation is sent even when the browser reports offline (TanStack Query's `networkMode: 'always'`, the default in `src/app/queryClient.ts`), as the queries, the sign-in, the password change and the live-class join already were. A «Gestão» write then ends in its dialog's error within the request timeout, instead of pausing with «Cancelar» and Escape blocked until the connection returns.
+- `src/app/queryClient.ts` sets TanStack Query's `networkMode: 'always'` as the app's default for mutations, so every write is sent even when the browser reports offline, as the queries, the sign-in, the password change and the live-class join already were.
+- Offline, a «Gestão» write fails at once into its error message (in its dialog, or in the form for a live class's access) instead of pausing with «Cancelar» and Escape blocked. Nothing is sent by itself when the connection returns.

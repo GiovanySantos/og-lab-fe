@@ -26,7 +26,8 @@ export const queryDefaults = {
 export const mutationDefaults = {
   // As with the queries: the default 'online' mode would pause a staff write before its request
   // timeout starts, leaving its dialog pending, with «Cancelar» and Escape blocked, until the
-  // browser is back online. Tried, it fails into the dialog's error instead.
+  // browser is back online. Sent anyway, it fails at once into its error message, and nothing
+  // is resent when the connection returns.
   networkMode: 'always',
 } satisfies DefaultOptions['mutations'];
 
