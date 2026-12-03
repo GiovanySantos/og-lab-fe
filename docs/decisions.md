@@ -1,0 +1,377 @@
+# Decision log
+
+The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces, and the earlier one ends with a "Later:" line that points to it.
+
+- **Owner**: the person who directs this work and validates each slice.
+- **Repository owner**: the owner of the `og-lab-fe` repository on GitHub.
+- **Tech Lead**: the agent that coordinates the implementation. Its defaults stand until the owner changes them.
+
+This log does not repeat the details kept elsewhere:
+
+- Tokens, type, components, section states, focus, motion and forced colours: [design system](design-system.md).
+- The academy v1 data shape: the fixtures in [`contracts/academy/v1/`](../contracts/academy/v1/) and the runtime validator in [`academyContract.ts`](../src/features/academia/api/academyContract.ts).
+- Running the app, the mock scenarios and the scripts: [README](../README.md).
+
+Requirement ids (CUR, AOV, NAV, EST, EXP, ESTADO) and section numbers (§8) refer to the product requirements v0.9 (`requisitos-academia-og-v0.9.md`); "decision N" is a numbered open decision of that document.
+
+## 2026-11-26: Local branches on top of the repository owner's main
+
+Decided by: owner.
+
+- Frontend work happens in local branches on top of the `main` of the repository owner's `og-lab-fe`. The delivery branch is `feat/academia-og`.
+- Nothing is pushed and no pull request is opened without the repository owner's agreement.
+
+## 2026-11-26: Stack
+
+Decided by: Tech Lead (default).
+
+- Vite, React, strict TypeScript, Tailwind CSS v4 with the requirements §8 tokens, TanStack Query, React Router, and Vitest with React Testing Library and MSW.
+- With it: TypeScript uses the strictness flags of og-lab-be's `tsconfig.json`; ESLint uses `strictTypeChecked` with no warnings allowed; the package manager is npm, and npm scripts are cross-platform, Windows PowerShell included. Supported Node versions follow `engines` (see the README).
+
+## 2026-11-26: Fonts
+
+Decided by: owner.
+
+- Space Grotesk for headings and Inter for body text, self-hosted, as swappable tokens (`font-heading` and `font-body`, see "Type" in the design system).
+- Requirements decision 20 (typography) is still open. Because the fonts are tokens, a swap is one change.
+
+## 2026-11-26: Academy data contract v1
+
+Decided by: owner.
+
+- Academy data uses the versioned JSON contract in `contracts/academy/v1/`: `GET /academy/courses` and `GET /academy/live-classes`. MSW serves it in development and tests until a server exists.
+- The catalogue will later come from Google Drive folders, one folder per course, read by a server that keeps the Google key and maps the folders into this contract. No Google key, Drive call or `VITE_` variable goes in the SPA, and the contract has no Drive field.
+
+Conventions, from the slice 1 spec (Tech Lead):
+
+- One fixture per endpoint response, named `<endpoint>.<scenario>.json` and holding `endpoint`, `status` and `body`. Scenarios are `default`, `empty` and `error`. Fixture data is fictitious.
+- Fields and enum values are camelCase, ids are opaque strings, and date-times are ISO 8601 with an offset.
+- An error is a non-2xx status with the body `{ "error": string }`. The screen never shows that text.
+- Lists arrive in display order, and the frontend keeps that order.
+- Course progress (`status` and `percent`) is computed by the server. The completion rule is open (CUR-07), so the frontend never computes progress.
+- Every response is validated at runtime. A body outside the contract is shown as the section's error state.
+
+Open:
+
+- Server and API base URL: paths are relative to the app's origin until a server exists, so outside development the sections show their error state.
+- Ended live classes and their recordings (AOV-06, requirements decision 14) are not in v1.
+
+Later: og-lab-be serves `GET /academy/live-classes` on the app's origin since the live class batch, filtered per account since the auth layer ("Roles and the live-class rule", 2026-11-30); the courses still have no server route. The "no `VITE_` variable" rule gave way for public names only ("Two public VITE_ variables", 2026-11-28; "No Supabase value in the app", 2026-11-30).
+
+## 2026-11-26: Videos are login-only
+
+Decided by: owner.
+
+- Videos are shown only to people who are logged in. No public "anyone with the link" Drive embed.
+- The video service is decided in the recorded-class slice.
+
+## 2026-11-26: Live-class times keep the class's local offset
+
+Decided by: owner.
+
+- `startsAt` carries the class's local `±hh:mm` offset. UTC "Z", or no offset at all, is rejected, and the section shows its error state.
+- Requirements decision 15 (how the time zone is shown) stays open.
+
+Display, from the slice 1 spec (Tech Lead): the card shows the wall-clock time at that offset, whatever the browser's time zone, in Brazilian Portuguese ("12 nov · 19h00", in a `time` element), with no zone label and no year.
+
+## 2026-11-26: Slice 1 is screen 01 only
+
+Decided by: owner.
+
+- Slice 1 built screen 01, the Academia OG entrance (mockup `01-academia-og.png`), at `/academia`; `/` redirects there. Course detail, recorded class and live class (mockups 02 to 04) were not built.
+- Unbuilt destinations show disabled "Em breve: …" actions and never link to empty pages (NAV-02). The patterns are in the design system, "Unavailable, two patterns".
+- Also left out of slice 1: login and access rules, the video player and any video URL, Google Drive access, chat, the Eventos calendar, the mobile layout, filters and search.
+
+## 2026-11-26: Layout rules from the slice 1 spec
+
+Decided by: Tech Lead.
+
+- Desktop first, with centred content (§1, §3 item 5, EST-03). A dedicated mobile layout is a later stage; until then the content still reflows down to 320 CSS px.
+- The top bar shows the logo with no separate "OG Lab" title. The logo is a text placeholder until its SVG arrives, and it is never cropped from a mockup PNG.
+- Live-class cards show no progress (AOV-04b).
+
+## 2026-11-26: Accessibility target
+
+Decided by: Tech Lead.
+
+- WCAG 2.2 AA, reflow at 320 CSS px included (WCAG 1.4.10, 400% zoom on a 1280 px window): no horizontal scrolling and nothing lost. At 200% zoom on a 1280 px window no information or action is lost or overlapped.
+- Colours come only from the §8 tokens. System colours under forced colours are the only exception (see "Forced colours" in the design system).
+- Carried over from the slice 1 spec: a state never rests on colour alone (EXP-03), so the current navigation item is marked by `aria-current="page"`, weight and an underline indicator; visible text is in Brazilian Portuguese.
+
+Later: a data table may scroll sideways at 320 CSS px, inside a focusable region, which WCAG 1.4.10 allows ("«Gestão» after the reviews", 2026-11-30).
+
+## 2026-11-26: Slice 1 validated
+
+Decided by: owner (validation).
+
+- The owner's validation of 2026-11-26 approved the entrance screen: the course and live-class cards, and their error and empty states.
+
+## 2026-11-28: Slice 2 is login and session
+
+Decided by: owner.
+
+- The academy's base starts with login and session. The app becomes private: a person signs in with e-mail and password at `/entrar`, the only public route, and every other route requires a session.
+- From the owner's choices of 2026-11-26: login only, with no sign-up, no profiles and no roles. Access by area was barred: there is one area, and the backend has no roles yet.
+- Kept by the owner from the independent review of his choices of 2026-11-26: the route guard only serves the UI and the API enforces access, and nothing goes to production before the backend owner's changes.
+
+Open:
+
+- The release gate: no deploy before the backend owner confirms the project settings and backend checks listed under "Release gate" in the login spec, kept in git history (`git show 5615f43:docs/specs/auth-login.md`). This log records the go-ahead.
+
+Later: roles exist since "Roles and the live-class rule" (2026-11-30), which amends "no roles"; sign-up stays closed and there are still no profiles. The release gate grows with the auth layer's ("Supabase Auth on the Free plan", 2026-11-30).
+
+## 2026-11-28: Supabase Auth
+
+Decided by: owner.
+
+- Sign-in and the session use Supabase Auth, the outcome of the owner's talk with the repository owner.
+- The app reaches it through the `AuthClient` adapter (`src/features/auth/authClient.ts`) with `persistSession: false`, `autoRefreshToken: true`, `detectSessionInUrl: false` and an in-memory storage.
+
+Later: Supabase Auth stays ("Supabase Auth on the Free plan", 2026-11-30), but the app no longer reaches it: `createSessionClient` talks to og-lab-be's `/session` routes, and the adapter options above are gone ("No Supabase value in the app", 2026-11-30).
+
+## 2026-11-28: Two public VITE_ variables
+
+Decided by: owner.
+
+- Exactly two `VITE_` variables are allowed, `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY`, both public by design. `config/publicEnv.ts` fails the build, the dev server and the tests on any other `VITE_` name (README, "Environment variables").
+- This amends the 2026-11-26 entry "Academy data contract v1" for these two names only. Its "No Google key, Drive call or `VITE_` variable goes in the SPA" still holds for every other name: a Google key or a Drive variable is still barred.
+
+Later: three names with `VITE_LIVE_ROOM_ORIGIN` ("The live class happens inside the platform", 2026-11-28); then only `VITE_LIVE_ROOM_ORIGIN`, since the Supabase pair left ("No Supabase value in the app", 2026-11-30).
+
+## 2026-11-28: A lost session returns to the same page
+
+Decided by: owner.
+
+- A lost session, from a reload or a failed refresh, goes back to `/entrar` with the notice «Sua sessão expirou. Entre de novo para continuar.».
+- After signing in, the person returns to the page they were on. `safeRedirect` (`src/features/auth/safeRedirect.ts`) accepts internal paths only.
+
+Later: a reload restores the session through og-lab-be, and only a session that cannot be restored goes to `/entrar` with the notice ("A session that survives a reload, through og-lab-be", 2026-11-30).
+
+## 2026-11-28: Login page text and layout
+
+Decided by: owner.
+
+- The help text is «Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.», plain, with no link. There is no password reset.
+- The page is a centred panel with the logo, and no top bar (design system, "Login page").
+
+Later: the team resets passwords in «Gestão» («Redefinir senha»), so "There is no password reset" no longer holds; the help text stays ("«Gestão», temporary passwords and the password rule", 2026-11-30).
+
+## 2026-11-28: @supabase/auth-js alone, at an exact version
+
+Decided by: Tech Lead (technical; the owner's provider stands).
+
+- The adapter uses `@supabase/auth-js` alone, pinned to exactly `2.119.2`, instead of `@supabase/supabase-js`. It is the same Supabase Auth and the same `GoTrueClient`, without Realtime (which keeps state in `sessionStorage` by default), PostgREST, Storage and Functions: about 33 KB gzip this slice never uses.
+- The session design relies on that version's source, as read for the login spec ("Library facts relied on", in git history: `git show 5615f43:docs/specs/auth-login.md`). An upgrade re-reads those facts first.
+
+Later: superseded; the app has no Supabase package ("No Supabase value in the app", 2026-11-30).
+
+## 2026-11-28: One GoTrueClient per session
+
+Decided by: Tech Lead (technical).
+
+- Each sign-in creates its own `GoTrueClient`, with a storage key of its own (`oglab-auth-<n>`), and disposes it on «Sair» and when the session ends. An old session's pending sign-out can then never remove or revoke a newer session.
+- A session generation number, not a boolean flag, decides which instance's events and results still count. Sign-in, sign-out and the end of a session each bump it before any `await`.
+
+Later: superseded; the app creates no `GoTrueClient` ("No Supabase value in the app", 2026-11-30).
+
+## 2026-11-28: The session lives only in memory
+
+Decided by: Tech Lead (technical), on the owner's 2026-11-26 choice of an in-memory session.
+
+- The access and refresh tokens live only in each session's `GoTrueClient` memory. They are never in `localStorage`, `sessionStorage`, IndexedDB, a cookie, the URL, `history.state`, React state, the query cache or a log, and the tests prove it, with a negative control.
+- A reload therefore means signing in again. That cost is accepted until an httpOnly refresh cookie, which needs a server (owner, 2026-11-26).
+
+Later: superseded as to the refresh token, which lives in og-lab-be's httpOnly cookie, so a reload restores the session; the access token still lives only in the app's memory ("A session that survives a reload, through og-lab-be", 2026-11-30).
+
+## 2026-11-28: skipLibCheck in the app's TypeScript project
+
+Decided by: Tech Lead (technical).
+
+- `tsconfig.app.json` sets `skipLibCheck: true`: the declarations of `@supabase/auth-js` 2.119.2 (`lib/webauthn.dom.d.ts`) clash with the WebAuthn types of TypeScript 6's DOM library.
+- The app's own code is still checked against those types, and `tsconfig.node.json` keeps `skipLibCheck: false`.
+
+Later: superseded; `tsconfig.app.json` sets `skipLibCheck: false` again since `@supabase/auth-js` left ("No Supabase value in the app", 2026-11-30).
+
+## 2026-11-28: The top bar's Tab order below xl
+
+Decided by: Tech Lead.
+
+- Below `xl` the navigation is drawn on the row under the logo and «Sair» but stays before the session slot in the DOM, so Tab goes Academia OG, then «Sair», while the eye meets «Sair» first.
+- Accepted and documented (design system, "SessionUser"): the bar has only these two stops, and neither one's meaning depends on the order.
+
+Later: for an admin the bar has three stops, «Gestão» between the two ("«Gestão» after the reviews", 2026-11-30).
+
+## 2026-11-28: A seeded account on the local Supabase
+
+Decided by: owner.
+
+- One account, `default@example.com`, exists only on og-lab-be's local Supabase, created by its seed. The scope was the seed plus the app signing in to it. The seed runs only on a database that carries the Supabase CLI's default local secret; og-lab-be's README holds the account and its warnings.
+- The backend part started on a new og-lab-be branch from the repository owner's `main`.
+- The implementation touched the local stack only under exceptions the owner granted: one start, one restart to apply a `config.toml` fix, and one preparation for the live class (the ES256 signing key, the live-class migrations and the display name). `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
+
+From the local login spec (Tech Lead):
+
+- The Supabase CLI is pinned to exactly 2.122.1 (og-lab-be's DD-002).
+- The app's local mode, which read the two `VITE_SUPABASE_*` values from `.env.development.local`, gave way to `npm run dev:be` on 2026-11-30 (see "No Supabase value in the app"). The spec stays in git history: `git show 0876de5:docs/specs/local-supabase-login.md`.
+
+## 2026-11-28: The live class happens inside the platform
+
+Decided by: owner.
+
+- The live class happens inside OGLAB with Zoom's Meeting SDK embedded, never a link out to Zoom. It opened the next batch, the backend included: the owner kept "everything now, the backend included" after an independent review rated it worse, under three conditions: local only, no migration on the repository owner's Supabase project, and the Zoom keys only on the server.
+- A paid OGLAB Zoom account hosts the classes, with the instructors as its users and the Meeting SDK app in that account. Kept on 2026-11-29 against each instructor using their own account.
+- Access is a per-student registration plus Zoom's waiting room. A class is live from its scheduled start until the planned end the team registers.
+- Students write in Zoom's chat, and the instructor grants voice to whoever raises a hand.
+- On a phone or tablet, Zoom's Client View fills the screen under a thin OGLAB band with the room's status and «Sair da sala», and the rest of the page is inert.
+- Zoom shows a display name the team registers, in a field only the server writes; an account without one does not join.
+- A live class card's action reads «Ver aula ao vivo» and only opens the class's page; «Entrar na aula» on the page is the only join.
+- Zoom's pt-PT is accepted until production, where pt-BR is a gate. Zoom's automatic captions in Portuguese are turned on in the account. The browser checks run with Playwright in Docker.
+- Each package has its own public allowlist: the app allows `VITE_LIVE_ROOM_ORIGIN` beside the Supabase pair, three names, and the room's build allows only `VITE_APP_ORIGIN`. This amends "Two public VITE_ variables"; "No Supabase value in the app" (2026-11-30) later removed the pair.
+- The details, the review ids and the open questions are in the [live class spec](specs/live-class-zoom.md), which stays open until the test on the OGLAB account.
+
+## 2026-11-28: The live class's room and backend
+
+Decided by: Tech Lead (technical, after the live spec's review).
+
+- Zoom's code runs only in a room document on its own origin: `room/`, its own package on React 18 with the pinned Meeting SDK, framed by the app. The app never loads Zoom's code.
+- og-lab-be is the single status source for the class list and the join, over a Supabase table that only its server key reads.
+- Zoom gets the display name and a pseudonymous e-mail derived from the account id with an HMAC, never the person's e-mail.
+- og-lab-be verifies access tokens with `jose` 6 (its DD-003).
+
+## 2026-11-29: Slice 2 validated
+
+Decided by: owner (validation).
+
+- The owner's validation, started on 2026-11-28 and closed on 2026-11-29, approved login and session: signing in and returning to the academy, «Sair» and the expired session after a reload, and the sign-in error messages.
+
+## 2026-11-29: The raised hand and the scroll to the room
+
+Decided by: owner, after the test on a free Zoom account.
+
+- The test stopped so the room's defects it showed were fixed first. It ran from a temporary test setup outside the repositories; a bypass mode in og-lab-be for it was judged unsafe and not built.
+- The chat and voice decision stands, and the hand is one click away: Component View opens in speaker view, where Zoom keeps «Levantar a mão» on the toolbar, and the account turns "Non-verbal feedback" on and "Meeting reactions" (the emoji) off. Client View is unchanged.
+- When the room opens on a computer, the page scrolls to it once, and the room takes the viewport's height (design system, "The one scroll to the room").
+
+From the Tech Lead (technical):
+
+- `refusalGraceMs` stays at 1 s, with its gap written in the live spec: Zoom reports the waiting room 1.5 s late. If the test on the OGLAB account shows a disconnection before the waiting room, it goes up to about 2 s.
+- Client View's `init` counts as failed at once when its promise settles before any callback.
+
+## 2026-11-30: Supabase Auth on the Free plan
+
+Decided by: owner.
+
+- Supabase Auth stays, on the Free plan, with no Supabase session limits (time-box, inactivity and single session are Pro only). The owner chose it over the recommended Laravel and MySQL; an independent review rated it equivalent under conditions that are now release-gate items: our own backup (a scheduled `pg_dump`) or Pro before real data, the minimum password length below, and the stack question taken to the repository owner before launch.
+- Not adopted: the own login of the repository owner's `feat/server-logging-dev-watch` branch and Clerk, since Supabase Auth already covers sign-in (the owner's rule against rebuilding what a tool already does); MySQL alone, which an independent review rated unsafe.
+
+Open:
+
+- The release gate: the login spec's gate stands, plus the auth layer's data and stack items, its hosted Supabase settings and checks, and its hosting items, kept in git history under "Release gate" and "Dependencies" in `git show 4ecd1a5:docs/specs/auth-layer.md`. Nothing goes to production before it.
+
+## 2026-11-30: A session that survives a reload, through og-lab-be
+
+Decided by: owner.
+
+- The app talks only to og-lab-be, on its own origin: `/session` signs in, refreshes, signs out and takes the forced password change. The refresh token lives only in an httpOnly, Secure, SameSite=Strict cookie restricted to `/session`, and the access token only in the app's memory. A reload restores the session through a refresh while «Verificando acesso…» shows.
+- «Manter conectado» is optional: unchecked, the session lasts until the browser closes; checked, 7 days. The server enforces the 7 days too.
+- «Sair» revokes the session on the server, and the app waits for it: when the server does not confirm, the person stays signed in and is told so.
+- This supersedes "The session lives only in memory" as to the refresh token; the access token still never leaves memory. It amends "A lost session returns to the same page": a reload now restores the session, and only a session that cannot be restored goes to `/entrar` with the notice.
+
+## 2026-11-30: No Supabase value in the app
+
+Decided by: Tech Lead (technical, following the owner's session decision).
+
+- The app holds no Supabase SDK, key or URL. `@supabase/auth-js` left, and `tsconfig.app.json` checks library declarations again (`skipLibCheck: false`). The public allowlist keeps only `VITE_LIVE_ROOM_ORIGIN`, and the build fails on `sb_secret_`, `sb_publishable_` or a JWT-shaped string in what it writes.
+- This supersedes "@supabase/auth-js alone, at an exact version", "One GoTrueClient per session", "skipLibCheck in the app's TypeScript project", the adapter options of "Supabase Auth" and the Supabase pair of "Two public VITE_ variables".
+- Development against the backend is `npm run dev:be`: the Vite proxy forwards `/session`, `/admin` and `/academy` to og-lab-be (README).
+
+## 2026-11-30: «Gestão», temporary passwords and the password rule
+
+Decided by: owner.
+
+- A staff area, «Gestão» at `/gestao`, for OG LAB's team without a technical profile, admins only: list and search accounts, create an account already confirmed, rename, deactivate and reactivate, never delete, and reset a password. The name «Gestão» was the owner's choice.
+- A password the team sets is a temporary one the server generates, shown once and valid 7 days, with a forced change at the next sign-in.
+- Every password a person chooses has at least 15 characters (Unicode code points), is checked against a blocklist of common and leaked passwords, has no composition rule and may be pasted (NIST SP 800-63B-4). The owner first chose 12; an independent review rated it worse, and he moved to 15.
+- This amends "Login page text and layout": "There is no password reset" no longer holds, since the team resets passwords now. The login page's help text stays.
+
+From the Tech Lead (technical): an admin may reset the password of an inactive account, which stays inactive.
+
+## 2026-11-30: Roles and the live-class rule
+
+Decided by: owner; the admins' trust by the Tech Lead.
+
+- Roles («Cargos») are data, managed in «Gestão», plus one rule per live class. A person may hold several roles, and any one of them opens a class. A class with no role is open to every active account. A restricted class the person cannot access is absent from the list, and its direct link answers as an unknown id does (404).
+- This amends "Slice 2 is login and session" ("no profiles and no roles"): roles now exist, in this cut. Sign-up stays closed, and there are still no profiles.
+- The academy v1 shapes do not change, but `GET /academy/live-classes` is now filtered per account, and while a password change is pending every `/academy` and `/admin` route answers 403 with `contracts/auth/v1/password-change-required.json`.
+- Tech Lead (technical): admins are fully trusted, and anti-escalation is between admin and non-admin. Only an admin manages roles and grants admin, the last active admin is protected, and roles are read from the database on every request, never from token claims. The first admin is granted only by og-lab-be's versioned script, `supabase/scripts/grant-first-admin.sql`.
+
+## 2026-11-30: Protections and the versioned CSP
+
+Decided by: owner; the proof by the Tech Lead.
+
+- Now: og-lab-be's security headers, CSRF checks (an exact `Origin`, a JSON body, `Sec-Fetch-Site`) and rate limits on the session and staff routes, and a CSP versioned in this repository (`config/securityHeaders.ts`, and `room/config/roomCsp.ts` for the room) that `vite preview` sends.
+- Deferred to hosting: HSTS and TLS, how the headers are served, CORS (only if the origins ever differ) and the room's domain.
+- Tech Lead (technical): the CSP is proven by a static audit of `dist/` and `room/dist/` (`npm run test:dist`, run by `check`), a test that the app's headers hold no `'unsafe-inline'`, `'unsafe-eval'` or `*`, and the browser console in the validation round. The room keeps the exceptions the Zoom SDK needs, listed in `roomCsp.ts`.
+
+## 2026-11-30: Accounts fail closed, one sign-in failure, the live class merged first
+
+Decided by: Tech Lead (technical).
+
+- An account with no status row in og-lab-be has no access until «Gestão» activates it.
+- An unknown e-mail, a wrong password and a deactivated account get the same sign-in failure.
+- `fe/live-zoom` was merged into `fe/auth-layer` before the auth layer's frontend code.
+
+## 2026-11-30: The local database for the auth batch
+
+Decided by: owner (an explicit owner authorization).
+
+- For this batch only, and on the local Supabase only, keeping the volume, the implementation could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the authorization's words.
+- A later owner authorization allowed replacing the old dev server with the new stack and creating one test live class for the round.
+- `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
+
+## 2026-11-30: «Gestão» after the reviews
+
+Decided by: Tech Lead.
+
+- The admin's own row in «Pessoas» shows «Sua conta» in place of «Desativar» and «Redefinir senha», which the server refuses on one's own account.
+- Texts: the failed-restore panel's way back to the form reads «Entrar com e-mail e senha»; a person's roles action reads «Editar cargos»; the password that is too long names the 72-character limit, with accented letters and emojis counting as more than one; the refused password adds «Evite senhas comuns, seu nome ou seu e-mail.».
+- A data table («Contas», «Cargos cadastrados») may scroll sideways at 320 CSS px, inside a focusable region named by its caption (design system, "DataTable"). This is an exception to "Accessibility target"'s "no horizontal scrolling", which WCAG 1.4.10 allows for data tables.
+- For an admin the top bar has three stops: Academia OG, «Gestão» and «Sair». This amends "The top bar's Tab order below xl"; its order and its reasoning stand.
+
+Later: each person's actions move behind one «Gerenciar» ("One «Gerenciar» per person", 2026-12-01).
+
+## 2026-12-01: The auth layer validated
+
+Decided by: owner (validation).
+
+- The validation round of 2026-12-01 approved all seven items: signing in with the seeded local account through og-lab-be, «Manter conectado», an admin's first access with the forced password change, creating a person with a temporary password, deactivating and reactivating, roles and access to live classes, and the keyboard in «Gestão»'s dialogs.
+- Entering a live class was not part of the round: on `vite preview` the room does not open (a follow-up in the live class spec).
+
+## 2026-12-01: Dangerous actions in red
+
+Decided by: owner (the owner's choice, against the recommendation).
+
+- The actions that end sessions or delete, «Desativar», «Redefinir senha» and deleting a role («Excluir»), are red where they start and on their dialog's confirm button, through a new kit variant, `danger`: `alert-red` outline and text. «Reativar», «Editar nome», «Editar cargos» and «Renomear» do not change.
+- The recommendation was to keep them green, since requirements §8 keeps red for alerts and errors. The owner chose red so the dangerous action stands apart by colour. The label stays the signal: a state never rests on colour alone (EXP-03).
+- Built after the round, on its own branch, with the design system.
+
+## 2026-12-01: One «Gerenciar» per person
+
+Decided by: owner (the owner's choice, against the recommendation).
+
+- In «Gestão»'s people table each row has one «Gerenciar» button, which leads to «Editar nome», «Editar cargos», «Desativar» or «Reativar», and «Redefinir senha». The recommendation was to keep the four buttons on the row. «Cargos» keeps «Renomear» and «Excluir» on each row.
+- This replaces the four actions on each row that the auth layer built. Built after the round, on its own branch, with the design system.
+
+## 2026-12-03: The red actions and «Gerenciar» validated
+
+Decided by: owner (validation).
+
+- The owner's validation of 2026-12-03 approved the red `danger` actions and the «Gerenciar» menu: with the mouse, moving from one row's menu to another's, and with the keyboard.
+- The click in Safari on macOS (design system, "MenuButton", "Pointer") was checked by tests and analysis only, since no Mac was available.
+
+## 2026-12-03: Writes are tried while the browser reports offline
+
+Decided by: Tech Lead (technical, after the pull request review).
+
+- `src/app/queryClient.ts` sets TanStack Query's `networkMode: 'always'` as the app's default for mutations, so every write is sent even when the browser reports offline, as the queries, the sign-in, the password change and the live-class join already were.
+- Offline, a «Gestão» write fails at once into its error message (in its dialog, or in the form for a live class's access) instead of pausing with «Cancelar» and Escape blocked. Nothing is sent by itself when the connection returns.

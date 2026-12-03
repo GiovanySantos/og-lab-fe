@@ -1,0 +1,86 @@
+import { dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
+import { msw } from 'msw/vite';
+import { type ConfigEnv, type ProxyOptions, loadEnv } from 'vite';
+import { type ViteUserConfig, defineConfig } from 'vitest/config';
+
+import { checkedLiveRoomOrigin, publicEnvGuard, publicEnvPrefix } from './config/publicEnv.ts';
+import { devServerHeaders, securityHeaders } from './config/securityHeaders.ts';
+import { apiPathPattern } from './src/lib/apiPaths.ts';
+
+// From the string, so Vitest's jsdom URL never reaches node:url.
+const appDir = dirname(fileURLToPath(import.meta.url));
+
+export const appHost = '127.0.0.1';
+export const appPort = 5173;
+
+/** og-lab-be's dev server: the session, staff and academy routes. */
+export const devApiTarget = 'http://127.0.0.1:3000';
+
+/**
+ * The one proxy key (spec L2), a regular expression because it starts with `^`: `/session`,
+ * `/admin` and `/academy`, alone or followed by `/` or `?`, so `/sessions`, `/administracao`
+ * and the app's own `/gestao` stay with the app.
+ */
+export const apiProxyKey = apiPathPattern;
+
+/**
+ * The browser sees one origin: the backend gets the request as sent, with the app's own
+ * `Origin` (`changeOrigin: false`) and no `X-Forwarded-*` header (`xfwd: false`).
+ */
+export const apiProxy: Record<string, ProxyOptions> = {
+  [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false },
+};
+
+/** Font files are never inlined as `data:` URLs, which the CSP's `font-src 'self'` refuses. */
+export function inlineLimit(filePath: string): boolean | undefined {
+  return /\.(?:woff2?|ttf|otf|eot)$/i.test(filePath) ? false : undefined;
+}
+
+/**
+ * The app is `http://127.0.0.1:5173` on the dev server and on `vite preview` alike, with
+ * `strictPort` so a taken port fails instead of moving the origin the room and the backend's
+ * `APP_ORIGIN` trust (spec L4, N4). Its CSP frames only the checked room origin. `preview`
+ * inherits the proxy (`preview.proxy` defaults to `server.proxy`) and sends the whole E4 policy.
+ */
+export function appViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
+  const roomOrigin = checkedLiveRoomOrigin(loadEnv(mode, appDir, publicEnvPrefix), command);
+
+  return {
+    plugins: [
+      // Fails the build, the dev server and Vitest on a wrong VITE_ variable (spec criterion 18).
+      publicEnvGuard(),
+      react(),
+      tailwindcss(),
+      // Serves the mock Service Worker script in development only; builds never ship it.
+      { ...msw({ mode: 'worker-only' }), apply: 'serve' },
+    ],
+    server: {
+      host: appHost,
+      port: appPort,
+      strictPort: true,
+      headers: devServerHeaders(roomOrigin),
+      proxy: apiProxy,
+    },
+    preview: {
+      host: appHost,
+      port: appPort,
+      strictPort: true,
+      headers: securityHeaders(roomOrigin),
+    },
+    build: {
+      assetsInlineLimit: inlineLimit,
+    },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'config/**/*.test.ts'],
+      restoreMocks: true,
+    },
+  };
+}
+
+export default defineConfig(appViteConfig);

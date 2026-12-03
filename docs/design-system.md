@@ -1,0 +1,339 @@
+# Design system
+
+The tokens, components and patterns of the OGLAB frontend. Sources: requirements v0.9 §7 and §8 (`requisitos-academia-og-v0.9.md`) and the mockups at the repository root (`01-academia-og.png`, `02-detalhe-curso.png`, `04-aula-ao-vivo.png`). Mockup values are measurements on a 1536 × 1024 reference grid, not a responsive specification.
+
+Reuse before creating: solve a need with the props of a component below, then extend it; a pattern used by two features moves into `src/components` and into this document in the same change.
+
+## Colour tokens
+
+Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a utility class can only use these 11 colours (`bg-plant-black`, `text-off-white`, `border-action-green`…). The one exception is system colours in forced-colours mode (see the last section).
+
+| Token | Value | §8 name | Use |
+|---|---|---|---|
+| `plant-black` | `#101510` | Preto vegetal | Page background and panel fill, hover fill of the `bar` button |
+| `oglab-green` | `#173D2B` | Verde OGLAB | Top bar, the live class band above Client View |
+| `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button, the rules between table rows |
+| `action-green` | `#39865B` | Verde ação | Panel and dialog border (mockup 01), secondary button outline, progress track outline, text field border, the rule under table headers, the temporary password's box |
+| `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
+| `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
+| `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button |
+| `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section and list status text, field and checkbox hints, a row's notes («Troca de senha pendente», «Sem nome», «(você)») and the text that stands in for its actions («Sua conta», «Cargo do sistema»), the help text under the login and password forms |
+| `alert-red` | `#E07171` | Vermelho de alerta | Error panel border, a text field's error message and border, a failed copy of the temporary password, the `danger` button's outline and label and its hover and press fill. The `danger` use (P1) takes the red outside its sense in requirements §8, which keeps it for alerts and errors, by the owner's decision of 2026-12-01 |
+| `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links (`TextLink`, the back link), a checked checkbox |
+| `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
+
+Panels use the action-green border of mockup 01, not a darker one: it also meets 3:1 against the page.
+
+Measured contrast (WCAG 2.x ratios):
+
+| Pair | Ratio |
+|---|---|
+| `off-white` on `plant-black` | 16.77 |
+| `green-gray` on `plant-black` | 10.06 |
+| `alert-red` on `plant-black` (also the `danger` button at rest: label, and outline against the page) | 5.96 |
+| `plant-black` on `alert-red` (`danger` hover and press: label on the fill; the fill against the page is the pair above) | 5.96 |
+| `alert-red` on `forest-green`, on `oglab-green` | 3.76, 3.89: under 4.5, so no `danger` label sits on either fill |
+| `og-gold` against `alert-red` (focus ring beside a hovered `danger` button) | 1.86, never adjacent: the ring's 2 px offset leaves a `plant-black` gap, and the ring meets 11.06 against it |
+| `plant-black` on `success-green` (primary button) | 7.46 |
+| `plant-black` on `botanical-green` (primary hover) | 5.77 |
+| `success-green` on `oglab-green` (current navigation item) | 4.88 |
+| `green-gray` on `oglab-green` (unavailable navigation item) | 6.58 |
+| Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
+| `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
+| `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
+| `off-white` on `oglab-green` (signed-in e-mail in the top bar; the live class band's status; label and outline of the `bar` button, «Sair» and the band's «Sair da sala») | 10.97 |
+| `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label («Sair», «Sair da sala») does, and the outline stays (Understanding 1.4.11, Hover states) |
+
+## Type
+
+- Families: `font-heading` (Space Grotesk) for h1 to h3, `font-body` (Inter) for everything else. Both are tokens until requirements decision 20 closes; a swap changes the `@fontsource` import and the token.
+- Scale:
+
+| Token | Size | Use |
+|---|---|---|
+| `text-display` | 42 px | Page title, h1 |
+| `text-section` | 26 px | Section title outside a panel, h2 («Cursos gravados», «Aulas ao vivo») |
+| `text-card-title` | 20 px | Panel and card title, whatever its heading level: an h3 card title or an h2 panel title («Sala da aula», «Chat da aula»). Kept below the mockup on purpose, for a clear step from the section h2 |
+| `text-back` | 18 px | Back link of inner screens |
+| `text-lg` | 18 px | Page subtitle under the h1 (Tailwind's own size, 28 px line, so `min-h-7` is one line) |
+| `text-button` | 17 px | Button label |
+| `text-base` | 16 px | Body text, navigation |
+| `text-sm` | 14 px | Badge, note under an unavailable action, the note under «Entrar na aula» («A aula abre nesta página, com microfone e câmera desligados.»), the live class band's status, a text field's or a checkbox's hint, «Troca de senha pendente» under a status badge |
+| `text-xs` | 12 px | "Em breve" under a navigation item |
+
+The type rule: a title inside a `Panel` uses `text-card-title`, whatever its heading level; the heading level follows the page outline, the size follows the surface. `text-section` is only for a section title that stands on the page, outside any panel.
+
+## Container
+
+- `ShellContainer` centres the top bar and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
+- `shell-inset` is the horizontal inset shared by the bar's content and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
+- Nothing has a fixed width. The navigation takes its own row below `xl` and wraps, so the bar's first row holds only the logo and the session slot until all three fit on one line; card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+
+## Page header and the back-link space
+
+`PageHeader` renders the h1, a `PageTitle` (see "Focus"), and the subtitle (`green-gray`). Above the h1 it keeps a slot at least 28 px tall (`min-h-7`, one line of `text-back`) for the back link of inner screens, so the title never moves between screens (§8). The entrance leaves it empty. Inner screens put "← Voltar à …" there, in `text-back`, at the same place on every screen (mockups 02 and 04). The slot is a minimum, not a height: where the link wraps (320 px with text spacing, WCAG 1.4.12) it pushes the title down instead of running over it.
+
+The h1 breaks a word longer than its line (`wrap-break-word`), such as «especialistas» at 320 px with text spacing, so a title never scrolls the page sideways; words that fit are never broken.
+
+The back link is `PageHeader`'s `back` prop (`{ to, label }`): a router link in `text-back` semibold `success-green` (text links' colour), with the arrow «←» drawn before the label and hidden from screen readers (`aria-hidden`), so its name is the label alone («Voltar à Academia OG»). It is a plain link, never a button, and leaving a page through it works like any navigation: the next page's h1 takes focus.
+
+The subtitle is `text-lg` and at least one line tall (`min-h-7`), so a subtitle that waits for data keeps its line from the first render as an empty slot, as the back link's slot does: the live class page, whose h1 reads «Aula ao vivo» while the class loads or is unknown, leaves the subtitle empty until the class arrives and then fills it («Aula ao vivo · 12 nov · 19h00»), so nothing below it moves and the title is never repeated.
+
+## Components
+
+### BrandMark (`src/components/BrandMark.tsx`)
+
+The OG LAB logo, on the top bar and at the top of the login panel. Until its SVG arrives it is a text placeholder: «OG LAB» in `og-gold`, Space Grotesk (`font-heading`), 24 px bold, in a box at least 56 px tall (`min-h-14`). It is never cropped from a mockup PNG, and no separate "OG Lab" title goes next to it (§3 item 12).
+
+### Panel (`src/components/Panel.tsx`)
+
+The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 px padding.
+
+- `tone`: `action` (default, action green) or `alert` (alert red, error states).
+- `title` with `headingLevel` 2, 3 (default) or 4, always in `text-card-title` (see "Type"); `eyebrow` adds a short label above the title, read as part of it ("Aula 1: Introdução").
+- `as="article"` for a self-contained item such as a card, `as="section"` for a part of a page («Sala da aula»): either is named by its title. Without a title the panel is a plain container.
+- `headingRef` makes the title a target of programmatic focus (`tabIndex={-1}`, never a Tab stop), for a panel whose controls can go away (see "Focus"). `headingId` sets the title's id, for a control the title describes.
+- `className` adds layout (`flex`, a grid span, a smaller vertical padding such as `py-3`); it never changes the colours.
+- `panelClasses(tone)` (`src/components/panelClasses.ts`) is the same surface without the padding, for a box that must read as a panel but holds no panel content, such as the live class room's frame host.
+
+### Button (`src/components/Button.tsx`)
+
+46 px tall, 17 px semibold label, `rounded-lg`, 1 px border; `type="button"` unless asked otherwise. `ref` reaches the button.
+
+- `primary`: `success-green` fill with `plant-black` text; hover fill `botanical-green`.
+- `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
+- `bar`: for a button on the `oglab-green` top bar («Sair») or the live class band («Sair da sala»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page on the bar.
+- `danger`: for an action that ends sessions or deletes, at its entry point and on the confirm button of its dialog: «Desativar» and «Redefinir senha» of a person, «Excluir» of a role (owner, 2026-12-01). Not for an action that undoes or only edits («Reativar», «Editar nome», «Editar cargos», «Renomear»), nor for a link. `plant-black` fill with `alert-red` outline and label (5.96:1); hover and press (`active`) invert to an `alert-red` fill under a `plant-black` label (5.96:1), since `alert-red` text on any other token fill falls under 4.5:1 (see the contrast table). Only `danger` has a press style (`active:`), on purpose: a touch screen shows no hover, so the fill under the finger is the feedback that the destructive action was touched before its dialog opens; the other variants keep hover alone. Focus is the kit's ring (11.06:1 on `plant-black`). The red never carries the meaning alone: the label says what happens and the dialog says the consequence; in forced colours the outline and label take system colours, the red and the hover fill go, and the label stays the signal.
+- `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover or pointer cue.
+
+The look lives in `buttonClasses(variant, unavailable)` (`src/components/buttonClasses.ts`), shared with `ButtonLink`. The cursor rule: whatever acts shows the pointer, a button or a link styled as one alike (`cursor-pointer` in every variant); an unavailable button keeps the default cursor.
+
+### ButtonLink (`src/components/ButtonLink.tsx`)
+
+A router `Link` with the look of a `Button` of its `variant` (`primary` by default), for an action that leads to another screen, such as a live class card's «Ver aula ao vivo». It takes every `Link` prop (`to`, `aria-describedby`…) and a `className` for placement. It is never `unavailable`: a destination that does not exist yet is an `UnavailableAction`, a disabled button, never a link. Nor is it `danger`: its `variant` type (`ButtonLinkVariant`) leaves it out, since leading to a screen ends nothing.
+
+### TextLink (`src/components/TextLink.tsx`)
+
+A router `Link` that reads as a link: semibold `success-green`, underlined (`underline-offset-4`), for a way on that stands on its own line or beside buttons: «Ir para a Academia OG» on the not-found page, «Limpar busca» beside «Buscar», «Ir para Acesso às aulas ao vivo» in a dialog's footer. Its box is `inline-flex min-h-11 items-center`, at least 44 px tall, so it is as easy to hit as the buttons beside it; it shows the kit's focus ring. It takes every `Link` prop and a `className` for placement. A link that leads like a button does is a `ButtonLink`; the back link of inner screens is `PageHeader`'s own.
+
+### ErrorMessage (`src/components/QueryStates.tsx`)
+
+An `alert` `Panel` holding the message in `role="alert"` and, when `onRetry` is given, a secondary button described by the message.
+
+- The button reads «Tentar novamente» unless `retryLabel` names another action.
+- Without `onRetry` the message stands alone, for a failure that trying again here cannot fix («Você não tem acesso a esta aula…») or whose action lives elsewhere (an expired access, whose «Entrar de novo» is the panel's own button; a «Sair» not confirmed on a panel, whose own button is the way to try again).
+- `className` places it, such as `self-stretch` inside a column that does not stretch its items, so the alert spans its panel.
+- Inserted with its text, and inserted anew (a new `key`) on each failure, so a repeated failure is read again.
+
+### TextField (`src/components/TextField.tsx`)
+
+A labelled single-line input: the visible label above, 16 px semibold (`font-semibold`), tied by `htmlFor`; the input 46 px tall like the buttons, `plant-black` fill, `off-white` 16 px text, 1 px `action-green` border (4.17:1), `rounded-lg`, full width, so it reflows at 320 px.
+
+- `hint`: a short rule below the input in `green-gray` `text-sm` («Pelo menos 15 caracteres…», «O novo nome aparece para a pessoa em até 1 hora.»), which describes the input; with an error, the input is described by the hint, then the error.
+- `error`: the message goes below the input (and its hint) in `alert-red` (5.96:1), the input gets `aria-invalid="true"` and is described by the message, and its border turns `alert-red` (5.96:1). The red border only adds to the message: the state never rests on colour.
+- `ref` reaches the input, so a form can move focus to the first invalid field.
+- Other input attributes pass through (`type`, `name`, `autoComplete`…). No placeholder stands in for the label, and no `maxLength` cuts what a person pastes: a length rule is a message.
+- An autofilled field keeps the token colours (see "Forced colours").
+
+### CheckboxField (`src/components/CheckboxField.tsx`)
+
+A native checkbox: a 20 px box (`size-5`) drawn by the browser with `accent-color` `success-green` when checked, its visible label after it. The `label` element wraps the box and its text in one row at least 44 px tall (`flex min-h-11 items-center gap-3 cursor-pointer`), so a click anywhere on the row, the gap included, toggles the box, and the row is the large target. `hint` adds a `green-gray` `text-sm` note under the label, indented to it, which describes the box. Native, so Space, form data and forced colours work as the browser does them. Used by «Manter conectado» on the login page and by every role set of «Gestão» (`RoleCheckboxes`, a `fieldset` whose `legend` names the group). Other input attributes pass through (`name`, `checked`, `onChange`…).
+
+### DataTable (`src/components/DataTable.tsx`)
+
+A real table for a list a person compares across rows («Contas», «Cargos cadastrados»): a screen-reader-only `caption` that names it, `th scope="col"` headers on an `action-green` rule, and rows on `forest-green` rules (decorative: the cells carry the meaning). The table sits inside a focusable `region` named by the caption, which scrolls sideways when the window is narrower than `minWidth` (`min-w-xl` or `min-w-3xl`): a data table may scroll at 320 px (WCAG 1.4.10). The page writes the rows: the row's name in a `th scope="row"`, the other cells with `dataCell`, the last one (usually its actions) with `lastDataCell`, whose 4 px on the right (`pr-1`) hold the focus ring (2 px offset, 2 px outline) of a control that fills the cell, such as a `MenuButton`'s items, which the scroll region would otherwise clip.
+
+### MenuButton (`src/components/MenuButton.tsx`)
+
+The WAI-ARIA APG menu button, for several actions on one item of a list, where a row of buttons would cost a Tab stop each: «Gerenciar» on each person of «Pessoas». A secondary button (`aria-haspopup="menu"`, `aria-expanded`, `aria-controls` while open) opens a `menu` whose `menuitem`s are kit buttons of their variant, `secondary` or `danger`, stacked 8 px apart (`gap-2`), 46 px tall; the button and its items as wide as the menu (`w-full` of the root's width, as `UnavailableAction` does), so the column reads as one control.
+
+- **Name.** The visible label first, then the text the `targetIds` point to (`aria-labelledby`): «Gerenciar Ana Souza ana.souza@example.com», so a list of the page's buttons stays distinct and the visible label starts the name (WCAG 2.5.3). The menu has the same name. `describedBy` adds a note, such as «Sua conta».
+- **Sign.** A «▾» 8 px after the label (`ml-2`) shows that the button opens a menu, as `aria-haspopup` tells assistive technology; it reads «▴» while the menu is open, swapped with no animation. It is `aria-hidden` and outside the label's element, so the name stays «Gerenciar …»; being text, it takes the system colour in forced colours.
+- **Keyboard.** Enter, Space and ↓ open it on the first item, ↑ on the last; ↓ and ↑ move and wrap, Home and End reach the ends; Enter or Space chooses; Escape closes it with focus back on the button; Tab and Shift+Tab close it at once and go on from the button. The items are not Tab stops (`tabIndex={-1}`), so a list costs one stop per row. A click opens it on the first item; a second click on the button closes it, and so does focus leaving with no press under way (a screen reader, another window).
+- **Pointer.** A click elsewhere closes the menu once it lands, not on the press: closing on the press would shrink the row before the release, and a «Gerenciar» further down, opened while another is open, would move from under the pointer and lose its click. A press on an item or on the open button moves no focus (`mousedown` prevented): Safari and Firefox on macOS do not focus a clicked button and would send focus to the table's region, which closed the menu before the click.
+- **Focus after a choice.** The menu closes and focus moves to the button before the action runs, so a `Dialog` the action opens returns focus to the button when it closes, confirmed or cancelled, and after a dialog that follows it (the temporary password).
+- **Stable items.** Each `MenuAction` has an `id`, its key, unique in the menu and the same across renders. An item whose label follows a status shares one id between its labels («Desativar» and «Reativar» are `status` on «Pessoas»), so when a refetch flips the status the item stays the same element and focus stays on it, instead of falling to the page.
+- **In the flow.** The menu opens under the button, inside its cell, and the row grows: a floating menu would be clipped by the `DataTable`'s scroll region, and at 320 px that region scrolls to it like to any cell. `className` gives the root a width that holds the widest item (`w-48` on «Pessoas»), so opening never reflows the table's columns. Nothing animates; the menu is there or not. Focus alone brings only its item into view, so a menu opened near the fold would hide its other items under it: after focusing the item, opening scrolls the whole menu into view, `scrollIntoView({ block: 'nearest', behavior: 'instant' })`, which moves nothing when the menu is already on screen (see "Motion").
+
+### Dialog, ConfirmDialog and FormDialog (`src/components/`)
+
+The kit's modal is the native `<dialog>` opened with `showModal()`, so the browser makes the rest of the page inert, which Tab then skips (it can still leave for the browser's own toolbar, as on any page), and draws the backdrop (`plant-black` at 85 %). Its surface is `panelClasses('action')` with 24 px padding, at most 512 px wide (`max-w-lg`) and 2 rem narrower than the viewport, scrolling inside when taller than the viewport, so it reflows at 320 px. Mounted means open: the parent unmounts it to close it. Every footer is a wrapping row of buttons 24 px under the content, 12 px apart (`mt-6 flex flex-wrap gap-3`).
+
+- `Dialog` (`Dialog.tsx`): an h2 title in `text-card-title` that names it (`aria-labelledby`), and `describedBy` for the text that says what it is about (one id, or several separated by spaces). Focus goes to `initialFocusRef` (or the title, `tabIndex={-1}`) on opening, and back to the control that opened it on closing; `returnFocusRef`, read when it closes, sends focus elsewhere when that control is about to go away (a deleted role's row: focus goes to «Novo cargo»). Escape fires `cancel`, which calls `onDismiss`. While `busy`, Escape is stopped on `keydown` before it becomes `cancel`; and since a browser may still close a modal by itself (Chromium does on a second Escape after a prevented `cancel`), the dialog listens to `close`: while busy it opens again, with focus where it started, otherwise it calls `onDismiss`. A click on the backdrop does nothing.
+- `ConfirmDialog` (`ConfirmDialog.tsx`): the title is the question («Desativar a conta de Ana Souza?»), the message says what happens and describes the dialog, then the confirm button and a secondary «Cancelar», on which focus starts, since it changes nothing. The confirm button is primary, or `danger` with `tone="danger"` for an action that ends sessions or deletes («Desativar», «Redefinir senha», «Excluir»); focus starts on «Cancelar» either way. While the request runs, the confirm button keeps its place and reads its pending label («Desativando…»), and Escape and both buttons do nothing, so the answer always lands. A refusal shows in an `alert` `Panel` inside the dialog, in a region present from the first render, and the dialog stays open.
+- `FormDialog` (`FormDialog.tsx`): a small form with the same rules: its fields, the request's alert, then the submit button (pending label while the request runs) and «Cancelar». Fields check on submit, with `TextField`'s `error` and focus on the first invalid field; when that field already has focus, its message goes to a screen-reader-only `alert` region, as on the login page (`useFieldAlert`, `src/components/useFieldAlert.ts`). A screen reader reads the button's pending label only where the button has focus, so a submit from a field (Enter) also writes it into a screen-reader-only `role="status"` region present from the first render, as the login form does with «Entrando…».
+
+The live regions that must be read again even when their text repeats, the field alerts and the status lines written after an action, use `useLiveText` (`src/components/useLiveText.ts`): `clear` empties the region at once and `announceLater` writes the message in the frame after the one that drew it empty. A status written after a dialog closes («Conta de Ana Souza desativada.») so lands after focus went back to the page, and the move does not cut it off.
+
+### NavItemLink (`src/components/NavItemLink.tsx`)
+
+A navigation item: its name on top and, under the current one, the 4 px `success-green` indicator (a border, so it survives forced colours); the current name is semibold `success-green`, and the router sets `aria-current="page"` on it, for its path or any path under it. Used by the main navigation, by «Gestão» in the top bar's session slot (`align="center"`, so it sits level with the e-mail and «Sair») and by the «Gestão» area's own navigation.
+
+### SessionUser (`src/app/shell/SessionUser.tsx`)
+
+The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), «Gestão» for an admin only (a `NavItemLink`, current on every `/gestao` page), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length. The «Gestão» link only serves the UI: `/admin` checks the admin role on every request.
+
+«Sair» (`SignOutButton`, `src/features/auth/SignOutButton.tsx`) waits for the server: it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the button reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.», inserted with its text and inserted anew on a repeated failure, so it is read again. Its look follows the surface: on the top bar (`variant="bar"`) it is plain `off-white` text, right-aligned on its own line, since an alert panel would not fit the bar; on a panel (`variant="secondary"`, `/trocar-senha`) it is an `ErrorMessage` without `onRetry`, because «Sair» itself is the way to try again.
+
+Keyboard order below `xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Gestão» for an admin, then «Sair», while the eye meets the session slot first. Accepted (Tech Lead, 2026-11-28): the bar has only these stops, and none's meaning depends on the order.
+
+### StatusBadge (`src/components/StatusBadge.tsx`)
+
+A static pill: `forest-green` fill, 1 px border in the tone's colour, 14 px semibold text. Tones are named by role, and the text always carries the meaning (EXP-03):
+
+| Tone | Role | Colour | Used for |
+|---|---|---|---|
+| `muted` | Nothing started yet, or not in use | `green-gray` | "Não iniciado", «Inativa» (an account) |
+| `standard` | An ordinary state | `success-green` | "Em andamento", "Concluído", "Agendada", «Ativa» (an account) |
+| `emphasis` | Happening now | `og-gold` | "Ao vivo" |
+
+A badge is never the only carrier of a state a screen reader needs: where it stands alone, the status region beside it says the same in words («A aula está ao vivo.», screen readers only).
+
+### ProgressBar (`src/components/ProgressBar.tsx`)
+
+A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. The percent is also shown as text next to the badge.
+
+### CardList (`src/features/academia/CardList.tsx`)
+
+A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance sections use 3; the lessons of mockup 02 will use 4.
+
+## Unavailable, two patterns
+
+Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
+
+1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot now holds `SessionUser`; the profile page itself is not built.
+2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). Course cards use it until the course page exists.
+
+Live class cards are no longer unavailable: their page exists, so their action is a `ButtonLink` («Ver aula ao vivo» on a live class, «Ver detalhes» on a scheduled one) described by the card's title (`aria-describedby` to the title's id, never an `aria-label`), so three cards' links stay distinct in a list of links. The link only opens the page; «Entrar na aula» on the page is the only "Entrar" (owner, 2026-11-28).
+
+Either way the card itself is never interactive: no link around it, no `role="button"`, no hover and no pointer cue. Only its footer action may lead somewhere.
+
+## Login page
+
+`/entrar` (`src/features/auth/LoginPage.tsx`) has no top bar (owner, 2026-11-28), like `/trocar-senha` after it. Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
+
+- On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Manter conectado, Entrar. When there is a notice, the h1 is described by it (`aria-describedby`), so «Sua sessão expirou…» or «Você saiu da sua conta.» is read with the title after a session ends or «Sair».
+- «Manter conectado» is a `CheckboxField` after «Senha», unchecked, with the hint «Por até 7 dias neste navegador. Não marque em computador compartilhado.».
+- A failed sign-in shows one `alert` `Panel` at the top of the form, its text in `role="alert"`; the server's text is never shown and the fields keep their values.
+- Field errors use `TextField`'s `error`; focus moves to the first invalid field, which reads its message. When that field already has focus (Enter in an empty field), moving focus announces nothing, so the form writes the message into a screen-reader-only `role="alert"` region that exists from the first render. The form empties the region first and writes the message in the frame after the one that drew it empty, so a repeated error is a change the screen reader reads again.
+- While the request is pending the button reads «Entrando…» and stays focusable. Nothing spins and nothing moves. A screen reader reads the new name only where the button has focus, so when the form is sent from a field (Enter), a screen-reader-only `role="status"` region, present from the first render, says «Entrando…» until the request ends.
+- While the session is being restored (a reload asks og-lab-be's refresh route), «Verificando acesso…» (`RestoringStatus`, text only, no spinner) stands where the form goes. On the login page it sits under the h1, between the notice and the help text, in a block that keeps about the form's height (`place="login"`, `min-h-87.5`, 350 px), so the centred panel does not jump when the form replaces it. The guard of every private page shows it in the same `AuthLayout`, under the logo, with no h1 and no form to make room for, so its block is about 200 px (`place="gate"`, `min-h-50`); the tab then reads «Verificando acesso · OGLAB» until the private page names itself.
+- When the restore gets no answer it can trust (`restoreFailed`: 403, 429, 5xx, a timeout, offline), `RestoreFailedPanel` stands in the same place, with the same reserved height, on every route, `/entrar` included: an `alert` `Panel` «Não foi possível verificar seu acesso agora.», a primary «Tentar novamente» described by it, and a secondary «Entrar com e-mail e senha». «Tentar novamente» keeps its place and reads «Verificando acesso…» while it asks; a new failure inserts the alert again, so it is read again. «Entrar com e-mail e senha» sends nothing and shows the form, keeping `voltar`; since the path may not change, the login page's h1 takes focus on every change of the session's state (`PageTitle`'s `focusKey`), so focus never stays on a button that went away.
+
+## Password change page
+
+`/trocar-senha` (`src/features/auth/ChangePasswordPage.tsx`) is the second screen in `AuthLayout`, with no top bar: the h1 «Trocar senha», described by «Sua senha atual é temporária. Crie uma senha sua para continuar.» and by the account line «Conta: …» (the label in `green-gray`, the e-mail after it, wrapping anywhere), then «Nova senha» (hint «Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.») and «Repita a nova senha», both `type="password"` with `autoComplete="new-password"`, «Salvar senha», a secondary «Sair» under the form, and the help text «Precisa de ajuda? Fale com a equipe OGLAB.» in `green-gray`, as on the login page. While a change is pending, the guard sends every private page here, keeping `voltar`.
+
+- It follows the login form's patterns: field errors with focus on the first invalid field and the screen-reader-only alert region, one `alert` `Panel` for the server's refusal («Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.»), «Salvando…» on the button and in a status region when sent from a field.
+- Paste and password managers always work: no `maxLength`, no paste blocking; a phrase too long gets «Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.». The form also holds the account's e-mail in a hidden, read-only `autoComplete="username"` field, so a password manager files the new password under the right account.
+- The new password never reaches the query client: like the login's credentials, it travels through a ref.
+
+## Gestão
+
+The staff area (`src/features/gestao/`, `/gestao`), for admins only: anyone else gets the not-found page, with no `/admin` request. Every screen starts with `GestaoHeader`: the `PageHeader` (h1 and subtitle), then the area's own `nav` «Gestão» of `NavItemLink`s, Pessoas, Cargos and Acesso às aulas ao vivo, with `aria-current` on the current one.
+
+- **Layout of a list.** «Pessoas» and «Cargos» share one order: the primary action («Nova pessoa», «Novo cargo»), the list's h2 in `text-section` semibold («Contas», «Cargos cadastrados», a focus target with `tabIndex={-1}`), its two status lines, then the table. On «Pessoas» the search comes first and «Nova pessoa» after it: from `lg` beside it, level with the input, and below `lg` on its own line, so no offset is left over when the row would wrap.
+- **Tables.** Both lists are a `DataTable`. Status is text: a `StatusBadge` «Ativa» (`standard`) or «Inativa» (`muted`), plus «Troca de senha pendente» in `green-gray` `text-sm`; an account without a name shows «Sem nome», and the admin's own row «(você)». A person's actions sit behind one «Gerenciar» per row (owner, 2026-12-01), a `MenuButton` named by the person's name and e-mail (the e-mail alone for an account without a name), 192 px wide (`w-48`, room for «Redefinir senha» on one line): «Editar nome», «Editar cargos», «Desativar» or «Reativar» (one item whose label follows the status) and «Redefinir senha». Whatever the action, once its dialog closes, confirmed or cancelled, focus is on that row's «Gerenciar». On the admin's own row the menu holds only «Editar nome» and «Editar cargos»; «Sua conta», plain `green-gray` text under «Gerenciar», stands in for the others (the server refuses both anyway) and describes the button. A role's actions stay on its row, described by the role's name: a secondary «Renomear» and a `danger` «Excluir»; on `admin`, «Cargo do sistema» in plain `green-gray` text stands in their place. «Desativar», «Redefinir senha» and «Excluir» are `danger` at their entry point (the menu item, the row's button) and on their dialog's confirm button (owner, 2026-12-01); every other action is secondary. A person's roles open with «Editar cargos», in a dialog titled «Editar cargos de …».
+- **States.** Each list has a `role="status"` line present from the first render: «Carregando contas…» or «Carregando cargos…», then the count («4 contas.», «Nenhuma conta encontrada para «x».», «3 cargos.»). «Pessoas» waits for the roles as well as the accounts: until both arrive there is no table, no «Nova pessoa» and no dialog, so a role set is never shown, or sent, from a list of roles that has not arrived. A confirmed action writes its result into a second status line («Conta de Ana Souza desativada.»), a frame after the dialog closed (`useLiveText`): the answer is the database's state, so the row is updated from it at once and the list is read again. A failed read is one `ReadFailure` (`src/features/gestao/ReadFailure.tsx`), an `ErrorMessage` with «Tentar novamente», which reads again whatever failed; except a 403, «Sua conta não tem acesso à gestão.», which trying again cannot fix. «Tentar novamente» first sends focus to the list's h2 (the page's h1 on «Acesso às aulas ao vivo»), as `AcademiaSection` does, because the failure is hidden while the read runs again and the status line says «Carregando…»; a new failure inserts the alert anew, so it is read again.
+- **Search and pages.** «Buscar» is a `form role="search"` whose term goes to the address (`?busca=`), so Back and Forward keep it. The field stays the same element throughout: Enter keeps focus in it, Back and Forward refill it only while focus is elsewhere, and «Limpar busca» (a `TextLink` that goes away with the term) empties it and moves focus into it. Below `sm` the field takes its line and «Buscar» and «Limpar busca» the next; from `sm` they share one line that never wraps, level with the input. «Página X de Y» with «Anterior» and «Próxima» (`?pagina=`, secondary `ButtonLink`s) appears only when there is more than one page, each link only where it leads somewhere; a page change sends focus to the list's h2 «Contas», which «Página X de Y» describes, since the link that was used may be gone.
+- **Writes.** Every change goes through a `ConfirmDialog` or a `FormDialog`. A role set (a person's, a class's) carries the set the screen showed; when someone changed it meanwhile, the dialog or form reads the current set again, shows it, and says «Os cargos mudaram enquanto você editava. Confira e salve de novo.» In a person's roles the `admin` box carries a hint: «Dá acesso à Gestão.», or, on the admin's own account, «Sem este cargo, você perde o acesso à Gestão.». A deletion that would leave a live class with no role is refused before any request, in a `Dialog` that names those classes and links to «Acesso às aulas ao vivo»; when the server refuses one the screen's list did not foresee, the dialog says so in a neutral sentence until the list read again names the classes.
+- **«Acesso às aulas ao vivo».** One `Panel` per class that has not ended, holding a form: a `fieldset` whose `legend` holds the class's h2 in `text-card-title` semibold, its title and date («História e cultura · 16 nov · 18h00»), so the group's name and the page's outline agree; it is described by the rule in force, always in words («Aberta a todas as contas ativas.» or «Só para: Turma 2026.»). Then the role boxes (`RoleCheckboxes`, every box enabled for an admin) and a secondary «Salvar», described by the class's h2, with its own alert and status. Saving with no box checked asks first: «Sem cargos marcados, a aula fica aberta a todas as contas ativas.»; a failure there stays inside that dialog, which stays open, while a stale set closes it and shows the current set in the form. When the list is read again (after any save, another class's included), a form with no edit in progress takes the class's current set, so its rule in words is never an old one; an edit in progress keeps its boxes.
+
+### The one-time temporary password
+
+After «Nova pessoa» or «Redefinir senha», `TemporaryPasswordDialog` (`src/features/gestao/TemporaryPasswordDialog.tsx`) shows the temporary password once, in a `Dialog` titled «Senha temporária de …» and described by «Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no primeiro acesso ela cria uma senha própria. Vale por 7 dias.», which starts with «Conta criada.» after «Nova pessoa»; a reset of an inactive account adds «A conta continua desativada: a pessoa só consegue entrar depois de «Reativar».», which describes the dialog too.
+
+- The password stands alone on a line in a 1 px `action-green` box, `text-card-title` semibold with wider letter spacing, never translated or spell-checked (`translate="no"`), with «Senha temporária:» before it for screen readers only. Only the password itself selects as one word (`select-all` on its own span), so a copy never carries that prefix. The alphabet has no look-alikes (`0 O 1 l I`).
+- «Copiar senha» (primary, first) writes it to the clipboard and says «Senha copiada.» in a status line under it, emptied and written again a frame later, so a second copy is read again; when the clipboard refuses, «Não foi possível copiar. Selecione a senha e copie.» in `alert-red`, where success stays `green-gray`. «Fechar» (secondary) or Escape closes it; only then does the page's status say «Conta de … criada.» or «Senha de … redefinida.», so nothing talks over the password.
+- It lives only in this dialog's state while it is open: the write hands it over and returns nothing, so it is never in the query cache, a mutation's variables or data, the URL or a log, and closing the dialog forgets it.
+
+## Section states
+
+`AcademiaSection` gives each section its own states (ESTADO-01 to ESTADO-03), driven by its query:
+
+- A `role="status"` region exists from the first render and only its text changes: "Carregando cursos…" (visible), then "Cursos carregados" (screen readers only) when the cards arrive, or the empty message (visible). Never simulated cards, skeletons or spinners.
+- While loading, the section body keeps a minimum height of about one row of cards, so the next section does not jump.
+- On error: an `alert` Panel with a pt-BR message and a secondary "Tentar novamente" button described by that message. The server's text is never shown.
+- "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
+- Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 runs one refresh of the session: when it succeeds the sections read again, otherwise the session ends (the person goes to `/entrar` with "Sua sessão expirou…"). A 403 `password-change-required` sends the person to `/trocar-senha`.
+
+## Live class page
+
+`/academia/aula-ao-vivo/:id` (`src/features/live/`), mockup 04. The spec (`docs/specs/live-class-zoom.md`, «Page») holds every state and its exact text; this section holds the patterns.
+
+### Layout
+
+- Below the `PageHeader` (back link, the class title as h1, «Aula ao vivo · 12 nov · 19h00»), a grid of three columns from `lg`: «Sala da aula» spans two, «Chat da aula» one. Both are `Panel as="section"` with an h2 in `text-card-title` and the same structure: the h2, then their content in a column with a 16 px gap. Before joining, the chat panel only says «O chat da aula abre junto com a sala.»; it never shows a fake chat or input.
+- «Sala da aula» holds, in this order: the static badge, the status region, the alert, the panel's own button and its note. The button keeps one place in every state, so focus stays on it when «Entrar na aula» turns into «Entrando…». A status with no visible text is screen-reader only (`sr-only`), so it takes no gap.
+- With the room open, the chat panel goes (Zoom's chat lives in the room) and «Sala da aula» shrinks to one row across the three columns: the h2, the badge and the status, with a 12 px vertical padding. The room follows it.
+- The frame host, on a computer (Component View), is `panelClasses('action')` with no padding, as tall as the viewport less 8 px (`calc(100dvh − 0.5rem)`), never under 20rem from `lg`, nor under 30rem below it, where the room stacks the chat under the video.
+- **The one scroll to the room** (owner, 2026-11-29; UX-R N1). A 1366 × 768 laptop screen leaves the browser a viewport of 625 to 660 px, where a frame below the header ended under the fold with Zoom's controls. So when the room opens and takes focus, the page scrolls once, putting the host's top 4 px under the viewport's top (`scroll-mt-1`): the room fills the viewport, Zoom's controls are on screen, and the back link, the title and the compact row stay just above, one scroll away. The 4 px at each end keep the ring outside the host's edge on screen. `revealRoom` (`src/features/live/revealRoom.ts`) does it with `scrollIntoView({ block: 'start' })`, instant under `prefers-reduced-motion: reduce` and smooth otherwise (see "Motion").
+  - Once per entry: a later status (the waiting room, the class, «Reconectando…») never scrolls again; a new entry («Entrar de novo») does.
+  - It moves the view, never focus: the frame takes focus with `preventScroll` just before it and keeps it, its ring included.
+  - It does not run when the person moved focus elsewhere during the join (their view stays with their focus), nor in Client View, which already covers the viewport.
+- Before the room opens, the compact row's place still follows mockup 04: it starts where the stage starts, at about 296 px from the top in `xl` against the stage's 292 px on the mockup's 1536 × 1024 grid.
+
+### Client View band
+
+On a phone or tablet (Client View, chosen at the click) the room covers the viewport, under a thin band in `oglab-green`, 55 px tall (`py-1` around the 46 px button and a 1 px transparent bottom border, with the status on up to two lines beside it): the room's short status in `off-white` `text-sm`, in its own `role="status"` («Conectando…», «Você está na sala de espera.», «Você está na aula.», «Reconectando…»), and a `bar` button «Sair da sala». The band wraps (`flex-wrap`): the status grows from a basis of 8rem (`grow basis-32`), and when large text leaves it less than that beside the button, the button moves under the status, at the right (`ml-auto`), so «Sair da sala» never leaves the screen (175% text at 320 px, criterion 19.7). The border is invisible in the tokens' colours and shows the band's edge in forced colours (see "Forced colours"). The band and the frame form one fixed layer; while it is open everything else on the page is `inert` (`inertOutside` in `src/features/live/inertOutside.ts`: every sibling along the way to `<body>`), so the layer behaves as a modal: no focus, click or live region reaches what lies under it. «Sair da sala» leaves the room as a close would (state 13). Exiting needs no confirmation; criterion 19 watches whether people leave by accident.
+
+### The room boundary
+
+- Zoom's UI inside the frame is not ours: its colours, type, motion and texts are Zoom's, in pt-PT until the pt-BR overrides land. Our tokens stop at the frame's edge.
+- The room's documents (`room/index.html`, `room/left.html`) have no Tailwind and no inline style: they link `room/src/room.css` in their head (render-blocking, so the frame still never flashes white). It mirrors `plant-black` (`#101510`) as their background with `color-scheme: dark`, and a test fails if the token and the mirror differ. They carry the app's reduced-motion rule, which reaches Zoom's UI since it renders in that document, with transitions at 0.01ms instead of 0s, so Zoom's own code still gets the `transitionend` it may wait for; and their `lang` follows the language Zoom actually loaded (`pt-PT`, or `en` when it fell back).
+- Our side shows every state of the room in its own panel, in pt-BR; the room shows no OGLAB text of its own.
+
+### Async feedback
+
+Text only: nothing spins, pulses or counts down.
+
+- «Entrando…» while the join request is out: the button's new label, and the status region for a screen reader that is not on the button.
+- «Conectando à sala da aula…» once the request is accepted and the room loads; the waiting text on `waiting`; «Você está na aula.» only once the room reports `connected`. Nothing claims the person is in the class before that.
+- «Verificando…» while «Verificar de novo» reads the list, in the same status region, then the class's text again; a failed read says so there. Only the read the button starts speaks: a background read, such as on window focus, stays silent.
+
+### Focus on the live page
+
+- The h1 on arrival, as on every page.
+- The frame when the room is accepted, but only if focus is still on the panel's button, its h2 or nowhere: a person who moved elsewhere while waiting keeps their place. Client View always takes focus, since the rest of the page turns inert. The frame takes it without scrolling; on a computer the page then brings the room into view once (see "Layout").
+- The h2 «Sala da aula» (a `Panel` `headingRef`) whenever focus would drop to `<body>`: when the frame goes (a final status or «Sair da sala», after the page's `inert` is released) and when the panel's button goes away (a refusal, no room origin, a class that is no longer listed or has ended). «Tentar novamente», which goes with its alert, moves focus there first. «Entrar de novo», after an expired access as after a closed room, is the panel's own button: focus stays on it as it turns into «Entrando…».
+- The frame host shows the kit's ring (2 px `og-gold`) while focus that came from the keyboard is in the frame: outside its edge on a computer and 2 px inside it in Client View, where the edge is the screen's. Like every ring of the kit, it shows after a keyboard activation (Enter on «Entrar na aula», Tab or Shift+Tab into the frame) and not after a pointer click or tap. See "A frame's ring" below.
+
+### A frame's ring
+
+No engine matches `iframe:focus-visible`, and `:focus-within` on the host matches only in Chromium and lights up after a click too (T9; UX-R N2), so CSS alone cannot draw a frame's ring. `src/features/live/frameFocusRing.ts` gives it in Chromium, Firefox and WebKit alike:
+
+- `trackInputModality(document)` keeps the last input's modality for the document, as the browsers' own `:focus-visible` heuristic does: a key press without Alt, Ctrl or Meta makes it the keyboard, a pointer press the pointer. It runs from the app's start (`roomMeetingClientFactory`), since the key or click that joins comes before the frame exists.
+- `followFrameFocus(host, frame)` sets `data-frame-focus-visible` on the host when focus enters the frame (`document.activeElement` is the frame, read on the frame's `focus`, the document's `focusin`, a tick after the window's `blur`, and through `check()` right after the client's own `frame.focus()`) and the modality is the keyboard, and removes it when focus leaves. A press inside the frame never reaches the page, so the pointer moving into the frame (`pointerover`) counts as the pointer. Only a change of focus decides, so the ring stays while focus stays in the frame.
+- The host draws it with the attribute variant: `data-frame-focus-visible:outline-2 data-frame-focus-visible:outline-og-gold`, plus `outline-offset-2` on a computer or `-outline-offset-2` in Client View.
+
+A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
+
+## Focus
+
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`data-frame-focus-visible`, see "A frame's ring" under "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+
+When a control that holds focus goes away, focus moves to the nearest heading that stays (the section's or the panel's h2, `tabIndex={-1}`), never to `<body>`; when inert content returns, it is released before that focus moves.
+
+Arrival, one mechanism for every page: the h1 is a `PageTitle` (`src/components/PageTitle.tsx`, `tabIndex={-1}`), which takes focus when the page appears and whenever the path changes. A screen reader then announces the new page, and focus never drops to `<body>` after a navigation: a link, a redirect, signing in or out, the not-found and error pages included. `PageHeader` and the login page use it; a new page does too.
+
+One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex={-1}>` in `src/app/shell/AppShell.tsx`, shows no ring (`focus:outline-none`). It is not a control and takes no action, and the next Tab enters the content, where every stop shows the ring.
+
+## Motion
+
+Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule (`src/styles/index.css`) cuts any animation to a single frame and turns transitions off (`transition-duration: 0s`); future motion must also be meaningful without it. Transitions go to 0s rather than 0.01ms because `transition-property` defaults to `all`: at any duration above zero every style change on the page becomes a one-frame transition, and a layout read in that frame sees the old layout (T9 caught the live page's scroll to the room landing 24 px low, the compact row's old padding). A transition of 0s never fires `transitionend`, so no app code waits for that event: under reduced motion it would never come. The live class room's documents carry the same rule, except that their transitions stay at 0.01ms, because Zoom's own code, which renders there, may wait for it (see "The room boundary").
+
+Our movements are two scrolls, each once, in answer to the person's own action, never repeating. A scroll's `behavior` option overrides CSS, so the code sets it itself.
+
+- The live page's scroll to the room as it opens (see "Live class page", "Layout"): it only shows where the room went, once per entry. The code reads the media query: `instant` under reduced motion, `smooth` otherwise.
+- A `MenuButton`'s scroll that brings its whole menu into view as it opens (see "MenuButton"), only as far as the nearest edge (`block: 'nearest'`) and nothing when the menu is already on screen. Always `instant`, whatever the media query: it reveals what the click just opened, and a glide would only delay the items under the fold.
+
+## Forced colours
+
+In forced-colours mode (Windows contrast themes) the browser replaces the tokens with system colours. This is the only exception to "§8 tokens only".
+
+- Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`. A `danger` button loses its red and its hover fill like any other: its label («Desativar», «Excluir») is the signal.
+- Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
+- A surface told apart only by its fill gets a transparent border, which the browser paints in a system colour: the Client View band's 1 px bottom border, its edge against the room.
+- The progress fill opts out with `forced-color-adjust: none` and uses `Highlight`, so the value stays visible.
+
+Autofill is not an exception: browsers paint an autofilled field in their own colours, so `TextField` paints it back with tokens under the `autofill:` variant, an inset `plant-black` box shadow over the browser's fill and an `off-white` `-webkit-text-fill-color` (both through `var(--color-…)`).

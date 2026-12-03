@@ -1,0 +1,93 @@
+import accountsDefault from '../../contracts/admin/v1/accounts.default.json';
+import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.json';
+import rolesDefault from '../../contracts/admin/v1/roles.default.json';
+import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
+import { adminRoleId } from '../features/gestao/api/adminContract';
+
+/**
+ * The people, roles and live classes behind the session and staff mocks, seeded from the
+ * fixtures: Ana Souza is a student holding «Turma 2026»; Bruno Lima holds `admin` and is at his
+ * first sign-in with a temporary password (session v1, readings chosen 7); Carla Mendes is
+ * inactive; daniel.rocha has no name and no `account_status` row. Development and tests only.
+ */
+export interface MockAccount {
+  readonly id: string;
+  readonly email: string;
+  displayName: string | null;
+  status: 'active' | 'inactive';
+  mustChangePassword: boolean;
+  roleIds: string[];
+  readonly createdAt: string;
+}
+
+export interface MockRole {
+  readonly id: string;
+  name: string;
+  readonly isSystem: boolean;
+}
+
+export interface MockLiveClass {
+  readonly id: string;
+  readonly title: string;
+  readonly startsAt: string;
+  readonly status: 'scheduled' | 'live';
+  roleIds: string[];
+}
+
+export const anaId = accountsDefault.body.accounts[0]?.id ?? '';
+export const brunoId = createMustChange.body.session.user.id;
+
+interface Directory {
+  accounts: MockAccount[];
+  roles: MockRole[];
+  liveClasses: MockLiveClass[];
+}
+
+function seed(): Directory {
+  return {
+    accounts: accountsDefault.body.accounts.map((account) => ({
+      ...account,
+      status: account.status === 'active' ? 'active' : 'inactive',
+      mustChangePassword: account.id === brunoId ? true : account.mustChangePassword,
+      roleIds: [...account.roleIds],
+    })),
+    roles: rolesDefault.body.roles.map(({ id, name, isSystem }) => ({ id, name, isSystem })),
+    liveClasses: liveClassesDefault.body.liveClasses.map((liveClass) => ({
+      ...liveClass,
+      status: liveClass.status === 'live' ? 'live' : 'scheduled',
+      roleIds: [...liveClass.roleIds],
+    })),
+  };
+}
+
+let directory = seed();
+
+/** Back to the fixtures' state (after each test, and when the dev worker starts). */
+export function resetMockDirectory(): void {
+  directory = seed();
+}
+
+export function mockAccounts(): MockAccount[] {
+  return directory.accounts;
+}
+
+export function mockRoles(): MockRole[] {
+  return directory.roles;
+}
+
+export function mockLiveClasses(): MockLiveClass[] {
+  return directory.liveClasses;
+}
+
+export function findMockAccount(id: string): MockAccount | undefined {
+  return directory.accounts.find((account) => account.id === id);
+}
+
+export function findMockAccountByEmail(email: string): MockAccount | undefined {
+  const wanted = email.trim().toLowerCase();
+  return directory.accounts.find((account) => account.email === wanted);
+}
+
+export function isMockAdmin(account: MockAccount): boolean {
+  return account.roleIds.includes(adminRoleId);
+}

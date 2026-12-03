@@ -1,0 +1,41 @@
+import '@testing-library/jest-dom/vitest';
+import { cleanup } from '@testing-library/react';
+import { afterAll, afterEach, beforeAll } from 'vitest';
+
+import { connectSession } from '../lib/session';
+import { resetMockDirectory } from '../mocks/mockDirectory';
+import { resetMockSessions } from '../mocks/sessionHandlers';
+import { disposeTestResources } from './disposables';
+import { installDialogPolyfill } from './dialogPolyfill';
+import { server } from './server';
+
+// msw's 'error' strategy only logs and fails the request, so an unexpected call is recorded
+// here and fails the test that made it.
+const unhandledRequests: string[] = [];
+
+installDialogPolyfill();
+
+beforeAll(() => {
+  server.listen({ onUnhandledFrame: 'error' });
+  server.events.on('request:unhandled', ({ request }) => {
+    unhandledRequests.push(`${request.method} ${request.url}`);
+  });
+});
+
+afterEach(async () => {
+  cleanup();
+  server.resetHandlers();
+  connectSession(null);
+  await disposeTestResources();
+  resetMockSessions();
+  resetMockDirectory();
+
+  const unexpected = unhandledRequests.splice(0);
+  if (unexpected.length > 0) {
+    throw new Error(`Requests without a handler: ${unexpected.join(', ')}`);
+  }
+});
+
+afterAll(() => {
+  server.close();
+});

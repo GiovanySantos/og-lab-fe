@@ -1,0 +1,88 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/inter';
+@import '@fontsource-variable/space-grotesk';
+
+/*
+ * Design tokens. Colours are exactly the 11 of requirements §8; the default
+ * palette is removed so a utility class cannot use any other colour.
+ * Fonts follow the reference (Space Grotesk, Inter) until decision 20 closes:
+ * a swap changes the import above and the family token below.
+ */
+@theme {
+  --color-*: initial;
+  --color-plant-black: #101510;
+  --color-oglab-green: #173d2b;
+  --color-forest-green: #223e30;
+  --color-action-green: #39865b;
+  --color-botanical-green: #6b9b73;
+  --color-og-gold: #e4c57b;
+  --color-off-white: #f5f4ef;
+  --color-green-gray: #b8c2b7;
+  --color-alert-red: #e07171;
+  --color-success-green: #69b578;
+  --color-info-blue: #77aedd;
+
+  --font-heading: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+
+  /* Mockup measurements on the 1536 px reference grid (§8), not a responsive spec. */
+  --text-display: 2.625rem;
+  --text-display--line-height: 1.15;
+  --text-section: 1.625rem;
+  --text-section--line-height: 1.25;
+  /* 20 px on purpose, below the mockup's card titles: a clear step from the 26 px h2. */
+  --text-card-title: 1.25rem;
+  --text-card-title--line-height: 1.3;
+  --text-back: 1.125rem;
+  --text-back--line-height: 1.75rem;
+  --text-button: 1.0625rem;
+  --text-button--line-height: 1.5rem;
+
+  --container-shell: 91.25rem;
+}
+
+/* Horizontal inset shared by the top bar and the page content (§8 common container). */
+@utility shell-inset {
+  padding-inline: --spacing(5);
+
+  @variant sm {
+    padding-inline: --spacing(9);
+  }
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-plant-black);
+    color: var(--color-off-white);
+    font-family: var(--font-body);
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-heading);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-og-gold);
+    outline-offset: 2px;
+  }
+
+  /* Transitions go to 0s, not 0.01ms: `transition-property` defaults to `all`, so any other
+     duration would make every style change a one-frame transition, and a layout read in that
+     frame (the live page's scroll to the room) would see the old layout. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0s !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

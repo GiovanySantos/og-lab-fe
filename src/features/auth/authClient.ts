@@ -1,0 +1,407 @@
+import { NetworkError, requestTimeoutMs } from '../../lib/http';
+import type { SessionLink } from '../../lib/session';
+import { type SessionBody, type SignedInUser, parseSessionBody } from './authContract';
+import { sessionRequest } from './sessionRequest';
+
+export type { SignedInUser } from './authContract';
+
+export type AuthFailureKind = 'invalidCredentials' | 'invalidInput' | 'rateLimited' | 'unavailable';
+
+export interface AuthFailure {
+  readonly kind: AuthFailureKind;
+}
+
+export type SignInResult =
+  | { readonly ok: true; readonly user: SignedInUser }
+  | { readonly ok: false; readonly failure: AuthFailure };
+
+export interface Credentials {
+  readonly email: string;
+  readonly password: string;
+  /** «Manter conectado»: a cookie that outlives the browser, up to 7 days. */
+  readonly remember: boolean;
+}
+
+/** `failed`: 403, 429, 5xx, a timeout, a network failure or an off-contract body. */
+export type RestoreResult =
+  | { readonly status: 'signedIn'; readonly user: SignedInUser }
+  | { readonly status: 'signedOut' }
+  | { readonly status: 'failed' };
+
+export type PasswordChangeFailure = 'weak' | 'rateLimited' | 'unavailable';
+
+export type PasswordChangeResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly failure: PasswordChangeFailure };
+
+/**
+ * What the session client tells the UI on its own: the session ended (a refused refresh), the
+ * cookie now belongs to another account (M10), the person's flags changed, or a refresh after
+ * a 401 succeeded, so the failed reads can run again.
+ */
+export type AuthChange =
+  | { readonly type: 'sessionEnded' }
+  | { readonly type: 'accountSwitched' }
+  | { readonly type: 'userChanged'; readonly user: SignedInUser }
+  | { readonly type: 'sessionRenewed' };
+
+export interface AuthClient extends SessionLink {
+  /** Through the refresh route: the httpOnly cookie is the only thing that survives a reload. */
+  restore(): Promise<RestoreResult>;
+  /** Never rejects. */
+  signIn(credentials: Credentials): Promise<SignInResult>;
+  /** Never rejects; `true` only once the server confirmed, and only then does the session end here. */
+  signOut(): Promise<boolean>;
+  /** The forced change; never rejects. */
+  changePassword(newPassword: string): Promise<PasswordChangeResult>;
+  onChange(listener: (change: AuthChange) => void): () => void;
+  /** Stops the refresh timer and forgets the session (tests, hot reload). */
+  dispose(): void;
+}
+
+/** The session routes of `contracts/session/v1/`, on the app's own origin. */
+export const sessionPaths = {
+  create: '/session',
+  refresh: '/session/refresh',
+  logout: '/session/logout',
+  password: '/session/password',
+} as const;
+
+/** `max(expiresIn − 60, 30)` seconds: the refresh runs this long after a token arrives. */
+export function refreshDelaySeconds(expiresIn: number): number {
+  return Math.max(expiresIn - 60, 30);
+}
+
+interface CurrentSession {
+  readonly token: string;
+  readonly user: SignedInUser;
+  /** `Date.now()` from which a token request refreshes first. */
+  readonly refreshAt: number;
+  readonly expiresAt: number;
+  /** Issued by the refresh a 401 started: a 401 for this token ends the session instead of looping. */
+  readonly afterUnauthorized: boolean;
+}
+
+type RefreshOutcome =
+  | { readonly kind: 'session'; readonly body: SessionBody }
+  | { readonly kind: 'noSession' }
+  | { readonly kind: 'failed' };
+
+const unavailable: SignInResult = { ok: false, failure: { kind: 'unavailable' } };
+
+const signInFailures: Readonly<Partial<Record<number, AuthFailureKind>>> = {
+  400: 'invalidInput',
+  401: 'invalidCredentials',
+  429: 'rateLimited',
+};
+
+/**
+ * The session over og-lab-be's `/session` routes (spec «Session client»). The refresh token
+ * lives only in the backend's httpOnly cookie, which the browser sends by itself; the access
+ * token and its expiry live only in this closure. Every refresh, `restore()` included, is
+ * single-flight, and a generation number, bumped by sign-in, sign-out and the session's end,
+ * decides whether a refresh that comes back still counts.
+ */
+export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthClient {
+  let current: CurrentSession | null = null;
+  let generation = 0;
+  let inflight: Promise<RefreshOutcome> | null = null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The session whose 401 is being handled, so a second 401 for its token joins it. */
+  let handlingUnauthorized: CurrentSession | null = null;
+  const listeners = new Set<(change: AuthChange) => void>();
+
+  function emit(change: AuthChange): void {
+    for (const listener of [...listeners]) {
+      try {
+        listener(change);
+      } catch {
+        // One listener's failure must not keep the others from hearing about it.
+      }
+    }
+  }
+
+  function stopTimer(): void {
+    clearTimeout(timer);
+    timer = undefined;
+  }
+
+  function adopt(body: SessionBody, afterUnauthorized = false): void {
+    const now = Date.now();
+    const delayMs = refreshDelaySeconds(body.expiresIn) * 1000;
+
+    current = {
+      token: body.accessToken,
+      user: body.user,
+      refreshAt: now + delayMs,
+      expiresAt: now + body.expiresIn * 1000,
+      afterUnauthorized,
+    };
+    stopTimer();
+    timer = setTimeout(() => {
+      void refreshSession();
+    }, delayMs);
+  }
+
+  function forget(): void {
+    current = null;
+    generation += 1;
+    stopTimer();
+  }
+
+  function endSession(type: 'sessionEnded' | 'accountSwitched'): void {
+    if (current === null) {
+      return;
+    }
+    forget();
+    emit({ type });
+  }
+
+  /** Applies a refresh's answer once, for every caller that shares it. */
+  function applyRefresh(outcome: RefreshOutcome): void {
+    const session = current;
+
+    if (session === null) {
+      if (outcome.kind === 'session') {
+        adopt(outcome.body);
+      }
+      return;
+    }
+    if (outcome.kind === 'noSession') {
+      endSession('sessionEnded');
+      return;
+    }
+    if (outcome.kind === 'failed') {
+      return;
+    }
+    if (outcome.body.user.id !== session.user.id) {
+      // Another tab signed in as someone else: this tab's data must never meet that token.
+      endSession('accountSwitched');
+      return;
+    }
+    adopt(outcome.body);
+    if (!sameUser(session.user, outcome.body.user)) {
+      emit({ type: 'userChanged', user: outcome.body.user });
+    }
+  }
+
+  function refreshSession(): Promise<RefreshOutcome> {
+    if (inflight === null) {
+      const startGeneration = generation;
+      inflight = requestRefresh().then((outcome) => {
+        inflight = null;
+        if (generation === startGeneration) {
+          applyRefresh(outcome);
+        }
+        return outcome;
+      });
+    }
+    return inflight;
+  }
+
+  async function requestRefresh(): Promise<RefreshOutcome> {
+    try {
+      const { status, data } = await sessionRequest(sessionPaths.refresh, {}, null, timeoutMs);
+      const body = status === 200 ? parseSessionBody(data) : null;
+
+      if (body !== null) {
+        return { kind: 'session', body };
+      }
+      return status === 401 ? { kind: 'noSession' } : { kind: 'failed' };
+    } catch {
+      return { kind: 'failed' };
+    }
+  }
+
+  /** Read through a call, so a check before an `await` never narrows what comes after it. */
+  function currentSession(): CurrentSession | null {
+    return current;
+  }
+
+  async function restore(): Promise<RestoreResult> {
+    const before = currentSession();
+
+    if (before !== null) {
+      return { status: 'signedIn', user: before.user };
+    }
+
+    const outcome = await refreshSession();
+    const adopted = currentSession();
+
+    if (adopted !== null) {
+      return { status: 'signedIn', user: adopted.user };
+    }
+    return outcome.kind === 'noSession' ? { status: 'signedOut' } : { status: 'failed' };
+  }
+
+  async function getAccessToken(): Promise<string | null> {
+    const session = current;
+
+    if (session === null) {
+      return null;
+    }
+
+    const now = Date.now();
+
+    if (now < session.refreshAt && now < session.expiresAt) {
+      return session.token;
+    }
+    await refreshSession();
+
+    const after = currentSession();
+
+    if (after !== session) {
+      // Renewed, or ended (`null`): either way the answer is the session as it is now.
+      return after?.token ?? null;
+    }
+    if (Date.now() < session.expiresAt) {
+      return session.token;
+    }
+    throw new NetworkError('The session could not be refreshed now');
+  }
+
+  function reportUnauthorized(rejectedToken: string): void {
+    const session = current;
+
+    if (session?.token !== rejectedToken || handlingUnauthorized === session) {
+      return;
+    }
+    if (session.afterUnauthorized) {
+      endSession('sessionEnded');
+      return;
+    }
+    handlingUnauthorized = session;
+    void refreshSession().then(() => {
+      handlingUnauthorized = null;
+      if (current === session) {
+        // The refresh failed without ending the session (429, 503, offline): it still ends here.
+        endSession('sessionEnded');
+      } else if (current !== null) {
+        current = { ...current, afterUnauthorized: true };
+        emit({ type: 'sessionRenewed' });
+      }
+    });
+  }
+
+  function reportPasswordChangeRequired(): void {
+    if (current === null || current.user.mustChangePassword) {
+      return;
+    }
+    current = { ...current, user: { ...current.user, mustChangePassword: true } };
+    emit({ type: 'userChanged', user: current.user });
+  }
+
+  async function signIn({ email, password, remember }: Credentials): Promise<SignInResult> {
+    generation += 1;
+    const startGeneration = generation;
+
+    try {
+      const { status, data } = await sessionRequest(
+        sessionPaths.create,
+        { email, password, remember },
+        null,
+        timeoutMs,
+      );
+
+      if (generation !== startGeneration) {
+        // Overtaken by another sign-in or by «Sair».
+        return unavailable;
+      }
+      if (status !== 200) {
+        return { ok: false, failure: { kind: signInFailures[status] ?? 'unavailable' } };
+      }
+
+      const body = parseSessionBody(data);
+
+      if (body === null) {
+        return unavailable;
+      }
+      adopt(body);
+      return { ok: true, user: body.user };
+    } catch {
+      return unavailable;
+    }
+  }
+
+  async function signOut(): Promise<boolean> {
+    const token = current?.token ?? null;
+
+    try {
+      const { status } = await sessionRequest(sessionPaths.logout, {}, token, timeoutMs);
+
+      if (status !== 204) {
+        return false;
+      }
+    } catch {
+      return false;
+    }
+    forget();
+    return true;
+  }
+
+  async function changePassword(newPassword: string): Promise<PasswordChangeResult> {
+    let token: string | null;
+
+    try {
+      token = await getAccessToken();
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+    if (token === null) {
+      return { ok: false, failure: 'unavailable' };
+    }
+    try {
+      const { status } = await sessionRequest(sessionPaths.password, { newPassword }, token, timeoutMs);
+
+      // 409: no change is pending any more, so the person may go on as after a success.
+      if (status === 204 || status === 409) {
+        markPasswordChanged();
+        return { ok: true };
+      }
+      if (status === 401) {
+        reportUnauthorized(token);
+      }
+      return { ok: false, failure: status === 422 ? 'weak' : status === 429 ? 'rateLimited' : 'unavailable' };
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+  }
+
+  function markPasswordChanged(): void {
+    if (current === null || !current.user.mustChangePassword) {
+      return;
+    }
+    current = { ...current, user: { ...current.user, mustChangePassword: false } };
+    emit({ type: 'userChanged', user: current.user });
+  }
+
+  return {
+    restore,
+    signIn,
+    signOut,
+    changePassword,
+    getAccessToken,
+    reportUnauthorized,
+    reportPasswordChangeRequired,
+    onChange(listener) {
+      listeners.add(listener);
+      return () => {
+        listeners.delete(listener);
+      };
+    },
+    dispose() {
+      forget();
+      listeners.clear();
+    },
+  };
+}
+
+function sameUser(a: SignedInUser, b: SignedInUser): boolean {
+  return (
+    a.id === b.id &&
+    a.email === b.email &&
+    a.displayName === b.displayName &&
+    a.isAdmin === b.isAdmin &&
+    a.mustChangePassword === b.mustChangePassword
+  );
+}
