@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -139,7 +139,7 @@ describe('MenuButton', () => {
     expect(button).toHaveFocus();
   });
 
-  it('closes on Tab, which goes on to the next control', async () => {
+  it('closes on Tab, which goes on to the next control, and on Shift+Tab, which goes back', async () => {
     const { user, button } = renderMenu();
 
     await user.click(button);
@@ -147,9 +147,27 @@ describe('MenuButton', () => {
 
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Depois' })).toHaveFocus();
+
+    await user.click(button);
+    await user.tab({ shift: true });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Antes' })).toHaveFocus();
   });
 
-  it('closes on a second click on the button and on a click elsewhere', async () => {
+  it('closes at once when focus leaves with no press under way, as a screen reader may move it', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+    act(() => {
+      screen.getByRole('button', { name: 'Depois' }).focus();
+    });
+
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes on a second click on the button, and on a click elsewhere only once the click lands', async () => {
     const { user, button } = renderMenu();
 
     await user.click(button);
@@ -158,8 +176,50 @@ describe('MenuButton', () => {
     expect(button).toHaveFocus();
 
     await user.click(button);
+    const after = screen.getByRole('button', { name: 'Depois' });
+    await user.pointer({ keys: '[MouseLeft>]', target: after });
+    // The press moved focus out, yet the menu stays until the release: the row keeps its height.
+    expect(after).toHaveFocus();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    await user.pointer({ keys: '[/MouseLeft]', target: after });
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(after).toHaveFocus();
+
+    await user.click(button);
     await user.click(screen.getByText('Fora'));
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('keeps focus in the menu on a press on an item or on the open button', async () => {
+    const { user, button } = renderMenu();
+
+    await user.click(button);
+
+    // Safari and Firefox on macOS do not focus a clicked button; a prevented press moves no focus
+    // in any browser. user-event focuses as Chrome does, so only this assert covers their path.
+    for (const item of screen.getAllByRole('menuitem')) {
+      expect(fireEvent.mouseDown(item)).toBe(false);
+    }
+    expect(fireEvent.mouseDown(button)).toBe(false);
+    expect(screen.getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
+  });
+
+  it('runs an item whose press sent focus elsewhere, as Safari sends it to the table region', () => {
+    const onSelect = vi.fn();
+    const { button } = renderMenu(onSelect);
+
+    fireEvent.click(button);
+    const item = screen.getByRole('menuitem', { name: 'Editar cargos' });
+    fireEvent.pointerDown(item);
+    act(() => {
+      screen.getByRole('button', { name: 'Antes' }).focus();
+    });
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    fireEvent.click(item);
+
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith('Editar cargos');
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 
   it('keeps an item whose label follows a status, and its focus, when the status changes', async () => {

@@ -1,4 +1,4 @@
-import { type FocusEvent, type KeyboardEvent, useId, useRef, useState } from 'react';
+import { type FocusEvent, type KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from './Button';
@@ -58,8 +58,11 @@ function nextIndex(key: string, current: number, count: number): number | undefi
  */
 export function MenuButton({ label, targetIds, describedBy, items, className = '' }: MenuButtonProps) {
   const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  // From a press anywhere to its click: the focus the press moves must not close the menu yet.
+  const pressing = useRef(false);
   const labelId = useId();
   const menuId = useId();
   const labelledBy = `${labelId} ${targetIds}`;
@@ -79,6 +82,39 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
     buttonRef.current?.focus();
   };
 
+  /*
+   * A click outside closes the menu once it lands, not on the press: closing on the press would
+   * shrink the row before the release, and a «Gerenciar» further down would move from under the
+   * pointer and lose its click. Focus stays where the click put it.
+   */
+  useEffect(() => {
+    if (!open) {
+      return undefined;
+    }
+    const press = () => {
+      pressing.current = true;
+    };
+    const cancel = () => {
+      pressing.current = false;
+    };
+    const clickOutside = (event: MouseEvent) => {
+      pressing.current = false;
+      const inside = event.target instanceof Node && rootRef.current?.contains(event.target) === true;
+      if (!inside) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', press, true);
+    document.addEventListener('pointercancel', cancel, true);
+    document.addEventListener('click', clickOutside, true);
+    return () => {
+      pressing.current = false;
+      document.removeEventListener('pointerdown', press, true);
+      document.removeEventListener('pointercancel', cancel, true);
+      document.removeEventListener('click', clickOutside, true);
+    };
+  }, [open]);
+
   const handleMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape') {
       event.preventDefault();
@@ -87,7 +123,7 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
       return;
     }
     if (event.key === 'Tab') {
-      // Not prevented: from the button, Tab goes on as if the menu were not there.
+      // Not prevented: from the button, Tab and Shift+Tab go on as if the menu were not there.
       close();
       return;
     }
@@ -105,15 +141,15 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
     }
   };
 
-  // Focus leaving for anything outside, a click elsewhere included, closes the menu.
+  // Focus leaving with no press under way (a screen reader, another window) closes the menu at once.
   const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
-    if (open && !event.currentTarget.contains(event.relatedTarget)) {
+    if (open && !pressing.current && !event.currentTarget.contains(event.relatedTarget)) {
       setOpen(false);
     }
   };
 
   return (
-    <div className={className} onBlur={handleBlur}>
+    <div ref={rootRef} className={className} onBlur={handleBlur}>
       <Button
         ref={buttonRef}
         variant="secondary"
@@ -151,6 +187,11 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
           role="menu"
           aria-labelledby={labelledBy}
           onKeyDown={handleMenuKeyDown}
+          // Safari and Firefox on macOS do not focus a clicked button: the press would send focus
+          // to the table's region. Kept on the item, focus never leaves the menu before the click.
+          onMouseDown={(event) => {
+            event.preventDefault();
+          }}
           className="mt-2 flex flex-col gap-2"
         >
           {items.map((item) => (

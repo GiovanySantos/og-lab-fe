@@ -90,11 +90,15 @@ describe('AccountsTable: one «Gerenciar» per person (owner, P2)', () => {
     expect(onAction).toHaveBeenLastCalledWith('reactivate', carla);
   });
 
-  it('keeps one menu open at a time: opening another row\'s closes the first', async () => {
+  it('keeps one menu open at a time: opening another row\'s closes the first once the click lands', async () => {
     const { user } = renderTable();
+    const carla = manage(row(/^Carla Mendes/));
 
     await user.click(manage(row(/^Ana Souza/)));
-    await user.click(manage(row(/^Carla Mendes/)));
+    await user.pointer({ keys: '[MouseLeft>]', target: carla });
+    // Closing on the press would shrink Ana's row and move Carla's «Gerenciar» from under the pointer.
+    expect(within(row(/^Ana Souza/)).getByRole('menu')).toBeInTheDocument();
+    await user.pointer({ keys: '[/MouseLeft]', target: carla });
 
     expect(screen.getAllByRole('menu')).toHaveLength(1);
     expect(within(row(/^Carla Mendes/)).getByRole('menuitem', { name: 'Editar nome' })).toHaveFocus();
