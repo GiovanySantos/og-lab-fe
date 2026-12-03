@@ -104,7 +104,7 @@ Later: a data table may scroll sideways at 320 CSS px, inside a focusable region
 
 Decided by: owner (validation).
 
-- Validation round `oglab-2026-11-26` approved the entrance screen: the course and live-class cards, and their error and empty states.
+- The owner's validation of 2026-11-26 approved the entrance screen: the course and live-class cards, and their error and empty states.
 
 ## 2026-11-28: Slice 2 is login and session
 
@@ -207,7 +207,7 @@ Decided by: owner.
 
 - One account, `default@example.com`, exists only on og-lab-be's local Supabase, created by its seed. The scope was the seed plus the app signing in to it. The seed runs only on a database that carries the Supabase CLI's default local secret; og-lab-be's README holds the account and its warnings.
 - The backend part started on a new og-lab-be branch from the repository owner's `main`.
-- The agents touched the local stack only under the owner's exceptions for oglab: one start, one restart to apply a `config.toml` fix, and one preparation for the live class (the ES256 signing key, the live-class migrations and the display name). `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
+- The implementation touched the local stack only under exceptions the owner granted: one start, one restart to apply a `config.toml` fix, and one preparation for the live class (the ES256 signing key, the live-class migrations and the display name). `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
 
 From the local login spec (Tech Lead):
 
@@ -242,7 +242,7 @@ Decided by: Tech Lead (technical, after the live spec's review).
 
 Decided by: owner (validation).
 
-- Validation round `oglab-2026-11-28`, closed on 2026-11-29, approved login and session: signing in and returning to the academy, «Sair» and the expired session after a reload, and the sign-in error messages.
+- The owner's validation, started on 2026-11-28 and closed on 2026-11-29, approved login and session: signing in and returning to the academy, «Sair» and the expired session after a reload, and the sign-in error messages.
 
 ## 2026-11-29: The raised hand and the scroll to the room
 
@@ -325,7 +325,7 @@ Decided by: Tech Lead (technical).
 
 Decided by: owner (an explicit owner authorization).
 
-- For this batch only, and on the local Supabase only, keeping the volume, the agents could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the authorization's words.
+- For this batch only, and on the local Supabase only, keeping the volume, the implementation could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the authorization's words.
 - A later owner authorization allowed replacing the old dev server with the new stack and creating one test live class for the round.
 - `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
 
