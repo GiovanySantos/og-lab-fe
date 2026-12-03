@@ -361,3 +361,10 @@ Decided by: owner (the owner's choice, against the recommendation).
 
 - In «Gestão»'s people table each row has one «Gerenciar» button, which leads to «Editar nome», «Editar cargos», «Desativar» or «Reativar», and «Redefinir senha». The recommendation was to keep the four buttons on the row. «Cargos» keeps «Renomear» and «Excluir» on each row.
 - This replaces the four actions on each row that the auth layer built. Built after the round, on its own branch, with the design system.
+
+## 2026-12-03: The red actions and «Gerenciar» validated
+
+Decided by: owner (validation).
+
+- The owner's validation of 2026-12-03 approved the red `danger` actions and the «Gerenciar» menu: with the mouse, moving from one row's menu to another's, and with the keyboard.
+- The click in Safari on macOS (design system, "MenuButton", "Pointer") was checked by tests and analysis only, since no Mac was available.
