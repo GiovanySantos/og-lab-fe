@@ -32,6 +32,11 @@ interface MenuButtonProps {
   readonly className?: string;
 }
 
+/** The part of the menu the scroll uses; jsdom has no `scrollIntoView`. */
+interface ScrollTarget {
+  readonly scrollIntoView?: ((options: ScrollIntoViewOptions) => void) | undefined;
+}
+
 /** Where the arrow keys and Home and End send focus among `count` items; they wrap. */
 function nextIndex(key: string, current: number, count: number): number | undefined {
   switch (key) {
@@ -75,6 +80,9 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
     });
     const found = menuItems();
     (edge === 'first' ? found[0] : found.at(-1))?.focus();
+    // Focus brings only its item into view; this brings the whole menu, at once (see "Motion").
+    const menu: ScrollTarget | null = menuRef.current;
+    menu?.scrollIntoView?.({ block: 'nearest', behavior: 'instant' });
   };
 
   const close = () => {

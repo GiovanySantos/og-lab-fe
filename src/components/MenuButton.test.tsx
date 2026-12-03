@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { buttonClasses } from './buttonClasses';
 import { type MenuAction, MenuButton } from './MenuButton';
 
+type ScrollIntoView = (options?: boolean | ScrollIntoViewOptions) => void;
+
 /** Ana's actions; an inactive account offers «Reativar» where an active one offers «Desativar». */
 function anaItems(onSelect: (label: string) => void, active = true): MenuAction[] {
   const item = (id: string, label: string, variant: MenuAction['variant'] = 'secondary'): MenuAction => ({
@@ -220,6 +222,27 @@ describe('MenuButton', () => {
     expect(onSelect).toHaveBeenCalledExactlyOnceWith('Editar cargos');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
     expect(button).toHaveFocus();
+  });
+
+  it('brings the whole menu into view on opening, at once, after focusing its item', async () => {
+    const focusedOnScroll: (Element | null)[] = [];
+    const scroll = vi.fn<ScrollIntoView>(() => {
+      focusedOnScroll.push(document.activeElement);
+    });
+    // jsdom has no scrollIntoView: a recorder stands in for this test only.
+    Element.prototype.scrollIntoView = scroll;
+    try {
+      const { user, button } = renderMenu();
+
+      button.focus();
+      await user.keyboard('{ArrowUp}');
+
+      expect(scroll).toHaveBeenCalledExactlyOnceWith({ block: 'nearest', behavior: 'instant' });
+      expect(scroll.mock.contexts).toEqual([screen.getByRole('menu')]);
+      expect(focusedOnScroll).toEqual([screen.getByRole('menuitem', { name: 'Redefinir senha' })]);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    }
   });
 
   it('keeps an item whose label follows a status, and its focus, when the status changes', async () => {
