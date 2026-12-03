@@ -323,10 +323,10 @@ Decided by: Tech Lead (technical).
 
 ## 2026-11-30: The local database for the auth batch
 
-Decided by: owner (a `!Dados` card).
+Decided by: owner (an explicit owner authorization).
 
-- For this batch only, and on the local Supabase only, keeping the volume, the agents could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the card's words.
-- A later card allowed replacing the old dev server with the new stack and creating one test live class for the round.
+- For this batch only, and on the local Supabase only, keeping the volume, the agents could prove the auth premises with test accounts, apply the new migrations, run the pgTAP tests, set `minimum_password_length = 15` in `config.toml` with one restart, and grant admin to a local test account for the validation round with `grant-first-admin.sql`. The Tech Lead read that grant as covered by the authorization's words.
+- A later owner authorization allowed replacing the old dev server with the new stack and creating one test live class for the round.
 - `db reset`, `supabase stop --no-backup` and deleting a volume stayed barred.
 
 ## 2026-11-30: «Gestão» after the reviews
@@ -344,12 +344,12 @@ Later: each person's actions move behind one «Gerenciar» ("One «Gerenciar» p
 
 Decided by: owner (validation).
 
-- Validation round `oglab-2026-12-01` approved all seven items: signing in with the seeded local account through og-lab-be, «Manter conectado», an admin's first access with the forced password change, creating a person with a temporary password, deactivating and reactivating, roles and access to live classes, and the keyboard in «Gestão»'s dialogs.
+- The validation round of 2026-12-01 approved all seven items: signing in with the seeded local account through og-lab-be, «Manter conectado», an admin's first access with the forced password change, creating a person with a temporary password, deactivating and reactivating, roles and access to live classes, and the keyboard in «Gestão»'s dialogs.
 - Entering a live class was not part of the round: on `vite preview` the room does not open (a follow-up in the live class spec).
 
 ## 2026-12-01: Dangerous actions in red
 
-Decided by: owner (a taste card, against the recommendation).
+Decided by: owner (the owner's choice, against the recommendation).
 
 - The actions that end sessions or delete, «Desativar», «Redefinir senha» and deleting a role («Excluir»), are red where they start and on their dialog's confirm button, through a new kit variant, `danger`: `alert-red` outline and text. «Reativar», «Editar nome», «Editar cargos» and «Renomear» do not change.
 - The recommendation was to keep them green, since requirements §8 keeps red for alerts and errors. The owner chose red so the dangerous action stands apart by colour. The label stays the signal: a state never rests on colour alone (EXP-03).
@@ -357,7 +357,7 @@ Decided by: owner (a taste card, against the recommendation).
 
 ## 2026-12-01: One «Gerenciar» per person
 
-Decided by: owner (a taste card, against the recommendation).
+Decided by: owner (the owner's choice, against the recommendation).
 
 - In «Gestão»'s people table each row has one «Gerenciar» button, which leads to «Editar nome», «Editar cargos», «Desativar» or «Reativar», and «Redefinir senha». The recommendation was to keep the four buttons on the row. «Cargos» keeps «Renomear» and «Excluir» on each row.
 - This replaces the four actions on each row that the auth layer built. Built after the round, on its own branch, with the design system.
