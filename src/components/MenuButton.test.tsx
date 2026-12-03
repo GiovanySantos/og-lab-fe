@@ -52,6 +52,9 @@ function renderMenu(onSelect: (label: string) => void = vi.fn()) {
   };
 }
 
+/** The sign after the label: hidden from the name, it only shows that the button opens a menu. */
+const menuSign = (button: HTMLElement) => button.querySelector('[aria-hidden="true"]');
+
 const itemNames = () => screen.getAllByRole('menuitem').map((item) => item.textContent);
 
 describe('MenuButton', () => {
@@ -64,6 +67,20 @@ describe('MenuButton', () => {
     expect(button.className).toContain(buttonClasses('secondary'));
     expect(button.className).toContain('w-full');
     expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('shows ▾ after the label, outside the name, and ▴ while open', async () => {
+    const { user, button } = renderMenu();
+
+    expect(menuSign(button)).toHaveTextContent('▾');
+    expect(button).toHaveTextContent(/^Gerenciar▾$/);
+
+    await user.click(button);
+    expect(menuSign(button)).toHaveTextContent('▴');
+    expect(button).toHaveAccessibleName('Gerenciar Ana Souza ana.souza@example.com');
+
+    await user.keyboard('{Escape}');
+    expect(menuSign(button)).toHaveTextContent('▾');
   });
 
   it.each(['{Enter}', ' ', '{ArrowDown}'])('opens on the first item with %s', async (key) => {

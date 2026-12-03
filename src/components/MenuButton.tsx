@@ -188,6 +188,9 @@ export function MenuButton({ label, targetIds, describedBy, items, className = '
         }}
       >
         <span id={labelId}>{label}</span>
+        <span aria-hidden="true" className="ml-2">
+          {open ? '▴' : '▾'}
+        </span>
       </Button>
       {open && (
         <div
