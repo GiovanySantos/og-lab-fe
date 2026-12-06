@@ -1,0 +1,40 @@
+name: CI
+
+# Runs the same `npm run check` a contributor runs locally, on every pull
+# request (forks included) and on every push to main.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only token. `pull_request` from a fork gets no secrets, and this
+# workflow needs none: never switch it to `pull_request_target`.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: npm run check
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            room/package-lock.json
+
+      # No install scripts: a compromised dependency cannot run code here.
+      - run: npm ci --ignore-scripts
+
+      - run: npm run check

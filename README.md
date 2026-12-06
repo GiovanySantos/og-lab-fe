@@ -156,6 +156,8 @@ npm run check
 
 O `check` roda, em ordem: o lint do app, a checagem de tipos, os testes (Vitest), o build (`dist/`), a instalação da sala (`npm --prefix room ci --ignore-scripts`; o postinstall do SDK só imprime um aviso), o lint, os tipos, os testes e o build da sala (`room/dist/`) e, no fim, o `test:dist`. Ele precisa de rede para instalar as dependências da sala.
 
+O mesmo `check` roda no CI (`.github/workflows/ci.yml`) em todo pull request, inclusive os de forks, e em todo push no `main`, com o Node do `.nvmrc`. O workflow só tem permissão de leitura e não usa nenhum segredo.
+
 Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e recria o `room/node_modules`, e o preview do app, porque o build recria o `dist/`.
 
 | Comando | O que faz |
