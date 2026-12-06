@@ -154,7 +154,23 @@ Só para o teste do navegador da spec, `ROOM_CSP_EVAL=wasm npm --prefix room run
 npm run check
 ```
 
-O `check` roda, em ordem: o lint do app, a checagem de tipos, os testes (Vitest), o build (`dist/`), a instalação da sala (`npm --prefix room ci --ignore-scripts`; o postinstall do SDK só imprime um aviso), o lint, os tipos, os testes e o build da sala (`room/dist/`) e, no fim, o `test:dist`. Ele precisa de rede para instalar as dependências da sala.
+O `check` roda, em ordem: o lint do app, a checagem de tipos, os testes com cobertura (Vitest), o build (`dist/`), a instalação da sala (`npm --prefix room ci --ignore-scripts`; o postinstall do SDK só imprime um aviso), o lint, os tipos, os testes com cobertura e o build da sala (`room/dist/`) e, no fim, o `test:dist`. Ele precisa de rede para instalar as dependências da sala.
+
+O CI roda em todo pull request, inclusive os de forks, e em todo push no `main`, com o Node do `.nvmrc`, só com permissão de leitura, sem nenhum segredo e sem scripts de instalação:
+
+| Workflow | Job | O que verifica |
+|---|---|---|
+| `ci.yml` | Lint | O ESLint do app e o da sala |
+| `ci.yml` | Typecheck | O TypeScript do app e o da sala |
+| `ci.yml` | Tests and coverage (app) | `npm run test:coverage`: falha abaixo dos pisos de cobertura do `vite.config.ts` (95% de linhas, comandos e funções, 90% de ramos, sem mocks e helpers de teste) |
+| `ci.yml` | Tests and coverage (room) | O mesmo na sala, com os pisos do `room/vite.config.ts` (98% de linhas e comandos, 97% de funções, 92% de ramos) |
+| `ci.yml` | Build and dist audit | Os dois builds e o `test:dist` |
+| `ci.yml` | Dependency audit | `npm audit --audit-level=high` nos dois lockfiles |
+| `ci.yml` | Dependency review | Só em pull request: recusa uma dependência nova com alerta moderado ou pior |
+| `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check a marcar como obrigatório na proteção do `main` |
+| `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
+
+Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda.
 
 Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e recria o `room/node_modules`, e o preview do app, porque o build recria o `dist/`.
 
@@ -171,6 +187,7 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | `npm run lint` | ESLint sem nenhum aviso permitido; a sala tem o dela (`npm --prefix room run lint`) |
 | `npm test` | Vitest, uma vez |
 | `npm run test:watch` | Vitest em modo watch |
+| `npm run test:coverage` | Vitest uma vez, com cobertura; falha abaixo dos pisos. A sala tem o dela (`npm --prefix room run test:coverage`) |
 | `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app e nenhuma chave do Supabase ou texto com cara de JWT. Rode depois dos dois builds |
 | `npm run check` | Tudo acima, na ordem descrita |
 

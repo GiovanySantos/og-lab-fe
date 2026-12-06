@@ -59,6 +59,14 @@ export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       include: ['src/**/*.test.ts', 'config/**/*.test.ts'],
       restoreMocks: true,
       unstubEnvs: true,
+      // `npm run test:coverage` (CI and the app's `check`) fails below these floors.
+      coverage: {
+        provider: 'v8',
+        include: ['src/**/*.ts'],
+        exclude: ['src/**/*.test.ts', 'src/env.d.ts'],
+        reporter: ['text-summary'],
+        thresholds: { lines: 98, statements: 98, functions: 97, branches: 92 },
+      },
     },
   };
 }

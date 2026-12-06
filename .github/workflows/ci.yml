@@ -1,0 +1,174 @@
+name: CI
+
+# One job per kind of check, so a pull request shows at a glance what failed.
+# Together they run what `npm run check` runs locally, plus the dependency audits.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Read-only token. `pull_request` from a fork gets no secrets, and this
+# workflow needs none: never switch it to `pull_request_target`.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # No install scripts anywhere: a compromised dependency cannot run code here.
+  npm_config_ignore_scripts: 'true'
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            room/package-lock.json
+      - run: npm ci
+      - run: npm --prefix room ci
+      - name: Lint the app
+        run: npm run lint
+      - name: Lint the room
+        run: npm --prefix room run lint
+
+  typecheck:
+    name: Typecheck
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            room/package-lock.json
+      - run: npm ci
+      - run: npm --prefix room ci
+      - name: Typecheck the app
+        run: npm run typecheck
+      - name: Typecheck the room
+        run: npm --prefix room run typecheck
+
+  test:
+    name: Tests and coverage (app)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # Fails below the coverage floors in vite.config.ts.
+      - run: npm run test:coverage
+
+  test-room:
+    name: Tests and coverage (room)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: room/package-lock.json
+      - run: npm --prefix room ci
+      # Fails below the coverage floors in room/vite.config.ts.
+      - run: npm --prefix room run test:coverage
+
+  build:
+    name: Build and dist audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            room/package-lock.json
+      - run: npm ci
+      - run: npm --prefix room ci
+      - name: Build the app
+        run: npm run build
+      - name: Build the room
+        run: npm run build:room
+      # No inline script, no foreign origin, no eval and no Supabase key or JWT in either build.
+      - name: Audit dist/ and room/dist/
+        run: npm run test:dist
+
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+      # Reads the lockfiles only; nothing is installed.
+      - name: Audit the app's dependencies
+        run: npm audit --audit-level=high
+      - name: Audit the room's dependencies
+        run: npm --prefix room audit --audit-level=high
+
+  dependency-review:
+    name: Dependency review
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      # Refuses a pull request that adds a dependency with a known moderate or worse advisory.
+      - uses: actions/dependency-review-action@v4
+        with:
+          fail-on-severity: moderate
+
+  # The single check to mark as required in the branch protection of main.
+  ci-ok:
+    name: CI passed
+    if: always()
+    needs: [lint, typecheck, test, test-room, build, audit, dependency-review]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job passed or was skipped
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Results: $RESULTS"
+          for result in $RESULTS; do
+            if [ "$result" != success ] && [ "$result" != skipped ]; then
+              exit 1
+            fi
+          done

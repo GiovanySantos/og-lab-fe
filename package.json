@@ -15,9 +15,10 @@
     "lint": "eslint . --max-warnings=0",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "build:room": "npm --prefix room run build",
     "test:dist": "node config/auditDist.cli.ts",
-    "check": "npm run lint && npm run typecheck && npm test && npm run build && npm --prefix room ci --ignore-scripts && npm --prefix room run lint && npm --prefix room run typecheck && npm --prefix room run test && npm run build:room && npm run test:dist"
+    "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm --prefix room ci --ignore-scripts && npm --prefix room run lint && npm --prefix room run typecheck && npm --prefix room run test:coverage && npm run build:room && npm run test:dist"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.0",
@@ -38,6 +39,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.15.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "eslint-plugin-react-refresh": "^0.5.8",
