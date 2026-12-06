@@ -383,3 +383,12 @@ Decided by: owner.
 - Nothing of OGLAB may be found by a search engine or read by an AI crawler, the public pages planned for diaries included: a public diary will be reachable only by its link.
 - Three layers say so, in the app and in the room alike: a `robots.txt` that disallows everything to every crawler and names the known AI crawlers one by one (`public/robots.txt`, the same file in `room/public/`), the `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` header on `vite preview` and the dev server (`config/securityHeaders.ts`, `room/vite.config.ts`), and the same directive in every page's `<meta name="robots">`. The directive lives in `config/crawlers.ts`, with a copy in `room/config/crawlers.ts` that `config/duplicates.test.ts` holds identical, and `npm run test:dist` fails a build whose pages or `robots.txt` lose it.
 - These layers only stop crawlers that listen. The ones that do not meet the sign-in: almost everything needs a session, which og-lab-be checks. og-lab-be's own work: the same header on every API and media response, refusing known crawler user agents, rate limits, and serving media by short-lived signed links. Hosting also sends the header on every response, as it copies the other headers.
+
+## 2026-12-06: The main navigation follows the new area map
+
+Decided by: owner.
+
+- The main navigation lists, in order: Início, Academia OG, Discussões, Diários, Comunidade, Biblioteca, Parceiros (`src/app/shell/navigation.ts`). Only Academia OG is built; the others are `UnavailableLabel`s, "Em breve", as before.
+- «Eventos» leaves the navigation: the only events are the classes, inside the Academia OG. «Curadoria» leaves it too: it becomes a restricted area, later, never in the main navigation.
+- «Gestão» stays in the session slot, for admins only, and the Tab order below `xl` is unchanged.
+- To keep the admin's bar on one row at `xl` (1280 CSS px) with seven items, the gap between navigation items goes from 32 px to 20 px (`gap-x-5`) and the bar's gap from 32 px to 24 px (`gap-x-6`). Below `xl` the navigation keeps wrapping on its own row; a bottom tab bar for phones is a later step.
