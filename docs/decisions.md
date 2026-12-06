@@ -401,3 +401,12 @@ Decided by: Tech Lead (technical).
 - Forcing the install showed the rest is ready: `tsc -b` passes in both packages with no `tsconfig` change, and the tests (804 in the app, 242 in the room) and the app's build pass. Lint does not run at all: `typescript-eslint` throws "typescript-eslint does not support TS 7.0" on load, since TypeScript 7 no longer ships the compiler API it is built on (the `typescript` package now exports only its new `unstable/*` API).
 - `.github/dependabot.yml` ignores TypeScript's major updates in both npm ecosystems, with a comment pointing here. Minor and patch updates on 6 still come.
 - To migrate: a `typescript-eslint` release whose peer range includes 7 (and that works on its new API). Then remove both `ignore` entries, bump TypeScript in the app and the room together, and run `npm run check`.
+
+## 2026-12-06: Changes go through dev, and only a job moves main
+
+Decided by: owner.
+
+- Every change reaches `dev` through a pull request with a green «CI passed», merged by squash, with one approval. Giovany and Otavio may merge without the approval, never without the pull request or the CI: the approval is a ruleset of its own, which only they bypass, and the CI, the pull request and the other protections are another ruleset that nobody bypasses.
+- No pull request and no commit goes to `main`. The only way in is `.github/workflows/deploy-main.yml`, run by hand from `dev` (GitHub lets only people with write access run it): it checks that `dev`'s last commit passed CI and fast-forwards `main` to it, so `main` is always a copy of `dev`.
+- The job pushes with a deploy key, the one bypass actor of `main`'s ruleset, which otherwise restricts every update. The private key is the secret `MAIN_DEPLOY_KEY` of the `main` environment, whose deployments run only from `dev`.
+- CI and CodeQL also run on pushes to `dev`, and Dependabot opens its pull requests against `dev`. og-lab-be follows the same flow.
