@@ -8,6 +8,7 @@ import { apiPathPattern } from '../lib/apiPaths';
 import { renderRoute } from '../test/renderRoute';
 import { createFakeAuthClient, createTestAuthClient } from '../test/testAuthClient';
 import { routes } from './routes';
+import { expectFocusedPageTitle } from '../test/pageTitle';
 
 /** Every path the router knows, joined with its parents'. */
 function routePaths(children: readonly RouteObject[], parent = ''): string[] {
@@ -56,9 +57,7 @@ describe('app routes', () => {
   it('shows a page in Portuguese for an unknown address', async () => {
     renderRoute('/endereco-inexistente');
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' }),
-    ).toHaveFocus();
+    await expectFocusedPageTitle('Página não encontrada');
     expect(screen.getByRole('link', { name: 'Ir para a Academia OG' })).toHaveAttribute(
       'href',
       '/academia',
@@ -71,7 +70,7 @@ describe('app routes', () => {
 
     await user.click(await screen.findByRole('link', { name: 'Ir para a Academia OG' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    await expectFocusedPageTitle('Academia OG');
     expect(router.state.location.pathname).toBe('/academia');
   });
 });

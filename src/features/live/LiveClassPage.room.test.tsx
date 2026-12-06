@@ -6,6 +6,7 @@ import joinDefault from '../../../contracts/live/v1/join.default.json';
 import { liveClassPage } from '../../test/liveHelpers';
 import { renderRoute } from '../../test/renderRoute';
 import { roomMeetingClientFactory } from './roomMeetingClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const roomOrigin = 'http://127.0.0.1:5174';
 const joinText = 'Entrar na aula';
@@ -232,7 +233,7 @@ describe('LiveClassPage with the room', () => {
     fromRoom({ type: 'ready' });
     await user.click(screen.getByRole('link', { name: 'Voltar à Academia OG' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    await expectFocusedPageTitle('Academia OG');
     expect(posts.mock.calls).toEqual([
       [{ type: 'join', view: 'component', join: joinDefault.body.join }, roomOrigin],
       [{ type: 'leave' }, roomOrigin],

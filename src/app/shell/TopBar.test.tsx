@@ -6,6 +6,7 @@ import { renderRoute } from '../../test/renderRoute';
 // Loaded up front, so the lazy route of «Cargos» resolves at once.
 import '../../features/gestao/roles/RolesPage';
 import { testUser } from '../../test/testAuthClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const unbuiltAreas = ['Início', 'Curadoria', 'Biblioteca', 'Comunidade', 'Eventos'];
 
@@ -67,7 +68,7 @@ describe('TopBar', () => {
   it('shows «Gestão» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
     renderRoute('/gestao/cargos', { session: 'admin' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Cargos' })).toHaveFocus();
+    await expectFocusedPageTitle('Cargos');
     const banner = screen.getByRole('banner');
     const gestao = within(banner).getByRole('link', { name: 'Gestão' });
 
