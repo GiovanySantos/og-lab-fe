@@ -6,8 +6,18 @@ import { renderRoute } from '../../test/renderRoute';
 // Loaded up front, so the lazy route of «Cargos» resolves at once.
 import '../../features/gestao/roles/RolesPage';
 import { testUser } from '../../test/testAuthClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
-const unbuiltAreas = ['Início', 'Curadoria', 'Biblioteca', 'Comunidade', 'Eventos'];
+const menuAreas = [
+  'Início',
+  'Academia OG',
+  'Discussões',
+  'Diários',
+  'Comunidade',
+  'Biblioteca',
+  'Parceiros',
+];
+const unbuiltAreas = menuAreas.filter((area) => area !== 'Academia OG');
 
 function renderTopBar() {
   const rendered = renderRoute('/academia');
@@ -25,6 +35,24 @@ describe('TopBar', () => {
     );
   });
 
+  it('lists the areas of the new map, in order', () => {
+    const { banner } = renderTopBar();
+    const navigation = within(banner).getByRole('navigation', { name: 'Principal' });
+    const items = within(navigation).getAllByRole('listitem');
+
+    // Each item's first line is its name; the second, under an unbuilt area, is "Em breve".
+    expect(items.map((item) => item.firstElementChild?.firstElementChild?.textContent)).toEqual(
+      menuAreas,
+    );
+  });
+
+  it('has no «Eventos» nor «Curadoria» in the menu', () => {
+    const { banner } = renderTopBar();
+
+    expect(within(banner).queryByText('Eventos')).not.toBeInTheDocument();
+    expect(within(banner).queryByText('Curadoria')).not.toBeInTheDocument();
+  });
+
   it('shows the areas not built as text marked "Em breve", never as links or buttons', () => {
     const { banner } = renderTopBar();
 
@@ -32,7 +60,11 @@ describe('TopBar', () => {
       expect(within(banner).getByText(area)).toBeInTheDocument();
     }
     expect(within(banner).getAllByText('Em breve')).toHaveLength(unbuiltAreas.length);
+    for (const area of unbuiltAreas) {
+      expect(within(banner).getByText(area).parentElement).toHaveTextContent(`${area}Em breve`);
+    }
     expect(within(banner).getAllByRole('link')).toHaveLength(1);
+    expect(within(banner).getByRole('link')).toHaveAttribute('href', '/academia');
     expect(within(banner).getAllByRole('button')).toHaveLength(1);
   });
 
@@ -67,7 +99,7 @@ describe('TopBar', () => {
   it('shows «Gestão» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
     renderRoute('/gestao/cargos', { session: 'admin' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Cargos' })).toHaveFocus();
+    await expectFocusedPageTitle('Cargos');
     const banner = screen.getByRole('banner');
     const gestao = within(banner).getByRole('link', { name: 'Gestão' });
 

@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderRoute } from '../test/renderRoute';
+import { expectFocusedPageTitle } from '../test/pageTitle';
 
 vi.mock('../features/academia/AcademiaPage', () => ({
   AcademiaPage: () => {
@@ -16,9 +17,7 @@ describe('RouteErrorPage', () => {
     renderRoute('/academia');
 
     // Focus lands on the h1, so the failure is announced and focus is not left on <body>.
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Algo deu errado' }),
-    ).toHaveFocus();
+    await expectFocusedPageTitle('Algo deu errado');
     expect(screen.getByRole('link', { name: 'Ir para a Academia OG' })).toHaveAttribute(
       'href',
       '/academia',

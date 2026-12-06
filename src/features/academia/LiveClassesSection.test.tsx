@@ -7,6 +7,7 @@ import { academyHandlers } from '../../mocks/academyHandlers';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { academyPaths } from './api/academyQueries';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 function liveClassesRegion() {
   return screen.getByRole('region', { name: 'Aulas ao vivo' });
@@ -70,9 +71,7 @@ describe('LiveClassesSection', () => {
     const card = await within(liveClassesRegion()).findByRole('article', { name: 'Conversa com especialistas' });
     await user.click(within(card).getByRole('link', { name: 'Ver aula ao vivo' }));
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Conversa com especialistas' }),
-    ).toHaveFocus();
+    await expectFocusedPageTitle('Conversa com especialistas');
     expect(router.state.location.pathname).toBe('/academia/aula-ao-vivo/lvc_4h7q1r');
     expect(screen.getByRole('button', { name: 'Entrar na aula' })).toBeInTheDocument();
   });
