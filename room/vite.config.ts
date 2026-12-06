@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { type ConfigEnv, loadEnv } from 'vite';
 import { type ViteUserConfig, defineConfig } from 'vitest/config';
 
+import { robotsDirective } from './config/crawlers.ts';
 import { publicEnvPrefix } from './config/publicChecks.ts';
 import { roomCsp } from './config/roomCsp.ts';
 import { checkedAppOrigin, roomEnvGuard } from './config/roomEnv.ts';
@@ -38,13 +39,13 @@ export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       host: roomHost,
       port: roomPort,
       strictPort: true,
-      headers: { 'Content-Security-Policy': csp },
+      headers: { 'Content-Security-Policy': csp, 'X-Robots-Tag': robotsDirective },
     },
     preview: {
       host: roomHost,
       port: roomPort,
       strictPort: true,
-      headers: { 'Content-Security-Policy': roomCsp({ appOrigin }) },
+      headers: { 'Content-Security-Policy': roomCsp({ appOrigin }), 'X-Robots-Tag': robotsDirective },
     },
     build: {
       rolldownOptions: {

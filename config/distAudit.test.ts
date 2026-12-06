@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { auditAppChunk, auditBuild, auditCss, auditHtml } from './distAudit';
+import { robotsDirective } from './crawlers';
+import { auditAppChunk, auditBuild, auditCrawlers, auditCss, auditHtml } from './distAudit';
 
-const cleanHtml = `<!doctype html><html><head><title>OGLAB</title>
+const cleanHtml = `<!doctype html><html><head><meta name="robots" content="${robotsDirective}" /><title>OGLAB</title>
 <script type="module" crossorigin src="/assets/index-a1.js"></script>
 <link rel="modulepreload" crossorigin href="/assets/vendor-b2.js">
 <link rel="stylesheet" crossorigin href="/assets/index-c3.css">
 </head><body><div id="root"></div></body></html>`;
+
+const robotsTxt = '# OGLAB\nUser-agent: *\nDisallow: /\n\nUser-agent: GPTBot\nDisallow: /\n';
 
 describe('the dist audit (criterion 37)', () => {
   it('passes the HTML Vite writes', () => {
@@ -49,6 +52,7 @@ describe('the dist audit (criterion 37)', () => {
     const files = [
       { fileName: 'assets/a.js', text: 'const k="sb_publishable_x";eval("1")' },
       { fileName: 'index.html', text: cleanHtml },
+      { fileName: 'robots.txt', text: robotsTxt },
     ];
 
     expect(auditBuild('dist', files, true)).toEqual([
@@ -57,6 +61,39 @@ describe('the dist audit (criterion 37)', () => {
     ]);
     expect(auditBuild('room/dist', files, false)).toEqual([
       'room/dist/assets/a.js: a Supabase publishable key (sb_publishable_)',
+    ]);
+  });
+});
+
+describe('the crawler audit (config/crawlers.ts)', () => {
+  const page = { fileName: 'index.html', text: cleanHtml };
+  const robots = { fileName: 'robots.txt', text: robotsTxt };
+
+  it('passes pages with the robots meta and a robots.txt that disallows everything', () => {
+    expect(auditCrawlers('dist', [page, robots])).toEqual([]);
+  });
+
+  it('finds a page without the robots meta, or with a weaker directive', () => {
+    const bare = { fileName: 'left.html', text: '<html><head><title>x</title></head></html>' };
+    const weak = { fileName: 'other.html', text: '<meta name="robots" content="noindex" />' };
+
+    expect(auditCrawlers('room/dist', [page, bare, weak, robots])).toEqual([
+      `room/dist/left.html: no <meta name="robots"> with "${robotsDirective}"`,
+      `room/dist/other.html: no <meta name="robots"> with "${robotsDirective}"`,
+    ]);
+  });
+
+  it('finds a missing robots.txt', () => {
+    expect(auditCrawlers('dist', [page])).toEqual(['dist: no robots.txt']);
+  });
+
+  it.each([
+    ['allows everything', 'User-agent: *\nDisallow:\n'],
+    ['disallows only a path', 'User-agent: *\nDisallow: /gestao\n'],
+    ['names one crawler only', 'User-agent: GPTBot\nDisallow: /\n'],
+  ])('finds a robots.txt that %s', (_case, text) => {
+    expect(auditCrawlers('dist', [page, { fileName: 'robots.txt', text }])).toEqual([
+      'dist/robots.txt: does not disallow everything to every crawler',
     ]);
   });
 });

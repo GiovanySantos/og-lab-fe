@@ -1,4 +1,5 @@
 import { appCsp } from './appCsp.ts';
+import { robotsDirective } from './crawlers.ts';
 
 /**
  * The app's Content-Security-Policy for a built bundle (spec E4, versioned here): everything
@@ -21,11 +22,15 @@ export function builtAppCsp(roomOrigin: string): string {
   ].join('; ');
 }
 
-/** What every app response carries besides its CSP (spec E4, M7, T15). */
+/**
+ * What every app response carries besides its CSP (spec E4, M7, T15), and the crawler
+ * directive (config/crawlers.ts), which hosting also sends on every response, media included.
+ */
 const fixedHeaders = {
   'X-Content-Type-Options': 'nosniff',
   'X-Frame-Options': 'DENY',
   'Referrer-Policy': 'no-referrer',
+  'X-Robots-Tag': robotsDirective,
 } as const;
 
 /**
