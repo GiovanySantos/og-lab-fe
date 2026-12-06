@@ -17,6 +17,11 @@ updates:
     groups:
       app-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # @types/node follows the Node major in .nvmrc: newer types would let the
+      # code use APIs the runtime does not have. Minor and patch still come.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: deps
 
@@ -48,6 +53,9 @@ updates:
       - dependency-name: redux-thunk
         update-types: [version-update:semver-major]
       - dependency-name: lodash
+        update-types: [version-update:semver-major]
+      # @types/node follows the Node major in .nvmrc (see the app entry above).
+      - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
     commit-message:
       prefix: deps(room)
