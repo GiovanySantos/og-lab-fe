@@ -156,7 +156,7 @@ npm run check
 
 O `check` roda, em ordem: o lint do app, a checagem de tipos, os testes com cobertura (Vitest), o build (`dist/`), a instalação da sala (`npm --prefix room ci --ignore-scripts`; o postinstall do SDK só imprime um aviso), o lint, os tipos, os testes com cobertura e o build da sala (`room/dist/`) e, no fim, o `test:dist`. Ele precisa de rede para instalar as dependências da sala.
 
-O CI roda em todo pull request, inclusive os de forks, e em todo push no `main`, com o Node do `.nvmrc`, só com permissão de leitura, sem nenhum segredo e sem scripts de instalação:
+O CI roda em todo pull request, inclusive os de forks, e em todo push na `dev` e no `main`, com o Node do `.nvmrc`, só com permissão de leitura, sem nenhum segredo e sem scripts de instalação:
 
 | Workflow | Job | O que verifica |
 |---|---|---|
@@ -167,8 +167,9 @@ O CI roda em todo pull request, inclusive os de forks, e em todo push no `main`,
 | `ci.yml` | Build and dist audit | Os dois builds e o `test:dist` |
 | `ci.yml` | Dependency audit | `npm audit --audit-level=high` nos dois lockfiles |
 | `ci.yml` | Dependency review | Só em pull request: recusa uma dependência nova com alerta moderado ou pior |
-| `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check a marcar como obrigatório na proteção do `main` |
+| `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check obrigatório no ruleset da `dev` |
 | `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
+| `deploy-main.yml` | Deploy main | Disparado à mão, a partir da `dev`: leva o `main` até o último commit da `dev`, se ele passou no CI (veja [Fluxo de branches](#fluxo-de-branches)) |
 
 Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda. As actions são fixadas por hash, e o Dependabot (`.github/dependabot.yml`) propõe toda semana as atualizações delas e dos pacotes do app e da sala, só de versões com pelo menos 7 dias de publicadas. O SDK do Zoom fica fora: ele é atualizado de propósito, depois de testado numa reunião de verdade.
 
@@ -190,6 +191,16 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | `npm run test:coverage` | Vitest uma vez, com cobertura; falha abaixo dos pisos. A sala tem o dela (`npm --prefix room run test:coverage`) |
 | `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app e nenhuma chave do Supabase ou texto com cara de JWT. Rode depois dos dois builds |
 | `npm run check` | Tudo acima, na ordem descrita |
+
+## Fluxo de branches
+
+```
+feature/*  ──PR──▶  dev  ──job «Deploy main»──▶  main
+```
+
+- **Toda mudança entra pela `dev`, por pull request**, com o check «CI passed» verde, merge por squash e uma aprovação. Giovany e Otavio podem mergear sem a aprovação, mas nunca sem o PR nem sem o CI. O Dependabot também abre os PRs dele contra a `dev`.
+- **Nenhum PR e nenhum commit vai direto para o `main`.** O único caminho é o job «Deploy main»: em **Actions › Deploy main › Run workflow**, escolha a branch `dev` e rode. Só quem tem permissão de escrita no repositório consegue rodá-lo. Ele confere se o último commit da `dev` passou no CI e avança o `main` até ele (fast-forward), então o `main` é sempre uma cópia da `dev`.
+- O job empurra com uma deploy key, a única que o ruleset do `main` deixa passar. A chave privada é o segredo `MAIN_DEPLOY_KEY` do environment `main`, que só roda a partir da `dev`.
 
 ## Problemas comuns
 

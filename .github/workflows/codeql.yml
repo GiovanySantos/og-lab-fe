@@ -4,7 +4,7 @@ name: CodeQL
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
   schedule:
     # Weekly, so new queries also run on code that did not change.
     - cron: '27 4 * * 1'

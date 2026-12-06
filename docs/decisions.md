@@ -392,3 +392,21 @@ Decided by: owner.
 - «Eventos» leaves the navigation: the only events are the classes, inside the Academia OG. «Curadoria» leaves it too: it becomes a restricted area, later, never in the main navigation.
 - «Gestão» stays in the session slot, for admins only, and the Tab order below `xl` is unchanged.
 - To keep the admin's bar on one row at `xl` (1280 CSS px) with seven items, the gap between navigation items goes from 32 px to 20 px (`gap-x-5`) and the bar's gap from 32 px to 24 px (`gap-x-6`). Below `xl` the navigation keeps wrapping on its own row; a bottom tab bar for phones is a later step.
+
+## 2026-12-06: TypeScript stays on 6
+
+Decided by: Tech Lead (technical).
+
+- The app and the room stay on TypeScript 6.0 (`~6.0.3` and `6.0.3`). Dependabot's pull requests to 7.0.2 (#11 for the app, #7 for the room) failed every CI job at `npm ci`: `typescript-eslint` 8.74.0, the latest release, takes `typescript >=4.8.4 <6.1.0` as a peer, and so do its canary and release-candidate builds.
+- Forcing the install showed the rest is ready: `tsc -b` passes in both packages with no `tsconfig` change, and the tests (804 in the app, 242 in the room) and the app's build pass. Lint does not run at all: `typescript-eslint` throws "typescript-eslint does not support TS 7.0" on load, since TypeScript 7 no longer ships the compiler API it is built on (the `typescript` package now exports only its new `unstable/*` API).
+- `.github/dependabot.yml` ignores TypeScript's major updates in both npm ecosystems, with a comment pointing here. Minor and patch updates on 6 still come.
+- To migrate: a `typescript-eslint` release whose peer range includes 7 (and that works on its new API). Then remove both `ignore` entries, bump TypeScript in the app and the room together, and run `npm run check`.
+
+## 2026-12-06: Changes go through dev, and only a job moves main
+
+Decided by: owner.
+
+- Every change reaches `dev` through a pull request with a green «CI passed», merged by squash, with one approval. Giovany and Otavio may merge without the approval, never without the pull request or the CI: the approval is a ruleset of its own, which only they bypass, and the CI, the pull request and the other protections are another ruleset that nobody bypasses.
+- No pull request and no commit goes to `main`. The only way in is `.github/workflows/deploy-main.yml`, run by hand from `dev` (GitHub lets only people with write access run it): it checks that `dev`'s last commit passed CI and fast-forwards `main` to it, so `main` is always a copy of `dev`.
+- The job pushes with a deploy key, the one bypass actor of `main`'s ruleset, which otherwise restricts every update. The private key is the secret `MAIN_DEPLOY_KEY` of the `main` environment, whose deployments run only from `dev`.
+- CI and CodeQL also run on pushes to `dev`, and Dependabot opens its pull requests against `dev`. og-lab-be follows the same flow.

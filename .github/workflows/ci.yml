@@ -5,7 +5,7 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, dev]
 
 # Read-only token. `pull_request` from a fork gets no secrets, and this
 # workflow needs none: never switch it to `pull_request_target`.
@@ -154,7 +154,7 @@ jobs:
         with:
           fail-on-severity: moderate
 
-  # The single check to mark as required in the branch protection of main.
+  # The single check to mark as required in the ruleset of dev.
   ci-ok:
     name: CI passed
     if: always()
