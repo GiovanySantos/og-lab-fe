@@ -22,6 +22,11 @@ updates:
       # code use APIs the runtime does not have. Minor and patch still come.
       - dependency-name: '@types/node'
         update-types: [version-update:semver-major]
+      # TypeScript 7 (the Go rewrite) waits for typescript-eslint, whose peer
+      # range stops below 6.1 and which refuses to load under 7.0; see
+      # docs/decisions.md, "TypeScript stays on 6".
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
     commit-message:
       prefix: deps
 
@@ -56,6 +61,11 @@ updates:
         update-types: [version-update:semver-major]
       # @types/node follows the Node major in .nvmrc (see the app entry above).
       - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
+      # TypeScript 7 (the Go rewrite) waits for typescript-eslint, whose peer
+      # range stops below 6.1 and which refuses to load under 7.0; see
+      # docs/decisions.md, "TypeScript stays on 6".
+      - dependency-name: typescript
         update-types: [version-update:semver-major]
     commit-message:
       prefix: deps(room)
