@@ -133,8 +133,7 @@ describe('TopBar', () => {
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
     expect(await authClient.getAccessToken()).toBeNull();
     // «Sair» is gone, so focus moves to the login h1, read with its notice.
-    const loginTitle = screen.getByRole('heading', { level: 1, name: 'Entrar' });
-    expect(loginTitle).toHaveFocus();
+    const loginTitle = await expectFocusedPageTitle('Entrar');
     expect(loginTitle).toHaveAccessibleDescription('Você saiu da sua conta.');
   });
 });

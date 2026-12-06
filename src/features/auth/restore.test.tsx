@@ -10,6 +10,7 @@ import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const failedText = 'Não foi possível verificar seu acesso agora.';
 
@@ -148,6 +149,6 @@ describe('restoring the session after a reload (criterion 13)', () => {
     await user.click(await screen.findByRole('button', { name: 'Entrar com e-mail e senha' }));
 
     expect(await screen.findByLabelText('E-mail')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toHaveFocus();
+    await expectFocusedPageTitle('Entrar');
   });
 });

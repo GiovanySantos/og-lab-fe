@@ -14,6 +14,7 @@ import { server } from '../../../test/server';
 import { adminPaths } from '../api/adminApi';
 // Loaded up front, so the route's lazy import resolves at once.
 import './RolesPage';
+import { expectFocusedPageTitle } from '../../../test/pageTitle';
 
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
 
@@ -38,7 +39,7 @@ describe('/gestao/cargos', () => {
   it('lists each role with its counts; admin is «Cargo do sistema», with no action', async () => {
     await openRoles();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Cargos' })).toHaveFocus();
+    await expectFocusedPageTitle('Cargos');
     expect(screen.getByRole('heading', { level: 2, name: 'Cargos cadastrados' })).toBeInTheDocument();
     expect(screen.getByText('3 cargos.')).toHaveAttribute('role', 'status');
     const admin = row(/^admin/);

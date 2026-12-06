@@ -12,6 +12,7 @@ import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const helpText = 'Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.';
 const unavailableMessage = 'Não foi possível entrar agora. Tente de novo em instantes.';
@@ -112,7 +113,7 @@ describe('LoginPage: layout and fields', () => {
     const user = userEvent.setup();
     await renderLogin();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toHaveFocus();
+    await expectFocusedPageTitle('Entrar');
 
     await user.tab();
     expect(emailField()).toHaveFocus();

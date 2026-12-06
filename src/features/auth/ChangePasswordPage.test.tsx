@@ -12,6 +12,7 @@ import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const longPhrase = 'uma frase longa que é só minha';
 
@@ -53,8 +54,7 @@ describe('/trocar-senha (criterion 17)', () => {
 
     expect(router.state.location.pathname).toBe('/trocar-senha');
     expect(router.state.location.search).toBe('?voltar=%2Fgestao%2Fcargos');
-    const title = screen.getByRole('heading', { level: 1, name: 'Trocar senha' });
-    expect(title).toHaveFocus();
+    const title = await expectFocusedPageTitle('Trocar senha');
     expect(title).toHaveAccessibleDescription(
       'Sua senha atual é temporária. Crie uma senha sua para continuar. Conta: bruno.lima@example.com',
     );
