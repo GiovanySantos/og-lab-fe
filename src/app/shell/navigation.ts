@@ -4,11 +4,13 @@ export interface NavigationArea {
   readonly to: string | null;
 }
 
+/** The area map approved by the owner, in menu order (decisions, 2026-12-06). */
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: null },
   { label: 'Academia OG', to: '/academia' },
-  { label: 'Curadoria', to: null },
-  { label: 'Biblioteca', to: null },
+  { label: 'Discussões', to: null },
+  { label: 'Diários', to: null },
   { label: 'Comunidade', to: null },
-  { label: 'Eventos', to: null },
+  { label: 'Biblioteca', to: null },
+  { label: 'Parceiros', to: null },
 ];
