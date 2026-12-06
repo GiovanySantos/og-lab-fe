@@ -6,6 +6,8 @@ version: 2
 updates:
   - package-ecosystem: npm
     directory: /
+    # Updates go to dev like any other change, and reach main with a promotion.
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -32,6 +34,8 @@ updates:
 
   - package-ecosystem: npm
     directory: /room
+    # Updates go to dev like any other change, and reach main with a promotion.
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
@@ -72,6 +76,8 @@ updates:
 
   - package-ecosystem: github-actions
     directory: /
+    # Updates go to dev like any other change, and reach main with a promotion.
+    target-branch: dev
     schedule:
       interval: weekly
       day: monday
