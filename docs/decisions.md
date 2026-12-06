@@ -375,3 +375,11 @@ Decided by: Tech Lead (technical, after the pull request review).
 
 - `src/app/queryClient.ts` sets TanStack Query's `networkMode: 'always'` as the app's default for mutations, so every write is sent even when the browser reports offline, as the queries, the sign-in, the password change and the live-class join already were.
 - Offline, a «Gestão» write fails at once into its error message (in its dialog, or in the form for a live class's access) instead of pausing with «Cancelar» and Escape blocked. Nothing is sent by itself when the connection returns.
+
+## 2026-12-06: No indexing and no AI crawlers
+
+Decided by: owner.
+
+- Nothing of OGLAB may be found by a search engine or read by an AI crawler, the public pages planned for diaries included: a public diary will be reachable only by its link.
+- Three layers say so, in the app and in the room alike: a `robots.txt` that disallows everything to every crawler and names the known AI crawlers one by one (`public/robots.txt`, the same file in `room/public/`), the `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex` header on `vite preview` and the dev server (`config/securityHeaders.ts`, `room/vite.config.ts`), and the same directive in every page's `<meta name="robots">`. The directive lives in `config/crawlers.ts`, with a copy in `room/config/crawlers.ts` that `config/duplicates.test.ts` holds identical, and `npm run test:dist` fails a build whose pages or `robots.txt` lose it.
+- These layers only stop crawlers that listen. The ones that do not meet the sign-in: almost everything needs a session, which og-lab-be checks. og-lab-be's own work: the same header on every API and media response, refusing known crawler user agents, rate limits, and serving media by short-lived signed links. Hosting also sends the header on every response, as it copies the other headers.

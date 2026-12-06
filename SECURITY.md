@@ -32,4 +32,5 @@ Quem segue essas regras e relata em particular age de boa-fé, e assim será tra
 - Nenhum segredo no repositório nem no cliente: o build falha se uma chave do Supabase ou um texto com cara de JWT chegar ao `dist/` (`npm run test:dist`), e o app só aceita uma variável `VITE_` pública.
 - CI em todo pull request, inclusive de forks, sem segredos e sem scripts de instalação: lint, tipos, testes com piso de cobertura, auditoria dos builds, `npm audit`, revisão de dependências novas e CodeQL.
 - As GitHub Actions fixadas por hash, e o Dependabot propondo atualizações toda semana, só de versões com pelo menos 7 dias de publicadas.
+- Nenhuma indexação: `robots.txt` bloqueando todos os robôs (com os de IA listados um a um), o cabeçalho `X-Robots-Tag` e a meta `robots` em toda página, conferidos no build pelo `test:dist`.
 - Uma CSP versionada neste repositório (`config/securityHeaders.ts` e `room/config/roomCsp.ts`), e o SDK do Zoom isolado na sala, numa origem própria.

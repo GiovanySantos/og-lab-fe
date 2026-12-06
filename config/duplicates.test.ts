@@ -83,4 +83,15 @@ describe('the copies shared by the app and the room', () => {
 
     expect(new Set(copies).size).toBe(1);
   });
+
+  const appCrawlers = source('config/crawlers.ts');
+  const roomCrawlers = source('room/config/crawlers.ts');
+
+  it.each(['robotsDirective', 'robotsMeta'])("keeps the crawler directive's %s identical", (name) => {
+    expect(declaration(roomCrawlers, name)).toBe(declaration(appCrawlers, name));
+  });
+
+  it('serves the same robots.txt from the app and the room', () => {
+    expect(source('room/public/robots.txt')).toBe(source('public/robots.txt'));
+  });
 });

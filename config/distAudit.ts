@@ -1,3 +1,4 @@
+import { robotsDirective } from './crawlers.ts';
 import { findSecrets } from './publicEnv.ts';
 
 /**
@@ -79,6 +80,29 @@ export function auditSecrets(fileName: string, text: string): string[] {
   return findSecrets(text).map((found) => `${fileName}: ${found}`);
 }
 
+/** The `robots.txt` group that bars every crawler from everything. */
+const disallowAll = /^User-agent: \*\r?\nDisallow: \/\r?$/m;
+
+/**
+ * Nothing may be indexed or read by an AI crawler (config/crawlers.ts): every page carries
+ * `<meta name="robots">` with the directive, and the folder serves a `robots.txt` that
+ * disallows everything to every crawler.
+ */
+export function auditCrawlers(label: string, files: readonly BuiltFile[]): string[] {
+  const meta = new RegExp(`<meta\\s+name="robots"\\s+content="${robotsDirective}"`);
+  const problems = files
+    .filter(({ fileName, text }) => fileName.endsWith('.html') && !meta.test(text))
+    .map(({ fileName }) => `${label}/${fileName}: no <meta name="robots"> with "${robotsDirective}"`);
+  const robots = files.find(({ fileName }) => fileName === 'robots.txt');
+
+  if (robots === undefined) {
+    problems.push(`${label}: no robots.txt`);
+  } else if (!disallowAll.test(robots.text)) {
+    problems.push(`${label}/robots.txt: does not disallow everything to every crawler`);
+  }
+  return problems;
+}
+
 export interface BuiltFile {
   /** Relative to its build folder, with forward slashes. */
   readonly fileName: string;
@@ -87,7 +111,7 @@ export interface BuiltFile {
 
 /** Every check for one build folder; `appChunks` adds the eval check, which the room's Zoom SDK cannot pass. */
 export function auditBuild(label: string, files: readonly BuiltFile[], appChunks: boolean): string[] {
-  return files.flatMap(({ fileName, text }) => {
+  const perFile = files.flatMap(({ fileName, text }) => {
     const name = `${label}/${fileName}`;
     const byKind = fileName.endsWith('.html')
       ? auditHtml(name, text)
@@ -99,4 +123,6 @@ export function auditBuild(label: string, files: readonly BuiltFile[], appChunks
 
     return [...byKind, ...auditSecrets(name, text)];
   });
+
+  return [...perFile, ...auditCrawlers(label, files)];
 }

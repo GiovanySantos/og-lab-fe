@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 
 import { roomViteConfig } from '../vite.config';
+import { robotsDirective } from './crawlers';
 import { roomCsp } from './roomCsp';
 
 const roomDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -51,6 +52,7 @@ describe('the room Vite config', () => {
     expect(preview?.strictPort).toBe(true);
     expect(preview?.headers).toEqual({
       'Content-Security-Policy': roomCsp({ appOrigin: 'http://127.0.0.1:5173' }),
+      'X-Robots-Tag': robotsDirective,
     });
     expect(JSON.stringify(preview?.headers)).not.toContain('ws://');
   });

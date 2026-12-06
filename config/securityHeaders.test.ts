@@ -26,10 +26,11 @@ describe('the app security headers (spec E4)', () => {
   it.each([
     ['the built app', securityHeaders(room)],
     ['the dev server', devServerHeaders(room)],
-  ])("sends nosniff, no framing and no referrer for %s, and no 'unsafe-inline', 'unsafe-eval' or * (Q4 (a))", (_case, headers) => {
+  ])("sends nosniff, no framing, no referrer and no indexing for %s, and no 'unsafe-inline', 'unsafe-eval' or * (Q4 (a))", (_case, headers) => {
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['X-Frame-Options']).toBe('DENY');
     expect(headers['Referrer-Policy']).toBe('no-referrer');
+    expect(headers['X-Robots-Tag']).toBe('noindex, nofollow, noarchive, nosnippet, noimageindex');
     for (const value of Object.values(headers)) {
       expect(value).not.toContain("'unsafe-inline'");
       expect(value).not.toContain("'unsafe-eval'");

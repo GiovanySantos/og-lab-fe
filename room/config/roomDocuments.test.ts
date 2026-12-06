@@ -4,6 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { robotsMeta } from './crawlers';
+
 // From the string, so Vitest's jsdom URL never reaches node:url.
 const roomDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -31,6 +33,10 @@ describe.each(['index.html', 'left.html'])('the room document %s', (page) => {
     expect(html).toMatch(/<head>[\s\S]*<link rel="stylesheet" href="\/src\/room\.css" \/>[\s\S]*<\/head>/);
     expect(html).not.toMatch(/<style\b/i);
     expect(html).not.toMatch(/\sstyle\s*=/i);
+  });
+
+  it('tells crawlers not to index, follow or archive it', () => {
+    expect(html).toMatch(new RegExp(`<head>[\\s\\S]*${robotsMeta}[\\s\\S]*</head>`));
   });
 });
 
