@@ -1,0 +1,66 @@
+# Weekly update pull requests for the app's and the room's npm packages and for
+# the GitHub Actions, which the workflows pin by commit SHA (Dependabot keeps the
+# SHA and the version comment in step). Every update goes through CI like any
+# other pull request.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    # A release must be a week old before it is proposed: most malicious
+    # releases are caught and pulled within days.
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      app-minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: deps
+
+  - package-ecosystem: npm
+    directory: /room
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      room-minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # The Meeting SDK is pinned exactly and validated by hand in a real
+      # meeting (docs/specs/live-class-zoom.md): it is updated deliberately.
+      - dependency-name: '@zoom/meetingsdk'
+      # The SDK's peers stay on the majors its bundle needs (React 18 and the
+      # Redux line it ships with).
+      - dependency-name: react
+        update-types: [version-update:semver-major]
+      - dependency-name: react-dom
+        update-types: [version-update:semver-major]
+      - dependency-name: redux
+        update-types: [version-update:semver-major]
+      - dependency-name: react-redux
+        update-types: [version-update:semver-major]
+      - dependency-name: redux-thunk
+        update-types: [version-update:semver-major]
+      - dependency-name: lodash
+        update-types: [version-update:semver-major]
+    commit-message:
+      prefix: deps(room)
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: ci
