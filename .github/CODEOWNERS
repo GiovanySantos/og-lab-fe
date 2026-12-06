@@ -1,0 +1,14 @@
+# Every pull request asks a code owner for review; with «Require review from
+# Code Owners» in the branch protection of main, it cannot merge without one.
+* @GiovanySantos
+
+# Security-sensitive areas, listed on their own so that a second reviewer can
+# be added to them with a one-line change.
+/.github/                 @GiovanySantos
+/config/                  @GiovanySantos
+/contracts/               @GiovanySantos
+/src/features/auth/       @GiovanySantos
+/src/features/gestao/     @GiovanySantos
+/src/lib/http.ts          @GiovanySantos
+/room/                    @GiovanySantos
+/SECURITY.md              @GiovanySantos

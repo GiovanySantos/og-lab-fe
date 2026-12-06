@@ -170,7 +170,7 @@ O CI roda em todo pull request, inclusive os de forks, e em todo push no `main`,
 | `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check a marcar como obrigatório na proteção do `main` |
 | `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
 
-Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda.
+Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda. As actions são fixadas por hash, e o Dependabot (`.github/dependabot.yml`) propõe toda semana as atualizações delas e dos pacotes do app e da sala, só de versões com pelo menos 7 dias de publicadas. O SDK do Zoom fica fora: ele é atualizado de propósito, depois de testado numa reunião de verdade.
 
 Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e recria o `room/node_modules`, e o preview do app, porque o build recria o `dist/`.
 
@@ -214,4 +214,5 @@ Os documentos de engenharia ficam em inglês:
 - [Design system](docs/design-system.md): tokens, tipografia, componentes, estados e as regras de acessibilidade que eles seguem.
 - [Registro de decisões](docs/decisions.md): as decisões datadas, com quem as tomou, inclusive o portão de lançamento (release gate) e o que está em aberto. As specs de lotes fechados ficam no histórico do git: a do login em `git show 5615f43:docs/specs/auth-login.md`, a do login no Supabase local em `git show 0876de5:docs/specs/local-supabase-login.md`, a da camada de autenticação em `git show 4ecd1a5:docs/specs/auth-layer.md` e a das ações da Gestão em `git show 53ef141:docs/specs/gestao-actions.md`.
 - [Spec da aula ao vivo](docs/specs/live-class-zoom.md): o Zoom embutido, a sala, o handshake e os estados da página. Continua aberta até o teste na conta Zoom da OGLAB.
+- [Segurança](SECURITY.md): como relatar uma falha em particular, o escopo e as regras para testar.
 - Contratos: as fixtures em `contracts/academy/v1/`, `contracts/session/v1/`, `contracts/admin/v1/`, `contracts/auth/v1/` (o 401 compartilhado e o 403 da troca de senha pendente) e `contracts/live/v1/`, uma por resposta e cenário de cada rota, cada pasta com o seu README quando tem um. O og-lab-be guarda cópias idênticas: uma mudança aqui é uma mudança de contrato.
