@@ -1,87 +1,152 @@
 name: Deploy Cloudflare
 
-# Publishes the app to Cloudflare Workers static assets (docs/infra.md) once CI passed on a
-# push: dev goes to beta (https://beta.oglab.app.br), main to production (https://oglab.app.br).
-# main moves only through «Deploy main», so production deploys when that push passes CI.
+# Publishes the app to Cloudflare Workers static assets (docs/infra.md) once CI passed on the
+# pushed commit: dev goes to beta (https://beta.oglab.app.br), main to production
+# (https://oglab.app.br). main moves only through «Deploy main», so production deploys when
+# that push passes CI.
 #
-# `workflow_run` runs this file as it is on the default branch, with the secrets of the GitHub
-# environment the job names. Only pushes to this repository's own dev and main get here: never
-# a pull request, never a fork. Never switch this to `pull_request_target`.
+# Security (docs/infra.md, "Deploy workflow security"):
+# - `push` on dev and main only. Both take no direct push (dev only through a reviewed pull
+#   request, main only through «Deploy main»), so the commit is already trusted, and every job
+#   checks out `github.sha`, never a ref read from an event. Never switch this to
+#   `pull_request_target` or `workflow_run`.
+# - The build runs the app's dependencies and gets no secret. Only the deploy job holds the
+#   Cloudflare token, and it runs no code from the app's dependencies: it installs the pinned
+#   wrangler alone and uploads the files the build job produced.
 on:
-  workflow_run:
-    workflows: [CI]
-    types: [completed]
+  push:
     branches: [dev, main]
 
 permissions:
   contents: read
 
+# One deploy per branch at a time. A newer push replaces a waiting one; a running deploy
+# finishes, and the newer commit's own run deploys after it.
+concurrency:
+  group: deploy-cloudflare-${{ github.ref_name }}
+  cancel-in-progress: false
+
 env:
-  # No install scripts anywhere: a compromised dependency cannot run code here.
+  # No install scripts anywhere: a compromised dependency cannot run code at install.
   npm_config_ignore_scripts: 'true'
 
 jobs:
+  wait-for-ci:
+    name: Wait for «CI passed»
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      checks: read
+    steps:
+      - name: Wait until CI passed on this commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for _ in $(seq 1 70); do
+            result=$(gh api "repos/$REPO/commits/$SHA/check-runs?check_name=CI%20passed&per_page=1" \
+              --jq '.check_runs[0] | "\(.status) \(.conclusion)"')
+            case "$result" in
+              'completed success') echo "«CI passed» succeeded on $SHA."; exit 0 ;;
+              completed*) echo "::error::«CI passed» on $SHA is '$result': nothing is deployed."; exit 1 ;;
+            esac
+            sleep 30
+          done
+          echo "::error::«CI passed» did not finish on $SHA in 35 minutes: nothing is deployed."
+          exit 1
+
+  build:
+    name: Build the app
+    needs: wait-for-ci
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # No environment and no secret: this job runs the app's dependencies.
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The app only: the v0 frames no room, so no VITE_LIVE_ROOM_ORIGIN and no room build.
+      - run: npm run build
+      - name: Check that the build wrote the hosting headers
+        run: |
+          if [ ! -s dist/_headers ]; then
+            echo "::error::dist/_headers is missing: the hosting headers (CSP, X-Robots-Tag, HSTS) would be lost."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+          include-hidden-files: false
+          if-no-files-found: error
+          retention-days: 1
+
   deploy:
-    name: Deploy to ${{ github.event.workflow_run.head_branch == 'main' && 'production' || 'beta' }}
-    if: >-
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      (github.event.workflow_run.head_branch == 'dev' || github.event.workflow_run.head_branch == 'main')
+    name: Deploy to ${{ github.ref_name == 'main' && 'production' || 'beta' }}
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment:
-      name: ${{ github.event.workflow_run.head_branch == 'main' && 'production' || 'beta' }}
-      url: ${{ github.event.workflow_run.head_branch == 'main' && 'https://oglab.app.br' || 'https://beta.oglab.app.br' }}
-    # One deploy per environment at a time; a newer one waits instead of cutting this one off.
-    concurrency:
-      group: deploy-cloudflare-${{ github.event.workflow_run.head_branch }}
-      cancel-in-progress: false
+      name: ${{ github.ref_name == 'main' && 'production' || 'beta' }}
+      url: ${{ github.ref_name == 'main' && 'https://oglab.app.br' || 'https://beta.oglab.app.br' }}
     permissions:
       contents: read
     env:
-      BRANCH: ${{ github.event.workflow_run.head_branch }}
-      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-      WRANGLER_ENV: ${{ github.event.workflow_run.head_branch == 'main' && 'prod' || 'beta' }}
+      WRANGLER_ENV: ${{ github.ref_name == 'main' && 'prod' || 'beta' }}
     steps:
       - name: Check that the commit is still the branch's last one
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REPO: ${{ github.repository }}
+          BRANCH: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
         run: |
           tip=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq '.object.sha')
-          if [ "$tip" != "$HEAD_SHA" ]; then
-            echo "::notice::$BRANCH moved on ($HEAD_SHA → $tip): its own CI run deploys the newer commit."
+          if [ "$tip" != "$SHA" ]; then
+            echo "::notice::$BRANCH moved on ($SHA → $tip): the newer commit's own run deploys it."
             echo "SUPERSEDED=1" >> "$GITHUB_ENV"
           fi
 
+      # Only the wrangler config and the pinned deploy tool: none of the app's code or packages.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: env.SUPERSEDED != '1'
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
+          sparse-checkout: |
+            wrangler.jsonc
+            deploy
+            .nvmrc
+          sparse-checkout-cone-mode: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         if: env.SUPERSEDED != '1'
         with:
           node-version-file: .nvmrc
           cache: npm
-          cache-dependency-path: |
-            package-lock.json
-            deploy/package-lock.json
+          cache-dependency-path: deploy/package-lock.json
 
-      - name: Install the app and the pinned wrangler
+      - name: Install the pinned wrangler
         if: env.SUPERSEDED != '1'
-        run: |
-          npm ci
-          npm ci --prefix deploy --ignore-scripts
+        run: npm ci --prefix deploy --ignore-scripts
 
-      # The app only: the v0 frames no room, so no VITE_LIVE_ROOM_ORIGIN and no room build.
-      - name: Build the app
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         if: env.SUPERSEDED != '1'
-        run: npm run build
+        with:
+          name: dist
+          path: dist/
+          # The default, stated: a file changed after the build job uploaded it fails here.
+          digest-mismatch: error
 
-      - name: Check that the build wrote the hosting headers
+      - name: Check that the hosting headers came with the build
         if: env.SUPERSEDED != '1'
         run: |
           if [ ! -s dist/_headers ]; then

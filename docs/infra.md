@@ -28,14 +28,26 @@ Where the app is published and how a commit gets there. The decision is in [deci
 |---|---|---|
 | `ci.yml` | Pull requests, pushes to `dev` and `main` | Lint, types, tests, builds, `test:dist`, the dependency audits of the app, the room and `deploy/`. No secret |
 | `deploy-main.yml` («Deploy main») | By hand, from `dev` | Fast-forwards `main` to `dev`'s last commit once it passed CI ([workflow.md](workflow.md#7-release-dev-to-main)) |
-| `deploy-cloudflare.yml` | `workflow_run` of CI, completed, on `dev` or `main` | When CI succeeded on a push to this repository (never a pull request or a fork): checks out that commit, `npm ci` with scripts off, `npm run build` (the app only), checks `dist/_headers`, then `wrangler deploy --env beta` (from `dev`, GitHub environment `beta`) or `--env prod` (from `main`, environment `production`) |
+| `deploy-cloudflare.yml` | Push to `dev` or `main` | Waits for «CI passed» on the pushed commit, builds the app in a job with no secret, then deploys the built files with `wrangler deploy --env beta` (from `dev`, GitHub environment `beta`) or `--env prod` (from `main`, environment `production`) |
 
 So a merge into `dev` deploys beta, and «Deploy main» deploys production once its push to `main` passes CI.
 
-- If the branch moved on while CI ran, the run skips the deploy: the newer commit's own CI run deploys it, so an older commit never overwrites a newer one.
+- If the branch moved on before the deploy, the run skips it: the newer commit's own run deploys it, so an older commit never overwrites a newer one.
 - Deploys of one environment run one at a time, without cancelling each other.
 - wrangler is pinned exactly in [`deploy/package.json`](../deploy/package.json), with its own lockfile, so it never enters the app's install: `npm ci --prefix deploy --ignore-scripts`. Dependabot proposes its updates like the app's. `overrides` lifts its `ws` to `^8.23.1` (decisions, 2026-12-07).
-- `workflow_run` runs the workflow file as it is on the default branch (`dev`), with the secrets of the environment the job names. The job's token is read-only.
+- Every job's token is read-only.
+
+### Deploy workflow security
+
+The Cloudflare token can replace what https://oglab.app.br serves, so the workflow keeps it away from any code that is not already trusted:
+
+- **Trigger: `push` to `dev` or `main` only.** Neither branch takes a direct push: `dev` changes only through a reviewed pull request with a green CI, `main` only through «Deploy main». Every job checks out `github.sha`, the pushed commit, never a ref read from an event. Pull requests, forks and other branches never start the workflow.
+- **No `workflow_run` and no `pull_request_target`.** A first version deployed from `workflow_run` of CI, checking out `workflow_run.head_sha`. It guarded that with `event == 'push'`, the head repository and the branch tip, but that is the shape of the "untrusted checkout" attack (a fork's pull request from a branch named `dev` also reports `head_branch: dev`), and CodeQL flagged it. The `push` trigger removes the question instead of guarding it.
+- **The build has no secret.** The `build` job runs `npm ci` (install scripts off) and `npm run build`, which executes the app's dependencies (Vite and its plugins), with no environment and no secret. A compromised package can break the build, but cannot read the token.
+- **The deploy job runs none of the app's code.** It checks out only `wrangler.jsonc`, `deploy/` and `.nvmrc` (sparse), installs the pinned wrangler with scripts off, downloads the build job's `dist/` from the same run (its digest is checked), and uploads it. Static files are uploaded, never executed.
+- **CI first.** The `wait-for-ci` job polls the «CI passed» check of the pushed commit (with a `checks: read` token) and fails without deploying if it fails, is cancelled or does not finish in 35 minutes.
+- **The GitHub environments** hold the secrets and accept only their branch (`beta` ← `dev`, `production` ← `main`), so no other branch's run can read them, even if the workflow file changed on it. A required reviewer on `production` adds a person before every production deploy.
+- **What remains trusted:** whoever can merge into `dev` (the review and the rulesets), the pinned wrangler and its lockfile, and the actions pinned by commit SHA.
 
 ### Deploying by hand
 

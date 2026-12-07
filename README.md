@@ -172,7 +172,7 @@ O CI roda em todo pull request, inclusive os de forks, e em todo push na `dev` e
 | `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check obrigatório no ruleset da `dev` |
 | `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
 | `deploy-main.yml` | Deploy main | Disparado à mão, a partir da `dev`: leva o `main` até o último commit da `dev`, se ele passou no CI (veja [Fluxo de branches](#fluxo-de-branches)) |
-| `deploy-cloudflare.yml` | Deploy to beta / production | Depois de um CI verde num push: a `dev` vai para o beta, o `main` para a produção (veja [Deploy](#deploy)) |
+| `deploy-cloudflare.yml` | Deploy to beta / production | Num push na `dev` ou no `main`, espera o «CI passed» do commit, faz o build sem nenhum segredo e publica: a `dev` no beta, o `main` na produção (veja [Deploy](#deploy)) |
 
 Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda. As actions são fixadas por hash, e o Dependabot (`.github/dependabot.yml`) propõe toda semana as atualizações delas e dos pacotes do app e da sala, só de versões com pelo menos 7 dias de publicadas. O SDK do Zoom fica fora: ele é atualizado de propósito, depois de testado numa reunião de verdade.
 
@@ -216,7 +216,7 @@ O app é publicado no Cloudflare (Workers static assets, só arquivos estáticos
 | Produção | https://oglab.app.br | `main` |
 | Beta | https://beta.oglab.app.br | `dev` |
 
-- Todo merge na `dev` publica o beta, e o job «Deploy main» publica a produção, sempre depois de o CI passar no push (`.github/workflows/deploy-cloudflare.yml`).
+- Todo merge na `dev` publica o beta, e o job «Deploy main» publica a produção, sempre depois de o CI passar no push (`.github/workflows/deploy-cloudflare.yml`). O build roda sem nenhum segredo; só o job de deploy, que não roda código do app, recebe o token do Cloudflare.
 - O build escreve o `dist/_headers`, com a CSP, o `X-Robots-Tag` e o HSTS, a partir do `config/securityHeaders.ts`; o `test:dist` falha sem ele.
 - O wrangler fica fora da instalação do app, em `deploy/` (`npm ci --prefix deploy --ignore-scripts`), com versão exata.
 - A arquitetura, os workflows e a configuração única no Cloudflare e no GitHub estão em [docs/infra.md](docs/infra.md).
