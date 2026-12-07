@@ -198,6 +198,8 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 feature/*  ──PR──▶  dev  ──job «Deploy main»──▶  main
 ```
 
+O passo a passo completo, que também orienta quem desenvolve com IA, está em [docs/workflow.md](docs/workflow.md); o [AGENTS.md](AGENTS.md) é o ponto de entrada que os agentes de IA leem primeiro.
+
 - **Toda mudança entra pela `dev`, por pull request**, com o check «CI passed» verde, merge por squash e uma aprovação. Giovany e Otavio podem mergear sem a aprovação, mas nunca sem o PR nem sem o CI. O Dependabot também abre os PRs dele contra a `dev`.
 - **Nenhum PR e nenhum commit vai direto para o `main`.** O único caminho é o job «Deploy main»: em **Actions › Deploy main › Run workflow**, escolha a branch `dev` e rode. Só quem tem permissão de escrita no repositório consegue rodá-lo. Ele confere se o último commit da `dev` passou no CI e avança o `main` até ele (fast-forward), então o `main` é sempre uma cópia da `dev`.
 - O job empurra com uma deploy key, a única que o ruleset do `main` deixa passar. A chave privada é o segredo `MAIN_DEPLOY_KEY` do environment `main`, que só roda a partir da `dev`.
@@ -222,6 +224,7 @@ feature/*  ──PR──▶  dev  ──job «Deploy main»──▶  main
 
 Os documentos de engenharia ficam em inglês:
 
+- [Fluxo de mudanças](docs/workflow.md): da branch ao PR na `dev` e ao job «Deploy main».
 - [Design system](docs/design-system.md): tokens, tipografia, componentes, estados e as regras de acessibilidade que eles seguem.
 - [Registro de decisões](docs/decisions.md): as decisões datadas, com quem as tomou, inclusive o portão de lançamento (release gate) e o que está em aberto. As specs de lotes fechados ficam no histórico do git: a do login em `git show 5615f43:docs/specs/auth-login.md`, a do login no Supabase local em `git show 0876de5:docs/specs/local-supabase-login.md`, a da camada de autenticação em `git show 4ecd1a5:docs/specs/auth-layer.md` e a das ações da Gestão em `git show 53ef141:docs/specs/gestao-actions.md`.
 - [Spec da aula ao vivo](docs/specs/live-class-zoom.md): o Zoom embutido, a sala, o handshake e os estados da página. Continua aberta até o teste na conta Zoom da OGLAB.
