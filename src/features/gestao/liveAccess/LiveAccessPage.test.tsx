@@ -13,6 +13,7 @@ import { adminKeys, adminPaths } from '../api/adminApi';
 import type { AdminLiveClass } from '../api/adminContract';
 // Loaded up front, so the route's lazy import resolves at once.
 import './LiveAccessPage';
+import { expectFocusedPageTitle } from '../../../test/pageTitle';
 
 const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
@@ -32,7 +33,7 @@ describe('/gestao/aulas-ao-vivo', () => {
   it('shows every class that has not ended as a fieldset, with its rule in words', async () => {
     await openLiveAccess();
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Acesso às aulas ao vivo' })).toHaveFocus();
+    await expectFocusedPageTitle('Acesso às aulas ao vivo');
     expect(classGroup('Conversa com especialistas · 12 nov · 19h00')).toHaveAccessibleDescription(
       'Aberta a todas as contas ativas.',
     );
@@ -169,7 +170,7 @@ describe('/gestao/aulas-ao-vivo', () => {
     expect(retry).toHaveAccessibleDescription('Não foi possível carregar as aulas ao vivo.');
     await user.click(retry);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'Acesso às aulas ao vivo' })).toHaveFocus();
+    await expectFocusedPageTitle('Acesso às aulas ao vivo');
     expect(await screen.findByRole('group', { name: history })).toBeInTheDocument();
   });
 });

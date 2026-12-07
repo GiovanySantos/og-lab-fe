@@ -14,6 +14,7 @@ import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { type AuthClient, sessionPaths } from './authClient';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 const expiredNotice = 'Sua sessão expirou. Entre de novo para continuar.';
 
@@ -159,8 +160,7 @@ describe('session flow: a lost session', () => {
     expect(router.state.location.pathname).toBe('/entrar');
     expect(router.state.location.search).toBe('?voltar=%2Facademia');
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-    const loginTitle = screen.getByRole('heading', { level: 1, name: 'Entrar' });
-    expect(loginTitle).toHaveFocus();
+    const loginTitle = await expectFocusedPageTitle('Entrar');
     expect(loginTitle).toHaveAccessibleDescription(expiredNotice);
 
     server.resetHandlers();

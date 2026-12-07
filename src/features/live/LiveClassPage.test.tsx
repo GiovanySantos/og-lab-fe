@@ -31,6 +31,7 @@ import {
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { liveClassPagePath, liveJoinPattern } from './livePaths';
+import { expectFocusedPageTitle } from '../../test/pageTitle';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -52,7 +53,7 @@ describe('LiveClassPage, before the click', () => {
     await openLiveClass();
 
     expect(screen.getByRole('link', { name: 'Voltar à Academia OG' })).toHaveAttribute('href', '/academia');
-    expect(screen.getByRole('heading', { level: 1, name: 'Conversa com especialistas' })).toHaveFocus();
+    await expectFocusedPageTitle('Conversa com especialistas');
     expect(screen.getByText('Aula ao vivo · 12 nov · 19h00')).toBeInTheDocument();
     expect(document.title).toBe('Conversa com especialistas · OGLAB');
   });
@@ -492,7 +493,7 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
 
     await user.click(screen.getByRole('link', { name: 'Voltar à Academia OG' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    await expectFocusedPageTitle('Academia OG');
     expect(meeting.current().leaveCount()).toBe(1);
     expect(document.querySelector('[data-fake-room]')).toBeNull();
   });
@@ -502,7 +503,7 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
 
     await act(() => router.navigate(-1));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    await expectFocusedPageTitle('Academia OG');
     expect(meeting.current().leaveCount()).toBe(1);
     expect(document.querySelector('[data-fake-room]')).toBeNull();
   });
@@ -512,7 +513,7 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Sair' }));
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toHaveFocus();
+    await expectFocusedPageTitle('Entrar');
     expect(meeting.current().leaveCount()).toBe(1);
     expect(document.querySelector('[data-fake-room]')).toBeNull();
   });

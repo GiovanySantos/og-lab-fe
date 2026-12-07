@@ -146,7 +146,7 @@ describe('the session guard', () => {
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
     expect(router.state.historyAction).toBe('REPLACE');
-    expect(screen.getByRole('heading', { level: 1, name: 'Academia OG' })).toHaveFocus();
+    await expectFocusedPageTitle('Academia OG');
   });
 
   it('shows nothing of the old session on Back after «Sair»', async () => {
