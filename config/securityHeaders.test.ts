@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import { builtAppCsp, devServerHeaders, securityHeaders } from './securityHeaders';
+import {
+  builtAppCsp,
+  devServerHeaders,
+  hostingHeadersFile,
+  hostingHeadersPlugin,
+  securityHeaders,
+} from './securityHeaders';
 
 const room = 'https://room.oglab.example';
 
@@ -40,5 +46,52 @@ describe('the app security headers (spec E4)', () => {
 
   it('refuses a room origin that could add a directive, as appCsp does', () => {
     expect(() => securityHeaders('https://room.oglab.example; script-src *')).toThrow('A CSP source must be one origin');
+  });
+
+  it("frames nothing with no room origin, and never falls back to the room's dev server", () => {
+    expect(builtAppCsp(null)).toContain("frame-src 'none'; frame-ancestors 'none'");
+    expect(builtAppCsp(null)).not.toContain('127.0.0.1');
+  });
+});
+
+describe('the hosting headers file (dist/_headers)', () => {
+  it('sends the built app headers, the crawler directive and HSTS on every path, and caches /assets/ for good', () => {
+    expect(hostingHeadersFile(null)).toBe(
+      [
+        '/*',
+        `  Content-Security-Policy: ${builtAppCsp(null)}`,
+        '  X-Content-Type-Options: nosniff',
+        '  X-Frame-Options: DENY',
+        '  Referrer-Policy: no-referrer',
+        '  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex',
+        '  Strict-Transport-Security: max-age=31536000',
+        '',
+        '/assets/*',
+        '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+      ].join('\n'),
+    );
+  });
+
+  it('names the checked room origin when there is one, without includeSubDomains or preload', () => {
+    const file = hostingHeadersFile(room);
+
+    expect(file).toContain(`frame-src ${room};`);
+    expect(file).not.toMatch(/includeSubDomains|preload/);
+  });
+
+  it('is written by a build-only plugin as the _headers asset', () => {
+    const emitted: { fileName: string; source: string }[] = [];
+    const plugin = hostingHeadersPlugin(null);
+
+    plugin.generateBundle.call({
+      emitFile: (file) => {
+        emitted.push({ fileName: file.fileName, source: file.source });
+        return file.fileName;
+      },
+    });
+
+    expect(plugin.apply).toBe('build');
+    expect(emitted).toEqual([{ fileName: '_headers', source: hostingHeadersFile(null) }]);
   });
 });

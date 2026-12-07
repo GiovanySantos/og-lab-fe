@@ -90,5 +90,6 @@ describe('the app Vite config', () => {
     );
 
     expect(pluginNames).toContain('oglab-public-env-guard');
+    expect(pluginNames).toContain('oglab-hosting-headers');
   });
 });

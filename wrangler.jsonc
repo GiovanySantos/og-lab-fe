@@ -1,0 +1,33 @@
+// The app on Cloudflare Workers static assets (docs/infra.md): no Worker script, only the
+// built files of `npm run build`. Deployed by .github/workflows/deploy-cloudflare.yml with the
+// wrangler pinned in deploy/package.json, always with `--env prod` or `--env beta`.
+{
+  "$schema": "./deploy/node_modules/wrangler/config-schema.json",
+  "name": "oglab-app",
+  "compatibility_date": "2026-12-01",
+  // No *.workers.dev address: the app answers only on its own domains.
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": {
+    // Holds `_headers`, written by the build from config/securityHeaders.ts.
+    "directory": "./dist",
+    // Every path the app routes in the browser gets index.html, with a 200.
+    "not_found_handling": "single-page-application"
+  },
+  "env": {
+    // From main, after «Deploy main» and a green CI.
+    "prod": {
+      "name": "oglab-app-prod",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "oglab.app.br", "custom_domain": true }]
+    },
+    // From dev, after every merge and a green CI.
+    "beta": {
+      "name": "oglab-app-beta",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "beta.oglab.app.br", "custom_domain": true }]
+    }
+  }
+}

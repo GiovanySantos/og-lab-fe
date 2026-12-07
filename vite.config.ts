@@ -8,7 +8,7 @@ import { type ConfigEnv, type ProxyOptions, loadEnv } from 'vite';
 import { type ViteUserConfig, defineConfig } from 'vitest/config';
 
 import { checkedLiveRoomOrigin, publicEnvGuard, publicEnvPrefix } from './config/publicEnv.ts';
-import { devServerHeaders, securityHeaders } from './config/securityHeaders.ts';
+import { devServerHeaders, hostingHeadersPlugin, securityHeaders } from './config/securityHeaders.ts';
 import { apiPathPattern } from './src/lib/apiPaths.ts';
 
 // From the string, so Vitest's jsdom URL never reaches node:url.
@@ -43,7 +43,8 @@ export function inlineLimit(filePath: string): boolean | undefined {
 /**
  * The app is `http://127.0.0.1:5173` on the dev server and on `vite preview` alike, with
  * `strictPort` so a taken port fails instead of moving the origin the room and the backend's
- * `APP_ORIGIN` trust (spec L4, N4). Its CSP frames only the checked room origin. `preview`
+ * `APP_ORIGIN` trust (spec L4, N4). Its CSP frames only the checked room origin, or nothing in
+ * a build without one; a build also writes that CSP into `dist/_headers` for hosting. `preview`
  * inherits the proxy (`preview.proxy` defaults to `server.proxy`) and sends the whole E4 policy.
  */
 export function appViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
@@ -55,6 +56,8 @@ export function appViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       publicEnvGuard(),
       react(),
       tailwindcss(),
+      // Build only: dist/_headers, the headers hosting sends, from the same room origin.
+      hostingHeadersPlugin(roomOrigin),
       // Serves the mock Service Worker script in development only; builds never ship it.
       { ...msw({ mode: 'worker-only' }), apply: 'serve' },
     ],

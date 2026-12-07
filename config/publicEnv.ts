@@ -49,16 +49,17 @@ export function checkPublicEnv(
 }
 
 /**
- * The origin the app's dev CSP names in `frame-src`: the value once the whole check passes,
- * or the room's dev server when it is absent. Only a checked value reaches the header, so no
- * `;` can add a directive (T7-L2).
+ * The origin the app's CSP names in `frame-src`: the value once the whole check passes. When it
+ * is absent, the dev server, Vitest and `vite preview` (`serve`) frame the room's dev server,
+ * and a build frames nothing (`null`, `frame-src 'none'`), never a loopback origin. Only a
+ * checked value reaches the header, so no `;` can add a directive (T7-L2).
  */
 export function checkedLiveRoomOrigin(
   env: Readonly<Record<string, string | undefined>>,
   command: EnvCommand,
-): string {
+): string | null {
   failOnProblems(checkPublicEnv(env, command));
-  return presentOrigin(env[liveRoomOriginName]) ?? devLiveRoomOrigin;
+  return presentOrigin(env[liveRoomOriginName]) ?? (command === 'serve' ? devLiveRoomOrigin : null);
 }
 
 /** The only hosts a public origin may use in serve (`localhost` is not one of them). */

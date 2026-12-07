@@ -3,10 +3,11 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type BuiltFile, auditBuild } from './distAudit.ts';
+import { type BuiltFile, auditBuild, auditHostingHeaders } from './distAudit.ts';
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
-const textFiles = /\.(?:html|js|mjs|css|json|svg|txt|map|webmanifest)$/;
+// `_headers` has no extension: the headers Cloudflare sends with the app.
+const textFiles = /(?:\.(?:html|js|mjs|css|json|svg|txt|map|webmanifest)|^_headers)$/;
 
 function builtFiles(dir: string): BuiltFile[] {
   if (!existsSync(dir)) {
@@ -19,7 +20,11 @@ function builtFiles(dir: string): BuiltFile[] {
 
 const app = builtFiles(join(appDir, 'dist'));
 const room = builtFiles(join(appDir, 'room', 'dist'));
-const problems = [...auditBuild('dist', app, true), ...auditBuild('room/dist', room, false)];
+const problems = [
+  ...auditBuild('dist', app, true),
+  ...auditHostingHeaders('dist', app),
+  ...auditBuild('room/dist', room, false),
+];
 
 if (problems.length > 0) {
   console.error(`test:dist found ${String(problems.length)} problem(s):\n- ${problems.join('\n- ')}`);

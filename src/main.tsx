@@ -1,25 +1,13 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { App } from './app/App';
-import type { MeetingClientFactory } from './features/live/meetingClient';
+import { V0App } from './app/v0/V0App';
 import './styles/index.css';
 
-let devMeetingClient: MeetingClientFactory | undefined;
-
-// In development MSW serves the contracts (`npm run dev`), or only the courses, which og-lab-be
-// has no route for yet (`npm run dev:be`, mode `be`, read here and nowhere else). If the worker
-// cannot start, the app still renders and the sections show their error state.
-if (import.meta.env.DEV) {
-  try {
-    const mocks = await import('./mocks/browser');
-    devMeetingClient = mocks.devMeetingClient(window.location.search);
-    await mocks.startMockWorker(window.location.search, import.meta.env.MODE === 'be' ? 'be' : 'mock');
-  } catch (error) {
-    console.warn('Mock Service Worker did not start; API requests will fail.', error);
-  }
-}
-
+// The published v0 (docs/decisions.md, 2026-12-07): the shell and a home page, with no sign-in,
+// no request to og-lab-be and so no mock worker. The full `App` (src/app/App.tsx), with the
+// session, the queries, the live class and MSW in development, comes back here when the first
+// area ships.
 const rootElement = document.getElementById('root');
 
 if (rootElement === null) {
@@ -28,6 +16,6 @@ if (rootElement === null) {
 
 createRoot(rootElement).render(
   <StrictMode>
-    <App meetingClient={devMeetingClient} />
+    <V0App />
   </StrictMode>,
 );

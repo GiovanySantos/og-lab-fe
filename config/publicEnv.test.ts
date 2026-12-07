@@ -109,6 +109,14 @@ describe('VITE_LIVE_ROOM_ORIGIN (spec T7, criterion 18)', () => {
     expect(checkedLiveRoomOrigin({ [roomName]: 'http://[::1]:5174' }, 'serve')).toBe('http://[::1]:5174');
   });
 
+  it('frames nothing in a build without the value, never the room dev server', () => {
+    expect(checkedLiveRoomOrigin({}, 'build')).toBeNull();
+    expect(checkedLiveRoomOrigin({ [roomName]: ' ' }, 'build')).toBeNull();
+    expect(checkedLiveRoomOrigin({ [roomName]: 'https://room.oglab.example' }, 'build')).toBe(
+      'https://room.oglab.example',
+    );
+  });
+
   it('returns no origin for the CSP when the check fails, and never prints the value', () => {
     const value = 'http://127.0.0.1:5174/;script-src';
     const check = () => checkedLiveRoomOrigin({ [roomName]: value }, 'serve');

@@ -139,6 +139,8 @@ jobs:
         run: npm audit --audit-level=high
       - name: Audit the room's dependencies
         run: npm --prefix room audit --audit-level=high
+      - name: Audit the deploy tool's dependencies
+        run: npm --prefix deploy audit --audit-level=high
 
   dependency-review:
     name: Dependency review

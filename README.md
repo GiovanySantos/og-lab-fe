@@ -2,6 +2,8 @@
 
 Frontend da Academia OG, do OG Lab: React, TypeScript estrito, Vite, Tailwind CSS v4, TanStack Query e React Router. O app conversa só com o [og-lab-be](https://github.com/GiovanySantos/og-lab-be), na própria origem, e não guarda nenhum valor do Supabase. A sala da aula ao vivo, onde roda o SDK do Zoom, é um pacote à parte, em `room/`.
 
+> **O build publicado é o v0.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) está só a casca do app, com todas as áreas do menu «Em breve» e uma página inicial que cumprimenta: sem login, sem nenhuma chamada ao og-lab-be e sem a aula ao vivo. O `src/main.tsx` renderiza o `V0App`, inclusive no `npm run dev`, que por isso não sobe os mocks. O app completo (login, Academia OG, Gestão, aula ao vivo) continua no código, com os testes, fora das rotas, e volta ao `main.tsx` quando a primeira área ficar pronta. Veja [docs/decisions.md](docs/decisions.md) (2026-12-07).
+
 ## O que roda onde
 
 | Peça | Endereço | Como sobe |
@@ -165,11 +167,12 @@ O CI roda em todo pull request, inclusive os de forks, e em todo push na `dev` e
 | `ci.yml` | Tests and coverage (app) | `npm run test:coverage`: falha abaixo dos pisos de cobertura do `vite.config.ts` (95% de linhas, comandos e funções, 90% de ramos, sem mocks e helpers de teste) |
 | `ci.yml` | Tests and coverage (room) | O mesmo na sala, com os pisos do `room/vite.config.ts` (98% de linhas e comandos, 97% de funções, 92% de ramos) |
 | `ci.yml` | Build and dist audit | Os dois builds e o `test:dist` |
-| `ci.yml` | Dependency audit | `npm audit --audit-level=high` nos dois lockfiles |
+| `ci.yml` | Dependency audit | `npm audit --audit-level=high` nos lockfiles do app, da sala e do `deploy/` |
 | `ci.yml` | Dependency review | Só em pull request: recusa uma dependência nova com alerta moderado ou pior |
 | `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check obrigatório no ruleset da `dev` |
 | `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
 | `deploy-main.yml` | Deploy main | Disparado à mão, a partir da `dev`: leva o `main` até o último commit da `dev`, se ele passou no CI (veja [Fluxo de branches](#fluxo-de-branches)) |
+| `deploy-cloudflare.yml` | Deploy to beta / production | Num push na `dev` ou no `main`, espera o «CI passed» do commit, faz o build sem nenhum segredo e publica: a `dev` no beta, o `main` na produção (veja [Deploy](#deploy)) |
 
 Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda. As actions são fixadas por hash, e o Dependabot (`.github/dependabot.yml`) propõe toda semana as atualizações delas e dos pacotes do app e da sala, só de versões com pelo menos 7 dias de publicadas. O SDK do Zoom fica fora: ele é atualizado de propósito, depois de testado numa reunião de verdade.
 
@@ -189,7 +192,7 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | `npm test` | Vitest, uma vez |
 | `npm run test:watch` | Vitest em modo watch |
 | `npm run test:coverage` | Vitest uma vez, com cobertura; falha abaixo dos pisos. A sala tem o dela (`npm --prefix room run test:coverage`) |
-| `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app e nenhuma chave do Supabase ou texto com cara de JWT. Rode depois dos dois builds |
+| `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app, nenhuma chave do Supabase ou texto com cara de JWT, e o `dist/_headers` com a CSP e o `X-Robots-Tag`. Rode depois dos dois builds |
 | `npm run check` | Tudo acima, na ordem descrita |
 
 ## Fluxo de branches
@@ -203,6 +206,20 @@ O passo a passo completo, que também orienta quem desenvolve com IA, está em [
 - **Toda mudança entra pela `dev`, por pull request**, com o check «CI passed» verde, merge por squash e uma aprovação. Giovany e Otavio podem mergear sem a aprovação, mas nunca sem o PR nem sem o CI. O Dependabot também abre os PRs dele contra a `dev`.
 - **Nenhum PR e nenhum commit vai direto para o `main`.** O único caminho é o job «Deploy main»: em **Actions › Deploy main › Run workflow**, escolha a branch `dev` e rode. Só quem tem permissão de escrita no repositório consegue rodá-lo. Ele confere se o último commit da `dev` passou no CI e avança o `main` até ele (fast-forward), então o `main` é sempre uma cópia da `dev`.
 - O job empurra com uma deploy key, a única que o ruleset do `main` deixa passar. A chave privada é o segredo `MAIN_DEPLOY_KEY` do environment `main`, que só roda a partir da `dev`.
+
+## Deploy
+
+O app é publicado no Cloudflare (Workers static assets, só arquivos estáticos, sem backend por enquanto), em dois ambientes:
+
+| Ambiente | Endereço | Branch |
+|---|---|---|
+| Produção | https://oglab.app.br | `main` |
+| Beta | https://beta.oglab.app.br | `dev` |
+
+- Todo merge na `dev` publica o beta, e o job «Deploy main» publica a produção, sempre depois de o CI passar no push (`.github/workflows/deploy-cloudflare.yml`). O build roda sem nenhum segredo; só o job de deploy, que não roda código do app, recebe o token do Cloudflare.
+- O build escreve o `dist/_headers`, com a CSP, o `X-Robots-Tag` e o HSTS, a partir do `config/securityHeaders.ts`; o `test:dist` falha sem ele.
+- O wrangler fica fora da instalação do app, em `deploy/` (`npm ci --prefix deploy --ignore-scripts`), com versão exata.
+- A arquitetura, os workflows e a configuração única no Cloudflare e no GitHub estão em [docs/infra.md](docs/infra.md).
 
 ## Problemas comuns
 
@@ -225,6 +242,7 @@ O passo a passo completo, que também orienta quem desenvolve com IA, está em [
 Os documentos de engenharia ficam em inglês:
 
 - [Fluxo de mudanças](docs/workflow.md): da branch ao PR na `dev` e ao job «Deploy main».
+- [Infraestrutura](docs/infra.md): o Cloudflare, os ambientes de produção e beta, os workflows de deploy e a configuração única.
 - [Design system](docs/design-system.md): tokens, tipografia, componentes, estados e as regras de acessibilidade que eles seguem.
 - [Registro de decisões](docs/decisions.md): as decisões datadas, com quem as tomou, inclusive o portão de lançamento (release gate) e o que está em aberto. As specs de lotes fechados ficam no histórico do git: a do login em `git show 5615f43:docs/specs/auth-login.md`, a do login no Supabase local em `git show 0876de5:docs/specs/local-supabase-login.md`, a da camada de autenticação em `git show 4ecd1a5:docs/specs/auth-layer.md` e a das ações da Gestão em `git show 53ef141:docs/specs/gestao-actions.md`.
 - [Spec da aula ao vivo](docs/specs/live-class-zoom.md): o Zoom embutido, a sala, o handshake e os estados da página. Continua aberta até o teste na conta Zoom da OGLAB.

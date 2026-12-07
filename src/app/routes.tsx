@@ -10,6 +10,8 @@ import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
+import { navigationAreas } from './shell/navigation';
+import { SessionUser } from './shell/SessionUser';
 
 /**
  * Every path is the app's own. None starts with `/session`, `/admin` or `/academy`: the dev
@@ -30,7 +32,7 @@ export const routes: RouteObject[] = [
   {
     element: (
       <RequireSession>
-        <AppShell />
+        <AppShell areas={navigationAreas} sessionSlot={<SessionUser />} />
       </RequireSession>
     ),
     errorElement: <RouteErrorPage />,
