@@ -21,6 +21,8 @@ Decided by: owner.
 - Frontend work happens in local branches on top of the `main` of the repository owner's `og-lab-fe`. The delivery branch is `feat/academia-og`.
 - Nothing is pushed and no pull request is opened without the repository owner's agreement.
 
+Later: replaced by «Changes go through dev, and only a job moves main» (2026-12-06).
+
 ## 2026-11-26: Stack
 
 Decided by: Tech Lead (default).
@@ -410,3 +412,11 @@ Decided by: owner.
 - No pull request and no commit goes to `main`. The only way in is `.github/workflows/deploy-main.yml`, run by hand from `dev` (GitHub lets only people with write access run it): it checks that `dev`'s last commit passed CI and fast-forwards `main` to it, so `main` is always a copy of `dev`.
 - The job pushes with a deploy key, the one bypass actor of `main`'s ruleset, which otherwise restricts every update. The private key is the secret `MAIN_DEPLOY_KEY` of the `main` environment, whose deployments run only from `dev`.
 - CI and CodeQL also run on pushes to `dev`, and Dependabot opens its pull requests against `dev`. og-lab-be follows the same flow.
+
+## 2026-12-07: The change workflow is written for people and AI agents
+
+Decided by: owner.
+
+- [workflow.md](workflow.md) describes, step by step, how a change reaches `dev` and then `main`: branch from `dev`, run `npm run check`, open the pull request against `dev`, review and squash merge, then «Deploy main». og-lab-be keeps its own copy, with its local gate.
+- [AGENTS.md](../AGENTS.md) is the entry point every coding agent reads first; `CLAUDE.md` only imports it, so the guidance lives in one place. `.github/PULL_REQUEST_TEMPLATE.md` is the same template og-lab-be uses.
+- An AI agent pushes only its own branch, never approves or merges a pull request, and runs «Deploy main» only when explicitly asked.
