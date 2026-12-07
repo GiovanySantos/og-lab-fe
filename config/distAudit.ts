@@ -103,6 +103,29 @@ export function auditCrawlers(label: string, files: readonly BuiltFile[]): strin
   return problems;
 }
 
+/**
+ * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
+ * the build from config/securityHeaders.ts): the file must exist, carry the crawler directive as
+ * `X-Robots-Tag` and a Content-Security-Policy that frames nothing into the app.
+ */
+export function auditHostingHeaders(label: string, files: readonly BuiltFile[]): string[] {
+  const headers = files.find(({ fileName }) => fileName === '_headers');
+
+  if (headers === undefined) {
+    return [`${label}: no _headers`];
+  }
+
+  const problems: string[] = [];
+
+  if (!headers.text.split(/\r?\n/).some((line) => line.trim() === `X-Robots-Tag: ${robotsDirective}`)) {
+    problems.push(`${label}/_headers: no X-Robots-Tag with "${robotsDirective}"`);
+  }
+  if (!/^\s*Content-Security-Policy: .*frame-ancestors 'none'/m.test(headers.text)) {
+    problems.push(`${label}/_headers: no Content-Security-Policy with frame-ancestors 'none'`);
+  }
+  return problems;
+}
+
 export interface BuiltFile {
   /** Relative to its build folder, with forward slashes. */
   readonly fileName: string;

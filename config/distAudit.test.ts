@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { robotsDirective } from './crawlers';
-import { auditAppChunk, auditBuild, auditCrawlers, auditCss, auditHtml } from './distAudit';
+import { auditAppChunk, auditBuild, auditCrawlers, auditCss, auditHostingHeaders, auditHtml } from './distAudit';
+import { hostingHeadersFile } from './securityHeaders';
 
 const cleanHtml = `<!doctype html><html><head><meta name="robots" content="${robotsDirective}" /><title>OGLAB</title>
 <script type="module" crossorigin src="/assets/index-a1.js"></script>
@@ -94,6 +95,28 @@ describe('the crawler audit (config/crawlers.ts)', () => {
   ])('finds a robots.txt that %s', (_case, text) => {
     expect(auditCrawlers('dist', [page, { fileName: 'robots.txt', text }])).toEqual([
       'dist/robots.txt: does not disallow everything to every crawler',
+    ]);
+  });
+});
+
+describe('the hosting headers audit (dist/_headers)', () => {
+  it('passes the file the build writes, with or without a room origin', () => {
+    expect(auditHostingHeaders('dist', [{ fileName: '_headers', text: hostingHeadersFile(null) }])).toEqual([]);
+    expect(
+      auditHostingHeaders('dist', [{ fileName: '_headers', text: hostingHeadersFile('https://room.oglab.example') }]),
+    ).toEqual([]);
+  });
+
+  it('finds a missing _headers', () => {
+    expect(auditHostingHeaders('dist', [{ fileName: 'index.html', text: cleanHtml }])).toEqual(['dist: no _headers']);
+  });
+
+  it('finds a _headers without the robots directive or without a CSP', () => {
+    const text = '/*\n  X-Robots-Tag: noindex\n  X-Frame-Options: DENY\n';
+
+    expect(auditHostingHeaders('dist', [{ fileName: '_headers', text }])).toEqual([
+      `dist/_headers: no X-Robots-Tag with "${robotsDirective}"`,
+      "dist/_headers: no Content-Security-Policy with frame-ancestors 'none'",
     ]);
   });
 });

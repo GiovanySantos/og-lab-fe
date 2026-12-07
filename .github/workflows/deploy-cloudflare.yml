@@ -1,0 +1,98 @@
+name: Deploy Cloudflare
+
+# Publishes the app to Cloudflare Workers static assets (docs/infra.md) once CI passed on a
+# push: dev goes to beta (https://beta.oglab.app.br), main to production (https://oglab.app.br).
+# main moves only through «Deploy main», so production deploys when that push passes CI.
+#
+# `workflow_run` runs this file as it is on the default branch, with the secrets of the GitHub
+# environment the job names. Only pushes to this repository's own dev and main get here: never
+# a pull request, never a fork. Never switch this to `pull_request_target`.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+env:
+  # No install scripts anywhere: a compromised dependency cannot run code here.
+  npm_config_ignore_scripts: 'true'
+
+jobs:
+  deploy:
+    name: Deploy to ${{ github.event.workflow_run.head_branch == 'main' && 'production' || 'beta' }}
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      (github.event.workflow_run.head_branch == 'dev' || github.event.workflow_run.head_branch == 'main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: ${{ github.event.workflow_run.head_branch == 'main' && 'production' || 'beta' }}
+      url: ${{ github.event.workflow_run.head_branch == 'main' && 'https://oglab.app.br' || 'https://beta.oglab.app.br' }}
+    # One deploy per environment at a time; a newer one waits instead of cutting this one off.
+    concurrency:
+      group: deploy-cloudflare-${{ github.event.workflow_run.head_branch }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      BRANCH: ${{ github.event.workflow_run.head_branch }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+      WRANGLER_ENV: ${{ github.event.workflow_run.head_branch == 'main' && 'prod' || 'beta' }}
+    steps:
+      - name: Check that the commit is still the branch's last one
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          tip=$(gh api "repos/$REPO/git/ref/heads/$BRANCH" --jq '.object.sha')
+          if [ "$tip" != "$HEAD_SHA" ]; then
+            echo "::notice::$BRANCH moved on ($HEAD_SHA → $tip): its own CI run deploys the newer commit."
+            echo "SUPERSEDED=1" >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: env.SUPERSEDED != '1'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        if: env.SUPERSEDED != '1'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            deploy/package-lock.json
+
+      - name: Install the app and the pinned wrangler
+        if: env.SUPERSEDED != '1'
+        run: |
+          npm ci
+          npm ci --prefix deploy --ignore-scripts
+
+      # The app only: the v0 frames no room, so no VITE_LIVE_ROOM_ORIGIN and no room build.
+      - name: Build the app
+        if: env.SUPERSEDED != '1'
+        run: npm run build
+
+      - name: Check that the build wrote the hosting headers
+        if: env.SUPERSEDED != '1'
+        run: |
+          if [ ! -s dist/_headers ]; then
+            echo "::error::dist/_headers is missing: the hosting headers (CSP, X-Robots-Tag, HSTS) would be lost."
+            exit 1
+          fi
+
+      - name: Deploy with wrangler
+        if: env.SUPERSEDED != '1'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: deploy/node_modules/.bin/wrangler deploy --env "$WRANGLER_ENV"

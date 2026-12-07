@@ -1,9 +1,18 @@
+import type { ReactNode } from 'react';
 import { Outlet } from 'react-router';
 
+import type { NavigationArea } from './navigation';
 import { ShellContainer } from './ShellContainer';
 import { TopBar } from './TopBar';
 
-export function AppShell() {
+interface AppShellProps {
+  /** The menu areas, in order: the full app's map, or the v0's with every area "Em breve". */
+  readonly areas: readonly NavigationArea[];
+  /** The right slot of the top bar, such as who is signed in; nothing when omitted (the v0). */
+  readonly sessionSlot?: ReactNode;
+}
+
+export function AppShell({ areas, sessionSlot }: AppShellProps) {
   return (
     <div className="flex min-h-dvh flex-col">
       <a
@@ -12,7 +21,7 @@ export function AppShell() {
       >
         Pular para o conteúdo
       </a>
-      <TopBar />
+      <TopBar areas={areas} sessionSlot={sessionSlot} />
       <main id="conteudo" tabIndex={-1} className="flex-1 pb-16 focus:outline-none">
         <ShellContainer>
           <div className="shell-inset">

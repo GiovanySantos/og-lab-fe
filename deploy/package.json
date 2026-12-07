@@ -1,0 +1,12 @@
+{
+  "name": "og-lab-fe-deploy",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The Cloudflare deploy tool, kept out of the app's install (docs/infra.md).",
+  "devDependencies": {
+    "wrangler": "4.169.1"
+  },
+  "overrides": {
+    "ws": "^8.23.1"
+  }
+}

@@ -7,6 +7,10 @@ describe('appCsp', () => {
     expect(appCsp('http://127.0.0.1:5174')).toBe("frame-src http://127.0.0.1:5174; frame-ancestors 'none'");
   });
 
+  it('frames nothing when there is no room origin', () => {
+    expect(appCsp(null)).toBe("frame-src 'none'; frame-ancestors 'none'");
+  });
+
   it('names no Zoom origin', () => {
     expect(appCsp('https://room.oglab.example')).not.toMatch(/zoom/i);
   });

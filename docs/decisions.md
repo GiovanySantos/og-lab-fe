@@ -420,3 +420,14 @@ Decided by: owner.
 - [workflow.md](workflow.md) describes, step by step, how a change reaches `dev` and then `main`: branch from `dev`, run `npm run check`, open the pull request against `dev`, review and squash merge, then «Deploy main». og-lab-be keeps its own copy, with its local gate.
 - [AGENTS.md](../AGENTS.md) is the entry point every coding agent reads first; `CLAUDE.md` only imports it, so the guidance lives in one place. `.github/PULL_REQUEST_TEMPLATE.md` is the same template og-lab-be uses.
 - An AI agent pushes only its own branch, never approves or merges a pull request, and runs «Deploy main» only when explicitly asked.
+
+## 2026-12-07: The v0 is published on Cloudflare, in production and beta
+
+Decided by: owner.
+
+- The first published build is a raw v0: the app shell with every menu area marked "Em breve", Início included, and a home page that greets with «Olá!» (`src/app/v0/`, `src/features/inicio/HomePage.tsx`). It has no sign-in, no authentication, no request to og-lab-be, no live-class room and no feature flags.
+- The full app (sign-in, Academia OG, Gestão, the live class) stays in the repository with its tests, unrouted: `src/main.tsx` renders `V0App`, and the full `App` (`src/app/App.tsx`) comes back there when the first area ships. The home page takes an optional name, for the greeting once the session returns. `npm run dev` shows the v0 too, without the mock worker.
+- The shell takes its menu areas and its session slot as props, so the v0 and the full app share it; the not-found and error pages take their way back as a prop («Ir para o início» in the v0, «Ir para a Academia OG» in the full app).
+- Hosting is Cloudflare Workers static assets, assets-only, in two environments: production at https://oglab.app.br from `main`, beta at https://beta.oglab.app.br from `dev`. `.github/workflows/deploy-cloudflare.yml` deploys after CI passes on a push to either branch, so a merge into `dev` publishes beta and «Deploy main» publishes production. Setup and workflows: [infra.md](infra.md).
+- The build writes the hosting headers to `dist/_headers` from `config/securityHeaders.ts`, the source of `vite preview`, and adds `Strict-Transport-Security: max-age=31536000`, without `includeSubDomains` or `preload`. A build with no `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'` instead of the room's dev server. `npm run test:dist` fails a build whose `_headers` loses the robots directive or the CSP.
+- wrangler stays out of the app's install: `deploy/package.json` pins `wrangler` 4.169.1 exactly, with its own lockfile, audited by CI and updated by Dependabot. wrangler 4.169.1 pulls `ws` 8.22.2 or older, under GHSA-37g9-w4hg-h9qr (high), so `deploy/package.json` overrides `ws` to `^8.23.1`, after which `npm audit` reports nothing. Remove the override once a wrangler release depends on a fixed `ws` by itself.

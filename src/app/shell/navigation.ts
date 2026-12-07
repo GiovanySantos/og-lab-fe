@@ -14,3 +14,12 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Biblioteca', to: null },
   { label: 'Parceiros', to: null },
 ];
+
+/**
+ * The v0's menu (decisions, 2026-12-07): the same areas in the same order, every one "Em breve",
+ * Início included, since the v0 has no area built and the home page is the index route itself.
+ */
+export const v0NavigationAreas: readonly NavigationArea[] = navigationAreas.map(({ label }) => ({
+  label,
+  to: null,
+}));

@@ -67,6 +67,7 @@ npm run check
 - Merging into `dev` needs a green «CI passed», every conversation resolved and one approval.
 - Giovany and Otavio may merge without the approval, never without the pull request or the CI.
 - Merging is by squash only; GitHub signs the squash commit and deletes the branch.
+- A merge into `dev` deploys beta: once CI passes on that push, `deploy-cloudflare.yml` publishes https://beta.oglab.app.br ([infra.md](infra.md)).
 - A person merges. An AI agent never approves or merges a pull request, even when it is able to.
 - If `dev` moved and the branch conflicts, merge `origin/dev` into the branch, resolve, run the gate again and push. Do not rebase a branch that is already pushed and shared.
 
@@ -75,7 +76,7 @@ npm run check
 - A person with write access runs **Actions › Deploy main › Run workflow** with the branch `dev` selected.
 - The job checks that `dev`'s last commit passed «CI passed» and that `main` is its ancestor, then fast-forwards `main` to it with the deploy key, the only actor `main`'s ruleset lets through.
 - An AI agent runs it only when explicitly asked to.
-- Moving `main` deploys nothing yet: hosting is not configured.
+- Moving `main` deploys production: once CI passes on that push, `deploy-cloudflare.yml` publishes https://oglab.app.br ([infra.md](infra.md)).
 
 ## 8. Dependabot
 
