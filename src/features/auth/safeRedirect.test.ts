@@ -38,7 +38,7 @@ describe('safeRedirect', () => {
     ['the login page percent-encoded', '/%65ntrar'],
     ['a path that cannot be decoded', '/academia%'],
     ['a value over 2048 characters', `/${'a'.repeat(2048)}`],
-  ])('falls back to /academia for %s', (_case, voltar) => {
+  ])('falls back to the home page for %s', (_case, voltar) => {
     expect(safeRedirect(voltar)).toBe(defaultRedirect);
   });
 });

@@ -23,5 +23,5 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": false
   },
-  "include": ["vite.config.ts", "config"]
+  "include": ["vite.config.ts", "vite.worker.config.ts", "config"]
 }

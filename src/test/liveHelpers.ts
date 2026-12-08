@@ -7,7 +7,7 @@ import { academyPaths } from '../features/academia/api/academyQueries';
 import { type FakeMeetingClient, createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory, MeetingJoinRequest } from '../features/live/meetingClient';
 import { liveClassPagePath, liveJoinPattern } from '../features/live/livePaths';
-import { renderRoute } from './renderRoute';
+import { renderAcademiaRoute } from './renderRoute';
 import { server } from './server';
 
 /** The `live` class of `contracts/academy/v1/live-classes.default.json`. */
@@ -36,7 +36,7 @@ export function roomHeading(): HTMLElement {
 /** Opens the live class page with a fake meeting client and waits for «Entrar na aula». */
 export async function openLiveClass(meeting = fakeMeetingFactory()) {
   const user = userEvent.setup();
-  const rendered = renderRoute(liveClassPage, { meetingClient: meeting.factory });
+  const rendered = renderAcademiaRoute(liveClassPage, { meetingClient: meeting.factory });
 
   await screen.findByRole('button', { name: joinText });
   return { ...rendered, user, meeting };

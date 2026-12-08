@@ -16,10 +16,11 @@ export const navigationAreas: readonly NavigationArea[] = [
 ];
 
 /**
- * The v0's menu (decisions, 2026-12-07): the same areas in the same order, every one "Em breve",
- * Início included, since the v0 has no area built and the home page is the index route itself.
+ * The published menu (decisions, 2026-12-07 and 2026-12-08): the same areas in the same order,
+ * every one "Em breve", Início included, since no area is routed yet and the home page is the
+ * index route itself.
  */
-export const v0NavigationAreas: readonly NavigationArea[] = navigationAreas.map(({ label }) => ({
+export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map(({ label }) => ({
   label,
   to: null,
 }));

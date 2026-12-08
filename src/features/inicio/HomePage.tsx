@@ -1,11 +1,11 @@
 import { PageHeader } from '../../components/PageHeader';
 
 interface HomePageProps {
-  /** The signed-in person's name; none in the v0, which has no session yet. */
+  /** Who to greet: the signed-in person's name or e-mail; «Olá!» alone without one. */
   readonly name?: string | undefined;
 }
 
-/** «Início»: for now only a greeting, by name once there is a session (decisions, 2026-12-07). */
+/** «Início»: for now only a greeting, by name or e-mail (decisions, 2026-12-08). */
 export function HomePage({ name }: HomePageProps) {
   const trimmed = name?.trim() ?? '';
 

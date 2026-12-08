@@ -6,75 +6,99 @@ import { LoginPage } from '../features/auth/LoginPage';
 import { RequireSession } from '../features/auth/RequireSession';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
+import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
-import { navigationAreas } from './shell/navigation';
+import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
-/**
- * Every path is the app's own. None starts with `/session`, `/admin` or `/academy`: the dev
- * proxy and hosting send those to og-lab-be (`apiPathPattern`; `routes.test.tsx` holds it).
- */
-export const routes: RouteObject[] = [
-  // The only public route.
-  { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+/** «Gestão», for admins only; anyone else gets the not-found page, with no request. */
+const gestaoRoute: RouteObject = {
+  path: 'gestao',
+  element: (
+    <RequireAdmin fallback={<NotFoundPage />}>
+      <Outlet />
+    </RequireAdmin>
+  ),
+  children: [
+    { index: true, element: <Navigate to={gestaoPaths.people} replace /> },
+    {
+      path: 'pessoas',
+      lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
+    },
+    {
+      path: 'cargos',
+      lazy: async () => ({ Component: (await import('../features/gestao/roles/RolesPage')).RolesPage }),
+    },
+    {
+      path: 'aulas-ao-vivo',
+      lazy: async () => ({
+        Component: (await import('../features/gestao/liveAccess/LiveAccessPage')).LiveAccessPage,
+      }),
+    },
+    { path: '*', element: <NotFoundPage /> },
+  ],
+};
+
+/** The Academia OG and its live class page, built but not routed in the app yet. */
+const academiaAreaRoutes: RouteObject[] = [
+  { path: 'academia', element: <AcademiaPage /> },
   {
-    path: 'trocar-senha',
-    element: (
-      <RequireSession allowPendingPasswordChange>
-        <ChangePasswordPage />
-      </RequireSession>
-    ),
-    errorElement: <RouteErrorPage />,
-  },
-  {
-    element: (
-      <RequireSession>
-        <AppShell areas={navigationAreas} sessionSlot={<SessionUser />} />
-      </RequireSession>
-    ),
-    errorElement: <RouteErrorPage />,
-    children: [
-      { index: true, element: <Navigate to="/academia" replace /> },
-      { path: 'academia', element: <AcademiaPage /> },
-      {
-        path: liveClassRoute,
-        // Its own chunk: only a person who opens a class loads the live page.
-        lazy: async () => {
-          const { LiveClassPage } = await import('../features/live/LiveClassPage');
-          return { Component: LiveClassPage };
-        },
-      },
-      {
-        path: 'gestao',
-        // The area shows only to an admin; anyone else gets the not-found page, with no request.
-        element: (
-          <RequireAdmin fallback={<NotFoundPage />}>
-            <Outlet />
-          </RequireAdmin>
-        ),
-        children: [
-          { index: true, element: <Navigate to={gestaoPaths.people} replace /> },
-          {
-            path: 'pessoas',
-            lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
-          },
-          {
-            path: 'cargos',
-            lazy: async () => ({ Component: (await import('../features/gestao/roles/RolesPage')).RolesPage }),
-          },
-          {
-            path: 'aulas-ao-vivo',
-            lazy: async () => ({
-              Component: (await import('../features/gestao/liveAccess/LiveAccessPage')).LiveAccessPage,
-            }),
-          },
-          { path: '*', element: <NotFoundPage /> },
-        ],
-      },
-      { path: '*', element: <NotFoundPage /> },
-    ],
+    path: liveClassRoute,
+    // Its own chunk: only a person who opens a class loads the live page.
+    lazy: async () => {
+      const { LiveClassPage } = await import('../features/live/LiveClassPage');
+      return { Component: LiveClassPage };
+    },
   },
 ];
+
+/**
+ * The sign-in, the forced password change and, behind the session, the shell with the home
+ * page, the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
+ * `/admin` or `/academy`, which the dev proxy and the hosting Worker send to og-lab-be
+ * (`apiPathPattern`; `routes.test.tsx` holds it).
+ */
+function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
+  return [
+    // The only public route.
+    { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+    {
+      path: 'trocar-senha',
+      element: (
+        <RequireSession allowPendingPasswordChange>
+          <ChangePasswordPage />
+        </RequireSession>
+      ),
+      errorElement: <RouteErrorPage />,
+    },
+    {
+      element: (
+        <RequireSession>
+          <AppShell areas={areas} sessionSlot={<SessionUser />} />
+        </RequireSession>
+      ),
+      errorElement: <RouteErrorPage />,
+      children: [
+        { index: true, element: <SignedInHomePage /> },
+        ...areaRoutes,
+        gestaoRoute,
+        { path: '*', element: <NotFoundPage /> },
+      ],
+    },
+  ];
+}
+
+/**
+ * The app as published (decisions, 2026-12-08): sign-in, the home page, «Gestão» for admins and
+ * every menu area "Em breve". No Academia OG and no live class route.
+ */
+export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);
+
+/**
+ * The same app with the Academia OG and the live class routed and in the menu: what the app
+ * becomes when that area ships. Only the tests render it, so the area's code stays proven.
+ */
+export const academiaRoutes: RouteObject[] = appRoutes(navigationAreas, academiaAreaRoutes);

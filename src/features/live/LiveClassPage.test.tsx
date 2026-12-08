@@ -28,7 +28,7 @@ import {
   roomStatus as status,
   scheduledClassId,
 } from '../../test/liveHelpers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { liveClassPagePath, liveJoinPattern } from './livePaths';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
@@ -39,7 +39,7 @@ afterEach(() => {
 
 describe('LiveClassPage, before the click', () => {
   it('reports loading in a status region kept from the first render', async () => {
-    renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
 
     const region = await screen.findByRole('region', { name: 'Sala da aula' });
     const first = within(region).getByRole('status');
@@ -88,7 +88,7 @@ describe('LiveClassPage, before the click', () => {
   it('shows a scheduled class with its start, and «Verificar de novo» reads the list again without joining', async () => {
     const user = userEvent.setup();
     const joins = countJoins();
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
 
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     const reads = countListReads();
@@ -109,7 +109,7 @@ describe('LiveClassPage, before the click', () => {
   it('turns «Verificar de novo» into «Entrar na aula» in place once the class is live', async () => {
     const user = userEvent.setup();
     server.use(listWith(scheduledClassId, { status: 'scheduled' }));
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
 
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     server.use(listWith(scheduledClassId, { status: 'live' }));
@@ -124,7 +124,7 @@ describe('LiveClassPage, before the click', () => {
     ['an ended class, absent from the list', liveClassPage],
   ])('says the class is not available for %s, keeping the back link', async (_case, path) => {
     server.use(listWithout('lvc_4h7q1r'));
-    renderRoute(path, { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(path, { meetingClient: fakeMeetingFactory().factory });
 
     expect(await within(await screen.findByRole('region', { name: 'Sala da aula' })).findByText(
       'Esta aula não está disponível agora.',
@@ -135,7 +135,7 @@ describe('LiveClassPage, before the click', () => {
 
   it('shows a restricted class this account cannot access exactly as an unknown id (ACESSO-05, ACESSO-07, criterion 31)', async () => {
     const roomText = async (path: string) => {
-      const rendered = renderRoute(path, { meetingClient: fakeMeetingFactory().factory });
+      const rendered = renderAcademiaRoute(path, { meetingClient: fakeMeetingFactory().factory });
       const region = await screen.findByRole('region', { name: 'Sala da aula' });
       await within(region).findByText('Esta aula não está disponível agora.');
       const text = { title: document.title, h1: screen.getByRole('heading', { level: 1 }).textContent, region: region.textContent };
@@ -158,7 +158,7 @@ describe('LiveClassPage, before the click', () => {
   it('shows the list error with «Tentar novamente», which moves focus to the panel and reads the list again', async () => {
     const user = userEvent.setup();
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'error' }));
-    renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar a aula.');
     const retry = screen.getByRole('button', { name: 'Tentar novamente' });
@@ -172,7 +172,7 @@ describe('LiveClassPage, before the click', () => {
   });
 
   it('sends people without a session to /entrar, keeping the class page in voltar (criterion 10)', async () => {
-    const { router } = renderRoute(liveClassPage, { session: 'signedOut' });
+    const { router } = renderAcademiaRoute(liveClassPage, { session: 'signedOut' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(router.state.location.search).toBe(`?voltar=${encodeURIComponent(liveClassPage)}`);
@@ -386,7 +386,7 @@ describe('LiveClassPage, joining', () => {
   it('shows state 9 and sends no join without a room origin', async () => {
     const user = userEvent.setup();
     const joins = countJoins();
-    renderRoute(liveClassPage, { meetingClient: null });
+    renderAcademiaRoute(liveClassPage, { meetingClient: null });
 
     await user.click(await screen.findByRole('button', { name: joinText }));
 
@@ -480,7 +480,7 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
   async function joinFromAcademia() {
     const user = userEvent.setup();
     const meeting = fakeMeetingFactory();
-    const rendered = renderRoute('/academia', { meetingClient: meeting.factory });
+    const rendered = renderAcademiaRoute('/academia', { meetingClient: meeting.factory });
 
     await user.click(await screen.findByRole('link', { name: 'Ver aula ao vivo' }));
     await user.click(await screen.findByRole('button', { name: joinText }));

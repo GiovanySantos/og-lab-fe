@@ -28,7 +28,7 @@ import {
   roomStatus,
   scheduledClassId,
 } from '../../test/liveHelpers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { academyPaths } from '../academia/api/academyQueries';
 import { liveClassPagePath, liveJoinPattern } from './livePaths';
@@ -98,7 +98,7 @@ describe('LiveClassPage, focus when the panel button goes away (CR-M1, A11Y-M1)'
 
   it('moves focus to the h2 when there is no room origin', async () => {
     const user = userEvent.setup();
-    renderRoute(liveClassPage, { meetingClient: null });
+    renderAcademiaRoute(liveClassPage, { meetingClient: null });
 
     await user.click(await screen.findByRole('button', { name: joinText }));
 
@@ -125,7 +125,7 @@ describe('LiveClassPage, focus when the panel button goes away (CR-M1, A11Y-M1)'
 
   it('moves focus to the h2 when «Verificar de novo» finds the class gone', async () => {
     const user = userEvent.setup();
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
 
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     server.use(listWithout(scheduledClassId));
@@ -201,7 +201,7 @@ describe('LiveClassPage, focus when the room opens (A11Y-L1)', () => {
 describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
   it('says «Verificando…» in the status region while it reads, then the class again', async () => {
     const user = userEvent.setup();
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     const region = roomStatus();
     const held = holdList();
@@ -218,7 +218,7 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
 
   it('says so when the read fails, and keeps «Verificar de novo»', async () => {
     const user = userEvent.setup();
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     const held = holdList();
 
@@ -234,7 +234,7 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
 
   it('stays silent on a background read, such as on window focus, even when it fails (A11Y-R N4)', async () => {
     const user = userEvent.setup();
-    const { queryClient } = renderRoute(liveClassPagePath(scheduledClassId), {
+    const { queryClient } = renderAcademiaRoute(liveClassPagePath(scheduledClassId), {
       meetingClient: fakeMeetingFactory().factory,
     });
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
@@ -268,7 +268,7 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
 
   it('keeps «Verificando…» until the last read it started settles', async () => {
     const user = userEvent.setup();
-    renderRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPagePath(scheduledClassId), { meetingClient: fakeMeetingFactory().factory });
     const check = await screen.findByRole('button', { name: 'Verificar de novo' });
     const held = holdList();
 
@@ -287,7 +287,7 @@ describe('LiveClassPage, «Verificar de novo» (UX-M4, A11Y-L3)', () => {
 describe('LiveClassPage, the class shown (UX-M1, CR-L5)', () => {
   it('titles the page «Aula ao vivo» while loading, with an empty subtitle line the date fills (UX-R N3)', async () => {
     const held = holdList();
-    renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
 
     const title = await screen.findByRole('heading', { level: 1, name: 'Aula ao vivo' });
     const subtitle = title.nextElementSibling;
@@ -300,7 +300,7 @@ describe('LiveClassPage, the class shown (UX-M1, CR-L5)', () => {
   });
 
   it('lets the back link and a long title wrap at 320 px rather than overrun the page (criterion 19.14, M2)', async () => {
-    renderRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
+    renderAcademiaRoute(liveClassPage, { meetingClient: fakeMeetingFactory().factory });
 
     const title = await screen.findByRole('heading', { level: 1, name: 'Conversa com especialistas' });
     const backSlot = screen.getByRole('link', { name: 'Voltar à Academia OG' }).parentElement;

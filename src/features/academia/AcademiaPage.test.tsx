@@ -2,21 +2,21 @@ import { screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 
 const sectionNames = ['Cursos gravados', 'Aulas ao vivo'];
 
 describe('AcademiaPage', () => {
   it('shows the area title with its subtitle', () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
     expect(screen.getByText('Conhecimento que impulsiona sua jornada.')).toBeInTheDocument();
   });
 
   it('separates recorded courses and live classes in two labelled sections, in this order', () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const sectionTitles = screen
       .getAllByRole('heading', { level: 2 })
@@ -29,7 +29,7 @@ describe('AcademiaPage', () => {
   });
 
   it('keeps nothing on a course card clickable while no course page exists', async () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const region = screen.getByRole('region', { name: 'Cursos gravados' });
     const cards = await within(region).findAllByRole('article');
@@ -46,7 +46,7 @@ describe('AcademiaPage', () => {
   });
 
   it('makes only the action of each live class card a link, never the card itself', async () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const region = screen.getByRole('region', { name: 'Aulas ao vivo' });
     const cards = await within(region).findAllByRole('article');
@@ -66,7 +66,7 @@ describe('AcademiaPage', () => {
 
   it('lets one section fail while the other shows its cards', async () => {
     server.use(...academyHandlers({ courses: 'error', liveClasses: 'default' }));
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const courses = screen.getByRole('region', { name: 'Cursos gravados' });
     const liveClasses = screen.getByRole('region', { name: 'Aulas ao vivo' });

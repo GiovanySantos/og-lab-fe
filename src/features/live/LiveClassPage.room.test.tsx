@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import joinDefault from '../../../contracts/live/v1/join.default.json';
 import { liveClassPage } from '../../test/liveHelpers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { roomMeetingClientFactory } from './roomMeetingClient';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
 
@@ -82,7 +82,7 @@ function fromRoom(data: unknown, source: Window = roomWindow()): void {
 }
 
 async function joinThroughTheRoom(user = userEvent.setup()) {
-  const rendered = renderRoute(liveClassPage, { meetingClient: roomMeetingClientFactory(roomOrigin) });
+  const rendered = renderAcademiaRoute(liveClassPage, { meetingClient: roomMeetingClientFactory(roomOrigin) });
 
   await user.click(await screen.findByRole('button', { name: joinText }));
   await within(roomPanel()).findByText('Conectando à sala da aula…');
@@ -115,7 +115,7 @@ describe('LiveClassPage with the room', () => {
   it("rings the frame's host after a join by keyboard, and not after one by click (H2, UX-R N2)", async () => {
     const user = userEvent.setup();
 
-    renderRoute(liveClassPage, { meetingClient: roomMeetingClientFactory(roomOrigin) });
+    renderAcademiaRoute(liveClassPage, { meetingClient: roomMeetingClientFactory(roomOrigin) });
     (await screen.findByRole('button', { name: joinText })).focus();
     await user.keyboard('{Enter}');
     await within(roomPanel()).findByText('Conectando à sala da aula…');

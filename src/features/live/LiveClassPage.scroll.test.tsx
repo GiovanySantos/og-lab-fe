@@ -4,7 +4,7 @@ import { type Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vite
 
 import joinDefault from '../../../contracts/live/v1/join.default.json';
 import { holdJoin, joinLiveClass, joinText, liveClassPage, openLiveClass, roomPanel } from '../../test/liveHelpers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { frameFocusAttribute } from './frameFocusRing';
 import { roomMeetingClientFactory } from './roomMeetingClient';
 
@@ -98,7 +98,7 @@ describe('LiveClassPage, the one scroll to the room (UX-R N1)', () => {
   it('keeps the frame focused and its ring on after the scroll of a keyboard join (H2)', async () => {
     const user = userEvent.setup();
 
-    renderRoute(liveClassPage, { meetingClient: roomMeetingClientFactory('http://127.0.0.1:5174') });
+    renderAcademiaRoute(liveClassPage, { meetingClient: roomMeetingClientFactory('http://127.0.0.1:5174') });
     (await screen.findByRole('button', { name: joinText })).focus();
     await user.keyboard('{Enter}');
     await within(roomPanel()).findByText('Conectando à sala da aula…');

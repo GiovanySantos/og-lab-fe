@@ -1,18 +1,27 @@
-// The app on Cloudflare Workers static assets (docs/infra.md): no Worker script, only the
-// built files of `npm run build`. Deployed by .github/workflows/deploy-cloudflare.yml with the
-// wrangler pinned in deploy/package.json, always with `--env prod` or `--env beta`.
+// The app on Cloudflare Workers static assets (docs/infra.md): the built files of `npm run build`
+// and one small script, worker/index.ts built into dist-worker/index.js, that runs only for
+// og-lab-be's paths and forwards them to the `oglab-api` Worker. Deployed by
+// .github/workflows/deploy-cloudflare.yml with the wrangler pinned in deploy/package.json, always
+// with `--env prod` or `--env beta`.
 {
   "$schema": "./deploy/node_modules/wrangler/config-schema.json",
   "name": "oglab-app",
   "compatibility_date": "2026-12-01",
+  // Built and bundled in the build job; uploaded as it is, so the deploy job bundles nothing.
+  "main": "./dist-worker/index.js",
+  "no_bundle": true,
   // No *.workers.dev address: the app answers only on its own domains.
   "workers_dev": false,
   "preview_urls": false,
   "assets": {
     // Holds `_headers`, written by the build from config/securityHeaders.ts.
     "directory": "./dist",
+    "binding": "ASSETS",
     // Every path the app routes in the browser gets index.html, with a 200.
-    "not_found_handling": "single-page-application"
+    "not_found_handling": "single-page-application",
+    // The script runs only for og-lab-be's paths (src/lib/apiPaths.ts; config/wrangler.test.ts
+    // holds the two in step). Static files and the SPA's navigations never invoke it.
+    "run_worker_first": ["/session", "/session/*", "/admin", "/admin/*", "/academy", "/academy/*"]
   },
   "env": {
     // From main, after «Deploy main» and a green CI.
@@ -20,14 +29,20 @@
       "name": "oglab-app-prod",
       "workers_dev": false,
       "preview_urls": false,
-      "routes": [{ "pattern": "oglab.app.br", "custom_domain": true }]
+      "routes": [{ "pattern": "oglab.app.br", "custom_domain": true }],
+      // og-lab-be's single Worker, with no public route: reachable only through this binding.
+      "services": [{ "binding": "API", "service": "oglab-api" }],
+      // Sent to og-lab-be as `x-env-id`, which picks the Supabase project.
+      "vars": { "ENV_ID": "prod" }
     },
     // From dev, after every merge and a green CI.
     "beta": {
       "name": "oglab-app-beta",
       "workers_dev": false,
       "preview_urls": false,
-      "routes": [{ "pattern": "beta.oglab.app.br", "custom_domain": true }]
+      "routes": [{ "pattern": "beta.oglab.app.br", "custom_domain": true }],
+      "services": [{ "binding": "API", "service": "oglab-api" }],
+      "vars": { "ENV_ID": "beta" }
     }
   }
 }

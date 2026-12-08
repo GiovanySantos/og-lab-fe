@@ -1,7 +1,7 @@
 name: Deploy Cloudflare
 
-# Publishes the app to Cloudflare Workers static assets (docs/infra.md) once CI passed on the
-# pushed commit: dev goes to beta (https://beta.oglab.app.br), main to production
+# Publishes the app to Cloudflare Workers static assets, with the small script that forwards
+# og-lab-be's paths to the `oglab-api` Worker (docs/infra.md), once CI passed on the pushed commit: dev goes to beta (https://beta.oglab.app.br), main to production
 # (https://oglab.app.br). main moves only through «Deploy main», so production deploys when
 # that push passes CI.
 #
@@ -12,7 +12,8 @@ name: Deploy Cloudflare
 #   `pull_request_target` or `workflow_run`.
 # - The build runs the app's dependencies and gets no secret. Only the deploy job holds the
 #   Cloudflare token, and it runs no code from the app's dependencies: it installs the pinned
-#   wrangler alone and uploads the files the build job produced.
+#   wrangler alone and uploads the files the build job produced, the Worker script included
+#   (already bundled there; wrangler.jsonc sets `no_bundle`).
 on:
   push:
     branches: [dev, main]
@@ -74,7 +75,8 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # The app only: the v0 frames no room, so no VITE_LIVE_ROOM_ORIGIN and no room build.
+      # The app and its Worker script (dist-worker/): the app frames no room yet, so no
+      # VITE_LIVE_ROOM_ORIGIN and no room build.
       - run: npm run build
       - name: Check that the build wrote the hosting headers
         run: |
@@ -86,6 +88,19 @@ jobs:
         with:
           name: dist
           path: dist/
+          include-hidden-files: false
+          if-no-files-found: error
+          retention-days: 1
+      - name: Check that the build wrote the Worker script
+        run: |
+          if [ ! -s dist-worker/index.js ]; then
+            echo "::error::dist-worker/index.js is missing: og-lab-be's paths would not be forwarded."
+            exit 1
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker
+          path: dist-worker/
           include-hidden-files: false
           if-no-files-found: error
           retention-days: 1
@@ -146,6 +161,13 @@ jobs:
           # The default, stated: a file changed after the build job uploaded it fails here.
           digest-mismatch: error
 
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: env.SUPERSEDED != '1'
+        with:
+          name: worker
+          path: dist-worker/
+          digest-mismatch: error
+
       - name: Check that the hosting headers came with the build
         if: env.SUPERSEDED != '1'
         run: |
@@ -153,7 +175,12 @@ jobs:
             echo "::error::dist/_headers is missing: the hosting headers (CSP, X-Robots-Tag, HSTS) would be lost."
             exit 1
           fi
+          if [ ! -s dist-worker/index.js ]; then
+            echo "::error::dist-worker/index.js is missing: og-lab-be's paths would not be forwarded."
+            exit 1
+          fi
 
+      # Fails if the `oglab-api` Worker of the service binding does not exist in the account.
       - name: Deploy with wrangler
         if: env.SUPERSEDED != '1'
         env:

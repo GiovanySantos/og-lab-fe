@@ -1,6 +1,6 @@
 # Infrastructure
 
-Where the app is published and how a commit gets there. The decision is in [decisions.md](decisions.md) ("2026-12-07: The v0 is published on Cloudflare, in production and beta").
+Where the app is published and how a commit gets there. The decisions are in [decisions.md](decisions.md) ("2026-12-07: The v0 is published on Cloudflare, in production and beta" and "2026-12-08: Sign-in returns, through a Worker proxy to og-lab-be").
 
 ## Architecture
 
@@ -9,11 +9,24 @@ Where the app is published and how a commit gets there. The decision is in [deci
 | Production | https://oglab.app.br | `main` | `oglab-app-prod` | `production` |
 | Beta | https://beta.oglab.app.br | `dev` | `oglab-app-beta` | `beta` |
 
-- The app is a static bundle (`npm run build` → `dist/`) served by **Cloudflare Workers static assets**: an assets-only Worker with no script of ours, configured in [`wrangler.jsonc`](../wrangler.jsonc).
+- The app is a static bundle (`npm run build` → `dist/`) served by **Cloudflare Workers static assets**, configured in [`wrangler.jsonc`](../wrangler.jsonc), with one small script of ours that runs only for og-lab-be's paths ([API proxy](#api-proxy)).
 - `not_found_handling: "single-page-application"` serves `index.html`, with a 200, for every path that is not a file, so the browser router handles it; the app's own not-found page answers unknown paths.
 - `workers_dev` and `preview_urls` are off: the app answers only on its two custom domains, never on a `*.workers.dev` address.
-- **There is no backend yet.** What is published is the v0: the shell and a home page, with no sign-in and no request to og-lab-be (`src/app/v0/`). When the full app returns, og-lab-be must answer `/session`, `/admin` and `/academy` on the app's own origin (`src/lib/apiPaths.ts`); routing those paths to it is a later change to this setup.
-- **The room is not published.** The v0 frames nothing: a build without `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'`.
+- **og-lab-be is reached only through the Worker.** The browser calls `/session`, `/admin` and `/academy` on the app's own origin (`src/lib/apiPaths.ts`); the Worker forwards them to og-lab-be's `oglab-api` Worker, which has no public route ([API proxy](#api-proxy)).
+- **The room is not published.** The app routes no live class yet and frames nothing: a build without `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'`.
+
+### API proxy
+
+`worker/index.ts`, built by `npm run build` (`vite.worker.config.ts`) into `dist-worker/index.js`, one ES module with no import, which `wrangler.jsonc` uploads as it is (`main`, `no_bundle: true`).
+
+- **When it runs.** `assets.run_worker_first` lists `/session`, `/session/*`, `/admin`, `/admin/*`, `/academy` and `/academy/*` (`*` matches deeply), the paths of `apiPathPattern`; `config/wrangler.test.ts` holds the two in step. Every other request, the built files and the SPA's navigations, is served by static assets without invoking the script, so it stays free. Should another path ever reach the script, it hands it to the `ASSETS` binding.
+- **Where it sends.** To the **service binding `API`**, bound to the Worker **`oglab-api`** (og-lab-be's single Worker, deployed by og-lab-be, with no public route), in both environments. A service binding is an internal call inside the account: no public hop, no extra request billed to the caller.
+- **The environment.** og-lab-be serves both environments and picks the Supabase project from the request header `x-env-id`. The script deletes whatever `x-env-id` the browser sent and sets the value of the wrangler variable **`ENV_ID`**: `"prod"` in `env.prod`, `"beta"` in `env.beta`. A browser cannot pick the other environment's project.
+- **The client's address.** `X-Forwarded-For` is overwritten with `CF-Connecting-IP`, never appended to, so a value the client sent never reaches og-lab-be's rate limits; without `CF-Connecting-IP` the header is removed.
+- **Kept intact.** The method, path, query, body, `Origin`, `Cookie` and every other request header, and og-lab-be's status, body and every `Set-Cookie`. Redirects go back to the browser (`redirect: 'manual'`).
+- **Headers on API responses.** `_headers` covers only static files, so the script adds the same `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `X-Robots-Tag` and `Strict-Transport-Security` (from `config/baseHeaders.ts`, the source of `dist/_headers`), with `Content-Security-Policy: default-src 'none'; frame-ancestors 'none'`.
+- **Fails closed.** Without the `API` binding, without `ENV_ID` or with a value other than `prod` or `beta`, or when the binding throws, it answers 502 with an empty body and `Cache-Control: no-store`, naming nothing.
+- **Ordering with og-lab-be.** A Worker whose service binding names a service that does not exist fails to deploy. **The frontend deploy requires the `oglab-api` Worker to exist in the account**: og-lab-be's first deploy comes before the first deploy of this setup, and the pull request that added it is merged only after it.
 
 ### Headers
 
@@ -28,7 +41,7 @@ Where the app is published and how a commit gets there. The decision is in [deci
 |---|---|---|
 | `ci.yml` | Pull requests, pushes to `dev` and `main` | Lint, types, tests, builds, `test:dist`, the dependency audits of the app, the room and `deploy/`. No secret |
 | `deploy-main.yml` («Deploy main») | By hand, from `dev` | Fast-forwards `main` to `dev`'s last commit once it passed CI ([workflow.md](workflow.md#7-release-dev-to-main)) |
-| `deploy-cloudflare.yml` | Push to `dev` or `main` | Waits for «CI passed» on the pushed commit, builds the app in a job with no secret, then deploys the built files with `wrangler deploy --env beta` (from `dev`, GitHub environment `beta`) or `--env prod` (from `main`, environment `production`) |
+| `deploy-cloudflare.yml` | Push to `dev` or `main` | Waits for «CI passed» on the pushed commit, builds the app and the Worker script in a job with no secret, then deploys the built files with `wrangler deploy --env beta` (from `dev`, GitHub environment `beta`) or `--env prod` (from `main`, environment `production`) |
 
 So a merge into `dev` deploys beta, and «Deploy main» deploys production once its push to `main` passes CI.
 
@@ -44,7 +57,7 @@ The Cloudflare token can replace what https://oglab.app.br serves, so the workfl
 - **Trigger: `push` to `dev` or `main` only.** Neither branch takes a direct push: `dev` changes only through a reviewed pull request with a green CI, `main` only through «Deploy main». Every job checks out `github.sha`, the pushed commit, never a ref read from an event. Pull requests, forks and other branches never start the workflow.
 - **No `workflow_run` and no `pull_request_target`.** A first version deployed from `workflow_run` of CI, checking out `workflow_run.head_sha`. It guarded that with `event == 'push'`, the head repository and the branch tip, but that is the shape of the "untrusted checkout" attack (a fork's pull request from a branch named `dev` also reports `head_branch: dev`), and CodeQL flagged it. The `push` trigger removes the question instead of guarding it.
 - **The build has no secret.** The `build` job runs `npm ci` (install scripts off) and `npm run build`, which executes the app's dependencies (Vite and its plugins), with no environment and no secret. A compromised package can break the build, but cannot read the token.
-- **The deploy job runs none of the app's code.** It checks out only `wrangler.jsonc`, `deploy/` and `.nvmrc` (sparse), installs the pinned wrangler with scripts off, downloads the build job's `dist/` from the same run (its digest is checked), and uploads it. Static files are uploaded, never executed.
+- **The deploy job runs none of the app's code.** It checks out only `wrangler.jsonc`, `deploy/` and `.nvmrc` (sparse), installs the pinned wrangler with scripts off, downloads the build job's `dist/` and `dist-worker/` from the same run (their digests are checked), and uploads them. Static files are uploaded, never executed. The Worker script was bundled in the build job; `no_bundle` makes wrangler upload it as it is, so the deploy job runs no bundler over the app's code. It runs on Cloudflare, never in the job.
 - **CI first.** The `wait-for-ci` job polls the «CI passed» check of the pushed commit (with a `checks: read` token) and fails without deploying if it fails, is cancelled or does not finish in 35 minutes.
 - **The GitHub environments** hold the secrets and accept only their branch (`beta` ← `dev`, `production` ← `main`), so no other branch's run can read them, even if the workflow file changed on it. A required reviewer on `production` adds a person before every production deploy.
 - **What remains trusted:** whoever can merge into `dev` (the review and the rulesets), the pinned wrangler and its lockfile, and the actions pinned by commit SHA.
@@ -59,7 +72,7 @@ npm ci --prefix deploy --ignore-scripts
 CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… deploy/node_modules/.bin/wrangler deploy --env beta
 ```
 
-`deploy/node_modules/.bin/wrangler deploy --dry-run --env prod` (or `--env beta`) checks `wrangler.jsonc` and lists the files without uploading anything.
+`deploy/node_modules/.bin/wrangler deploy --dry-run --env prod` (or `--env beta`) checks `wrangler.jsonc`, lists the files and the bindings (`env.API (oglab-api)`, `env.ASSETS`, `env.ENV_ID`) without uploading anything. Run `npm run build` first: it needs `dist/` and `dist-worker/index.js`.
 
 ## One-time setup (owner)
 
@@ -91,7 +104,15 @@ Never store the token as a repository secret, in a `VITE_` variable or in a file
 
 Merging the pull request that adds this setup into `dev` runs CI, then deploys beta. Run «Deploy main» to publish production. Then check https://beta.oglab.app.br and https://oglab.app.br answer with the greeting, and that `curl -sI https://oglab.app.br` shows the `content-security-policy`, `x-robots-tag` and `strict-transport-security` headers.
 
-### 4. Optional
+### 4. Sign-in through og-lab-be
+
+Before merging the pull request that adds the API proxy:
+
+1. og-lab-be's first deploy has created the Worker **`oglab-api`** in the same Cloudflare account, with no route and no `workers.dev` address. Check it under Workers & Pages.
+2. Nothing else to configure here: the binding `API` and the variable `ENV_ID` come from `wrangler.jsonc`, and the API token's **Workers Scripts › Edit** already covers a service binding. No new secret.
+3. After the deploy, check that `curl -s -o /dev/null -w '%{http_code}' -X POST https://beta.oglab.app.br/session/refresh` answers og-lab-be's status (not 502), and that signing in on beta works.
+
+### 5. Optional
 
 - **`www`:** a proxied DNS record for `www` (for example an `AAAA` to `100::`) and a Redirect Rule (Rules › Redirect Rules) from `www.oglab.app.br/*` to `https://oglab.app.br/${1}`, status 301, keeping the query string.
-- **Keep beta private:** Zero Trust › Access › Applications › Self-hosted, domain `beta.oglab.app.br`, with a policy that allows only the team's e-mails. Production stays open, since the v0 has nothing private.
+- **Keep beta private:** Zero Trust › Access › Applications › Self-hosted, domain `beta.oglab.app.br`, with a policy that allows only the team's e-mails. Production stays open: everything private there is behind the sign-in.

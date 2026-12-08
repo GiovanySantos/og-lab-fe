@@ -80,14 +80,14 @@ export function appViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
-      include: ['src/**/*.test.{ts,tsx}', 'config/**/*.test.ts'],
+      include: ['src/**/*.test.{ts,tsx}', 'config/**/*.test.ts', 'worker/**/*.test.ts'],
       restoreMocks: true,
       // `npm run test:coverage` (CI and `check`) fails below these floors. Mocks, test helpers
       // and the browser-only entry points are not production code under test.
       coverage: {
         provider: 'v8',
-        include: ['src/**/*.{ts,tsx}'],
-        exclude: ['src/**/*.test.{ts,tsx}', 'src/test/**', 'src/mocks/**', 'src/main.tsx', 'src/env.d.ts'],
+        include: ['src/**/*.{ts,tsx}', 'worker/**/*.ts'],
+        exclude: ['src/**/*.test.{ts,tsx}', 'worker/**/*.test.ts', 'src/test/**', 'src/mocks/**', 'src/main.tsx', 'src/env.d.ts'],
         reporter: ['text-summary'],
         thresholds: { lines: 95, statements: 95, functions: 95, branches: 90 },
       },

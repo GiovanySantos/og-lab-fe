@@ -1,0 +1,71 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { describe, expect, it } from 'vitest';
+
+import { apiPathPattern } from '../src/lib/apiPaths.ts';
+
+// From the string, so Vitest's jsdom URL never reaches node:url.
+const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
+
+/** wrangler.jsonc without its whole-line `//` comments, the only kind it has. */
+function readWranglerConfig(): unknown {
+  const text = readFileSync(join(appDir, 'wrangler.jsonc'), 'utf8');
+  return JSON.parse(
+    text
+      .split('\n')
+      .filter((line) => !line.trimStart().startsWith('//'))
+      .join('\n'),
+  );
+}
+
+interface WranglerEnv {
+  readonly services?: readonly { readonly binding: string; readonly service: string }[];
+  readonly vars?: Record<string, string>;
+}
+
+interface WranglerConfig {
+  readonly main: string;
+  readonly no_bundle: boolean;
+  readonly assets: { readonly run_worker_first: readonly string[]; readonly binding: string };
+  readonly env: Record<string, WranglerEnv>;
+}
+
+function isWranglerConfig(value: unknown): value is WranglerConfig {
+  return typeof value === 'object' && value !== null && 'assets' in value && 'env' in value && 'main' in value;
+}
+
+function config(): WranglerConfig {
+  const value = readWranglerConfig();
+  if (!isWranglerConfig(value)) {
+    throw new Error('wrangler.jsonc has not the expected shape');
+  }
+  return value;
+}
+
+describe('wrangler.jsonc', () => {
+  it('runs the Worker first exactly for og-lab-be’s paths of src/lib/apiPaths.ts', () => {
+    const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
+    const expected = prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]);
+
+    expect(prefixes).toEqual(['session', 'admin', 'academy']);
+    expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
+  });
+
+  it('uploads the script the build job made, without bundling it in the deploy job', () => {
+    expect(config().main).toBe('./dist-worker/index.js');
+    expect(config().no_bundle).toBe(true);
+    expect(config().assets.binding).toBe('ASSETS');
+  });
+
+  it.each([
+    ['prod', 'prod'],
+    ['beta', 'beta'],
+  ])('binds API to oglab-api and sets ENV_ID in env.%s', (name, envId) => {
+    const env = config().env[name];
+
+    expect(env?.services).toEqual([{ binding: 'API', service: 'oglab-api' }]);
+    expect(env?.vars).toEqual({ ENV_ID: envId });
+  });
+});

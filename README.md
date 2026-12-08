@@ -2,7 +2,7 @@
 
 Frontend da Academia OG, do OG Lab: React, TypeScript estrito, Vite, Tailwind CSS v4, TanStack Query e React Router. O app conversa só com o [og-lab-be](https://github.com/GiovanySantos/og-lab-be), na própria origem, e não guarda nenhum valor do Supabase. A sala da aula ao vivo, onde roda o SDK do Zoom, é um pacote à parte, em `room/`.
 
-> **O build publicado é o v0.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) está só a casca do app, com todas as áreas do menu «Em breve» e uma página inicial que cumprimenta: sem login, sem nenhuma chamada ao og-lab-be e sem a aula ao vivo. O `src/main.tsx` renderiza o `V0App`, inclusive no `npm run dev`, que por isso não sobe os mocks. O app completo (login, Academia OG, Gestão, aula ao vivo) continua no código, com os testes, fora das rotas, e volta ao `main.tsx` quando a primeira área ficar pronta. Veja [docs/decisions.md](docs/decisions.md) (2026-12-07).
+> **O que está publicado.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) o app tem login (`/entrar`), a troca de senha obrigatória (`/trocar-senha`), «Sair» e a «Gestão» para administradores. A página inicial (`/`) cumprimenta pelo nome da pessoa, ou pelo e-mail quando ela não tem nome («Olá, Ana Souza!»), e todas as áreas do menu seguem «Em breve». A Academia OG e a aula ao vivo continuam no código, com os testes (que usam a tabela `academiaRoutes`), mas fora das rotas do app: `/academia` mostra a página não encontrada, inclusive no `npm run dev`. O `npm run dev` e o `npm run dev:be` voltaram a subir o MSW. Veja [docs/decisions.md](docs/decisions.md) (2026-12-08).
 
 ## O que roda onde
 
@@ -105,12 +105,12 @@ Abra `http://127.0.0.1:5173`. O [MSW](https://mswjs.io) serve todos os contratos
 As contas fictícias:
 
 - qualquer e-mail e senha entram como Ana Souza, aluna;
-- `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a «Gestão»;
+- `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a página inicial, com a «Gestão» na barra;
 - `carla.mendes@example.com` e `daniel.rocha@example.com` estão inativas e recebem o erro de login.
 
 Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.
 
-Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/academia?courses=empty&liveClasses=error`:
+Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/gestao?admin=error`. Os cenários da academia e da aula ao vivo (`courses`, `liveClasses`, `liveJoin`, `meeting`) continuam nos mocks, mas só servem quando a Academia OG voltar às rotas:
 
 | Parâmetro | Valores | O que faz |
 |---|---|---|
@@ -124,6 +124,8 @@ Cada rota lê um cenário do endereço quando o app abre; depois do redirecionam
 Os builds de produção não levam os mocks.
 
 ## Aula ao vivo e Zoom
+
+> Fora das rotas do app por enquanto (decisions, 2026-12-08): o que segue vale quando a Academia OG voltar.
 
 A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, por «Ver aula ao vivo» ou «Ver detalhes» num cartão) abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
 
@@ -183,7 +185,8 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | `npm run dev` | Servidor de desenvolvimento em `http://127.0.0.1:5173`, com todos os contratos simulados |
 | `npm run dev:be` | O mesmo servidor contra o og-lab-be em `127.0.0.1:3000`, só os cursos simulados |
 | `npm --prefix room run dev` | O servidor de desenvolvimento da sala em `http://127.0.0.1:5174` (depois do `npm --prefix room ci`) |
-| `npm run build` | Checagem de tipos e build de produção em `dist/` |
+| `npm run build` | Checagem de tipos, build de produção em `dist/` e o script do Worker em `dist-worker/` (`npm run build:worker`) |
+| `npm run build:worker` | Só o script do Worker de hospedagem (`worker/index.ts`) em `dist-worker/index.js` |
 | `npm run build:room` | Checagem de tipos e build de produção da sala em `room/dist/`, com a própria varredura de segredos |
 | `npm run preview` | Serve o build de `dist/` em `http://127.0.0.1:5173` (veja [Preview do build](#preview-do-build)) |
 | `npm --prefix room run preview` | Serve o build da sala de `room/dist/` em `http://127.0.0.1:5174` |
@@ -209,7 +212,7 @@ O passo a passo completo, que também orienta quem desenvolve com IA, está em [
 
 ## Deploy
 
-O app é publicado no Cloudflare (Workers static assets, só arquivos estáticos, sem backend por enquanto), em dois ambientes:
+O app é publicado no Cloudflare (Workers static assets, com um script pequeno que encaminha as rotas do og-lab-be), em dois ambientes:
 
 | Ambiente | Endereço | Branch |
 |---|---|---|
@@ -218,6 +221,8 @@ O app é publicado no Cloudflare (Workers static assets, só arquivos estáticos
 
 - Todo merge na `dev` publica o beta, e o job «Deploy main» publica a produção, sempre depois de o CI passar no push (`.github/workflows/deploy-cloudflare.yml`). O build roda sem nenhum segredo; só o job de deploy, que não roda código do app, recebe o token do Cloudflare.
 - O build escreve o `dist/_headers`, com a CSP, o `X-Robots-Tag` e o HSTS, a partir do `config/securityHeaders.ts`; o `test:dist` falha sem ele.
+- **Proxy da API:** o Worker roda o script `worker/index.ts` só em `/session`, `/admin` e `/academy` (`assets.run_worker_first`); os arquivos estáticos e a navegação do app nunca o chamam. Ele repassa a requisição como veio (método, caminho, query, corpo, `Origin`, cookies e `Set-Cookie`) ao Worker `oglab-api` do og-lab-be, pelo service binding `API`, troca qualquer `x-env-id` do navegador pelo do ambiente (variável `ENV_ID`: `prod` ou `beta`), põe o `CF-Connecting-IP` no `X-Forwarded-For` e acrescenta os mesmos cabeçalhos de segurança e de robôs. Sem o binding, responde 502 sem detalhe.
+- **O deploy exige que o Worker `oglab-api` exista na conta do Cloudflare.** Um Worker com service binding para um serviço inexistente não publica: o primeiro deploy do og-lab-be vem antes.
 - O wrangler fica fora da instalação do app, em `deploy/` (`npm ci --prefix deploy --ignore-scripts`), com versão exata.
 - A arquitetura, os workflows e a configuração única no Cloudflare e no GitHub estão em [docs/infra.md](docs/infra.md).
 

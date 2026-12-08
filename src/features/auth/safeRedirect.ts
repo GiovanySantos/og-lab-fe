@@ -1,5 +1,5 @@
 /** Where a missing or rejected `voltar` leads. */
-export const defaultRedirect = '/academia';
+export const defaultRedirect = '/';
 
 const maxRedirectLength = 2048;
 
@@ -14,7 +14,7 @@ export function isLoginPath(pathname: string): boolean {
 }
 
 /**
- * `voltar` when it is an internal path of this app, otherwise `/academia` (criterion 2).
+ * `voltar` when it is an internal path of this app, otherwise the home page (criterion 2).
  * The value must already be in canonical form, so dot segments and empty `?` or `#` are
  * rejected instead of resolved: `/.//evil.example` resolves to `//evil.example`.
  */

@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite';
 
 import { appCsp } from './appCsp.ts';
-import { robotsDirective } from './crawlers.ts';
+import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
 
 /**
  * The app's Content-Security-Policy for a built bundle (spec E4, versioned here): everything
@@ -25,16 +25,8 @@ export function builtAppCsp(roomOrigin: string | null): string {
   ].join('; ');
 }
 
-/**
- * What every app response carries besides its CSP (spec E4, M7, T15), and the crawler
- * directive (config/crawlers.ts), which hosting also sends on every response, media included.
- */
-const fixedHeaders = {
-  'X-Content-Type-Options': 'nosniff',
-  'X-Frame-Options': 'DENY',
-  'Referrer-Policy': 'no-referrer',
-  'X-Robots-Tag': robotsDirective,
-} as const;
+/** Re-exported for the hosting headers' callers; defined with the Worker's in baseHeaders.ts. */
+export { strictTransportSecurity };
 
 /**
  * The app's headers for `vite preview`, which serves the built bundle, and for hosting, which
@@ -42,7 +34,7 @@ const fixedHeaders = {
  * so its CSP is the whole of E4.
  */
 export function securityHeaders(roomOrigin: string | null): Record<string, string> {
-  return { 'Content-Security-Policy': builtAppCsp(roomOrigin), ...fixedHeaders };
+  return { 'Content-Security-Policy': builtAppCsp(roomOrigin), ...fixedSecurityHeaders };
 }
 
 /**
@@ -50,15 +42,8 @@ export function securityHeaders(roomOrigin: string | null): Record<string, strin
  * since React Refresh needs an inline script there.
  */
 export function devServerHeaders(roomOrigin: string | null): Record<string, string> {
-  return { 'Content-Security-Policy': appCsp(roomOrigin), ...fixedHeaders };
+  return { 'Content-Security-Policy': appCsp(roomOrigin), ...fixedSecurityHeaders };
 }
-
-/**
- * HSTS for the hosted app only (never `vite preview`, which is plain http): a year, without
- * `includeSubDomains` or `preload`, so no other host of the zone is bound to https by the app
- * and the domain can still leave https if it ever must (docs/infra.md).
- */
-export const strictTransportSecurity = 'max-age=31536000';
 
 /** Vite's hashed files never change under the same name, so browsers keep them a year. */
 export const immutableAssetsCacheControl = 'public, max-age=31536000, immutable';
