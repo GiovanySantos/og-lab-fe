@@ -1,10 +1,18 @@
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { emailError, normalizeEmail, normalizeName, roleNameError, displayNameError } from '../features/gestao/inputRules';
-import { type MockAccount, type MockRole, findMockAccount, mockAccounts, mockLiveClasses, mockRoles } from './mockDirectory';
+import {
+  type MockAccount,
+  type MockRole,
+  findMockAccount,
+  isMockAdmin,
+  mockAccounts,
+  mockLiveClasses,
+  mockRoles,
+} from './mockDirectory';
 
 /**
  * The staff routes' rules over the mock directory, as og-lab-be applies them: input checks,
- * self and last-admin refusals, stale role sets, the system role and the classes a role
+ * self, target-is-admin and last-admin refusals, stale role sets, the system role and the classes a role
  * guards. Each operation returns a body or the name of the contract's refusal.
  */
 export type Refusal =
@@ -12,6 +20,7 @@ export type Refusal =
   | 'notFound'
   | 'emailTaken'
   | 'self'
+  | 'targetIsAdmin'
   | 'lastAdmin'
   | 'stale'
   | 'nameTaken'
@@ -164,8 +173,9 @@ export function setActive(actorId: string, id: string, active: boolean) {
   if (!active && id === actorId) {
     return refuse<never>('self');
   }
-  if (!active && account.status === 'active' && isLastActiveAdmin(account)) {
-    return refuse<never>('lastAdmin');
+  // No admin deactivates another admin (readings chosen 12), so last-admin no longer applies here.
+  if (!active && isMockAdmin(account)) {
+    return refuse<never>('targetIsAdmin');
   }
   account.status = active ? 'active' : 'inactive';
   return ok({ account: accountView(account) });
@@ -181,15 +191,27 @@ export function resetPassword(actorId: string, id: string) {
   if (id === actorId) {
     return refuse<never>('self');
   }
+  if (isMockAdmin(account)) {
+    return refuse<never>('targetIsAdmin');
+  }
   account.mustChangePassword = true;
   return ok({ temporaryPassword: temporaryPassword() });
 }
 
-export function setAccountRoles(id: string, roleIds: readonly string[], expectedRoleIds: readonly string[]) {
+export function setAccountRoles(
+  actorId: string,
+  id: string,
+  roleIds: readonly string[],
+  expectedRoleIds: readonly string[],
+) {
   const account = findMockAccount(id);
 
   if (account === undefined) {
     return refuse<never>('notFound');
+  }
+  // Taking `admin` from another admin is refused even with a stale set, as og-lab-be reads the target first.
+  if (id !== actorId && isMockAdmin(account) && !roleIds.includes(adminRoleId)) {
+    return refuse<never>('targetIsAdmin');
   }
   if (!sameSet(account.roleIds, expectedRoleIds)) {
     return refuse<never>('stale');

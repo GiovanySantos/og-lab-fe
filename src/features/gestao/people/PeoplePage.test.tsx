@@ -15,6 +15,7 @@ import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { createFakeAuthClient } from '../../../test/testAuthClient';
 import { adminKeys, adminPaths } from '../api/adminApi';
+import { adminRoleId } from '../api/adminContract';
 import { DeactivateDialog } from './AccountActionDialogs';
 // Loaded up front, so the route's lazy import resolves at once.
 import './PeoplePage';
@@ -413,6 +414,45 @@ describe('/gestao/pessoas: actions', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Desativar' }));
 
     expect(await within(screen.getByRole('dialog')).findByText('Você não pode desativar a sua própria conta.')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Desativar', 'Desativar a conta de Ana Souza?', 'Desativar', 'Não é possível desativar outra conta de admin.'],
+    [
+      'Redefinir senha',
+      'Redefinir a senha de Ana Souza?',
+      'Redefinir senha',
+      'Não é possível redefinir a senha de outra conta de admin.',
+    ],
+  ])('says in pt-BR that «%s» cannot target another admin (409 target-is-admin)', async (action, title, confirm, message) => {
+    mockAccounts()
+      .find((account) => account.displayName === 'Ana Souza')
+      ?.roleIds.push(adminRoleId);
+    const { user, choose } = await openPeople();
+
+    await choose(anaRow(), action);
+    const dialog = screen.getByRole('dialog', { name: title });
+    await user.click(within(dialog).getByRole('button', { name: confirm }));
+
+    expect(await within(dialog).findByText(message)).toBeInTheDocument();
+    expect(within(anaRow()).queryByText('Inativa')).not.toBeInTheDocument();
+  });
+
+  it('says in pt-BR that the admin role cannot be taken from another admin (409 target-is-admin)', async () => {
+    mockAccounts()
+      .find((account) => account.displayName === 'Ana Souza')
+      ?.roleIds.push(adminRoleId);
+    const { user, choose } = await openPeople();
+
+    await choose(anaRow(), 'Editar cargos');
+    const dialog = screen.getByRole('dialog', { name: 'Editar cargos de Ana Souza' });
+    await user.click(within(dialog).getByRole('checkbox', { name: 'admin' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    expect(
+      await within(dialog).findByText('Não é possível tirar o cargo admin de outra conta de admin.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'admin' })).not.toBeChecked();
   });
 
   it('renames, with the note about the next hour, and checks the name first', async () => {

@@ -444,3 +444,11 @@ Decided by: owner.
 - Ordering: a service binding to a missing service fails the deploy, so this change merges only after og-lab-be's first deploy created `oglab-api`.
 
 This reverses the "no sign-in, no request to og-lab-be" part of "The v0 is published on Cloudflare, in production and beta" (2026-12-07); its hosting, headers and deploy workflow stand.
+
+## 2026-12-08: No admin acts on another admin; a pending password change closes the academy
+
+Decided by: owner, who asked for these after a security audit of 4274447; the contract was settled with og-lab-be.
+
+- `contracts/admin/v1/target-is-admin.json` (409, `This action cannot target another admin account.`) answers a deactivation, a password reset, or a role-set write that drops `admin`, when the target is another account that holds `admin`. Only the operator, with direct SQL, may do these to an admin. `self.json` still wins for the signed-in account. `target-is-admin.json` comes after `not-found.json` and `self.json`, before `last-admin.json`, and the screens treat it as winning over `stale.json`. `last-admin.json` now only happens when an admin drops their own `admin` role. Reactivating or renaming an admin, and adding roles to one, stay allowed.
+- «Gestão» says, in the action's own words: «Não é possível desativar outra conta de admin.», «Não é possível redefinir a senha de outra conta de admin.», «Não é possível tirar o cargo admin de outra conta de admin.», and otherwise «Não é possível fazer isso com outra conta de admin.».
+- `contracts/academy/v1/README.md` writes down what og-lab-be already does: every `/academy` route answers `contracts/auth/v1/password-change-required.json` (403) while a password change is pending, after the 401 checks. `GET /academy/courses` is still served only by the app's mocks.

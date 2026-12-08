@@ -16,6 +16,7 @@ import rolesDefault from '../../contracts/admin/v1/roles.default.json';
 import self from '../../contracts/admin/v1/self.json';
 import stale from '../../contracts/admin/v1/stale.json';
 import systemRole from '../../contracts/admin/v1/system-role.json';
+import targetIsAdmin from '../../contracts/admin/v1/target-is-admin.json';
 import unavailable from '../../contracts/admin/v1/unavailable.json';
 import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
@@ -134,6 +135,51 @@ describe('the staff mock against contracts/admin/v1', () => {
       request('PUT', adminPaths.accountRoles(anaId), token, { roleIds: [], expectedRoleIds: [] }),
       stale,
     );
+  });
+
+  it('refuses to deactivate, reset or take admin from another admin, ahead of a stale set', async () => {
+    const token = adminToken();
+    const ana = findMockAccount(anaId);
+    if (ana === undefined) {
+      throw new Error('Ana is missing from the mock directory');
+    }
+    ana.roleIds.push(adminRoleId);
+    const anaRoles = [...ana.roleIds];
+
+    await expectFixture(request('POST', `${adminPaths.account(anaId)}/deactivate`, token, {}), targetIsAdmin);
+    await expectFixture(request('POST', `${adminPaths.account(anaId)}/password-reset`, token, {}), targetIsAdmin);
+    await expectFixture(
+      request('PUT', adminPaths.accountRoles(anaId), token, { roleIds: [turmaId], expectedRoleIds: anaRoles }),
+      targetIsAdmin,
+    );
+    await expectFixture(
+      request('PUT', adminPaths.accountRoles(anaId), token, { roleIds: [], expectedRoleIds: [] }),
+      targetIsAdmin,
+    );
+    expect(ana.status).toBe('active');
+    expect(ana.mustChangePassword).toBe(false);
+    expect([...ana.roleIds].sort()).toEqual([...anaRoles].sort());
+
+    // Adding a role to another admin, keeping `admin`, and reactivating one stay allowed.
+    const kept = await answer(
+      request('PUT', adminPaths.accountRoles(anaId), token, {
+        roleIds: [...anaRoles, mentoriaId],
+        expectedRoleIds: anaRoles,
+      }),
+    );
+    expect(kept.status).toBe(200);
+    expect((await answer(request('POST', `${adminPaths.account(anaId)}/reactivate`, token, {}))).status).toBe(200);
+  });
+
+  it('lets an admin drop their own admin role while another admin remains', async () => {
+    const token = adminToken();
+    findMockAccount(anaId)?.roleIds.push(adminRoleId);
+
+    const response = await answer(
+      request('PUT', adminPaths.accountRoles(brunoId), token, { roleIds: [], expectedRoleIds: [adminRoleId] }),
+    );
+
+    expect(response.status).toBe(200);
   });
 
   it('resets the password of an inactive account and leaves it inactive', async () => {
