@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { roomViteConfig } from '../vite.config';
 import { robotsDirective } from './crawlers';
 import { roomCsp } from './roomCsp';
+import { roomSecurityHeaders } from './roomHeaders';
 
 const roomDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -50,10 +51,9 @@ describe('the room Vite config', () => {
     expect(preview?.host).toBe('127.0.0.1');
     expect(preview?.port).toBe(5174);
     expect(preview?.strictPort).toBe(true);
-    expect(preview?.headers).toEqual({
-      'Content-Security-Policy': roomCsp({ appOrigin: 'http://127.0.0.1:5173' }),
-      'X-Robots-Tag': robotsDirective,
-    });
+    expect(preview?.headers).toEqual(roomSecurityHeaders('http://127.0.0.1:5173'));
+    expect(preview?.headers?.['Content-Security-Policy']).toBe(roomCsp({ appOrigin: 'http://127.0.0.1:5173' }));
+    expect(preview?.headers?.['X-Robots-Tag']).toBe(robotsDirective);
     expect(JSON.stringify(preview?.headers)).not.toContain('ws://');
   });
 
@@ -97,5 +97,6 @@ describe('the room Vite config', () => {
       left: join(roomDir, 'left.html'),
     });
     expect(pluginNames).toContain('oglab-room-env-guard');
+    expect(pluginNames).toContain('oglab-room-hosting-headers');
   });
 });

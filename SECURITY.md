@@ -17,7 +17,7 @@ Uma falha no backend (sessão, permissões, banco de dados, envio de mídia) per
 ## O que está no escopo
 
 - Este repositório: o app (`src/`), a sala da aula ao vivo (`room/`), a configuração de build e de segurança (`config/`), os contratos (`contracts/`) e os workflows (`.github/`).
-- Só a versão do `main`: é a única mantida.
+- As versões publicadas: a do `main`, em https://oglab.app.br, e a do `dev`, em https://beta.oglab.app.br. As regras abaixo valem para as duas: relate o que encontrar nelas, mas teste no seu ambiente local.
 
 ## Regras para testar
 

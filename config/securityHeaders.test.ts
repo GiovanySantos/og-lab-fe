@@ -6,6 +6,7 @@ import {
   hostingHeadersFile,
   hostingHeadersPlugin,
   securityHeaders,
+  trustedTypesDirectives,
 } from './securityHeaders';
 
 const room = 'https://room.oglab.example';
@@ -25,17 +26,30 @@ describe('the app security headers (spec E4)', () => {
         "base-uri 'none'",
         "form-action 'self'",
         "object-src 'none'",
+        "require-trusted-types-for 'script'",
+        "trusted-types 'none'",
       ].join('; '),
     );
+  });
+
+  it('enforces Trusted Types with no policy in the built app only, never on the dev server', () => {
+    expect(trustedTypesDirectives).toEqual(["require-trusted-types-for 'script'", "trusted-types 'none'"]);
+    expect(devServerHeaders(room)['Content-Security-Policy']).not.toContain('trusted-types');
   });
 
   it.each([
     ['the built app', securityHeaders(room)],
     ['the dev server', devServerHeaders(room)],
-  ])("sends nosniff, no framing, no referrer and no indexing for %s, and no 'unsafe-inline', 'unsafe-eval' or * (Q4 (a))", (_case, headers) => {
+  ])("sends nosniff, no framing, no referrer, the isolation headers, the Permissions-Policy and no indexing for %s, and no 'unsafe-inline', 'unsafe-eval' or * (Q4 (a))", (_case, headers) => {
     expect(headers['X-Content-Type-Options']).toBe('nosniff');
     expect(headers['X-Frame-Options']).toBe('DENY');
     expect(headers['Referrer-Policy']).toBe('no-referrer');
+    expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
+    expect(headers['Cross-Origin-Resource-Policy']).toBe('same-origin');
+    expect(headers['Permissions-Policy']).toBe(
+      'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+    );
+    expect(headers).not.toHaveProperty('Cross-Origin-Embedder-Policy');
     expect(headers['X-Robots-Tag']).toBe('noindex, nofollow, noarchive, nosnippet, noimageindex');
     for (const value of Object.values(headers)) {
       expect(value).not.toContain("'unsafe-inline'");
@@ -63,6 +77,9 @@ describe('the hosting headers file (dist/_headers)', () => {
         '  X-Content-Type-Options: nosniff',
         '  X-Frame-Options: DENY',
         '  Referrer-Policy: no-referrer',
+        '  Cross-Origin-Opener-Policy: same-origin',
+        '  Cross-Origin-Resource-Policy: same-origin',
+        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
         '  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex',
         '  Strict-Transport-Security: max-age=31536000',
         '',

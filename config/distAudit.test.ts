@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
 
 import { robotsDirective } from './crawlers';
-import { auditAppChunk, auditBuild, auditCrawlers, auditCss, auditHostingHeaders, auditHtml } from './distAudit';
+import {
+  auditAppChunk,
+  auditBuild,
+  auditCrawlers,
+  auditCss,
+  auditHostingHeaders,
+  auditHtml,
+  auditRoomHeaders,
+} from './distAudit';
+import { roomHeadersFile } from '../room/config/roomHeaders.ts';
 import { hostingHeadersFile } from './securityHeaders';
 
 const cleanHtml = `<!doctype html><html><head><meta name="robots" content="${robotsDirective}" /><title>OGLAB</title>
@@ -111,12 +120,93 @@ describe('the hosting headers audit (dist/_headers)', () => {
     expect(auditHostingHeaders('dist', [{ fileName: 'index.html', text: cleanHtml }])).toEqual(['dist: no _headers']);
   });
 
-  it('finds a _headers without the robots directive or without a CSP', () => {
+  it('finds a _headers without the robots directive, the isolation headers or a CSP', () => {
     const text = '/*\n  X-Robots-Tag: noindex\n  X-Frame-Options: DENY\n';
 
     expect(auditHostingHeaders('dist', [{ fileName: '_headers', text }])).toEqual([
       `dist/_headers: no X-Robots-Tag with "${robotsDirective}"`,
+      'dist/_headers: no X-Content-Type-Options with "nosniff"',
+      'dist/_headers: no Cross-Origin-Opener-Policy with "same-origin"',
+      'dist/_headers: no Cross-Origin-Resource-Policy with "same-origin"',
+      'dist/_headers: no Permissions-Policy',
       "dist/_headers: no Content-Security-Policy with frame-ancestors 'none'",
+      'dist/_headers: no Content-Security-Policy that enforces Trusted Types',
+    ]);
+  });
+
+  it.each([
+    ['Trusted Types', "; require-trusted-types-for 'script'; trusted-types 'none'", '', 'that enforces Trusted Types'],
+    ['the camera off', 'camera=(), ', '', 'does not turn camera off'],
+    ['DENY', 'X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN', 'no X-Frame-Options with "DENY"'],
+  ])('finds an app _headers that loses %s', (_case, from, to, problem) => {
+    const text = hostingHeadersFile(null).replace(from, to);
+
+    expect(text).not.toBe(hostingHeadersFile(null));
+    expect(auditHostingHeaders('dist', [{ fileName: '_headers', text }]).join('\n')).toContain(problem);
+  });
+
+  it('finds a COEP, in the app or in the room', () => {
+    const app = hostingHeadersFile(null).replace('/*\n', '/*\n  Cross-Origin-Embedder-Policy: require-corp\n');
+    const room = roomHeadersFile('https://app.oglab.example').replace(
+      '/*\n',
+      '/*\n  Cross-Origin-Embedder-Policy: require-corp\n',
+    );
+
+    expect(auditHostingHeaders('dist', [{ fileName: '_headers', text: app }])).toEqual([
+      'dist/_headers: a Cross-Origin-Embedder-Policy, which the room and Zoom do not opt in to',
+    ]);
+    expect(auditRoomHeaders('room/dist', [{ fileName: '_headers', text: room }])).toEqual([
+      'room/dist/_headers: a Cross-Origin-Embedder-Policy, which the room and Zoom do not opt in to',
+    ]);
+  });
+});
+
+describe('the room headers audit (room/dist/_headers)', () => {
+  const appOrigin = 'https://app.oglab.example';
+
+  it('passes the file the room build writes', () => {
+    expect(auditRoomHeaders('room/dist', [{ fileName: '_headers', text: roomHeadersFile(appOrigin) }])).toEqual([]);
+    expect(
+      auditRoomHeaders('room/dist', [{ fileName: '_headers', text: roomHeadersFile('http://127.0.0.1:5173') }]),
+    ).toEqual([]);
+  });
+
+  it('finds a missing _headers', () => {
+    expect(auditRoomHeaders('room/dist', [{ fileName: 'index.html', text: cleanHtml }])).toEqual([
+      'room/dist: no _headers',
+    ]);
+  });
+
+  it('finds an X-Frame-Options, which would stop the app framing the room', () => {
+    const text = roomHeadersFile(appOrigin).replace('/*\n', '/*\n  X-Frame-Options: DENY\n');
+
+    expect(auditRoomHeaders('room/dist', [{ fileName: '_headers', text }])).toEqual([
+      'room/dist/_headers: an X-Frame-Options, which stops the app framing the room',
+    ]);
+  });
+
+  it.each([
+    ['none', "frame-ancestors 'none'"],
+    ['a wildcard', 'frame-ancestors *'],
+    ['two origins', `frame-ancestors ${appOrigin} https://other.example`],
+    ['nothing', ''],
+  ])('finds a frame-ancestors that names %s instead of the app origin', (_case, directive) => {
+    const text = roomHeadersFile(appOrigin).replace(`frame-ancestors ${appOrigin}`, directive);
+
+    expect(auditRoomHeaders('room/dist', [{ fileName: '_headers', text }])).toEqual([
+      'room/dist/_headers: no Content-Security-Policy with frame-ancestors set to the app origin',
+    ]);
+  });
+
+  it('finds a room _headers without the robots directive or the isolation headers', () => {
+    const text = `/*\n  Content-Security-Policy: frame-ancestors ${appOrigin}\n`;
+
+    expect(auditRoomHeaders('room/dist', [{ fileName: '_headers', text }])).toEqual([
+      `room/dist/_headers: no X-Robots-Tag with "${robotsDirective}"`,
+      'room/dist/_headers: no X-Content-Type-Options with "nosniff"',
+      'room/dist/_headers: no Cross-Origin-Opener-Policy with "same-origin"',
+      'room/dist/_headers: no Cross-Origin-Resource-Policy with "same-origin"',
+      'room/dist/_headers: no Permissions-Policy',
     ]);
   });
 });

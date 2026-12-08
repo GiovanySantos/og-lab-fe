@@ -68,4 +68,14 @@ describe('wrangler.jsonc', () => {
     expect(env?.services).toEqual([{ binding: 'API', service: 'oglab-api' }]);
     expect(env?.vars).toEqual({ ENV_ID: envId });
   });
+
+  it('names each environment its own ENV_ID and binds both to the same og-lab-be service', () => {
+    const { beta, prod } = config().env;
+
+    expect(beta?.vars?.['ENV_ID']).toBe('beta');
+    expect(prod?.vars?.['ENV_ID']).toBe('prod');
+    const apiService = (env: WranglerEnv | undefined) => env?.services?.find(({ binding }) => binding === 'API')?.service;
+    expect(apiService(beta)).toBeDefined();
+    expect(apiService(beta)).toBe(apiService(prod));
+  });
 });

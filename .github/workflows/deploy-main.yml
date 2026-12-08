@@ -30,7 +30,7 @@ jobs:
       contents: read
       checks: read
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: dev
           fetch-depth: 0
@@ -43,10 +43,12 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           sha=$(git rev-parse HEAD)
-          result=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=CI%20passed&per_page=1" \
-            --jq '.check_runs[0] | "\(.status) \(.conclusion)"')
-          if [ "$result" != 'completed success' ]; then
-            echo "::error::«CI passed» on dev ($sha) is '$result', not a success: wait for it, or fix dev first."
+          # Only «CI passed» runs of GitHub Actions (app 15368) count, and every one must have
+          # succeeded: another app could name a check run «CI passed» too.
+          results=$(gh api "repos/$REPO/commits/$sha/check-runs?check_name=CI%20passed&app_id=15368&per_page=100" \
+            --jq '.check_runs[] | "\(.status) \(.conclusion)"')
+          if [ -z "$results" ] || printf '%s\n' "$results" | grep -qvx 'completed success'; then
+            echo "::error::«CI passed» on dev ($sha) is '$(printf '%s' "$results" | tr '\n' ',')', not a success: wait for it, or fix dev first."
             exit 1
           fi
 
