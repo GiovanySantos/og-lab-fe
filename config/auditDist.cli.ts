@@ -3,10 +3,10 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { type BuiltFile, auditBuild, auditHostingHeaders } from './distAudit.ts';
+import { type BuiltFile, auditBuild, auditHostingHeaders, auditRoomHeaders } from './distAudit.ts';
 
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
-// `_headers` has no extension: the headers Cloudflare sends with the app.
+// `_headers` has no extension: the headers Cloudflare sends with the app and with the room.
 const textFiles = /(?:\.(?:html|js|mjs|css|json|svg|txt|map|webmanifest)|^_headers)$/;
 
 function builtFiles(dir: string): BuiltFile[] {
@@ -24,6 +24,7 @@ const problems = [
   ...auditBuild('dist', app, true),
   ...auditHostingHeaders('dist', app),
   ...auditBuild('room/dist', room, false),
+  ...auditRoomHeaders('room/dist', room),
 ];
 
 if (problems.length > 0) {

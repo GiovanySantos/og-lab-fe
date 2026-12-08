@@ -445,6 +445,17 @@ Decided by: owner.
 
 This reverses the "no sign-in, no request to og-lab-be" part of "The v0 is published on Cloudflare, in production and beta" (2026-12-07); its hosting, headers and deploy workflow stand.
 
+## 2026-12-08: Isolation headers, Trusted Types and a room `_headers`
+
+Decided by: owner, who asked for these fixes after a security audit of 4274447.
+
+- Every response of the app's origin, the built files, `vite preview`, the dev server and og-lab-be's answers through the Worker, adds `Cross-Origin-Opener-Policy: same-origin`, `Cross-Origin-Resource-Policy: same-origin` and `Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()` (`config/baseHeaders.ts`). There is no `Cross-Origin-Embedder-Policy`: the room and Zoom's resources would all have to opt in.
+- Once the live class is turned on, the app's Permissions-Policy must delegate the camera, the microphone and screen capture to the room: `camera=(self "<room origin>")`, `microphone=(self "<room origin>")`, `display-capture=(self "<room origin>")`, with the iframe's `allow` attribute. Until then, nothing is delegated.
+- The built app's CSP enforces Trusted Types with no policy: `require-trusted-types-for 'script'; trusted-types 'none'`. A Playwright run in Chromium of the built app under `vite preview`, with og-lab-be's answers served from the contract fixtures, showed no violation through sign-in, the signed-in home, every «Gestão» page, client-side navigation and the not-found page, while a deliberate `insertAdjacentHTML` was blocked, so the enforcement is live. The dev server keeps only `appCsp`'s two directives, since React Refresh needs an inline script. A future dependency that writes to an HTML or script sink must come with a named policy, or not come at all.
+- The room build writes `room/dist/_headers` (`room/config/roomHeaders.ts`): the room's CSP, framed only by the app origin, the same fixed headers without `X-Frame-Options`, a Permissions-Policy that keeps the camera, the microphone and screen capture for the room's own origin, the crawler directive and HSTS. `config/duplicates.test.ts` holds its fixed headers in step with the app's. `npm run test:dist` requires both files.
+- The Worker sets `Cache-Control: no-store` on og-lab-be's answers that have none, and always on `/session`; it deletes `Forwarded`, `X-Real-IP`, `True-Client-IP` and `X-Client-IP` from forwarded requests; and should a static path ever reach it, it adds the headers of `dist/_headers` with the full app CSP (built with no room origin, so it frames nothing).
+- The deploy gates count only «CI passed» check runs created by GitHub Actions (app 15368), and require every one of them to have completed with success.
+
 ## 2026-12-08: No admin acts on another admin; a pending password change closes the academy
 
 Decided by: owner, who asked for these after a security audit of 4274447; the contract was settled with og-lab-be.

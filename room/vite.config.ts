@@ -7,6 +7,7 @@ import { type ViteUserConfig, defineConfig } from 'vitest/config';
 import { robotsDirective } from './config/crawlers.ts';
 import { publicEnvPrefix } from './config/publicChecks.ts';
 import { roomCsp } from './config/roomCsp.ts';
+import { roomHeadersPlugin, roomSecurityHeaders } from './config/roomHeaders.ts';
 import { checkedAppOrigin, roomEnvGuard } from './config/roomEnv.ts';
 
 // From the string, so Vitest's jsdom URL never reaches node:url.
@@ -19,7 +20,7 @@ export const roomPort = 5174;
  * The room's own origin is `http://127.0.0.1:5174` on the dev server and on `vite preview`
  * alike, with `strictPort` so a taken port fails instead of moving it (spec L4, N4). Preview
  * sends the same policy without the dev server's socket. In production the room's headers are
- * a hosting premise built from the same checked origin.
+ * written to `room/dist/_headers` from the same checked origin (config/roomHeaders.ts).
  */
 export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
   const appOrigin = checkedAppOrigin(loadEnv(mode, roomDir, publicEnvPrefix), command);
@@ -34,7 +35,7 @@ export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
     root: roomDir,
     envDir: roomDir,
     // Fails the dev server, Vitest and the build on a wrong VITE_ variable (spec criterion 18).
-    plugins: [roomEnvGuard()],
+    plugins: [roomEnvGuard(), roomHeadersPlugin(appOrigin)],
     server: {
       host: roomHost,
       port: roomPort,
@@ -45,7 +46,7 @@ export function roomViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       host: roomHost,
       port: roomPort,
       strictPort: true,
-      headers: { 'Content-Security-Policy': roomCsp({ appOrigin }), 'X-Robots-Tag': robotsDirective },
+      headers: roomSecurityHeaders(appOrigin),
     },
     build: {
       rolldownOptions: {
