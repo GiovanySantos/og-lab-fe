@@ -142,7 +142,6 @@ export function PeoplePage() {
           roles={roleList}
           ownId={ownId}
           refetchAccount={async (id) => (await accounts.refetch()).data?.accounts.find((account) => account.id === id)}
-          onOpen={setDialog}
           onDone={(status) => {
             setDialog(null);
             actionStatus.announceLater(status);

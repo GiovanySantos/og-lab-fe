@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import createDefault from '../../../contracts/session/v1/create.default.json';
 import createMustChange from '../../../contracts/session/v1/create.must-change-password.json';
 import createRemember from '../../../contracts/session/v1/create.remember.json';
+import emailLinkInvite from '../../../contracts/session/v1/email-link.invite.json';
+import emailLinkRecovery from '../../../contracts/session/v1/email-link.recovery.json';
 import refreshDefault from '../../../contracts/session/v1/refresh.default.json';
 import refreshRemember from '../../../contracts/session/v1/refresh.remember.json';
 import { parseSessionBody } from './authContract';
@@ -25,6 +27,8 @@ describe('parseSessionBody', () => {
     ['create.must-change-password', createMustChange],
     ['refresh.default', refreshDefault],
     ['refresh.remember', refreshRemember],
+    ['email-link.invite', emailLinkInvite],
+    ['email-link.recovery', emailLinkRecovery],
   ])('reads the %s fixture as it is', (_name, fixture) => {
     expect(parseSessionBody(fixture.body)).toEqual(fixture.body.session);
   });

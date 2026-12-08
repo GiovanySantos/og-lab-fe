@@ -21,7 +21,7 @@ const columns = ['Nome', 'E-mail', 'Situação', 'Cargos', 'Ações'] as const;
 
 /**
  * Nome, E-mail, Situação, Cargos and the row's actions, in the kit's `DataTable`. Status is
- * text («Ativa», «Inativa», «Troca de senha pendente»), never colour alone.
+ * text («Ativa», «Inativa», «Senha pendente»), never colour alone.
  */
 export function AccountsTable({ accounts, roles, ownId, onAction }: AccountsTableProps) {
   return (
@@ -94,7 +94,7 @@ function AccountRow({ account, roles, own, onAction }: AccountRowProps) {
       </td>
       <td className={dataCell}>
         <StatusBadge tone={active ? 'standard' : 'muted'}>{active ? 'Ativa' : 'Inativa'}</StatusBadge>
-        {account.mustChangePassword && <p className="mt-1 text-sm text-green-gray">Troca de senha pendente</p>}
+        {account.mustChangePassword && <p className="mt-1 text-sm text-green-gray">Senha pendente</p>}
       </td>
       <td className={dataCell}>{names.length === 0 ? <span className="text-green-gray">Nenhum</span> : names.join(', ')}</td>
       <td className={lastDataCell}>

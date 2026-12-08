@@ -5,17 +5,36 @@ import createDefault from '../../contracts/session/v1/create.default.json';
 import createInvalidCredentials from '../../contracts/session/v1/create.invalid-credentials.json';
 import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
 import createRemember from '../../contracts/session/v1/create.remember.json';
+import emailLinkInvalid from '../../contracts/session/v1/email-link.invalid.json';
+import emailLinkInvite from '../../contracts/session/v1/email-link.invite.json';
+import emailLinkRecovery from '../../contracts/session/v1/email-link.recovery.json';
+import forbidden from '../../contracts/session/v1/forbidden.json';
 import invalidInput from '../../contracts/session/v1/invalid-input.json';
 import logoutDefault from '../../contracts/session/v1/logout.default.json';
 import passwordNotRequired from '../../contracts/session/v1/password.not-required.json';
 import passwordWeak from '../../contracts/session/v1/password.weak.json';
+import passwordRecoveryDefault from '../../contracts/session/v1/password-recovery.default.json';
+import rateLimited from '../../contracts/session/v1/rate-limited.json';
 import refreshDefault from '../../contracts/session/v1/refresh.default.json';
 import refreshNoSession from '../../contracts/session/v1/refresh.no-session.json';
 import refreshRemember from '../../contracts/session/v1/refresh.remember.json';
 import unavailable from '../../contracts/session/v1/unavailable.json';
 import { sessionPaths } from '../features/auth/authClient';
 import { parseSessionBody } from '../features/auth/authContract';
-import { mockCookie, resetMockSessions, sessionHandlers } from './sessionHandlers';
+import { createAccount } from './adminStore';
+import { anaId, findMockAccount } from './mockDirectory';
+import { mockMails } from './mockMailbox';
+import {
+  type EmailLinkScenario,
+  type RecoveryScenario,
+  isLiveMockAccessToken,
+  issueMockSession,
+  mockCookie,
+  readEmailLinkScenario,
+  readRecoveryScenario,
+  resetMockSessions,
+  sessionHandlers,
+} from './sessionHandlers';
 
 function post(path: string, body: unknown, token?: string): Request {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
@@ -25,8 +44,8 @@ function post(path: string, body: unknown, token?: string): Request {
   return new Request(new URL(path, window.location.origin), { method: 'POST', headers, body: JSON.stringify(body) });
 }
 
-async function answer(request: Request) {
-  const response = await getResponse(sessionHandlers(), request);
+async function answer(request: Request, options: Parameters<typeof sessionHandlers>[1] = {}) {
+  const response = await getResponse(sessionHandlers('default', options), request);
 
   if (response === undefined) {
     throw new Error(`No handler answered ${request.url}`);
@@ -140,5 +159,151 @@ describe('the session mock against contracts/session/v1', () => {
 
     expect(cookieSetter).not.toHaveBeenCalled();
     expect(document.cookie).toBe('');
+  });
+});
+
+const anaEmail = 'ana.souza@example.com';
+const elisa = { email: 'elisa.prado@example.com', displayName: 'Elisa Prado', roleIds: ['5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50'] };
+
+/** The last e-mail the mock sent: its token and type, as `/definir-senha` reads them. */
+function lastLink() {
+  const mail = mockMails().at(-1);
+  if (mail === undefined) {
+    throw new Error('No e-mail was sent');
+  }
+  return { tokenHash: mail.tokenHash, type: mail.type };
+}
+
+describe('the e-mail routes of the session mock', () => {
+  it.each([
+    ['an active account', anaEmail, 1],
+    ['an e-mail with spaces and capitals', '  Ana.Souza@Example.com ', 1],
+    ['an unknown e-mail', 'ninguem@example.com', 0],
+    ['an inactive account', 'carla.mendes@example.com', 0],
+  ])('answers the same 202 with no body for %s, and sends an e-mail only to an active account', async (_case, email, sent) => {
+    const response = await answer(post(sessionPaths.passwordRecovery, { email }));
+
+    expect(response.status).toBe(passwordRecoveryDefault.status);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    await expect(response.text()).resolves.toBe('');
+    expect(mockMails().filter(({ type }) => type === 'recovery')).toHaveLength(sent);
+  });
+
+  it.each([
+    ['no e-mail', {}],
+    ['an empty e-mail', { email: '  ' }],
+    ['an e-mail of 255 characters', { email: `${'a'.repeat(243)}@example.com` }],
+    ['an extra key', { email: anaEmail, remember: true }],
+    ['a number', { email: 1 }],
+  ])('refuses a recovery request with %s', async (_case, body) => {
+    const response = await answer(post(sessionPaths.passwordRecovery, body));
+
+    expect(response.status).toBe(invalidInput.status);
+    expect(mockMails()).toEqual([]);
+  });
+
+  it.each([
+    ['rate-limited', rateLimited],
+    ['forbidden', forbidden],
+    ['unavailable', unavailable],
+  ] as const)('answers the %s recovery scenario with its fixture and sends nothing', async (scenario, fixture) => {
+    const response = await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }), { recovery: scenario });
+
+    expect(response.status).toBe(fixture.status);
+    await expect(response.json()).resolves.toEqual(fixture.body);
+    expect(mockMails()).toEqual([]);
+  });
+
+  it('turns a recovery link into a session with a pending change, once, ending the other sessions', async () => {
+    const before = issueMockSession();
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    const link = lastLink();
+
+    const response = await answer(post(sessionPaths.emailLink, link));
+    const body: unknown = await response.json();
+
+    expect(response.status).toBe(emailLinkRecovery.status);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(body).toEqual(withToken(emailLinkRecovery, tokenOf(body)));
+    expect(isLiveMockAccessToken(before)).toBe(false);
+    expect(mockCookie()).toMatch(/^[A-Za-z0-9_-]{8,256}$/);
+
+    const reused = await answer(post(sessionPaths.emailLink, link));
+    expect(reused.status).toBe(emailLinkInvalid.status);
+    await expect(reused.json()).resolves.toEqual(emailLinkInvalid.body);
+  });
+
+  it('lets the invited person set a password, then ends their other sessions', async () => {
+    issueMockSession(); // Somebody else's session stays.
+    const outcome = createAccount(elisa.email, elisa.displayName, elisa.roleIds);
+    const created = outcome.ok ? outcome.value.account.id : 'missing';
+    const response = await answer(post(sessionPaths.emailLink, lastLink()));
+    const body: unknown = await response.json();
+    const token = tokenOf(body);
+
+    expect(body).toEqual(
+      withToken({ body: { session: { ...emailLinkInvite.body.session, user: { ...emailLinkInvite.body.session.user, id: created } } } }, token),
+    );
+
+    const second = issueMockSession(created);
+    expect((await answer(post(sessionPaths.password, { newPassword: 'uma frase longa e minha' }, token))).status).toBe(204);
+    expect(findMockAccount(created)?.mustChangePassword).toBe(false);
+    expect(isLiveMockAccessToken(token)).toBe(true);
+    expect(isLiveMockAccessToken(second)).toBe(false);
+  });
+
+  it.each([
+    ['an unknown token', { tokenHash: 'f'.repeat(56), type: 'recovery' }],
+    ['the other type', null],
+  ])('answers %s with the one generic 401, keeping the cookie', async (_case, link) => {
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    const sent = lastLink();
+    const cookie = mockCookie();
+
+    const response = await answer(post(sessionPaths.emailLink, link ?? { ...sent, type: 'invite' }));
+
+    expect(response.status).toBe(emailLinkInvalid.status);
+    await expect(response.json()).resolves.toEqual(emailLinkInvalid.body);
+    expect(mockCookie()).toBe(cookie);
+  });
+
+  it('answers a link of an account deactivated since with the same 401', async () => {
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    const account = findMockAccount(anaId);
+    if (account !== undefined) {
+      account.status = 'inactive';
+    }
+
+    expect((await answer(post(sessionPaths.emailLink, lastLink()))).status).toBe(emailLinkInvalid.status);
+  });
+
+  it.each([
+    ['no type', { tokenHash: 'abc' }],
+    ['another type', { tokenHash: 'abc', type: 'signup' }],
+    ['an empty token', { tokenHash: '', type: 'invite' }],
+    ['a token with a space', { tokenHash: 'a b', type: 'invite' }],
+    ['a token of 257 characters', { tokenHash: 'a'.repeat(257), type: 'invite' }],
+    ['an extra key', { tokenHash: 'abc', type: 'invite', email: anaEmail }],
+  ])('refuses a link body with %s as invalid input', async (_case, body) => {
+    expect((await answer(post(sessionPaths.emailLink, body))).status).toBe(invalidInput.status);
+  });
+
+  it.each([
+    ['invalid', emailLinkInvalid],
+    ['rate-limited', rateLimited],
+    ['forbidden', forbidden],
+    ['unavailable', unavailable],
+  ] as const)('answers the %s link scenario with its fixture', async (scenario, fixture) => {
+    const response = await answer(post(sessionPaths.emailLink, { tokenHash: 'abc', type: 'invite' }), { emailLink: scenario });
+
+    expect(response.status).toBe(fixture.status);
+    await expect(response.json()).resolves.toEqual(fixture.body);
+  });
+
+  it('reads the scenarios from the address, defaulting to default', () => {
+    expect(readRecoveryScenario('rate-limited')).toBe<RecoveryScenario>('rate-limited');
+    expect(readRecoveryScenario('nonsense')).toBe<RecoveryScenario>('default');
+    expect(readEmailLinkScenario('invalid')).toBe<EmailLinkScenario>('invalid');
+    expect(readEmailLinkScenario(null)).toBe<EmailLinkScenario>('default');
   });
 });

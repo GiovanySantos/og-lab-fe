@@ -6,6 +6,7 @@ import accountsDefault from '../../../../contracts/admin/v1/accounts.default.jso
 import accountsEmpty from '../../../../contracts/admin/v1/accounts.empty.json';
 import emailTaken from '../../../../contracts/admin/v1/email-taken.json';
 import forbidden from '../../../../contracts/admin/v1/forbidden.json';
+import inactive from '../../../../contracts/admin/v1/inactive.json';
 import lastAdmin from '../../../../contracts/admin/v1/last-admin.json';
 import liveClassDefault from '../../../../contracts/admin/v1/live-class.default.json';
 import liveClassesDefault from '../../../../contracts/admin/v1/live-classes.default.json';
@@ -26,13 +27,11 @@ import {
   adminRoleId,
   parseAccountBody,
   parseAccountsPage,
-  parseCreatedAccount,
   parseLiveClassBody,
   parseLiveClasses,
   parseNoContent,
   parseRoleBody,
   parseRoles,
-  parseTemporaryPassword,
 } from './adminContract';
 import { adminFailureMessage, adminRefusal, adminRefusals } from './adminErrors';
 
@@ -43,14 +42,21 @@ describe('the staff contract validator', () => {
     expect(parseAccountsPage(accountsDefault.body)).toEqual(accountsDefault.body);
     expect(parseAccountsPage(accountsEmpty.body)).toEqual(accountsEmpty.body);
     expect(parseAccountBody(accountDefault.body)).toEqual(accountDefault.body.account);
-    expect(parseCreatedAccount(accountCreate.body)).toEqual(accountCreate.body);
-    expect(parseTemporaryPassword(passwordReset.body)).toBe('b8YcVn2jTs6fKe5G');
+    expect(parseAccountBody(accountCreate.body)).toEqual(accountCreate.body.account);
+    expect(parseNoContent(passwordReset.body)).toBeNull();
     expect(parseRoles(rolesDefault.body)).toEqual(rolesDefault.body.roles);
     expect(parseRoleBody(roleCreate.body)).toEqual(roleCreate.body.role);
     expect(parseRoleBody(roleDefault.body)).toEqual(roleDefault.body.role);
     expect(parseLiveClasses(liveClassesDefault.body)).toEqual(liveClassesDefault.body.liveClasses);
     expect(parseLiveClassBody(liveClassDefault.body)).toEqual(liveClassDefault.body.liveClass);
     expect(parseNoContent(roleDelete.body)).toBeNull();
+  });
+
+  it('finds no password in a create or a reset, and refuses one that carries it', () => {
+    expect(accountCreate.status).toBe(201);
+    expect(passwordReset).toMatchObject({ status: 202, body: null });
+    expect(() => parseAccountBody({ ...accountCreate.body, temporaryPassword: 'Hq7tWk3mZp9xRd4N' })).toThrow();
+    expect(() => parseNoContent({ temporaryPassword: 'b8YcVn2jTs6fKe5G' })).toThrow();
   });
 
   it('names the admin role by its fixed id, as the fixtures do', () => {
@@ -90,6 +96,7 @@ describe('the staff refusals', () => {
     ['nameTaken', nameTaken],
     ['systemRole', systemRole],
     ['roleGuardsLive', roleGuardsLive],
+    ['inactive', inactive],
   ] as const)('tells %s apart by its fixture status and exact string', (name, fixture) => {
     expect(adminRefusals[name]).toEqual({ status: fixture.status, error: fixture.body.error });
     expect(adminRefusal(new HttpError(fixture.status, fixture.body.error))).toBe(name);

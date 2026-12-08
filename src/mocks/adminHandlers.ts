@@ -2,10 +2,12 @@ import { HttpResponse, http } from 'msw';
 
 import emailTaken from '../../contracts/admin/v1/email-taken.json';
 import forbidden from '../../contracts/admin/v1/forbidden.json';
+import inactive from '../../contracts/admin/v1/inactive.json';
 import invalidInput from '../../contracts/admin/v1/invalid-input.json';
 import lastAdmin from '../../contracts/admin/v1/last-admin.json';
 import nameTaken from '../../contracts/admin/v1/name-taken.json';
 import notFound from '../../contracts/admin/v1/not-found.json';
+import passwordReset from '../../contracts/admin/v1/password-reset.default.json';
 import roleDelete from '../../contracts/admin/v1/role-delete.default.json';
 import roleGuardsLive from '../../contracts/admin/v1/role-guards-live.json';
 import self from '../../contracts/admin/v1/self.json';
@@ -19,7 +21,14 @@ import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import * as store from './adminStore';
 import { isMockAdmin } from './mockDirectory';
-import { type ContractFixture, type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
+import {
+  type ContractFixture,
+  type SessionScenario,
+  bearerToken,
+  endMockSessionsOf,
+  fixtureResponse,
+  mockAccountOf,
+} from './sessionHandlers';
 
 /** `error`: every route answers 503; `forbidden`: every route answers 403 `forbidden.json`. */
 export type AdminScenario = 'default' | 'error' | 'forbidden';
@@ -37,6 +46,7 @@ const refusalFixtures: Readonly<Record<store.Refusal, ContractFixture>> = {
   nameTaken,
   systemRole,
   roleGuardsLive,
+  inactive,
 };
 
 const noStore = { 'Cache-Control': 'no-store' };
@@ -131,7 +141,17 @@ export function adminHandlers(scenarios: { readonly admin: AdminScenario; readon
       if (action === 'deactivate' || action === 'reactivate') {
         return answer(store.setActive(actorId, id, action === 'reactivate'));
       }
-      return action === 'password-reset' ? answer(store.resetPassword(actorId, id)) : fixtureResponse(notFound);
+      if (action !== 'password-reset') {
+        return fixtureResponse(notFound);
+      }
+
+      const reset = store.resetPassword(actorId, id);
+
+      if (!reset.ok) {
+        return answer(reset);
+      }
+      endMockSessionsOf(id);
+      return fixtureResponse(passwordReset);
     })),
     http.put(`${adminPaths.accounts}/:id/roles`, on(async (request, params, { actorId }) => {
       const data = await body(request, ['roleIds', 'expectedRoleIds']);

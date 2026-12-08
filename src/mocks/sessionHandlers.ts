@@ -4,12 +4,16 @@ import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import createDefault from '../../contracts/session/v1/create.default.json';
 import createInvalidCredentials from '../../contracts/session/v1/create.invalid-credentials.json';
 import createRemember from '../../contracts/session/v1/create.remember.json';
+import emailLinkInvalid from '../../contracts/session/v1/email-link.invalid.json';
+import emailLinkInvite from '../../contracts/session/v1/email-link.invite.json';
+import emailLinkRecovery from '../../contracts/session/v1/email-link.recovery.json';
 import forbidden from '../../contracts/session/v1/forbidden.json';
 import invalidInput from '../../contracts/session/v1/invalid-input.json';
 import logoutDefault from '../../contracts/session/v1/logout.default.json';
 import passwordDefault from '../../contracts/session/v1/password.default.json';
 import passwordNotRequired from '../../contracts/session/v1/password.not-required.json';
 import passwordWeak from '../../contracts/session/v1/password.weak.json';
+import passwordRecoveryDefault from '../../contracts/session/v1/password-recovery.default.json';
 import rateLimited from '../../contracts/session/v1/rate-limited.json';
 import refreshDefault from '../../contracts/session/v1/refresh.default.json';
 import refreshNoSession from '../../contracts/session/v1/refresh.no-session.json';
@@ -19,6 +23,7 @@ import { sessionPaths } from '../features/auth/authClient';
 import { newPasswordError } from '../features/auth/passwordRule';
 import { hasExactKeys } from '../lib/json';
 import { type MockAccount, anaId, brunoId, findMockAccount, findMockAccountByEmail, isMockAdmin } from './mockDirectory';
+import { type MockLinkType, consumeMockLink, sendMockLink } from './mockMailbox';
 
 /**
  * `default`: no cookie at start. `expired`: every refresh and API call answers 401. `remember`
@@ -30,6 +35,12 @@ export type SessionScenario = 'default' | 'expired' | 'remember' | 'must-change'
 
 /** The answer to the sign-in; `default` signs in by e-mail. */
 export type LoginScenario = 'default' | 'invalid-credentials' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
+
+/** The answer to «Esqueci minha senha»; `default` sends the e-mail when the account can use it. */
+export type RecoveryScenario = 'default' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
+
+/** The answer to an e-mailed link; `default` checks the token the mock mailbox issued. */
+export type EmailLinkScenario = 'default' | 'invalid' | 'rate-limited' | 'forbidden' | 'unavailable';
 
 export interface ContractFixture {
   readonly status: number;
@@ -46,6 +57,25 @@ const loginScenarios: readonly LoginScenario[] = [
   'forbidden',
   'unavailable',
 ];
+
+const recoveryScenarios: readonly RecoveryScenario[] = ['default', 'invalid-input', 'rate-limited', 'forbidden', 'unavailable'];
+const emailLinkScenarios: readonly EmailLinkScenario[] = ['default', 'invalid', 'rate-limited', 'forbidden', 'unavailable'];
+
+const recoveryFailureFixtures: Readonly<Record<Exclude<RecoveryScenario, 'default'>, ContractFixture>> = {
+  'invalid-input': invalidInput,
+  'rate-limited': rateLimited,
+  forbidden,
+  unavailable,
+};
+
+const emailLinkFailureFixtures: Readonly<Record<Exclude<EmailLinkScenario, 'default'>, ContractFixture>> = {
+  invalid: emailLinkInvalid,
+  'rate-limited': rateLimited,
+  forbidden,
+  unavailable,
+};
+
+const linkTypes: readonly MockLinkType[] = ['invite', 'recovery'];
 
 export const loginFailureFixtures: Readonly<Record<Exclude<LoginScenario, 'default'>, ContractFixture>> = {
   'invalid-credentials': createInvalidCredentials,
@@ -119,6 +149,18 @@ export function endMockSession(accessToken: string): void {
   }
 }
 
+/**
+ * Ends every session of the account except the one of `keepAccessToken`, as a reset, a
+ * verified recovery link or a new password does.
+ */
+export function endMockSessionsOf(personId: string, keepAccessToken: string | null = null): void {
+  for (const session of [...byAccessToken.values()]) {
+    if (session.personId === personId && session.accessToken !== keepAccessToken) {
+      end(session);
+    }
+  }
+}
+
 /** The cookie the mock's browser holds now, for tests (never a real cookie). */
 export function mockCookie(): string | null {
   return jar;
@@ -146,8 +188,9 @@ export function fixtureResponse(fixture: ContractFixture) {
   const headers = Object.fromEntries(
     Object.entries(fixture.headers ?? {}).filter(([name]) => name.toLowerCase() !== 'set-cookie'),
   );
-  return fixture.status === 204
-    ? new HttpResponse(null, { status: 204, headers })
+  // A 202 or a 204 sends no content (session v1, «Format»).
+  return fixture.body === null
+    ? new HttpResponse(null, { status: fixture.status, headers })
     : HttpResponse.json(fixture.body, { status: fixture.status, headers });
 }
 
@@ -182,13 +225,27 @@ async function readBody(request: Request): Promise<unknown> {
 export interface SessionMockOptions {
   /** Tests only: the access tokens' lifetime in seconds instead of the fixtures' 3600. */
   readonly expiresIn?: number;
+  readonly recovery?: RecoveryScenario;
+  readonly emailLink?: EmailLinkScenario;
+}
+
+/** The session v1 e-mail rule: a string, not empty and at most 254 characters once trimmed. */
+function isRecoveryEmail(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() !== '' && value.trim().length <= 254;
+}
+
+function isLinkType(value: unknown): value is MockLinkType {
+  return linkTypes.some((type) => type === value);
 }
 
 /**
  * The session routes of `contracts/session/v1/`, with the cookie jar held here. No `delay()`,
  * so tests can run them under fake timers.
  */
-export function sessionHandlers(login: LoginScenario = 'default', { expiresIn }: SessionMockOptions = {}) {
+export function sessionHandlers(
+  login: LoginScenario = 'default',
+  { expiresIn, recovery = 'default', emailLink = 'default' }: SessionMockOptions = {},
+) {
   return [
     http.post(sessionPaths.create, async ({ request }) => {
       const body = await readBody(request);
@@ -277,7 +334,64 @@ export function sessionHandlers(login: LoginScenario = 'default', { expiresIn }:
         return fixtureResponse(passwordWeak);
       }
       account.mustChangePassword = false;
+      endMockSessionsOf(account.id, token);
       return fixtureResponse(passwordDefault);
+    }),
+    http.post(sessionPaths.passwordRecovery, async ({ request }) => {
+      const body = await readBody(request);
+
+      if (!hasExactKeys(body, ['email']) || !isRecoveryEmail(body['email'])) {
+        return fixtureResponse(invalidInput);
+      }
+      if (recovery !== 'default') {
+        return fixtureResponse(recoveryFailureFixtures[recovery]);
+      }
+
+      const account = findMockAccountByEmail(body['email']);
+
+      // The same 202 whether or not an e-mail goes out (readings chosen 9).
+      if (account?.status === 'active') {
+        sendMockLink(account, 'recovery');
+      }
+      return fixtureResponse(passwordRecoveryDefault);
+    }),
+    http.post(sessionPaths.emailLink, async ({ request }) => {
+      const body = await readBody(request);
+
+      if (
+        !hasExactKeys(body, ['tokenHash', 'type']) ||
+        typeof body['tokenHash'] !== 'string' ||
+        !/^[A-Za-z0-9_-]{1,256}$/.test(body['tokenHash']) ||
+        !isLinkType(body['type'])
+      ) {
+        return fixtureResponse(invalidInput);
+      }
+      if (emailLink !== 'default') {
+        return fixtureResponse(emailLinkFailureFixtures[emailLink]);
+      }
+
+      const type = body['type'];
+      const accountId = consumeMockLink(body['tokenHash'], type);
+      const account = accountId === null ? undefined : findMockAccount(accountId);
+
+      if (account?.status !== 'active') {
+        return fixtureResponse(emailLinkInvalid);
+      }
+
+      account.mustChangePassword = true;
+      if (type === 'recovery') {
+        endMockSessionsOf(account.id);
+      }
+
+      const replaced = jar === null ? undefined : byRefreshToken.get(jar);
+
+      if (replaced !== undefined) {
+        end(replaced);
+      }
+
+      const session = open(account.id, false);
+      jar = session.refreshToken;
+      return sessionAnswer(type === 'invite' ? emailLinkInvite : emailLinkRecovery, session, account, expiresIn);
     }),
   ];
 }
@@ -288,4 +402,12 @@ export function readSessionScenario(value: string | null): SessionScenario {
 
 export function readLoginScenario(value: string | null): LoginScenario {
   return loginScenarios.find((scenario) => scenario === value) ?? 'default';
+}
+
+export function readRecoveryScenario(value: string | null): RecoveryScenario {
+  return recoveryScenarios.find((scenario) => scenario === value) ?? 'default';
+}
+
+export function readEmailLinkScenario(value: string | null): EmailLinkScenario {
+  return emailLinkScenarios.find((scenario) => scenario === value) ?? 'default';
 }

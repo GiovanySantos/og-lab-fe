@@ -1,5 +1,4 @@
 import type { AdminAccount, AdminRole } from '../api/adminContract';
-import { TemporaryPasswordDialog } from '../TemporaryPasswordDialog';
 import { DeactivateDialog, ReactivateDialog, ResetPasswordDialog } from './AccountActionDialogs';
 import { AccountRolesDialog } from './AccountRolesDialog';
 import type { AccountAction } from './AccountsTable';
@@ -8,17 +7,7 @@ import { RenameAccountDialog } from './RenameAccountDialog';
 import { personName } from './useAccountCache';
 
 /** The one dialog the people page has open, if any. */
-export type PeopleDialog =
-  | { readonly kind: 'create' }
-  | { readonly kind: AccountAction; readonly account: AdminAccount }
-  | {
-      readonly kind: 'password';
-      /** What gave the password: a new account or a reset; it words the page's status after it. */
-      readonly reason: 'created' | 'reset';
-      readonly personName: string;
-      readonly password: string;
-      readonly accountInactive: boolean;
-    };
+export type PeopleDialog = { readonly kind: 'create' } | { readonly kind: AccountAction; readonly account: AdminAccount };
 
 interface PeopleDialogsProps {
   readonly dialog: PeopleDialog;
@@ -27,44 +16,25 @@ interface PeopleDialogsProps {
   /** The signed-in admin's own account, whose roles dialog warns about losing «Gestão». */
   readonly ownId: string;
   readonly refetchAccount: (id: string) => Promise<AdminAccount | undefined>;
-  /** Opens the next dialog: the temporary password after a create or a reset. */
-  readonly onOpen: (dialog: PeopleDialog) => void;
   /** Closes the dialog after a confirmed write, with the page's status text. */
   readonly onDone: (status: string) => void;
   readonly onClose: () => void;
 }
 
 /**
- * Renders the open dialog. A temporary password moves from the write's answer straight into
- * the `password` dialog's state here, and is gone once that dialog closes; only then does the
- * page's status say what happened, so it never talks over the password.
+ * Renders the open dialog. No password ever passes through the panel: a new account gets an
+ * invite and a reset a recovery e-mail, and the page's status says where it went.
  */
-export function PeopleDialogs({ dialog, roles, ownId, refetchAccount, onOpen, onDone, onClose }: PeopleDialogsProps) {
+export function PeopleDialogs({ dialog, roles, ownId, refetchAccount, onDone, onClose }: PeopleDialogsProps) {
   switch (dialog.kind) {
     case 'create':
       return (
         <CreateAccountDialog
           roles={roles}
-          onCreated={(account, password) => {
-            onOpen({ kind: 'password', reason: 'created', personName: personName(account), password, accountInactive: false });
+          onCreated={(account) => {
+            onDone(`Conta de ${personName(account)} criada. Convite enviado para ${account.email}.`);
           }}
           onCancel={onClose}
-        />
-      );
-    case 'password':
-      return (
-        <TemporaryPasswordDialog
-          created={dialog.reason === 'created'}
-          personName={dialog.personName}
-          password={dialog.password}
-          accountInactive={dialog.accountInactive}
-          onClose={() => {
-            onDone(
-              dialog.reason === 'created'
-                ? `Conta de ${dialog.personName} criada.`
-                : `Senha de ${dialog.personName} redefinida.`,
-            );
-          }}
         />
       );
     case 'rename':
@@ -88,14 +58,8 @@ export function PeopleDialogs({ dialog, roles, ownId, refetchAccount, onOpen, on
       return (
         <ResetPasswordDialog
           account={dialog.account}
-          onPassword={(password) => {
-            onOpen({
-              kind: 'password',
-              reason: 'reset',
-              personName: personName(dialog.account),
-              password,
-              accountInactive: dialog.account.status === 'inactive',
-            });
+          onSent={() => {
+            onDone(`E-mail para criar uma nova senha enviado para ${dialog.account.email}.`);
           }}
           onCancel={onClose}
         />

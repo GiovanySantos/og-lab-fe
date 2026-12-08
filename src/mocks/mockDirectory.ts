@@ -3,6 +3,7 @@ import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.js
 import rolesDefault from '../../contracts/admin/v1/roles.default.json';
 import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
 import { adminRoleId } from '../features/gestao/api/adminContract';
+import { resetMockMailbox } from './mockMailbox';
 
 /**
  * The people, roles and live classes behind the session and staff mocks, seeded from the
@@ -65,6 +66,7 @@ let directory = seed();
 /** Back to the fixtures' state (after each test, and when the dev worker starts). */
 export function resetMockDirectory(): void {
   directory = seed();
+  resetMockMailbox();
 }
 
 export function mockAccounts(): MockAccount[] {

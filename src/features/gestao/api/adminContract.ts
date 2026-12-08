@@ -27,11 +27,6 @@ export interface AccountsPage {
   readonly total: number;
 }
 
-export interface CreatedAccount {
-  readonly account: AdminAccount;
-  readonly temporaryPassword: string;
-}
-
 export interface AdminRole {
   readonly id: string;
   readonly name: string;
@@ -78,19 +73,6 @@ export function parseAccountBody(data: unknown): AdminAccount {
   return parseAccount(exact(data, ['account'], 'body')['account'], 'account');
 }
 
-export function parseCreatedAccount(data: unknown): CreatedAccount {
-  const body = exact(data, ['account', 'temporaryPassword'], 'body');
-
-  return {
-    account: parseAccount(body['account'], 'account'),
-    temporaryPassword: text(body['temporaryPassword'], 'temporaryPassword'),
-  };
-}
-
-export function parseTemporaryPassword(data: unknown): string {
-  return text(exact(data, ['temporaryPassword'], 'body')['temporaryPassword'], 'temporaryPassword');
-}
-
 export function parseRoles(data: unknown): readonly AdminRole[] {
   return list(exact(data, ['roles'], 'body')['roles'], 'roles', parseRole);
 }
@@ -107,7 +89,7 @@ export function parseLiveClassBody(data: unknown): AdminLiveClass {
   return parseLiveClass(exact(data, ['liveClass'], 'body')['liveClass'], 'liveClass');
 }
 
-/** A 204: nothing to read. */
+/** A 202 or a 204: nothing to read. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
     throw new AdminContractError('body: expected no content');

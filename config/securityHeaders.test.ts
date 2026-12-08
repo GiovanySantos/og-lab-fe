@@ -69,7 +69,7 @@ describe('the app security headers (spec E4)', () => {
 });
 
 describe('the hosting headers file (dist/_headers)', () => {
-  it('sends the built app headers, the crawler directive and HSTS on every path, and caches /assets/ for good', () => {
+  it('sends the built app headers, the crawler directive and HSTS on every path, caches /assets/ for good and never caches /definir-senha', () => {
     expect(hostingHeadersFile(null)).toBe(
       [
         '/*',
@@ -85,6 +85,9 @@ describe('the hosting headers file (dist/_headers)', () => {
         '',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
+        '',
+        '/definir-senha',
+        '  Cache-Control: no-store',
         '',
       ].join('\n'),
     );

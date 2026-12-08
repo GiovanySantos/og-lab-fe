@@ -1,5 +1,7 @@
 import type { Plugin } from 'vite';
 
+import { setPasswordPath } from '../src/features/auth/authPaths.ts';
+
 import { appCsp } from './appCsp.ts';
 import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
 
@@ -54,20 +56,32 @@ export function devServerHeaders(roomOrigin: string | null): Record<string, stri
   return { 'Content-Security-Policy': appCsp(roomOrigin), ...fixedSecurityHeaders };
 }
 
+/**
+ * Pages whose address carries a one-time token: no cache may keep them. `/definir-senha` opens
+ * with the e-mailed `token_hash` (`contracts/session/v1/README.md`, «E-mail links»); the `/*`
+ * block's `Referrer-Policy: no-referrer` already keeps it out of every `Referer`.
+ */
+export const noStorePagePaths = [setPasswordPath] as const;
+
 /** Vite's hashed files never change under the same name, so browsers keep them a year. */
 export const immutableAssetsCacheControl = 'public, max-age=31536000, immutable';
 
 /**
  * The `_headers` file Cloudflare Workers static assets reads from the assets directory: every
- * response carries the security headers, the crawler directive and HSTS, and the hashed files
- * under `/assets/` are cached for good. One source with `vite preview` (docs/infra.md).
+ * response carries the security headers, the crawler directive and HSTS, the hashed files
+ * under `/assets/` are cached for good, and the token pages are never cached. One source with
+ * `vite preview` (docs/infra.md).
  */
 export function hostingHeadersFile(roomOrigin: string | null): string {
   const everyResponse = { ...securityHeaders(roomOrigin), 'Strict-Transport-Security': strictTransportSecurity };
   const block = (path: string, headers: Readonly<Record<string, string>>) =>
     [path, ...Object.entries(headers).map(([name, value]) => `  ${name}: ${value}`)].join('\n');
 
-  return `${[block('/*', everyResponse), block('/assets/*', { 'Cache-Control': immutableAssetsCacheControl })].join('\n\n')}\n`;
+  return `${[
+    block('/*', everyResponse),
+    block('/assets/*', { 'Cache-Control': immutableAssetsCacheControl }),
+    ...noStorePagePaths.map((path) => block(path, { 'Cache-Control': 'no-store' })),
+  ].join('\n\n')}\n`;
 }
 
 /** The part of the bundler's plugin context the headers plugin uses. */

@@ -1,3 +1,4 @@
+import { setPasswordPath } from '../src/features/auth/authPaths.ts';
 import { robotsDirective } from './crawlers.ts';
 import { findSecrets } from './publicEnv.ts';
 
@@ -105,9 +106,14 @@ export function auditCrawlers(label: string, files: readonly BuiltFile[]): strin
 
 /** The headers of a `_headers` file's `/*` block, by name. */
 function everyResponseHeaders(text: string): Map<string, string> {
+  return blockHeaders(text, '/*');
+}
+
+/** The headers of a `_headers` file's block for `path`, by name. */
+function blockHeaders(text: string, path: string): Map<string, string> {
   const headers = new Map<string, string>();
   const lines = text.split(/\r?\n/);
-  const start = lines.findIndex((line) => line.trim() === '/*');
+  const start = lines.findIndex((line) => line.trim() === path);
 
   for (const line of start === -1 ? [] : lines.slice(start + 1)) {
     const match = /^\s+([A-Za-z-]+):\s*(.*?)\s*$/.exec(line);
@@ -150,8 +156,9 @@ const appDeniedFeatures = ['camera', 'microphone', 'geolocation', 'display-captu
  * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
  * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
  * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
- * the powerful features off, and a Content-Security-Policy that frames nothing into the app and
- * enforces Trusted Types.
+ * the powerful features off, no referrer, and a Content-Security-Policy that frames nothing
+ * into the app and enforces Trusted Types; and `/definir-senha`, whose address carries an
+ * e-mailed token, must never be cached.
  */
 export function auditHostingHeaders(label: string, files: readonly BuiltFile[]): string[] {
   const file = files.find(({ fileName }) => fileName === '_headers');
@@ -174,6 +181,12 @@ export function auditHostingHeaders(label: string, files: readonly BuiltFile[]):
   }
   if (headers.get('X-Frame-Options') !== 'DENY') {
     problems.push(`${name}: no X-Frame-Options with "DENY"`);
+  }
+  if (headers.get('Referrer-Policy') !== 'no-referrer') {
+    problems.push(`${name}: no Referrer-Policy with "no-referrer"`);
+  }
+  if (blockHeaders(file.text, setPasswordPath).get('Cache-Control') !== 'no-store') {
+    problems.push(`${name}: no Cache-Control with "no-store" for ${setPasswordPath}`);
   }
   for (const feature of appDeniedFeatures) {
     if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=()`)) {

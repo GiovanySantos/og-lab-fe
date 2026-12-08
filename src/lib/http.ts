@@ -50,7 +50,7 @@ export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 export interface RequestOptions<T> {
   /** Sent as JSON; without it a write carries no body, still with the JSON content type. */
   readonly body?: unknown;
-  /** Validates the body; a 204 passes `null`. */
+  /** Validates the body; a 202 or a 204 passes `null`. */
   readonly parse: (data: unknown) => T;
   readonly signal: AbortSignal;
   readonly timeoutMs?: number | undefined;
@@ -101,7 +101,7 @@ export async function requestJson<T>(method: HttpMethod, path: string, options: 
     const response = await send(method, url, path, { token, body: options.body }, controller.signal);
 
     if (response.ok) {
-      const data: unknown = response.status === 204 ? null : await response.json();
+      const data: unknown = response.status === 202 || response.status === 204 ? null : await response.json();
       return parse(data);
     }
 
