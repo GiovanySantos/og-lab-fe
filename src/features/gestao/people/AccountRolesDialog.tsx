@@ -55,7 +55,10 @@ export function AccountRolesDialog({ account, roles, own, refetchAccount, onDone
     gcTime: 0,
   });
 
-  const failure = mutation.isError && adminRefusal(mutation.error) !== 'stale' ? adminFailureMessage(mutation.error) : undefined;
+  const failure =
+    mutation.isError && adminRefusal(mutation.error) !== 'stale'
+      ? adminFailureMessage(mutation.error, { targetIsAdmin: 'Não é possível tirar o cargo admin de outra conta de admin.' })
+      : undefined;
 
   return (
     <FormDialog

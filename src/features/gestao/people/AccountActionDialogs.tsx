@@ -37,7 +37,10 @@ export function DeactivateDialog({ account, onDone, onCancel }: StatusDialogProp
       pending={mutation.isPending}
       error={
         mutation.isError
-          ? adminFailureMessage(mutation.error, { self: 'Você não pode desativar a sua própria conta.' })
+          ? adminFailureMessage(mutation.error, {
+              self: 'Você não pode desativar a sua própria conta.',
+              targetIsAdmin: 'Não é possível desativar outra conta de admin.',
+            })
           : undefined
       }
       onConfirm={() => {
@@ -114,7 +117,10 @@ export function ResetPasswordDialog({ account, onPassword, onCancel }: ResetPass
       pending={mutation.isPending}
       error={
         mutation.isError
-          ? adminFailureMessage(mutation.error, { self: 'Você não pode redefinir a senha da sua própria conta.' })
+          ? adminFailureMessage(mutation.error, {
+              self: 'Você não pode redefinir a senha da sua própria conta.',
+              targetIsAdmin: 'Não é possível redefinir a senha de outra conta de admin.',
+            })
           : undefined
       }
       onConfirm={() => {

@@ -11,6 +11,7 @@ import roleGuardsLive from '../../contracts/admin/v1/role-guards-live.json';
 import self from '../../contracts/admin/v1/self.json';
 import stale from '../../contracts/admin/v1/stale.json';
 import systemRole from '../../contracts/admin/v1/system-role.json';
+import targetIsAdmin from '../../contracts/admin/v1/target-is-admin.json';
 import unavailable from '../../contracts/admin/v1/unavailable.json';
 import { adminPaths } from '../features/gestao/api/adminApi';
 import { readPage, searchError } from '../features/gestao/inputRules';
@@ -30,6 +31,7 @@ const refusalFixtures: Readonly<Record<store.Refusal, ContractFixture>> = {
   notFound,
   emailTaken,
   self,
+  targetIsAdmin,
   lastAdmin,
   stale,
   nameTaken,
@@ -131,14 +133,14 @@ export function adminHandlers(scenarios: { readonly admin: AdminScenario; readon
       }
       return action === 'password-reset' ? answer(store.resetPassword(actorId, id)) : fixtureResponse(notFound);
     })),
-    http.put(`${adminPaths.accounts}/:id/roles`, on(async (request, params) => {
+    http.put(`${adminPaths.accounts}/:id/roles`, on(async (request, params, { actorId }) => {
       const data = await body(request, ['roleIds', 'expectedRoleIds']);
       const roleIds = store.readIdSet(data?.['roleIds']);
       const expected = store.readIdSet(data?.['expectedRoleIds']);
 
       return roleIds === null || expected === null
         ? fixtureResponse(invalidInput)
-        : answer(store.setAccountRoles(param(params, 'id'), roleIds, expected));
+        : answer(store.setAccountRoles(actorId, param(params, 'id'), roleIds, expected));
     })),
     http.get(adminPaths.roles, on(() => HttpResponse.json(store.listRoles(), { headers: noStore }))),
     http.post(adminPaths.roles, on(async (request) => {

@@ -20,6 +20,7 @@ import rolesDefault from '../../../../contracts/admin/v1/roles.default.json';
 import self from '../../../../contracts/admin/v1/self.json';
 import stale from '../../../../contracts/admin/v1/stale.json';
 import systemRole from '../../../../contracts/admin/v1/system-role.json';
+import targetIsAdmin from '../../../../contracts/admin/v1/target-is-admin.json';
 import { HttpError } from '../../../lib/http';
 import {
   adminRoleId,
@@ -83,6 +84,7 @@ describe('the staff refusals', () => {
     ['notFound', notFound],
     ['emailTaken', emailTaken],
     ['self', self],
+    ['targetIsAdmin', targetIsAdmin],
     ['lastAdmin', lastAdmin],
     ['stale', stale],
     ['nameTaken', nameTaken],
@@ -99,6 +101,9 @@ describe('the staff refusals', () => {
     expect(adminFailureMessage(error)).toBe('Você não pode fazer isso na sua própria conta.');
     expect(adminFailureMessage(error, { self: 'Você não pode desativar a sua própria conta.' })).toBe(
       'Você não pode desativar a sua própria conta.',
+    );
+    expect(adminFailureMessage(new HttpError(targetIsAdmin.status, targetIsAdmin.body.error))).toBe(
+      'Não é possível fazer isso com outra conta de admin.',
     );
     expect(adminFailureMessage(new HttpError(lastAdmin.status, lastAdmin.body.error))).toBe(
       'Esta é a última conta ativa com o cargo admin: dê o cargo admin a outra conta antes.',
