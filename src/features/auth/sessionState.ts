@@ -1,6 +1,6 @@
 import { isRecord } from '../../lib/json';
 import type { SignedInUser } from './authContract';
-import { isLoginPath } from './safeRedirect';
+import { isPublicAuthPath } from './safeRedirect';
 
 export type SignedOutReason = 'initial' | 'expired' | 'loggedOut';
 
@@ -22,13 +22,14 @@ export interface NavigationTimingSource {
 /**
  * Why there is no session when `restore()` finds none. A reload of a private page that finds
  * no live cookie has lost its session: that reads as an expired session (owner, 2026-11-28).
- * Anything else, a reload of the login page included, is a first visit.
+ * Anything else, a reload of a public page (the sign-in, «Esqueci minha senha», «Definir
+ * senha») included, is a first visit.
  */
 export function initialSignedOutReason(
   pathname: string = window.location.pathname,
   timing: NavigationTimingSource | undefined = readPerformance(),
 ): SignedOutReason {
-  if (isLoginPath(pathname)) {
+  if (isPublicAuthPath(pathname)) {
     return 'initial';
   }
   try {

@@ -56,7 +56,7 @@ describe('/trocar-senha (criterion 17)', () => {
     expect(router.state.location.search).toBe('?voltar=%2Fgestao%2Fcargos');
     const title = await expectFocusedPageTitle('Trocar senha');
     expect(title).toHaveAccessibleDescription(
-      'Sua senha atual é temporária. Crie uma senha sua para continuar. Conta: bruno.lima@example.com',
+      'Crie uma senha sua para continuar. Conta: bruno.lima@example.com',
     );
     expect(screen.getByText('Precisa de ajuda? Fale com a equipe OGLAB.')).toBeInTheDocument();
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();

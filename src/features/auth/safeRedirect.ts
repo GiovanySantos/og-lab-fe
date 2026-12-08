@@ -14,6 +14,16 @@ export function isLoginPath(pathname: string): boolean {
 }
 
 /**
+ * Whether `pathname` is one of the pages a person opens without a session: the sign-in,
+ * «Esqueci minha senha» and «Definir senha», with the login page's matching rules.
+ */
+export function isPublicAuthPath(pathname: string): boolean {
+  const decoded = decodePath(pathname);
+  const path = decoded?.toLowerCase().replace(/\/+$/, '');
+  return path === '/entrar' || path === '/esqueci-senha' || path === '/definir-senha';
+}
+
+/**
  * `voltar` when it is an internal path of this app, otherwise the home page (criterion 2).
  * The value must already be in canonical form, so dot segments and empty `?` or `#` are
  * rejected instead of resolved: `/.//evil.example` resolves to `//evil.example`.

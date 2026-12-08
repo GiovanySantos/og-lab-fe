@@ -54,6 +54,11 @@ export function createFakeAuthClient(person: TestPerson | null): AuthClient {
       return Promise.resolve(true);
     },
     changePassword: () => Promise.resolve({ ok: true }),
+    requestPasswordRecovery: () => Promise.resolve({ ok: true }),
+    verifyEmailLink: () => {
+      session = openSession('student');
+      return Promise.resolve({ ok: true, user: { ...session.user, mustChangePassword: true } });
+    },
     getAccessToken: () => Promise.resolve(session?.token ?? null),
     reportUnauthorized: (rejectedToken) => {
       if (rejectedToken !== session?.token) {

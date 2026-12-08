@@ -15,6 +15,8 @@ function renderWith(state: SessionState) {
     retryRestore: () => Promise.resolve(),
     abandonRestore: () => undefined,
     changePassword: () => Promise.resolve({ ok: true }),
+    requestPasswordRecovery: () => Promise.resolve({ ok: true }),
+    verifyEmailLink: () => Promise.resolve({ ok: false, failure: 'unavailable' }),
   };
 
   render(

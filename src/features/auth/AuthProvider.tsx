@@ -1,7 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { AuthChange, AuthClient, Credentials, RestoreResult, SignInResult } from './authClient';
+import type {
+  AuthChange,
+  AuthClient,
+  Credentials,
+  EmailLinkResult,
+  EmailLinkType,
+  RestoreResult,
+  SignInResult,
+} from './authClient';
 import { SessionContext, type SessionContextValue } from './sessionContext';
 import type { SessionState, SignedOutReason } from './sessionState';
 
@@ -115,9 +123,25 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
 
   const changePassword = useCallback((newPassword: string) => client.changePassword(newPassword), [client]);
 
+  const requestPasswordRecovery = useCallback((email: string) => client.requestPasswordRecovery(email), [client]);
+
+  const verifyEmailLink = useCallback(
+    async (tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult> => {
+      const result = await client.verifyEmailLink(tokenHash, type);
+
+      if (result.ok) {
+        // Like a sign-in: nothing of a session that was open before may render again.
+        queryClient.clear();
+        commit({ status: 'signedIn', user: result.user });
+      }
+      return result;
+    },
+    [client, commit, queryClient],
+  );
+
   const value = useMemo<SessionContextValue>(
-    () => ({ state, signIn, signOut, retryRestore, abandonRestore, changePassword }),
-    [state, signIn, signOut, retryRestore, abandonRestore, changePassword],
+    () => ({ state, signIn, signOut, retryRestore, abandonRestore, changePassword, requestPasswordRecovery, verifyEmailLink }),
+    [state, signIn, signOut, retryRestore, abandonRestore, changePassword, requestPasswordRecovery, verifyEmailLink],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

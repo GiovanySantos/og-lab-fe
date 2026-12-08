@@ -2,7 +2,9 @@ import { useId } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
+import { TextLink } from '../../components/TextLink';
 import { AuthLayout, RestoreFailedPanel, RestoringStatus } from './AuthLayout';
+import { forgotPasswordPath } from './authPaths';
 import { LoginForm } from './LoginForm';
 import { safeRedirect } from './safeRedirect';
 import type { SessionState, SignedOutReason } from './sessionState';
@@ -18,10 +20,20 @@ function LoginBody({ state }: { readonly state: SessionState }) {
   if (state.status === 'restoring') {
     return <RestoringStatus place="login" />;
   }
-  return state.status === 'restoreFailed' ? <RestoreFailedPanel place="login" /> : <LoginForm />;
+  if (state.status === 'restoreFailed') {
+    return <RestoreFailedPanel place="login" />;
+  }
+  return (
+    <>
+      <LoginForm />
+      <TextLink to={forgotPasswordPath} className="mt-4">
+        Esqueci minha senha
+      </TextLink>
+    </>
+  );
 }
 
-/** The only public route: a centred panel with no top bar (owner, 2026-11-28). */
+/** The sign-in: a centred panel with no top bar (owner, 2026-11-28). */
 export function LoginPage() {
   const { state } = useSession();
   const [searchParams] = useSearchParams();
@@ -51,7 +63,7 @@ export function LoginPage() {
       )}
       <LoginBody state={state} />
       <p className="mt-8 text-green-gray">
-        Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.
+        Não tem acesso? Fale com a equipe OGLAB.
       </p>
     </AuthLayout>
   );

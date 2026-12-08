@@ -8,6 +8,7 @@ import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import type { Credentials, SignInResult } from './authClient';
+import { emailError } from './emailRule';
 import { loginFailureMessage } from './loginFailureMessage';
 import { useSession } from './useSession';
 
@@ -151,15 +152,4 @@ export function LoginForm() {
 function readField(form: FormData, name: string): string {
   const value = form.get(name);
   return typeof value === 'string' ? value : '';
-}
-
-/** Text on both sides of exactly one `@`; the server decides the rest. */
-function emailError(email: string): string | undefined {
-  if (email === '') {
-    return 'Informe seu e-mail.';
-  }
-  const [local = '', domain = '', ...rest] = email.split('@');
-  return rest.length === 0 && local !== '' && domain !== ''
-    ? undefined
-    : 'Informe o e-mail no formato nome@exemplo.com.';
 }
