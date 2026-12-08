@@ -17,6 +17,8 @@ export interface MockAccount {
   displayName: string | null;
   status: 'active' | 'inactive';
   mustChangePassword: boolean;
+  /** False until an invited person sets a first password: a reset or recovery then resends the invite. */
+  passwordSet: boolean;
   roleIds: string[];
   readonly createdAt: string;
 }
@@ -50,6 +52,7 @@ function seed(): Directory {
       ...account,
       status: account.status === 'active' ? 'active' : 'inactive',
       mustChangePassword: account.id === brunoId ? true : account.mustChangePassword,
+      passwordSet: true,
       roleIds: [...account.roleIds],
     })),
     roles: rolesDefault.body.roles.map(({ id, name, isSystem }) => ({ id, name, isSystem })),
