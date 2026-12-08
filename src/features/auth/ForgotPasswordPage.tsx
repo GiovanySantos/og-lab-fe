@@ -92,7 +92,7 @@ export function ForgotPasswordPage() {
         <>
           <p id={sentId} className="mt-3">
             Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira a caixa de
-            entrada e o spam. O link vale por pouco tempo e só uma vez.
+            entrada e o spam. O link vale por 1 hora e só uma vez.
           </p>
           <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
             <TextLink to={loginPath}>Voltar para o login</TextLink>

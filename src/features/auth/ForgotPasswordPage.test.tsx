@@ -13,7 +13,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 
 const sentText =
-  'Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira a caixa de entrada e o spam. O link vale por pouco tempo e só uma vez.';
+  'Se houver uma conta com este e-mail, enviamos um link para criar uma nova senha. Confira a caixa de entrada e o spam. O link vale por 1 hora e só uma vez.';
 
 async function openForgot() {
   const user = userEvent.setup();
