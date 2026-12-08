@@ -4,6 +4,9 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { roomFixedHeaders, roomStrictTransportSecurity } from '../room/config/roomHeaders.ts';
+import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
+
 // From the string, so Vitest's jsdom URL never reaches node:url.
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -93,5 +96,16 @@ describe('the copies shared by the app and the room', () => {
 
   it('serves the same robots.txt from the app and the room', () => {
     expect(source('room/public/robots.txt')).toBe(source('public/robots.txt'));
+  });
+
+  it('keeps the room headers the app ones, without X-Frame-Options and with the room Permissions-Policy', () => {
+    const { 'X-Frame-Options': frameOptions, 'Permissions-Policy': appPermissions, ...shared } = fixedSecurityHeaders;
+    const { 'Permissions-Policy': roomPermissions, ...roomShared } = roomFixedHeaders;
+
+    expect(frameOptions).toBe('DENY');
+    expect(roomShared).toEqual(shared);
+    expect(roomStrictTransportSecurity).toBe(strictTransportSecurity);
+    // The room keeps the camera, the microphone and the screen for itself; the rest is off, as on the app.
+    expect(roomPermissions.replace(/=\(self\)/g, '=()')).toBe(appPermissions);
   });
 });

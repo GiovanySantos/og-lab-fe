@@ -4,6 +4,14 @@ import { appCsp } from './appCsp.ts';
 import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
 
 /**
+ * Trusted Types with no policy at all: no string reaches an HTML or script sink (`innerHTML`,
+ * `script.src`, `eval`), so a DOM XSS has nowhere to land. React 19 and react-router never
+ * write to one; a browser run of the built app showed no violation (docs/decisions.md,
+ * 2026-12-08). Only in the built app: the dev server's React Refresh needs an inline script.
+ */
+export const trustedTypesDirectives = ["require-trusted-types-for 'script'", "trusted-types 'none'"] as const;
+
+/**
  * The app's Content-Security-Policy for a built bundle (spec E4, versioned here): everything
  * from the app's own origin, images also from `data:`, and around it the two directives of
  * `appCsp`: only the room may be framed (nothing, with no room origin), and nothing may frame
@@ -22,6 +30,7 @@ export function builtAppCsp(roomOrigin: string | null): string {
     "base-uri 'none'",
     "form-action 'self'",
     "object-src 'none'",
+    ...trustedTypesDirectives,
   ].join('; ');
 }
 

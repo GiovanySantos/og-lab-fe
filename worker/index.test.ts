@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import { fixedSecurityHeaders, strictTransportSecurity } from '../config/baseHeaders.ts';
-import worker, { type Env, type FetchBinding, apiResponseCsp, handleRequest, isApiPath } from './index.ts';
+import { hostingHeadersFile, immutableAssetsCacheControl, securityHeaders } from '../config/securityHeaders.ts';
+import worker, {
+  type Env,
+  type FetchBinding,
+  apiResponseCsp,
+  droppedAddressHeaders,
+  handleRequest,
+  isApiPath,
+} from './index.ts';
 
 const origin = 'https://beta.oglab.app.br';
 
@@ -82,6 +90,29 @@ describe('the hosting Worker', () => {
     expect(onlyRequest(received).headers.get('X-Forwarded-For')).toBe('203.0.113.7');
   });
 
+  it('drops every other address header the client sent, and keeps CF-Connecting-IP', async () => {
+    const { binding, received } = recordingBinding();
+    const request = new Request(`${origin}/session`, {
+      headers: {
+        'CF-Connecting-IP': '203.0.113.7',
+        Forwarded: 'for=10.0.0.1',
+        'X-Real-IP': '10.0.0.2',
+        'True-Client-IP': '10.0.0.3',
+        'X-Client-IP': '10.0.0.4',
+      },
+    });
+
+    await handleRequest(request, betaEnv(binding));
+
+    const forwarded = onlyRequest(received);
+    expect(droppedAddressHeaders).toEqual(['Forwarded', 'X-Real-IP', 'True-Client-IP', 'X-Client-IP']);
+    for (const name of droppedAddressHeaders) {
+      expect(forwarded.headers.has(name)).toBe(false);
+    }
+    expect(forwarded.headers.get('CF-Connecting-IP')).toBe('203.0.113.7');
+    expect(forwarded.headers.get('X-Forwarded-For')).toBe('203.0.113.7');
+  });
+
   it('drops a client X-Forwarded-For when Cloudflare gave no address', async () => {
     const { binding, received } = recordingBinding();
 
@@ -143,6 +174,43 @@ describe('the hosting Worker', () => {
     expectSecurityHeaders(response);
   });
 
+  it('sends the isolation headers and the Permissions-Policy on og-lab-be’s answers', async () => {
+    const response = await handleRequest(new Request(`${origin}/admin/roles`), betaEnv(recordingBinding().binding));
+
+    expect(response.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
+    expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
+    expect(response.headers.get('Permissions-Policy')).toBe(
+      'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+    );
+    expect(response.headers.has('Cross-Origin-Embedder-Policy')).toBe(false);
+  });
+
+  it('adds Cache-Control: no-store when og-lab-be sets none', async () => {
+    const response = await handleRequest(new Request(`${origin}/admin/roles`), betaEnv(recordingBinding().binding));
+
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('keeps og-lab-be’s Cache-Control outside /session', async () => {
+    const { binding } = recordingBinding(
+      () => new Response('{}', { headers: { 'Cache-Control': 'private, max-age=60' } }),
+    );
+
+    const response = await handleRequest(new Request(`${origin}/academy/courses`), betaEnv(binding));
+
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=60');
+  });
+
+  it.each(['/session', '/session/refresh'])('always sends Cache-Control: no-store on %s', async (path) => {
+    const { binding } = recordingBinding(
+      () => new Response('{}', { headers: { 'Cache-Control': 'public, max-age=600' } }),
+    );
+
+    const response = await handleRequest(new Request(`${origin}${path}`, { method: 'POST' }), betaEnv(binding));
+
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it.each<[string, Env]>([
     ['the API binding is missing', { ENV_ID: 'beta' }],
     ['ENV_ID is missing', { API: recordingBinding().binding }],
@@ -174,6 +242,41 @@ describe('the hosting Worker', () => {
     expect(api.received).toHaveLength(0);
     expect(onlyRequest(assets.received).url).toBe(`${origin}/sessions`);
     expect(await response.text()).toBe('<!doctype html>');
+  });
+
+  it('gives a static answer the headers of dist/_headers, with the full app CSP', async () => {
+    const assets = recordingBinding(
+      () => new Response('<!doctype html>', { headers: { 'Content-Security-Policy': "default-src *" } }),
+    );
+
+    const response = await handleRequest(
+      new Request(`${origin}/entrar`),
+      betaEnv(recordingBinding().binding, { ASSETS: assets.binding }),
+    );
+
+    for (const [name, value] of Object.entries(securityHeaders(null))) {
+      expect(response.headers.get(name)).toBe(value);
+    }
+    expect(response.headers.get('Content-Security-Policy')).toContain("require-trusted-types-for 'script'");
+    expect(response.headers.get('Content-Security-Policy')).not.toBe(apiResponseCsp);
+    expect(response.headers.get('Strict-Transport-Security')).toBe(strictTransportSecurity);
+    expect(response.headers.has('Cache-Control')).toBe(false);
+    // Every header of the file's `/*` block, by name.
+    const fileNames = [...hostingHeadersFile(null).matchAll(/^ {2}([\w-]+):/gm)].map(([, name]) => name);
+    for (const name of fileNames.filter((name) => name !== 'Cache-Control')) {
+      expect(response.headers.has(name ?? '')).toBe(true);
+    }
+  });
+
+  it('caches a static file under /assets/ for good, as dist/_headers does', async () => {
+    const assets = recordingBinding(() => new Response('console.log(1)'));
+
+    const response = await handleRequest(
+      new Request(`${origin}/assets/index-abc.js`),
+      betaEnv(recordingBinding().binding, { ASSETS: assets.binding }),
+    );
+
+    expect(response.headers.get('Cache-Control')).toBe(immutableAssetsCacheControl);
   });
 
   it('answers 404 for any other path when there is no assets binding', async () => {

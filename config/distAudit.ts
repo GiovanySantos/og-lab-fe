@@ -103,25 +103,112 @@ export function auditCrawlers(label: string, files: readonly BuiltFile[]): strin
   return problems;
 }
 
+/** The headers of a `_headers` file's `/*` block, by name. */
+function everyResponseHeaders(text: string): Map<string, string> {
+  const headers = new Map<string, string>();
+  const lines = text.split(/\r?\n/);
+  const start = lines.findIndex((line) => line.trim() === '/*');
+
+  for (const line of start === -1 ? [] : lines.slice(start + 1)) {
+    const match = /^\s+([A-Za-z-]+):\s*(.*?)\s*$/.exec(line);
+    if (match === null) {
+      break;
+    }
+    headers.set(match[1] ?? '', match[2] ?? '');
+  }
+  return headers;
+}
+
+/** What both `_headers` files must send on every response, whatever else differs. */
+function auditSharedHeaders(name: string, headers: ReadonlyMap<string, string>): string[] {
+  const problems: string[] = [];
+  const expected: readonly (readonly [string, string])[] = [
+    ['X-Robots-Tag', robotsDirective],
+    ['X-Content-Type-Options', 'nosniff'],
+    ['Cross-Origin-Opener-Policy', 'same-origin'],
+    ['Cross-Origin-Resource-Policy', 'same-origin'],
+  ];
+
+  for (const [header, value] of expected) {
+    if (headers.get(header) !== value) {
+      problems.push(`${name}: no ${header} with "${value}"`);
+    }
+  }
+  if (!headers.has('Permissions-Policy')) {
+    problems.push(`${name}: no Permissions-Policy`);
+  }
+  if (headers.has('Cross-Origin-Embedder-Policy')) {
+    problems.push(`${name}: a Cross-Origin-Embedder-Policy, which the room and Zoom do not opt in to`);
+  }
+  return problems;
+}
+
+/** Every powerful feature the app's Permissions-Policy turns off (config/baseHeaders.ts). */
+const appDeniedFeatures = ['camera', 'microphone', 'geolocation', 'display-capture', 'payment', 'usb'];
+
 /**
  * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
- * the build from config/securityHeaders.ts): the file must exist, carry the crawler directive as
- * `X-Robots-Tag` and a Content-Security-Policy that frames nothing into the app.
+ * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
+ * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
+ * the powerful features off, and a Content-Security-Policy that frames nothing into the app and
+ * enforces Trusted Types.
  */
 export function auditHostingHeaders(label: string, files: readonly BuiltFile[]): string[] {
-  const headers = files.find(({ fileName }) => fileName === '_headers');
+  const file = files.find(({ fileName }) => fileName === '_headers');
 
-  if (headers === undefined) {
+  if (file === undefined) {
     return [`${label}: no _headers`];
   }
 
-  const problems: string[] = [];
+  const name = `${label}/_headers`;
+  const headers = everyResponseHeaders(file.text);
+  const csp = headers.get('Content-Security-Policy') ?? '';
+  const permissions = (headers.get('Permissions-Policy') ?? '').split(/,\s*/);
+  const problems = auditSharedHeaders(name, headers);
 
-  if (!headers.text.split(/\r?\n/).some((line) => line.trim() === `X-Robots-Tag: ${robotsDirective}`)) {
-    problems.push(`${label}/_headers: no X-Robots-Tag with "${robotsDirective}"`);
+  if (!csp.includes("frame-ancestors 'none'")) {
+    problems.push(`${name}: no Content-Security-Policy with frame-ancestors 'none'`);
   }
-  if (!/^\s*Content-Security-Policy: .*frame-ancestors 'none'/m.test(headers.text)) {
-    problems.push(`${label}/_headers: no Content-Security-Policy with frame-ancestors 'none'`);
+  if (!csp.includes("require-trusted-types-for 'script'") || !csp.includes("trusted-types 'none'")) {
+    problems.push(`${name}: no Content-Security-Policy that enforces Trusted Types`);
+  }
+  if (headers.get('X-Frame-Options') !== 'DENY') {
+    problems.push(`${name}: no X-Frame-Options with "DENY"`);
+  }
+  for (const feature of appDeniedFeatures) {
+    if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=()`)) {
+      problems.push(`${name}: a Permissions-Policy that does not turn ${feature} off`);
+    }
+  }
+  return problems;
+}
+
+/**
+ * The room's hosting headers (`room/dist/_headers`, written from room/config/roomHeaders.ts):
+ * the same shared headers, a CSP whose `frame-ancestors` names one origin (the app's) and no
+ * `X-Frame-Options`, which would stop the app framing the room.
+ */
+export function auditRoomHeaders(label: string, files: readonly BuiltFile[]): string[] {
+  const file = files.find(({ fileName }) => fileName === '_headers');
+
+  if (file === undefined) {
+    return [`${label}: no _headers`];
+  }
+
+  const name = `${label}/_headers`;
+  const headers = everyResponseHeaders(file.text);
+  const problems = auditSharedHeaders(name, headers);
+
+  const ancestors = (headers.get('Content-Security-Policy') ?? '')
+    .split(';')
+    .map((directive) => directive.trim().split(/\s+/))
+    .find(([directive]) => directive === 'frame-ancestors');
+
+  if (ancestors?.length !== 2 || !/^https?:\/\/[^\s'*]+$/.test(ancestors[1] ?? '')) {
+    problems.push(`${name}: no Content-Security-Policy with frame-ancestors set to the app origin`);
+  }
+  if (headers.has('X-Frame-Options')) {
+    problems.push(`${name}: an X-Frame-Options, which stops the app framing the room`);
   }
   return problems;
 }
