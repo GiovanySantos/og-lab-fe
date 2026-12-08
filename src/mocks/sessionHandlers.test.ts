@@ -189,6 +189,19 @@ describe('the e-mail routes of the session mock', () => {
     expect(mockMails().filter(({ type }) => type === 'recovery')).toHaveLength(sent);
   });
 
+  it('resends the invite to an invited person who asks for recovery, then a recovery once a password is set', async () => {
+    const outcome = createAccount(elisa.email, elisa.displayName, elisa.roleIds);
+    expect(outcome.ok).toBe(true);
+
+    expect((await answer(post(sessionPaths.passwordRecovery, { email: elisa.email }))).status).toBe(202);
+    expect(mockMails().map(({ type }) => type)).toEqual(['invite', 'invite']);
+
+    const token = tokenOf(await (await answer(post(sessionPaths.emailLink, lastLink()))).json());
+    expect((await answer(post(sessionPaths.password, { newPassword: 'uma frase longa e minha' }, token))).status).toBe(204);
+    await answer(post(sessionPaths.passwordRecovery, { email: elisa.email }));
+    expect(mockMails().at(-1)?.type).toBe('recovery');
+  });
+
   it.each([
     ['no e-mail', {}],
     ['an empty e-mail', { email: '  ' }],
