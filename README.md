@@ -118,6 +118,7 @@ Cada rota lê um cenário do endereço quando o app abre; depois do redirecionam
 | `login` | `default`, `invalid-credentials`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta do login |
 | `session` | `default`, `expired`, `remember`, `must-change`, `restore-failed` | `default`: sem cookie, então a página de login. `expired`: todo refresh e toda chamada à API respondem 401, então a primeira chamada depois de entrar encerra a sessão. `remember`: o cookie lembrado da Ana está lá, então a abertura (e «Tentar novamente») restaura a sessão dela. `must-change`: o cookie do Bruno, com a troca de senha pendente. `restore-failed`: um cookie cujo refresh responde 503, então «Não foi possível verificar seu acesso agora.» aparece até um login substituí-lo |
 | `admin` | `default`, `error`, `forbidden` | As rotas da equipe: `error` responde 503 em tudo, `forbidden` responde 403 |
+| `access` | `default`, `error`, `forbidden` | As rotas de acesso (`contracts/access/v1/`): `error` responde 503 em tudo, `forbidden` responde 403 nas rotas `/admin/access`; nenhuma tela as usa ainda |
 | `liveJoin` | `default`, `forbidden`, `not-found`, `not-live`, `rate-limited`, `unavailable` | A resposta a «Entrar na aula» na página de uma aula ao vivo, uma por fixture de `contracts/live/v1/`, com os cabeçalhos |
 | `meeting` | `default`, `waiting`, `load-fail`, `join-fail`, `expired`, `closed` | Troca a sala por uma simulação que roda esse cenário depois do join, para ver os estados da página sem a sala e sem o Zoom |
 

@@ -3,6 +3,7 @@ import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
+import { resetMockAccess } from '../mocks/accessStore';
 import { resetMockDirectory } from '../mocks/mockDirectory';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
@@ -29,6 +30,7 @@ afterEach(async () => {
   await disposeTestResources();
   resetMockSessions();
   resetMockDirectory();
+  resetMockAccess();
 
   const unexpected = unhandledRequests.splice(0);
   if (unexpected.length > 0) {
