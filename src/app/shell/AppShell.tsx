@@ -6,9 +6,9 @@ import { ShellContainer } from './ShellContainer';
 import { TopBar } from './TopBar';
 
 interface AppShellProps {
-  /** The menu areas, in order: the full app's map, or the v0's with every area "Em breve". */
+  /** The menu areas, in order: the published one with every area "Em breve", or the Academia OG's. */
   readonly areas: readonly NavigationArea[];
-  /** The right slot of the top bar, such as who is signed in; nothing when omitted (the v0). */
+  /** The right slot of the top bar, such as who is signed in; nothing when omitted. */
   readonly sessionSlot?: ReactNode;
 }
 

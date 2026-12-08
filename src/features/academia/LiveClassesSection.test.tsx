@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { academyPaths } from './api/academyQueries';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
@@ -15,7 +15,7 @@ function liveClassesRegion() {
 
 describe('LiveClassesSection', () => {
   it('reports loading and then the loaded list in one status region kept from the start', async () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const status = within(liveClassesRegion()).getByRole('status');
 
@@ -45,7 +45,7 @@ describe('LiveClassesSection', () => {
   ])(
     'shows %s with its date, status in text, no progress and a link to its page',
     async (title, date, startsAt, status, action, href) => {
-      renderRoute('/academia');
+      renderAcademiaRoute('/academia');
 
       const card = await within(liveClassesRegion()).findByRole('article', { name: title });
       const time = within(card).getByText(date);
@@ -66,7 +66,7 @@ describe('LiveClassesSection', () => {
 
   it('opens the class page from a card, which joins nothing on its own', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoute('/academia');
+    const { router } = renderAcademiaRoute('/academia');
 
     const card = await within(liveClassesRegion()).findByRole('article', { name: 'Conversa com especialistas' });
     await user.click(within(card).getByRole('link', { name: 'Ver aula ao vivo' }));
@@ -77,7 +77,7 @@ describe('LiveClassesSection', () => {
   });
 
   it('keeps the "Ao vivo" badge static', async () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const card = await within(liveClassesRegion()).findByRole('article', {
       name: 'Conversa com especialistas',
@@ -88,7 +88,7 @@ describe('LiveClassesSection', () => {
 
   it('says there is no live class when the list is empty', async () => {
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'empty' }));
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(
       await within(liveClassesRegion()).findByText('Nenhuma aula ao vivo disponível no momento.'),
@@ -99,7 +99,7 @@ describe('LiveClassesSection', () => {
   it('shows an error whose "Tentar novamente" keeps focus in the section and loads the live classes again', async () => {
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'error' }));
     const user = userEvent.setup();
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(await within(liveClassesRegion()).findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar as aulas ao vivo.',
@@ -136,7 +136,7 @@ describe('LiveClassesSection', () => {
     ['an HTML page', () => HttpResponse.html('<!doctype html><html><body>OGLAB</body></html>')],
   ])('shows the error state for a 200 response with %s', async (_case, resolver) => {
     server.use(http.get(academyPaths.liveClasses, resolver));
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(await within(liveClassesRegion()).findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar as aulas ao vivo.',

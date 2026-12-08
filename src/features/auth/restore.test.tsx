@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { fixtureResponse, mockCookie, resetMockSessions } from '../../mocks/sessionHandlers';
 import { answerRefreshes, gate, recordRequests } from '../../test/authMocks';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
@@ -15,7 +15,7 @@ import { expectFocusedPageTitle } from '../../test/pageTitle';
 const failedText = 'Não foi possível verificar seu acesso agora.';
 
 function renderAfterReload(path: string) {
-  return renderRoute(path, { authClient: createTestAuthClient(), startReason: 'expired' });
+  return renderAcademiaRoute(path, { authClient: createTestAuthClient(), startReason: 'expired' });
 }
 
 describe('restoring the session after a reload (criterion 13)', () => {
@@ -107,7 +107,7 @@ describe('restoring the session after a reload (criterion 13)', () => {
 
   it('shows the same panel on /entrar, not the form, while the state lasts', async () => {
     answerRefreshes(unavailable);
-    renderRoute('/entrar', { authClient: createTestAuthClient() });
+    renderAcademiaRoute('/entrar', { authClient: createTestAuthClient() });
 
     expect(await screen.findByRole('button', { name: 'Tentar novamente' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
@@ -144,7 +144,7 @@ describe('restoring the session after a reload (criterion 13)', () => {
   it('«Entrar com e-mail e senha» on /entrar itself moves focus to the h1, with the form', async () => {
     const user = userEvent.setup();
     resetMockSessions('restore-failed');
-    renderRoute('/entrar?voltar=%2Facademia', { authClient: createTestAuthClient() });
+    renderAcademiaRoute('/entrar?voltar=%2Facademia', { authClient: createTestAuthClient() });
 
     await user.click(await screen.findByRole('button', { name: 'Entrar com e-mail e senha' }));
 

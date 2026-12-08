@@ -8,7 +8,7 @@ import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { anaId, findMockAccount } from '../../mocks/mockDirectory';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { recordRequests } from '../../test/authMocks';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
@@ -26,7 +26,7 @@ function confirmationField() {
 
 /** Bruno signs in with his temporary password, starting from `path`. */
 async function signInAsBruno(user: UserEvent, path: string) {
-  const rendered = renderRoute(path, { authClient: createTestAuthClient() });
+  const rendered = renderAcademiaRoute(path, { authClient: createTestAuthClient() });
 
   await user.type(await screen.findByLabelText('E-mail'), 'bruno.lima@example.com');
   await user.type(screen.getByLabelText('Senha'), 'temporaria');
@@ -157,7 +157,7 @@ describe('/trocar-senha (criterion 17)', () => {
 
   it('sends any page here when an API call answers 403 password-change-required', async () => {
     const ana = findMockAccount(anaId);
-    const { router } = renderRoute('/academia');
+    const { router } = renderAcademiaRoute('/academia');
 
     if (ana !== undefined) {
       ana.mustChangePassword = true;

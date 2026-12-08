@@ -1,14 +1,14 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import type { RouteObject } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { RestoreResult } from '../features/auth/authClient';
 import { apiPathPattern } from '../lib/apiPaths';
-import { renderRoute } from '../test/renderRoute';
-import { createFakeAuthClient, createTestAuthClient } from '../test/testAuthClient';
-import { routes } from './routes';
 import { expectFocusedPageTitle } from '../test/pageTitle';
+import { renderAcademiaRoute, renderRoute } from '../test/renderRoute';
+import { createFakeAuthClient, createTestAuthClient, testAdmin, testUser } from '../test/testAuthClient';
+import { academiaRoutes, routes } from './routes';
 
 /** Every path the router knows, joined with its parents'. */
 function routePaths(children: readonly RouteObject[], parent = ''): string[] {
@@ -18,13 +18,27 @@ function routePaths(children: readonly RouteObject[], parent = ''): string[] {
   });
 }
 
+const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Biblioteca', 'Parceiros'];
+
+const greeting = `Olá, ${testUser.displayName ?? ''}!`;
+
 describe('the app routes and the backend', () => {
-  it('has no path the dev proxy and hosting send to og-lab-be (/session, /admin, /academy)', () => {
+  it.each([
+    ['published', routes],
+    ['Academia OG', academiaRoutes],
+  ])('the %s table has no path the dev proxy and the Worker send to og-lab-be', (_name, table) => {
     const proxied = new RegExp(apiPathPattern);
-    const paths = routePaths(routes);
+    const paths = routePaths(table);
 
     expect(paths).toContain('/gestao/pessoas');
     expect(paths.filter((path) => proxied.test(path))).toEqual([]);
+  });
+
+  it('routes no Academia OG and no live class in the published app', () => {
+    const paths = routePaths(routes);
+
+    expect(paths.filter((path) => path.startsWith('/academia'))).toEqual([]);
+    expect(routePaths(academiaRoutes)).toContain('/academia');
   });
 });
 
@@ -34,53 +48,103 @@ async function signIn(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
-describe('app routes', () => {
-  it('redirects / to /academia', async () => {
+describe('the published app, signed in', () => {
+  it('greets by name on the home page, with its h1 focused', async () => {
     const { router } = renderRoute('/');
 
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Academia OG' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe('/academia');
+    await expectFocusedPageTitle(greeting);
+    expect(document.title).toBe('Início · OGLAB');
+    expect(router.state.location.pathname).toBe('/');
   });
 
-  it('offers a skip link to the main content', () => {
-    renderRoute('/academia');
+  it('shows every area of the menu as "Em breve", in order, with no link in the navigation', async () => {
+    renderRoute('/');
+    await expectFocusedPageTitle(greeting);
+    const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
+    const items = within(navigation).getAllByRole('listitem');
 
-    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute(
-      'href',
-      '#conteudo',
-    );
+    expect(items.map((item) => item.firstElementChild?.firstElementChild?.textContent)).toEqual(menuAreas);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length);
+    expect(within(navigation).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('shows who is signed in and «Sair», and no «Gestão» to a student', async () => {
+    renderRoute('/');
+    await expectFocusedPageTitle(greeting);
+    const banner = screen.getByRole('banner');
+
+    expect(within(banner).getByText(testUser.email)).toHaveTextContent(`Conectado como ${testUser.email}`);
+    expect(within(banner).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+    expect(within(banner).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
+  });
+
+  it('shows «Gestão» to an admin, leading to «Pessoas»', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/', { session: 'admin' });
+    await expectFocusedPageTitle(`Olá, ${testAdmin.displayName ?? ''}!`);
+    const gestao = within(screen.getByRole('banner')).getByRole('link', { name: 'Gestão' });
+
+    expect(gestao).toHaveAttribute('href', '/gestao');
+    await user.click(gestao);
+
+    await expectFocusedPageTitle('Pessoas');
+    expect(router.state.location.pathname).toBe('/gestao/pessoas');
+  });
+
+  it('offers a skip link to the main content', async () => {
+    renderRoute('/');
+    await expectFocusedPageTitle(greeting);
+
+    expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveAttribute('href', '#conteudo');
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo');
   });
 
-  it('shows a page in Portuguese for an unknown address', async () => {
-    renderRoute('/endereco-inexistente');
+  it.each(['/academia', '/academia/aula-ao-vivo/lvc_4h7q1r', '/endereco-inexistente'])(
+    'shows the not-found page for %s, leading back to the home page',
+    async (path) => {
+      const user = userEvent.setup();
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const { router } = renderRoute(path);
 
-    await expectFocusedPageTitle('Página não encontrada');
-    expect(screen.getByRole('link', { name: 'Ir para a Academia OG' })).toHaveAttribute(
-      'href',
-      '/academia',
-    );
-  });
+      await expectFocusedPageTitle('Página não encontrada');
+      const home = screen.getByRole('link', { name: 'Ir para o início' });
+      expect(home).toHaveAttribute('href', '/');
+      expect(screen.queryByRole('heading', { name: 'Academia OG' })).not.toBeInTheDocument();
+      expect(fetchSpy).not.toHaveBeenCalled();
 
-  it('moves focus to the new page h1 after an in-app navigation, never to the body', async () => {
-    const user = userEvent.setup();
-    const { router } = renderRoute('/endereco-inexistente');
+      await user.click(home);
 
-    await user.click(await screen.findByRole('link', { name: 'Ir para a Academia OG' }));
+      // Focus moves to the new page's h1 after an in-app navigation, never to the body.
+      await expectFocusedPageTitle(greeting);
+      expect(router.state.location.pathname).toBe('/');
+    },
+  );
 
-    await expectFocusedPageTitle('Academia OG');
-    expect(router.state.location.pathname).toBe('/academia');
+  it.each([
+    ['/entrar', '/', ''],
+    ['/entrar?voltar=https%3A%2F%2Fevil.example', '/', ''],
+    ['/Entrar/?voltar=%2Fentrar', '/', ''],
+    ['/entrar?voltar=%2Fgestao%2Fcargos%3Fx%3D1', '/gestao/cargos', '?x=1'],
+  ])('sends a signed-in person who opens %s on to %s%s', async (path, pathname, search) => {
+    const { router } = renderRoute(path, { session: 'admin' });
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).not.toBe('/entrar');
+    });
+    expect(router.state.location.pathname).toBe(pathname);
+    expect(router.state.location.search).toBe(search);
+    expect(router.state.historyAction).toBe('REPLACE');
+    if (pathname === '/') {
+      await expectFocusedPageTitle(`Olá, ${testAdmin.displayName ?? ''}!`);
+    }
   });
 });
 
 describe('the session guard', () => {
   it.each([
     ['/', ''],
-    ['/academia', '?voltar=%2Facademia'],
-    ['/academia?courses=empty#aulas', '?voltar=%2Facademia%3Fcourses%3Dempty%23aulas'],
-    ['/endereco-inexistente', '?voltar=%2Fendereco-inexistente'],
+    ['/gestao', '?voltar=%2Fgestao'],
+    ['/endereco-inexistente?a=1#b', '?voltar=%2Fendereco-inexistente%3Fa%3D1%23b'],
   ])('sends %s without a session to the login page, replacing it', async (path, search) => {
     const { router } = renderRoute(path, { session: 'signedOut' });
 
@@ -89,7 +153,7 @@ describe('the session guard', () => {
     expect(router.state.location.search).toBe(search);
     expect(router.state.historyAction).toBe('REPLACE');
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
-    expect(screen.queryByText('Academia OG')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Olá/)).not.toBeInTheDocument();
   });
 
   it('shows only «Verificando acesso…» while the session is being restored', () => {
@@ -97,7 +161,7 @@ describe('the session guard', () => {
       ...createFakeAuthClient(null),
       restore: () => new Promise<RestoreResult>(() => undefined),
     };
-    renderRoute('/academia', { authClient });
+    renderRoute('/', { authClient });
 
     expect(screen.getByRole('status')).toHaveTextContent('Verificando acesso…');
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
@@ -119,42 +183,23 @@ describe('the session guard', () => {
     expect(screen.queryByLabelText('E-mail')).not.toBeInTheDocument();
   });
 
-  it.each([
-    ['/entrar', '/academia', ''],
-    ['/entrar?voltar=%2Facademia%3Fcourses%3Dempty', '/academia', '?courses=empty'],
-    ['/entrar?voltar=https%3A%2F%2Fevil.example', '/academia', ''],
-    ['/Entrar/?voltar=%2Fentrar', '/academia', ''],
-  ])('sends a signed-in person who opens %s on to %s%s', async (path, pathname, search) => {
-    const { router } = renderRoute(path);
-
-    expect(
-      await screen.findByRole('heading', { level: 1, name: 'Academia OG' }),
-    ).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(pathname);
-    expect(router.state.location.search).toBe(search);
-    expect(router.state.historyAction).toBe('REPLACE');
-  });
-
-  it('returns to the page in voltar after signing in, replacing the login page', async () => {
+  it('lands on the home page after signing in from /entrar, replacing the login page', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoute('/academia?courses=empty', { session: 'signedOut' });
+    const { router } = renderRoute('/', { authClient: createTestAuthClient() });
 
     await signIn(user);
 
-    // Test handlers ignore the dev scenarios, so the default courses come back.
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
-    expect(router.state.location.pathname).toBe('/academia');
-    expect(router.state.location.search).toBe('?courses=empty');
+    await expectFocusedPageTitle(greeting);
+    expect(router.state.location.pathname).toBe('/');
     expect(router.state.historyAction).toBe('REPLACE');
-    await expectFocusedPageTitle('Academia OG');
   });
 
-  it('shows nothing of the old session on Back after «Sair»', async () => {
+  it('signs out with «Sair» and shows nothing of the old session on Back', async () => {
     const user = userEvent.setup();
-    const { router, queryClient } = renderRoute('/academia');
-    await screen.findAllByRole('article');
-    await router.navigate('/academia?liveClasses=default');
-    await screen.findAllByRole('article');
+    const { router } = renderRoute('/');
+    await expectFocusedPageTitle(greeting);
+    await router.navigate('/endereco-inexistente');
+    await expectFocusedPageTitle('Página não encontrada');
 
     await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
     const loginHeading = await screen.findByRole('heading', { level: 1, name: 'Entrar' });
@@ -168,28 +213,7 @@ describe('the session guard', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/entrar');
-    expect(router.state.location.search).toBe('');
-    expect(screen.queryAllByRole('article')).toHaveLength(0);
-    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
-  });
-
-  it('after a reload of a private page, shows the expired notice and returns there', async () => {
-    const user = userEvent.setup();
-    const { router } = renderRoute('/academia?courses=empty', {
-      authClient: createTestAuthClient(),
-      startReason: 'expired',
-    });
-
-    expect(
-      await screen.findByText('Sua sessão expirou. Entre de novo para continuar.'),
-    ).toBeInTheDocument();
-    expect(router.state.location.search).toBe('?voltar=%2Facademia%3Fcourses%3Dempty');
-
-    await signIn(user);
-
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
-    expect(router.state.location.pathname).toBe('/academia');
-    expect(router.state.location.search).toBe('?courses=empty');
+    expect(screen.queryByText(/Olá/)).not.toBeInTheDocument();
   });
 
   it('shows no notice after a reload of the login page itself', async () => {
@@ -197,5 +221,61 @@ describe('the session guard', () => {
 
     expect(await screen.findByLabelText('E-mail')).toBeInTheDocument();
     expect(screen.queryByText(/Sua sessão expirou|Você saiu/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the Academia OG routes, built but not published', () => {
+  it('sends a signed-in person who opens /entrar?voltar=/academia… on to that page', async () => {
+    const { router } = renderAcademiaRoute('/entrar?voltar=%2Facademia%3Fcourses%3Dempty');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/academia');
+    expect(router.state.location.search).toBe('?courses=empty');
+    expect(router.state.historyAction).toBe('REPLACE');
+  });
+
+  it('returns to the page in voltar after signing in, replacing the login page', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAcademiaRoute('/academia?courses=empty', { session: 'signedOut' });
+
+    await signIn(user);
+
+    // Test handlers ignore the dev scenarios, so the default courses come back.
+    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(router.state.location.pathname).toBe('/academia');
+    expect(router.state.location.search).toBe('?courses=empty');
+    expect(router.state.historyAction).toBe('REPLACE');
+    await expectFocusedPageTitle('Academia OG');
+  });
+
+  it('clears the cached queries on «Sair», so Back shows nothing of the old session', async () => {
+    const user = userEvent.setup();
+    const { router, queryClient } = renderAcademiaRoute('/academia');
+    await screen.findAllByRole('article');
+
+    await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
+    await screen.findByText('Você saiu da sua conta.');
+    await router.navigate(-1);
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
+    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
+  });
+
+  it('after a reload of a private page, shows the expired notice and returns there', async () => {
+    const user = userEvent.setup();
+    const { router } = renderAcademiaRoute('/academia?courses=empty', {
+      authClient: createTestAuthClient(),
+      startReason: 'expired',
+    });
+
+    expect(await screen.findByText('Sua sessão expirou. Entre de novo para continuar.')).toBeInTheDocument();
+    expect(router.state.location.search).toBe('?voltar=%2Facademia%3Fcourses%3Dempty');
+
+    await signIn(user);
+
+    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(router.state.location.pathname).toBe('/academia');
+    expect(router.state.location.search).toBe('?courses=empty');
   });
 });

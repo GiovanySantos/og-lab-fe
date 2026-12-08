@@ -10,7 +10,7 @@ const typeScriptFiles = ['**/*.ts', '**/*.tsx'];
 export default defineConfig(
   {
     // The room is its own package, linted by its own configuration (npm --prefix room run lint).
-    ignores: ['coverage/**', 'dist/**', 'room/**'],
+    ignores: ['coverage/**', 'dist/**', 'dist-worker/**', 'room/**'],
   },
   {
     linterOptions: {

@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
-import { renderRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { academyPaths } from './api/academyQueries';
 
@@ -14,7 +14,7 @@ function coursesRegion() {
 
 describe('CoursesSection', () => {
   it('reports loading and then the loaded list in one status region kept from the start', async () => {
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const status = within(coursesRegion()).getByRole('status');
 
@@ -31,7 +31,7 @@ describe('CoursesSection', () => {
   ])(
     'shows %s with its lessons, progress in text and bar, and an unavailable action',
     async (title, lessons, status, percent, action) => {
-      renderRoute('/academia');
+      renderAcademiaRoute('/academia');
 
       const card = await within(coursesRegion()).findByRole('article', { name: title });
       const button = within(card).getByRole('button', { name: action });
@@ -62,7 +62,7 @@ describe('CoursesSection', () => {
         }),
       ),
     );
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const card = await within(coursesRegion()).findByRole('article', { name: 'Curso curto' });
 
@@ -71,7 +71,7 @@ describe('CoursesSection', () => {
 
   it('says there is no course when the list is empty', async () => {
     server.use(...academyHandlers({ courses: 'empty', liveClasses: 'default' }));
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     const status = within(coursesRegion()).getByRole('status');
 
@@ -84,7 +84,7 @@ describe('CoursesSection', () => {
   it('shows an error whose "Tentar novamente" keeps focus in the section and loads the courses again', async () => {
     server.use(...academyHandlers({ courses: 'error', liveClasses: 'default' }));
     const user = userEvent.setup();
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(await within(coursesRegion()).findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar os cursos.',
@@ -111,7 +111,7 @@ describe('CoursesSection', () => {
     ['an HTML page', () => HttpResponse.html('<!doctype html><html><body>OGLAB</body></html>')],
   ])('shows the error state for a 200 response with %s', async (_case, resolver) => {
     server.use(http.get(academyPaths.courses, resolver));
-    renderRoute('/academia');
+    renderAcademiaRoute('/academia');
 
     expect(await within(coursesRegion()).findByRole('alert')).toHaveTextContent(
       'Não foi possível carregar os cursos.',
