@@ -1,8 +1,11 @@
 /** The forced password change (spec «Screens»). */
 export const changePasswordPath = '/trocar-senha';
 
-/** The only public route. */
+/** The sign-in; with «Esqueci minha senha» and «Definir senha», a public route. */
 export const loginPath = '/entrar';
+
+/** «Esqueci minha senha»: takes an e-mail and sends the recovery link. Public. */
+export const forgotPasswordPath = '/esqueci-senha';
 
 /**
  * Where the invite and recovery e-mails lead: `/definir-senha?token_hash=…&type=invite|recovery`

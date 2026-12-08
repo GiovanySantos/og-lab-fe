@@ -21,6 +21,7 @@ interface MockToken {
 
 let sent: MockMail[] = [];
 const tokens = new Map<string, MockToken>();
+const listeners = new Set<(mail: MockMail) => void>();
 
 function newTokenHash(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(28)), (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -34,7 +35,26 @@ export function sendMockLink(account: MockAccount, type: MockLinkType): MockMail
 
   tokens.set(tokenHash, { accountId: account.id, type, used: false });
   sent.push(mail);
+  for (const listener of listeners) {
+    listener(mail);
+  }
   return mail;
+}
+
+/** Development: hears each e-mail as it is "sent", so the dev console can show its link. */
+export function onMockMail(listener: (mail: MockMail) => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+/**
+ * Development: takes back a link "sent" before a reload, which emptied this page's memory,
+ * so the link the console showed still works once. Tests never need it.
+ */
+export function restoreMockLink(accountId: string, type: MockLinkType, tokenHash: string): void {
+  tokens.set(tokenHash, { accountId, type, used: false });
 }
 
 /** Every e-mail sent since the last reset, oldest first (tests, and the dev console). */

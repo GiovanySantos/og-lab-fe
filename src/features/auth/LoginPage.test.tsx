@@ -14,7 +14,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
 
-const helpText = 'Esqueceu a senha ou não tem acesso? Fale com a equipe OGLAB.';
+const helpText = 'Não tem acesso? Fale com a equipe OGLAB.';
 const unavailableMessage = 'Não foi possível entrar agora. Tente de novo em instantes.';
 const emailFormatMessage = 'Informe o e-mail no formato nome@exemplo.com.';
 
@@ -103,7 +103,10 @@ describe('LoginPage: layout and fields', () => {
     expect(within(main).getByText('OG LAB')).toBeInTheDocument();
     expect(within(main).getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(within(main).getByText(helpText)).toHaveClass('text-green-gray');
-    expect(within(main).queryAllByRole('link')).toHaveLength(0);
+    // «Esqueci minha senha» is the page's only link.
+    expect(within(main).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Esqueci minha senha', '/esqueci-senha'],
+    ]);
     await waitFor(() => {
       expect(document.title).toBe('Entrar · OGLAB');
     });
@@ -123,6 +126,8 @@ describe('LoginPage: layout and fields', () => {
     expect(rememberBox()).toHaveFocus();
     await user.tab();
     expect(submitButton()).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole('link', { name: 'Esqueci minha senha' })).toHaveFocus();
   });
 
   it('offers «Manter conectado» unchecked, described by its hint (criterion 15)', async () => {

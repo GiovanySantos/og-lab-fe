@@ -2,8 +2,10 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
+import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RequireSession } from '../features/auth/RequireSession';
+import { SetPasswordPage } from '../features/auth/SetPasswordPage';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
@@ -56,15 +58,17 @@ const academiaAreaRoutes: RouteObject[] = [
 ];
 
 /**
- * The sign-in, the forced password change and, behind the session, the shell with the home
+ * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
  * `/admin` or `/academy`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
   return [
-    // The only public route.
+    // The public routes: the sign-in and the two pages of the e-mailed links.
     { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+    { path: 'esqueci-senha', element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
+    { path: 'definir-senha', element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
     {
       path: 'trocar-senha',
       element: (

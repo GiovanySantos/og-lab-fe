@@ -5,7 +5,8 @@ import type { MeetingClientFactory } from '../features/live/meetingClient';
 import { resetMockAccess } from './accessStore';
 import { type DevApiMode, devHandlers } from './devHandlers';
 import { readMeetingScenario } from './liveHandlers';
-import { resetMockDirectory } from './mockDirectory';
+import { type MockAccount, findMockAccountByEmail, mockAccounts, resetMockDirectory } from './mockDirectory';
+import { type MockLinkType, onMockMail, restoreMockLink } from './mockMailbox';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 
 /**
@@ -23,9 +24,71 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
 
   const worker = setupWorker(...devHandlers(params, mode));
 
+  if (mode === 'mock') {
+    restoreMockMail();
+    // No e-mail leaves the mock: its link shows here, to open in this tab.
+    onMockMail(({ to, type, path, tokenHash }) => {
+      console.info(`[mock] e-mail «${type}» para ${to}: ${new URL(path, window.location.origin).href}`);
+      saveMockMail(to, type, tokenHash);
+    });
+  }
+
   // Unhandled requests go to the network, which the dev proxy sends to og-lab-be. Against it the
   // worker stays quiet, because its request log would print the real Bearer.
   await worker.start({ onUnhandledFrame: 'bypass', quiet: mode === 'be' });
+}
+
+/** Development only: the links the console showed, with their accounts, across a reload. */
+const mockMailKey = 'oglab-dev-mock-mail';
+
+interface SavedMail {
+  readonly account: MockAccount;
+  readonly type: MockLinkType;
+  readonly tokenHash: string;
+}
+
+function readSavedMail(): SavedMail[] {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(mockMailKey) ?? '[]');
+    return Array.isArray(saved) ? saved.filter(isSavedMail) : [];
+  } catch {
+    return [];
+  }
+}
+
+function isSavedMail(value: unknown): value is SavedMail {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'account' in value &&
+    'tokenHash' in value &&
+    typeof value.tokenHash === 'string' &&
+    'type' in value &&
+    (value.type === 'invite' || value.type === 'recovery')
+  );
+}
+
+function saveMockMail(to: string, type: MockLinkType, tokenHash: string): void {
+  const account = findMockAccountByEmail(to);
+
+  if (account === undefined) {
+    return;
+  }
+  try {
+    sessionStorage.setItem(mockMailKey, JSON.stringify([...readSavedMail(), { account: { ...account }, type, tokenHash }]));
+  } catch {
+    // Without storage, a link works only until the next reload.
+  }
+}
+
+/** Opening the console's link reloads the page: its account (an invited one too) and token come back. */
+function restoreMockMail(): void {
+  for (const { account, type, tokenHash } of readSavedMail()) {
+    if (findMockAccountByEmail(account.email) === undefined) {
+      mockAccounts().push({ ...account, roleIds: [...account.roleIds] });
+    }
+    restoreMockLink(findMockAccountByEmail(account.email)?.id ?? account.id, type, tokenHash);
+  }
 }
 
 /**

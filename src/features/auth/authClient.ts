@@ -30,6 +30,23 @@ export type RestoreResult =
 
 export type PasswordChangeFailure = 'weak' | 'rateLimited' | 'unavailable';
 
+/** `invalidInput`: the e-mail was refused (400); 403 and 5xx read as `unavailable`. */
+export type PasswordRecoveryFailure = 'invalidInput' | 'rateLimited' | 'unavailable';
+
+export type PasswordRecoveryResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly failure: PasswordRecoveryFailure };
+
+/** The two links the e-mails carry (`contracts/session/v1/README.md`, «E-mail links»). */
+export type EmailLinkType = 'invite' | 'recovery';
+
+/** `invalidLink`: expired, used, unknown or malformed, never told apart (readings chosen 10). */
+export type EmailLinkFailure = 'invalidLink' | 'rateLimited' | 'unavailable';
+
+export type EmailLinkResult =
+  | { readonly ok: true; readonly user: SignedInUser }
+  | { readonly ok: false; readonly failure: EmailLinkFailure };
+
 export type PasswordChangeResult =
   | { readonly ok: true }
   | { readonly ok: false; readonly failure: PasswordChangeFailure };
@@ -54,6 +71,10 @@ export interface AuthClient extends SessionLink {
   signOut(): Promise<boolean>;
   /** The forced change; never rejects. */
   changePassword(newPassword: string): Promise<PasswordChangeResult>;
+  /** «Esqueci minha senha»: the same success whether or not the account exists; never rejects. */
+  requestPasswordRecovery(email: string): Promise<PasswordRecoveryResult>;
+  /** An e-mailed link, verified only now, on the person's click; signs in like `signIn`. Never rejects. */
+  verifyEmailLink(tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult>;
   onChange(listener: (change: AuthChange) => void): () => void;
   /** Stops the refresh timer and forgets the session (tests, hot reload). */
   dispose(): void;
@@ -371,6 +392,47 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
     }
   }
 
+  async function requestPasswordRecovery(email: string): Promise<PasswordRecoveryResult> {
+    try {
+      const { status } = await sessionRequest(sessionPaths.passwordRecovery, { email }, null, timeoutMs);
+
+      if (status === 202) {
+        return { ok: true };
+      }
+      return { ok: false, failure: status === 400 ? 'invalidInput' : status === 429 ? 'rateLimited' : 'unavailable' };
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+  }
+
+  async function verifyEmailLink(tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult> {
+    generation += 1;
+    const startGeneration = generation;
+
+    try {
+      const { status, data } = await sessionRequest(sessionPaths.emailLink, { tokenHash, type }, null, timeoutMs);
+
+      if (generation !== startGeneration) {
+        return { ok: false, failure: 'unavailable' };
+      }
+      if (status !== 200) {
+        // A malformed token (400) is as dead as an expired one.
+        const failure = status === 401 || status === 400 ? 'invalidLink' : status === 429 ? 'rateLimited' : 'unavailable';
+        return { ok: false, failure };
+      }
+
+      const body = parseSessionBody(data);
+
+      if (body === null) {
+        return { ok: false, failure: 'unavailable' };
+      }
+      adopt(body);
+      return { ok: true, user: body.user };
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+  }
+
   function markPasswordChanged(): void {
     if (current === null || !current.user.mustChangePassword) {
       return;
@@ -384,6 +446,8 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
     signIn,
     signOut,
     changePassword,
+    requestPasswordRecovery,
+    verifyEmailLink,
     getAccessToken,
     reportUnauthorized,
     reportPasswordChangeRequired,

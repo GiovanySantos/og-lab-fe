@@ -1,6 +1,13 @@
 import { createContext } from 'react';
 
-import type { Credentials, PasswordChangeResult, SignInResult } from './authClient';
+import type {
+  Credentials,
+  EmailLinkResult,
+  EmailLinkType,
+  PasswordChangeResult,
+  PasswordRecoveryResult,
+  SignInResult,
+} from './authClient';
 import type { SessionState } from './sessionState';
 
 export interface SessionContextValue {
@@ -13,6 +20,9 @@ export interface SessionContextValue {
   /** «Entrar com e-mail e senha» of `restoreFailed`: no request, straight to the login form. */
   readonly abandonRestore: () => void;
   readonly changePassword: (newPassword: string) => Promise<PasswordChangeResult>;
+  readonly requestPasswordRecovery: (email: string) => Promise<PasswordRecoveryResult>;
+  /** On success the person is signed in, with the password still to set. */
+  readonly verifyEmailLink: (tokenHash: string, type: EmailLinkType) => Promise<EmailLinkResult>;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);

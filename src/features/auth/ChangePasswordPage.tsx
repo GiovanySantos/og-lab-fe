@@ -9,7 +9,8 @@ import { SignOutButton } from './SignOutButton';
 import { useSession } from './useSession';
 
 /**
- * `/trocar-senha` (spec «Screens»): the forced change after a temporary password, in the login
+ * `/trocar-senha` (spec «Screens»): the forced change after a temporary password, or after a
+ * reload that left «Definir senha» before the password was set, in the login
  * page's layout. It says which account the new password is for, in words and, for password
  * managers, in the form. While the change is pending the guard sends every private page here,
  * keeping `voltar`; once it is done the person goes on to `voltar`.
@@ -31,7 +32,7 @@ export function ChangePasswordPage() {
         Trocar senha
       </PageTitle>
       <p id={introId} className="mt-3">
-        Sua senha atual é temporária. Crie uma senha sua para continuar.
+        Crie uma senha sua para continuar.
       </p>
       <p id={accountId} className="mt-3 wrap-anywhere">
         <span className="text-green-gray">Conta:</span> {state.user.email}
