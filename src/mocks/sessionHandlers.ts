@@ -334,6 +334,7 @@ export function sessionHandlers(
         return fixtureResponse(passwordWeak);
       }
       account.mustChangePassword = false;
+      account.passwordSet = true;
       endMockSessionsOf(account.id, token);
       return fixtureResponse(passwordDefault);
     }),
@@ -351,7 +352,8 @@ export function sessionHandlers(
 
       // The same 202 whether or not an e-mail goes out (readings chosen 9).
       if (account?.status === 'active') {
-        sendMockLink(account, 'recovery');
+        // An invite never used is sent again (readings chosen 12).
+        sendMockLink(account, account.passwordSet ? 'recovery' : 'invite');
       }
       return fixtureResponse(passwordRecoveryDefault);
     }),

@@ -47,6 +47,7 @@ function addAccounts(count: number) {
       displayName: `Zeca ${number}`,
       status: 'active',
       mustChangePassword: false,
+      passwordSet: true,
       roleIds: [],
       createdAt: '2026-11-20T12:00:00.000Z',
     });

@@ -198,6 +198,18 @@ describe('the staff mock against contracts/admin/v1', () => {
     expect(mockMails().map(({ to, type }) => ({ to, type }))).toEqual([{ to: 'ana.souza@example.com', type: 'recovery' }]);
   });
 
+  it('resends the invite, not a recovery, to an account that never set a password (session v1, readings chosen 12)', async () => {
+    const token = adminToken();
+    const created = parseAccountBody(
+      await (await answer(request('POST', adminPaths.accounts, token, { email: 'elisa.prado@example.com', displayName: 'Elisa Prado', roleIds: [] }))).json(),
+    );
+
+    const response = await answer(request('POST', `${adminPaths.account(created.id)}/password-reset`, token, {}));
+
+    expect(response.status).toBe(passwordReset.status);
+    expect(mockMails().map(({ type }) => type)).toEqual(['invite', 'invite']);
+  });
+
   it('refuses to reset an inactive account, and sends nothing', async () => {
     const carla = '9d4a6b12-7e3c-4f5a-8b9e-1c2d3e4f5a6b';
 

@@ -139,6 +139,7 @@ export function createAccount(email: string, displayName: string, roleIds: reado
     displayName: normalizeName(displayName),
     status: 'active',
     mustChangePassword: true,
+    passwordSet: false,
     roleIds: sortedIds(roleIds),
     createdAt: new Date().toISOString(),
   };
@@ -198,7 +199,7 @@ export function resetPassword(actorId: string, id: string) {
     return refuse<never>('inactive');
   }
   account.mustChangePassword = true;
-  sendMockLink(account, 'recovery');
+  sendMockLink(account, account.passwordSet ? 'recovery' : 'invite');
   return ok(null);
 }
 
