@@ -298,6 +298,8 @@ Decided by: owner.
 
 From the Tech Lead (technical): an admin may reset the password of an inactive account, which stays inactive.
 
+Later: account creation became an e-mailed invite and «Redefinir senha» an e-mailed recovery link; no temporary password passes through «Gestão», and an inactive account can no longer be reset («Invites and password recovery by e-mail», 2026-12-08).
+
 ## 2026-11-30: Roles and the live-class rule
 
 Decided by: owner; the admins' trust by the Tech Lead.
@@ -487,3 +489,21 @@ To discuss later: which actions earn XP and how many points, the anti-farming va
 The work is split into pull requests, in this order: this contract (og-lab-fe); og-lab-be's migrations with their pgTAP tests; og-lab-be's single guard on every route, its route-coverage test and the admin routes; og-lab-be's progression tables and panel routes, whose XP events arrive with each content area; then in og-lab-fe the access check in every route's loader with its coverage test and the filtered menu, the «Acesso» page in «Gestão» (rules, «Simular acesso», history), level, functions, plan, exceptions, suspension and ban in each person's «Gerenciar», and the progression panel.
 
 This amends "Roles and the live-class rule" (2026-11-30): roles become functions beside levels and plans, and a live class's own roles now apply on top of the Academia OG's rules.
+
+## 2026-12-08: Invites and password recovery by e-mail
+
+Decided by: owner, now that e-mail works (Supabase Auth sends through Resend as `nao-responda@oglab.app.br`); the readings marked as technical are the Tech Lead's.
+
+- **Account creation is an invite.** In «Gestão», «Nova pessoa» takes the name, the e-mail and the roles, and the person receives an invite link and sets their own password. `POST /admin/accounts` answers `{ "account" }` with no `temporaryPassword`.
+- **Self-service recovery.** The sign-in page gets «Esqueci minha senha», a form that takes an e-mail; the person receives a link to set a new password. «Redefinir senha» in «Gestão» locks the old password, ends the person's sessions and sends the same recovery e-mail: `POST /admin/accounts/{id}/password-reset` answers 202 with no body.
+- **No temporary password passes through anyone's hands.** No response of any contract carries a password. Accounts that still have a pending temporary password, such as the first admin from `grant-first-admin.sql`, keep the forced change at `/trocar-senha`.
+- **One page for both links**, `/definir-senha?token_hash=…&type=invite|recovery`. og-lab-be writes exactly this path in the Supabase e-mail templates (`contracts/session/v1/README.md`, «E-mail links»). The page strips the token from the address bar with `history.replaceState` as soon as it reads it, keeps it only in memory, and verifies it only when the person presses a button, through `POST /session/email-link`, never on a GET, so a link scanner that pre-fetches the URL cannot burn it. Hosting serves the page with `Cache-Control: no-store`, and with `Referrer-Policy: no-referrer` like every page, so the token never reaches a cache or a `Referer`.
+- **Recovery reveals nothing.** `POST /session/password-recovery` always answers the same 202, with the same timing, whether or not the account exists, is limited per IP and per e-mail (counted either way), and keeps the E2 origin checks. Expired, used and invalid links all get one 401, `email-link.invalid.json`.
+- **A verified link opens a pending change.** The answer is a browser-session sign-in whose `mustChangePassword` is true, so the existing guard keeps the person on the password form and every other route refuses the account until a password is set (technical). The password is set with `POST /session/password`, unchanged: at least 15 code points and the blocklist. A verified recovery link ends every other session of the account, and every successful `POST /session/password` ends every session but the one that set it.
+- **An inactive account cannot be reset** (technical): `contracts/admin/v1/inactive.json` (409), because the link of the e-mail would not work for it. This replaces the Tech Lead's reading of «Gestão», temporary passwords and the password rule (2026-11-30) that an inactive account could be reset.
+- **Staff contract v1 is amended in place, not bumped to v2** (technical). The repository's rule is byte-identical copies changed in both repositories together, merged close together and before the next «Deploy main» (workflow §9), and v1 was amended in place before («No admin acts on another admin», 2026-12-08). Nothing else reads `/admin`, so a v2 beside v1 would only keep a password-bearing answer alive. The session contract gains its two routes in v1 the same way; its earlier routes do not change.
+- **Order of the work.** First this contract with its validators, mocks and the «Gestão» create and reset flows that must change with it (og-lab-fe); og-lab-be implements the routes and the e-mail templates from it, in parallel; then in og-lab-fe «Esqueci minha senha» and «Definir senha», for both invite and recovery.
+
+Levels, plans and XP («Roles, plans and access by area», 2026-12-08) are paused: no access v1 screen is built until the owner says otherwise.
+
+This amends «Gestão», temporary passwords and the password rule (2026-11-30) as to how an account gets its first password and how the team resets one, and «Sign-in returns, through a Worker proxy to og-lab-be» (2026-12-08), whose «Account creation by invitation is a later step» it carries out.

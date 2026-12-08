@@ -9,6 +9,7 @@ import { buttonClasses } from '../../../components/buttonClasses';
 import { connectSession } from '../../../lib/session';
 import { adminHandlers } from '../../../mocks/adminHandlers';
 import { brunoId, mockAccounts } from '../../../mocks/mockDirectory';
+import { mockMails } from '../../../mocks/mockMailbox';
 import { fixtureResponse } from '../../../mocks/sessionHandlers';
 import { gate, recordRequests } from '../../../test/authMocks';
 import { renderRoute } from '../../../test/renderRoute';
@@ -288,7 +289,7 @@ describe('/gestao/pessoas: the list', () => {
 });
 
 describe('/gestao/pessoas: actions', () => {
-  it('creates a person and shows the temporary password once, then forgets it (criterion 25)', async () => {
+  it('creates a person by sending an invite, with no password on screen (criterion 25)', async () => {
     const { user, queryClient } = await openPeople();
     const creates = recordRequests(adminPaths.accounts);
 
@@ -299,60 +300,83 @@ describe('/gestao/pessoas: actions', () => {
     await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Elisa Prado');
     await user.type(within(form).getByRole('textbox', { name: 'E-mail' }), 'elisa.prado@example.com');
     await user.click(within(form).getByRole('checkbox', { name: 'Turma 2026' }));
-    await user.click(within(form).getByRole('button', { name: 'Criar conta' }));
+    await user.click(within(form).getByRole('button', { name: 'Enviar convite' }));
 
-    const shown = await screen.findByRole('dialog', { name: 'Senha temporária de Elisa Prado' });
-    expect(shown).toHaveAccessibleDescription(
-      'Conta criada. Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no primeiro acesso ela cria uma senha própria. Vale por 7 dias.',
+    expect(await screen.findByText('Conta de Elisa Prado criada. Convite enviado para elisa.prado@example.com.')).toHaveAttribute(
+      'role',
+      'status',
     );
-    // «Copiar senha» first, as the primary action; «Fechar» after it.
-    expect(within(shown).getAllByRole('button').map((button) => button.textContent)).toEqual(['Copiar senha', 'Fechar']);
-    const password = within(shown).getByText(/^[A-HJ-NP-Za-km-z2-9]{16}$/).textContent;
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nova pessoa' })).toHaveFocus();
     await expect(creates.find((sent) => sent.method === 'POST')?.json()).resolves.toEqual({
       email: 'elisa.prado@example.com',
       displayName: 'Elisa Prado',
       roleIds: ['5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50'],
     });
-
-    await user.click(within(shown).getByRole('button', { name: 'Copiar senha' }));
-    expect(await within(shown).findByText('Senha copiada.')).toHaveAttribute('role', 'status');
-    await expect(navigator.clipboard.readText()).resolves.toBe(password);
-
-    await user.click(within(shown).getByRole('button', { name: 'Fechar' }));
-
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Nova pessoa' })).toHaveFocus();
-    expect(await screen.findByText('Conta de Elisa Prado criada.')).toHaveAttribute('role', 'status');
-    expect(document.body.textContent).not.toContain(password);
+    expect(mockMails().map(({ to, type }) => ({ to, type }))).toEqual([{ to: 'elisa.prado@example.com', type: 'invite' }]);
+    // The invite's token is the person's alone: it never reaches the screen or the caches.
+    const token = mockMails()[0]?.tokenHash ?? 'missing';
     const cached = JSON.stringify([
       queryClient.getQueryCache().getAll().map((query) => query.state),
       queryClient.getMutationCache().getAll().map((mutation) => mutation.state),
     ]);
-    expect(cached).not.toContain(password);
-    expect(await screen.findByRole('row', { name: /^Elisa Prado/ })).toBeInTheDocument();
+    expect(cached).not.toContain(token);
+    expect(document.body.textContent).not.toContain(token);
+    const row = await screen.findByRole('row', { name: /^Elisa Prado/ });
+    expect(within(row).getByText('Senha pendente')).toBeInTheDocument();
   });
 
-  it('resets an inactive account, saying it stays deactivated, and returns focus to its «Gerenciar»', async () => {
+  it('reads «Enviando…» while the invite goes out', async () => {
+    const { user } = await openPeople();
+    const held = gate();
+    server.use(
+      http.post(adminPaths.accounts, async () => {
+        await held.opened;
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Nova pessoa' }));
+    const form = screen.getByRole('dialog', { name: 'Nova pessoa' });
+    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Elisa Prado');
+    await user.type(within(form).getByRole('textbox', { name: 'E-mail' }), 'elisa.prado@example.com');
+    await user.click(within(form).getByRole('button', { name: 'Enviar convite' }));
+
+    expect(await within(form).findByRole('button', { name: 'Enviando…' })).toBeInTheDocument();
+    held.open();
+    expect(await screen.findByText(/^Conta de Elisa Prado criada\./)).toBeInTheDocument();
+  });
+
+  it('resets a password by e-mail and returns focus to the row\'s «Gerenciar»', async () => {
     const { user, choose } = await openPeople();
-    const button = manage(carlaRow());
+    const button = manage(anaRow());
+
+    await choose(anaRow(), 'Redefinir senha');
+    const confirm = screen.getByRole('dialog', { name: 'Redefinir a senha de Ana Souza?' });
+    expect(confirm).toHaveAccessibleDescription(
+      'A senha atual deixa de valer e as sessões abertas da pessoa terminam. Ela recebe em ana.souza@example.com um link para criar uma nova senha.',
+    );
+    await user.click(within(confirm).getByRole('button', { name: 'Redefinir senha' }));
+
+    expect(await screen.findByText('E-mail para criar uma nova senha enviado para ana.souza@example.com.')).toHaveAttribute(
+      'role',
+      'status',
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(mockMails().map(({ to, type }) => ({ to, type }))).toEqual([{ to: 'ana.souza@example.com', type: 'recovery' }]);
+    const row = await screen.findByRole('row', { name: /^Ana Souza/ });
+    expect(await within(row).findByText('Senha pendente')).toBeInTheDocument();
+  });
+
+  it('refuses to reset an inactive account, asking to reactivate it first', async () => {
+    const { user, choose } = await openPeople();
 
     await choose(carlaRow(), 'Redefinir senha');
     const confirm = screen.getByRole('dialog', { name: 'Redefinir a senha de Carla Mendes?' });
-    expect(confirm).toHaveAccessibleDescription(/A conta continua desativada\.$/);
     await user.click(within(confirm).getByRole('button', { name: 'Redefinir senha' }));
 
-    const shown = await screen.findByRole('dialog', { name: 'Senha temporária de Carla Mendes' });
-    expect(shown).toHaveAccessibleDescription(
-      'Esta senha aparece só agora. Entregue à pessoa pelo canal combinado; no primeiro acesso ela cria uma senha própria. Vale por 7 dias. A conta continua desativada: a pessoa só consegue entrar depois de «Reativar».',
-    );
-    await user.click(within(shown).getByRole('button', { name: 'Fechar' }));
-
-    expect(await screen.findByText('Senha de Carla Mendes redefinida.')).toHaveAttribute('role', 'status');
-    // Through the confirmation and the password after it, focus ends where the person started.
-    expect(button).toHaveFocus();
-    const row = await screen.findByRole('row', { name: /^Carla Mendes/ });
-    expect(within(row).getByText('Inativa')).toBeInTheDocument();
-    expect(await within(row).findByText('Troca de senha pendente')).toBeInTheDocument();
+    expect(await within(confirm).findByText('Esta conta está desativada: reative a conta antes de redefinir a senha.')).toBeInTheDocument();
+    expect(mockMails()).toEqual([]);
   });
 
   it('deactivates after a confirmation, with focus back on the row\'s «Gerenciar», whose menu now offers «Reativar»', async () => {

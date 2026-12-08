@@ -1,5 +1,6 @@
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { emailError, normalizeEmail, normalizeName, roleNameError, displayNameError } from '../features/gestao/inputRules';
+import { sendMockLink } from './mockMailbox';
 import {
   type MockAccount,
   type MockRole,
@@ -25,13 +26,12 @@ export type Refusal =
   | 'stale'
   | 'nameTaken'
   | 'systemRole'
-  | 'roleGuardsLive';
+  | 'roleGuardsLive'
+  | 'inactive';
 
 export type Outcome<T> = { readonly ok: true; readonly value: T } | { readonly ok: false; readonly refusal: Refusal };
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-// 57 letters and digits: no 0 O 1 l I (contracts/admin/v1, «Bodies»).
-const temporaryAlphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
 let created = 0;
 
 const ok = <T>(value: T): Outcome<T> => ({ ok: true, value });
@@ -44,11 +44,6 @@ function sortedIds(ids: readonly string[]): string[] {
 function newId(): string {
   created += 1;
   return `7a1b3c5d-9e2f-4a6b-8c0d-${String(created).padStart(12, '0')}`;
-}
-
-export function temporaryPassword(): string {
-  const values = crypto.getRandomValues(new Uint32Array(16));
-  return Array.from(values, (value) => temporaryAlphabet[value % temporaryAlphabet.length] ?? 'A').join('');
 }
 
 export function accountView(account: MockAccount) {
@@ -148,7 +143,9 @@ export function createAccount(email: string, displayName: string, roleIds: reado
     createdAt: new Date().toISOString(),
   };
   mockAccounts().push(account);
-  return ok({ account: accountView(account), temporaryPassword: temporaryPassword() });
+  // GoTrue's invite: the account has no password until the person sets one from the e-mail.
+  sendMockLink(account, 'invite');
+  return ok({ account: accountView(account) });
 }
 
 export function renameAccount(id: string, displayName: string) {
@@ -181,7 +178,10 @@ export function setActive(actorId: string, id: string, active: boolean) {
   return ok({ account: accountView(account) });
 }
 
-/** The account keeps its status: an inactive one stays inactive (Tech Lead, 2026-11-30). */
+/**
+ * Locks the password and sends the recovery e-mail; the route ends the sessions. An inactive
+ * account is refused, since its link would not work (staff v1, «Invites and resets by e-mail»).
+ */
 export function resetPassword(actorId: string, id: string) {
   const account = findMockAccount(id);
 
@@ -194,8 +194,12 @@ export function resetPassword(actorId: string, id: string) {
   if (isMockAdmin(account)) {
     return refuse<never>('targetIsAdmin');
   }
+  if (account.status === 'inactive') {
+    return refuse<never>('inactive');
+  }
   account.mustChangePassword = true;
-  return ok({ temporaryPassword: temporaryPassword() });
+  sendMockLink(account, 'recovery');
+  return ok(null);
 }
 
 export function setAccountRoles(

@@ -16,6 +16,7 @@ export const adminRefusals = {
   nameTaken: { status: 409, error: 'A role with this name already exists.' },
   systemRole: { status: 409, error: 'The system role cannot be renamed or deleted.' },
   roleGuardsLive: { status: 409, error: 'This role is the only role of a live class that has not ended.' },
+  inactive: { status: 409, error: 'This action cannot target an inactive account.' },
 } as const;
 
 export type AdminRefusal = keyof typeof adminRefusals;
@@ -51,6 +52,7 @@ const refusalMessages: Readonly<Record<AdminRefusal, string>> = {
   nameTaken: 'Já existe um cargo com este nome.',
   systemRole: 'O cargo admin não pode ser renomeado nem excluído.',
   roleGuardsLive: 'Este cargo é o único de uma aula ao vivo que ainda não terminou.',
+  inactive: 'Esta conta está desativada: reative a conta antes.',
 };
 
 /**

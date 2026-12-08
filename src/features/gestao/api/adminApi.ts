@@ -5,16 +5,13 @@ import {
   type AdminAccount,
   type AdminLiveClass,
   type AdminRole,
-  type CreatedAccount,
   parseAccountBody,
   parseAccountsPage,
-  parseCreatedAccount,
   parseLiveClassBody,
   parseLiveClasses,
   parseNoContent,
   parseRoleBody,
   parseRoles,
-  parseTemporaryPassword,
 } from './adminContract';
 
 /** The backend's `/admin` routes (`contracts/admin/v1/`), on the app's own origin. */
@@ -105,8 +102,9 @@ export interface RoleSetChange {
 }
 
 export const adminApi = {
-  createAccount: (account: NewAccount): Promise<CreatedAccount> =>
-    requestJson('POST', adminPaths.accounts, { body: account, parse: parseCreatedAccount, signal: writeSignal() }),
+  /** Creates the account and sends the invite e-mail; no password passes through the panel. */
+  createAccount: (account: NewAccount): Promise<AdminAccount> =>
+    requestJson('POST', adminPaths.accounts, { body: account, parse: parseAccountBody, signal: writeSignal() }),
   renameAccount: (id: string, displayName: string): Promise<AdminAccount> =>
     requestJson('PATCH', adminPaths.account(id), {
       body: { displayName },
@@ -125,10 +123,11 @@ export const adminApi = {
       parse: parseAccountBody,
       signal: writeSignal(),
     }),
-  resetPassword: (id: string): Promise<string> =>
+  /** Locks the password, ends the sessions and sends the recovery e-mail: a 202 with no body. */
+  resetPassword: (id: string): Promise<null> =>
     requestJson('POST', `${adminPaths.account(id)}/password-reset`, {
       body: {},
-      parse: parseTemporaryPassword,
+      parse: parseNoContent,
       signal: writeSignal(),
     }),
   setAccountRoles: (id: string, change: RoleSetChange): Promise<AdminAccount> =>

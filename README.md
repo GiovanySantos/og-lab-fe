@@ -92,7 +92,7 @@ Veja [Aula ao vivo e Zoom](#aula-ao-vivo-e-zoom) para o que dá para testar sem 
 ### 4. Primeiro acesso
 
 - **A conta de teste do seed:** `default@example.com`, com a senha `123@Mudar` (seção «3.3 Usuário de teste do seed» do README do og-lab-be). Ela só existe no Supabase local, criada pelo seed do og-lab-be: a senha é pública e só vale na sua máquina. É uma conta de aluno, que vê a Academia OG e as aulas ao vivo abertas.
-- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be como a seção «6. Primeiro admin para a Gestão» do README de lá ensina, com o e-mail de uma conta ativa do Supabase local. Se você já tinha entrado com essa conta, saia («Sair») e entre de novo. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas, com senha temporária.
+- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be como a seção «6. Primeiro admin para a Gestão» do README de lá ensina, com o e-mail de uma conta ativa do Supabase local. Se você já tinha entrado com essa conta, saia («Sair») e entre de novo. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas: cada pessoa recebe um convite por e-mail e cria a própria senha.
 
 ## Modo simulado (sem backend)
 
@@ -108,7 +108,7 @@ As contas fictícias:
 - `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a página inicial, com a «Gestão» na barra;
 - `carla.mendes@example.com` e `daniel.rocha@example.com` estão inativas e recebem o erro de login.
 
-Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.
+Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. Nenhum e-mail sai de verdade: o convite de «Nova pessoa» e os links de recuperação de «Redefinir senha» e de «Esqueci minha senha» ficam na caixa de correio simulada (`src/mocks/mockMailbox.ts`), cada um com o link `/definir-senha?token_hash=…&type=invite|recovery` que o e-mail traria. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.
 
 Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/gestao?admin=error`. Os cenários da academia e da aula ao vivo (`courses`, `liveClasses`, `liveJoin`, `meeting`) continuam nos mocks, mas só servem quando a Academia OG voltar às rotas:
 
@@ -116,6 +116,8 @@ Cada rota lê um cenário do endereço quando o app abre; depois do redirecionam
 |---|---|---|
 | `courses`, `liveClasses` | `default`, `empty`, `error` | As seções da academia |
 | `login` | `default`, `invalid-credentials`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta do login |
+| `recovery` | `default`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta a «Esqueci minha senha» (`POST /session/password-recovery`). `default` responde 202 sempre e só «envia» o e-mail a uma conta ativa |
+| `emailLink` | `default`, `invalid`, `rate-limited`, `forbidden`, `unavailable` | A resposta ao link do e-mail (`POST /session/email-link`). `default` confere o token que o mock emitiu: vale uma vez e só para o tipo dele |
 | `session` | `default`, `expired`, `remember`, `must-change`, `restore-failed` | `default`: sem cookie, então a página de login. `expired`: todo refresh e toda chamada à API respondem 401, então a primeira chamada depois de entrar encerra a sessão. `remember`: o cookie lembrado da Ana está lá, então a abertura (e «Tentar novamente») restaura a sessão dela. `must-change`: o cookie do Bruno, com a troca de senha pendente. `restore-failed`: um cookie cujo refresh responde 503, então «Não foi possível verificar seu acesso agora.» aparece até um login substituí-lo |
 | `admin` | `default`, `error`, `forbidden` | As rotas da equipe: `error` responde 503 em tudo, `forbidden` responde 403 |
 | `access` | `default`, `error`, `forbidden` | As rotas de acesso (`contracts/access/v1/`): `error` responde 503 em tudo, `forbidden` responde 403 nas rotas `/admin/access`; nenhuma tela as usa ainda |

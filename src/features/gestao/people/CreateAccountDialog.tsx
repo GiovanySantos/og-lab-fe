@@ -15,8 +15,8 @@ import { useAccountCache } from './useAccountCache';
 
 interface CreateAccountDialogProps {
   readonly roles: readonly AdminRole[];
-  /** Hands over the new account and its temporary password, which never reaches the mutation's data. */
-  readonly onCreated: (account: AdminAccount, temporaryPassword: string) => void;
+  /** The new account, once og-lab-be created it and sent the invite. */
+  readonly onCreated: (account: AdminAccount) => void;
   readonly onCancel: () => void;
 }
 
@@ -25,7 +25,7 @@ interface FieldErrors {
   readonly email: string | undefined;
 }
 
-/** «Nova pessoa»: name, e-mail and roles. The account is created confirmed, with a temporary password. */
+/** «Nova pessoa»: name, e-mail and roles. The person gets an invite e-mail and sets their own password. */
 export function CreateAccountDialog({ roles, onCreated, onCancel }: CreateAccountDialogProps) {
   const nameRef = useRef<HTMLInputElement>(null);
   const emailRef = useRef<HTMLInputElement>(null);
@@ -35,8 +35,7 @@ export function CreateAccountDialog({ roles, onCreated, onCancel }: CreateAccoun
   const updateCache = useAccountCache();
   const mutation = useMutation({
     mutationFn: async (account: NewAccount): Promise<void> => {
-      const created = await adminApi.createAccount(account);
-      onCreated(created.account, created.temporaryPassword);
+      onCreated(await adminApi.createAccount(account));
     },
     onSettled: () => {
       updateCache(null, true);
@@ -71,8 +70,8 @@ export function CreateAccountDialog({ roles, onCreated, onCancel }: CreateAccoun
   return (
     <FormDialog
       title="Nova pessoa"
-      submitLabel="Criar conta"
-      pendingLabel="Criando…"
+      submitLabel="Enviar convite"
+      pendingLabel="Enviando…"
       pending={mutation.isPending}
       error={mutation.isError ? adminFailureMessage(mutation.error) : undefined}
       fieldAlert={fieldAlert.text}

@@ -65,6 +65,10 @@ export const sessionPaths = {
   refresh: '/session/refresh',
   logout: '/session/logout',
   password: '/session/password',
+  /** Public: sends a recovery e-mail, or nothing, with the same 202 (readings chosen 9). */
+  passwordRecovery: '/session/password-recovery',
+  /** Public: turns an e-mailed link into a session with a pending change, on POST only. */
+  emailLink: '/session/email-link',
 } as const;
 
 /** `max(expiresIn − 60, 30)` seconds: the refresh runs this long after a token arrives. */

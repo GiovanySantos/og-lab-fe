@@ -6,11 +6,13 @@ import accountsDefault from '../../contracts/admin/v1/accounts.default.json';
 import accountsEmpty from '../../contracts/admin/v1/accounts.empty.json';
 import emailTaken from '../../contracts/admin/v1/email-taken.json';
 import forbidden from '../../contracts/admin/v1/forbidden.json';
+import inactive from '../../contracts/admin/v1/inactive.json';
 import invalidInput from '../../contracts/admin/v1/invalid-input.json';
 import lastAdmin from '../../contracts/admin/v1/last-admin.json';
 import liveClassDefault from '../../contracts/admin/v1/live-class.default.json';
 import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.json';
 import nameTaken from '../../contracts/admin/v1/name-taken.json';
+import passwordReset from '../../contracts/admin/v1/password-reset.default.json';
 import roleGuardsLive from '../../contracts/admin/v1/role-guards-live.json';
 import rolesDefault from '../../contracts/admin/v1/roles.default.json';
 import self from '../../contracts/admin/v1/self.json';
@@ -21,10 +23,11 @@ import unavailable from '../../contracts/admin/v1/unavailable.json';
 import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import { accountsUrl, adminPaths } from '../features/gestao/api/adminApi';
-import { adminRoleId, parseCreatedAccount } from '../features/gestao/api/adminContract';
+import { adminRoleId, parseAccountBody } from '../features/gestao/api/adminContract';
 import { type AdminScenario, adminHandlers } from './adminHandlers';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
-import { issueMockSession } from './sessionHandlers';
+import { mockMails } from './mockMailbox';
+import { isLiveMockAccessToken, issueMockSession } from './sessionHandlers';
 
 const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
@@ -105,16 +108,17 @@ describe('the staff mock against contracts/admin/v1', () => {
     await expect(response.json()).resolves.toEqual(fixture.body);
   });
 
-  it('creates an account with a temporary password of the contract alphabet, once per e-mail', async () => {
+  it('creates an account and sends its invite, once per e-mail, with no password in the answer', async () => {
     const token = adminToken();
     const created = await answer(
       request('POST', adminPaths.accounts, token, { email: 'Elisa.Prado@example.com ', displayName: 'Elisa Prado', roleIds: [turmaId] }),
     );
 
     expect(created.status).toBe(accountCreate.status);
-    const body = parseCreatedAccount(await created.json());
-    expect(body.account).toMatchObject({ email: 'elisa.prado@example.com', status: 'active', mustChangePassword: true, roleIds: [turmaId] });
-    expect(body.temporaryPassword).toMatch(/^[A-HJ-NP-Za-km-z2-9]{16}$/);
+    const account = parseAccountBody(await created.json());
+    expect(account).toMatchObject({ email: 'elisa.prado@example.com', status: 'active', mustChangePassword: true, roleIds: [turmaId] });
+    expect(mockMails().map(({ to, type }) => ({ to, type }))).toEqual([{ to: 'elisa.prado@example.com', type: 'invite' }]);
+    expect(mockMails()[0]?.path).toMatch(/^\/definir-senha\?token_hash=[0-9a-f]{56}&type=invite$/);
 
     await expectFixture(
       request('POST', adminPaths.accounts, token, { email: 'elisa.prado@example.com', displayName: 'Elisa', roleIds: [] }),
@@ -182,12 +186,24 @@ describe('the staff mock against contracts/admin/v1', () => {
     expect(response.status).toBe(200);
   });
 
-  it('resets the password of an inactive account and leaves it inactive', async () => {
-    const carla = '9d4a6b12-7e3c-4f5a-8b9e-1c2d3e4f5a6b';
-    const response = await answer(request('POST', `${adminPaths.account(carla)}/password-reset`, adminToken(), {}));
+  it('resets a password by e-mail: a 202 with no body, the sessions ended and a recovery link sent', async () => {
+    const anaToken = issueMockSession(anaId);
+    const response = await answer(request('POST', `${adminPaths.account(anaId)}/password-reset`, adminToken(), {}));
 
-    expect(response.status).toBe(200);
-    expect(findMockAccount(carla)).toMatchObject({ status: 'inactive', mustChangePassword: true });
+    expect(response.status).toBe(passwordReset.status);
+    await expect(response.text()).resolves.toBe('');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(findMockAccount(anaId)).toMatchObject({ status: 'active', mustChangePassword: true });
+    expect(isLiveMockAccessToken(anaToken)).toBe(false);
+    expect(mockMails().map(({ to, type }) => ({ to, type }))).toEqual([{ to: 'ana.souza@example.com', type: 'recovery' }]);
+  });
+
+  it('refuses to reset an inactive account, and sends nothing', async () => {
+    const carla = '9d4a6b12-7e3c-4f5a-8b9e-1c2d3e4f5a6b';
+
+    await expectFixture(request('POST', `${adminPaths.account(carla)}/password-reset`, adminToken(), {}), inactive);
+    expect(findMockAccount(carla)).toMatchObject({ status: 'inactive', mustChangePassword: false });
+    expect(mockMails()).toEqual([]);
   });
 
   it('guards the system role, unique names and the classes a role alone opens', async () => {

@@ -131,6 +131,8 @@ describe('the hosting headers audit (dist/_headers)', () => {
       'dist/_headers: no Permissions-Policy',
       "dist/_headers: no Content-Security-Policy with frame-ancestors 'none'",
       'dist/_headers: no Content-Security-Policy that enforces Trusted Types',
+      'dist/_headers: no Referrer-Policy with "no-referrer"',
+      'dist/_headers: no Cache-Control with "no-store" for /definir-senha',
     ]);
   });
 
@@ -138,6 +140,8 @@ describe('the hosting headers audit (dist/_headers)', () => {
     ['Trusted Types', "; require-trusted-types-for 'script'; trusted-types 'none'", '', 'that enforces Trusted Types'],
     ['the camera off', 'camera=(), ', '', 'does not turn camera off'],
     ['DENY', 'X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN', 'no X-Frame-Options with "DENY"'],
+    ['no referrer', 'Referrer-Policy: no-referrer', 'Referrer-Policy: origin', 'no Referrer-Policy with "no-referrer"'],
+    ['no-store on /definir-senha', '/definir-senha\n  Cache-Control: no-store', '/definir-senha\n  Cache-Control: max-age=60', 'no Cache-Control with "no-store" for /definir-senha'],
   ])('finds an app _headers that loses %s', (_case, from, to, problem) => {
     const text = hostingHeadersFile(null).replace(from, to);
 
