@@ -14,7 +14,7 @@ Three tiles, as on the canvas:
 
 1. **Nome e apelido**, with one «Salvar».
    - **Nome**, labelled «só membros veem»: the display name that members and «Gestão» see today. 1 to 80 characters.
-   - **`@apelido`**: the same unique nickname as in Diários ([diaries.md](diaries.md#the-nickname-apelido)), with a visible warning right under it: «Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.» **Every member must have one**: it is set during account setup, with the same public warning, and can be changed here but never cleared. Diaries never ask for it.
+   - **`@apelido`**: the same unique nickname as in Diários ([diaries.md](diaries.md#the-nickname-apelido)), with a visible warning right under it: «Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.» **Every member must have one**: a member who has none is asked for it on Início at the first sign-in, in a required dialog with the same public warning ([home.md](home.md#first-sign-in-the-nickname)). It can be changed here but never cleared. Diaries never ask for it.
 2. **Pronome**: «Ela», «Ele» or «Elu», with its own «Salvar». It drives the Início greeting: «Seja bem-vinda», «Seja bem-vindo» or «Seja bem-vinde» ([home.md](home.md)). With none chosen, the greeting uses «bem-vinde». The tile previews the greeting with the member's first name.
 3. **Senha**: «Senha atual», «Nova senha» with the rule as a live checklist, «Repita a nova senha», «Trocar senha» and the link «Esqueci minha senha». This moves the voluntary password change here from its own page; the forced change at `/trocar-senha` stays where it is.
 
@@ -42,5 +42,4 @@ E-mail change, avatar photos, deleting the account, 2FA (approved for admins, a 
 
 ## Open questions
 
-1. Where the `@apelido` is first asked: on «Definir senha» for new members, and on the first sign-in for existing members who have none, or elsewhere. Open for the owner; until it is settled, an account without one cannot create a diary or write in one (`nickname-required`).
-2. Whether «Nome» stays editable by the member or only by an admin in «Gestão» (this spec lets the member edit it; «Gestão» keeps «Renomear»).
+1. Whether «Nome» stays editable by the member or only by an admin in «Gestão» (this spec lets the member edit it; «Gestão» keeps «Renomear»).

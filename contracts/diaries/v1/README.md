@@ -84,7 +84,7 @@ Shared by the public routes: `public-not-found.json` (404) for an unknown, priva
 
 ## Readings chosen
 
-1. **One identity.** Every author, owner and reporter is shown by nickname. Every member has a nickname, set during account setup and changed through `contracts/profile/v1/`; the diary routes never set one. As a guard, `POST /diaries` and `POST /diaries/{id}/messages` from an account that still has none answer `nickname-required.json` (409).
+1. **One identity.** Every author, owner and reporter is shown by nickname. Every member has a nickname, asked on Início at the first sign-in and changed through `contracts/profile/v1/`; the diary routes never set one. As a guard, `POST /diaries` and `POST /diaries/{id}/messages` from an account that still has none answer `nickname-required.json` (409).
 2. **Feed pages.** `GET .../messages` without `before` answers the newest page; `nextBefore` is the cursor for the page of older messages, `null` when there are none. Within a page, messages are oldest first. Page size is fixed by og-lab-be.
 3. **List order.** By `lastActivityAt`, newest first, then `id`. `q` matches the owner's nickname, the title and any strain, case- and accent-insensitively. `nextCursor` is `null` on the last page.
 4. **Members only means members.** A `members` diary is in `GET /diaries` and its routes for readers holding `view`; it is never on a public route. A `public` diary is on both.

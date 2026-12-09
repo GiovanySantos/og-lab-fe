@@ -10,7 +10,7 @@ The admin v1 conventions apply: one fixture per response and scenario, camelCase
 
 ## The model
 
-- **Profile.** `{ "displayName", "email", "nickname", "pronoun" }`. `displayName` is admin v1's display name, seen by members and «Gestão» only. `nickname` is the public `@apelido` of [`contracts/diaries/v1/`](../../diaries/v1/README.md), without the `@`; required for every member, so `null` only for an account that has not set it yet (a member created before this contract). `pronoun` is `ela`, `ele`, `elu` or `null`. `email` is read-only here.
+- **Profile.** `{ "displayName", "email", "nickname", "pronoun" }`. `displayName` is admin v1's display name, seen by members and «Gestão» only. `nickname` is the public `@apelido` of [`contracts/diaries/v1/`](../../diaries/v1/README.md), without the `@`; required for every member, so `null` only for an account that has not set it yet: the app then shows the required nickname dialog over Início (`docs/specs/home.md`). `pronoun` is `ela`, `ele`, `elu` or `null`. `email` is read-only here.
 
 ## Requests
 

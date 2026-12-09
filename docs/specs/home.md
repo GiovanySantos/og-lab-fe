@@ -21,6 +21,15 @@ No tile repeats what the page already says: no section-title tiles, counters or 
 - **Loading** (`V2InicioCarregando`): each tile keeps its size and shows a still placeholder (no shimmer under `prefers-reduced-motion`), and the greeting waits for the profile rather than guessing a pronoun.
 - **Error** (`V2InicioErro`): a tile whose data failed shows the design system's error message with «Tentar de novo»; the others still render. Errors never move the grid.
 
+## First sign-in: the nickname
+
+Decided by the owner (2026-12-09). Canvas: «Início — primeiro acesso (pede @apelido)».
+
+- Every member who has no `@apelido`, new or existing, gets a **required dialog over Início** at sign-in: the `@apelido` field and the warning «Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.», with one action, «Salvar».
+- **It cannot be skipped**: no close button, Esc does nothing, focus stays inside the dialog, and nothing else in the app (menu included) is usable until it is saved. «Sair» stays reachable inside the dialog, so a person is never trapped.
+- Saving calls `PUT /profile/identity` ([`contracts/profile/v1/`](../../contracts/profile/v1/README.md)); a taken or reserved nickname shows «Esse @apelido já está em uso.» next to the field, with focus on it. Once saved the dialog closes and Início is usable; the nickname is edited later in the profile.
+- The server stays the rule: an account without a nickname is refused by the diary routes (`nickname-required`).
+
 ## Pronoun at sign-up
 
 Later, the invite's «definir senha» step also asks the pronoun (optional, same three choices), so the first Início already greets correctly. Until then a member sets it in the profile.
