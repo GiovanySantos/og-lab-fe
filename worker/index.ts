@@ -25,9 +25,9 @@ export interface Env {
   readonly ASSETS?: FetchBinding;
   readonly ENV_ID?: string;
   /**
-   * The environment's Turnstile site key: public, but set per environment as a plain-text
-   * variable in Cloudflare's dashboard, never in the repository (`keep_vars` in wrangler.jsonc
-   * keeps it across deploys; docs/infra.md).
+   * The Turnstile site key: public, the same in both environments (one widget covers both
+   * hosts), set on each environment's Worker as a plain-text variable in Cloudflare's dashboard,
+   * never in the repository (`keep_vars` in wrangler.jsonc keeps it across deploys; docs/infra.md).
    */
   readonly TURNSTILE_SITE_KEY?: string;
 }

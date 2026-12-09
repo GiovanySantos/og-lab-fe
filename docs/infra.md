@@ -45,8 +45,8 @@ Where the app is published and how a commit gets there. The decisions are in [de
 
 Set once per environment by the owner; nothing of it is in the repository (docs/decisions.md, 2026-12-09).
 
-1. In Cloudflare's dashboard, **Turnstile › Add widget**: mode **Managed**, hostnames `oglab.app.br` and `beta.oglab.app.br` (one widget for both, or one per environment). It gives a site key (public) and a secret key (og-lab-be's secret).
-2. The site key: **Workers & Pages › `oglab-app-prod` › Settings › Variables and Secrets › Add**, type **Text**, name `TURNSTILE_SITE_KEY`; the same on `oglab-app-beta` with that environment's key. `keep_vars` keeps it on every deploy. Until it is set, `/app-config/captcha` answers 503 and recovery cannot be sent.
+1. In Cloudflare's dashboard, **Turnstile › Add widget**: mode **Managed**, hostnames `oglab.app.br` and `beta.oglab.app.br`, one widget for both. It gives a site key (public) and a secret key, og-lab-be's single `TURNSTILE_SECRET_KEY` for both environments.
+2. The site key: **Workers & Pages › `oglab-app-prod` › Settings › Variables and Secrets › Add**, type **Text**, name `TURNSTILE_SITE_KEY`; the same key on `oglab-app-beta`. `keep_vars` keeps it on every deploy. Until it is set, `/app-config/captcha` answers 503 and recovery cannot be sent.
 3. The secret key goes to og-lab-be, as its docs say; never here.
 
 ## Workflows
