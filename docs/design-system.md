@@ -335,6 +335,19 @@ No engine matches `iframe:focus-visible`, and `:focus-within` on the host matche
 
 A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
 
+## Mosaic
+
+The look of Início, Diários, Denúncias and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. Older screens (Academia OG, «Gestão»'s existing pages) move to it when they are next reworked.
+
+- **Tiles.** A page is a grid of tiles: corner radius 32 px, padding 20 px, 10 px between tiles, **no drop shadow**. A whole tile may be a link; then it gets the focus ring and its hover lift turns off under `prefers-reduced-motion`.
+- **Tile fills.** Green `#1F6B35`, deep green `#2F5D46`, gold `#C9A24A` and dark `#16201A`. Text is `off-white` on the two greens and the dark tile, and `#16201A` on gold. The dark tile is barely apart from the page (1.10:1 on `plant-black`), so it carries a 1 px `#2D4D3A` border. These four join the colour tokens, with names, in the first pull request that builds a mosaic screen; the Tailwind palette stays closed to anything else.
+- **Inner elements are pills**: corner radius 22 px and 44 px tall (the target size), for buttons, fields, list rows, chips that act, and message bubbles. Static chips may be 32 px.
+- **Desktop height.** From `md`, the page's content has the height of the side menu's pill and is centred vertically like it: **531 px for members, 581 px for admins** (whose menu has «Gestão»). Below that viewport height, and on phones, the tiles stack and the page scrolls.
+- **No obvious tiles.** No tile exists only to say what the page already says: no tile for a section title, a counter or a tip. A page's h1 may be visually hidden when the tiles name themselves.
+- **The new-content dot** is gold (`#E6C36A`), 10 px, always with hidden text for screen readers («, tem novidade»).
+
+Measured contrast (WCAG 2.x ratios): `off-white` on `#1F6B35` 5.94, on `#2F5D46` 6.87, on `#16201A` 15.19; `green-gray` on `#16201A` 9.11; `#16201A` on `#C9A24A` 6.97; the gold tile against `plant-black` 7.70.
+
 ## Focus
 
 Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`, 9.22:1 on the collapsed side menu). In the menu the ring is drawn inside the item (offset −2 px), so the menu's scroll never clips it. Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`data-frame-focus-visible`, see "A frame's ring" under "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
