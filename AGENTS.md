@@ -25,7 +25,7 @@ your branch  --pull request-->  dev  --«Deploy main» job-->  main
 
 ## Rules that hold for every change
 
-- Text the user sees is in Brazilian Portuguese. Code, tests, comments, commit messages, pull requests and the documents under `docs/` are in English; the README stays in Portuguese.
+- Text the user sees is in Brazilian Portuguese. Code, tests, comments, commit messages, pull requests and the documents under `docs/` are in English; the README stays in Portuguese, and so do `CONTRIBUTING.md` and `CODE_OF_CONDUCT.md` (the official pt-BR translation of the Contributor Covenant 2.1), at the owner's request (2026-12-09).
 - Keep strict TypeScript and ESLint with no warnings. Do not add `any`, type assertions to silence errors, or lint suppressions to get a green run.
 - Change the tests with the code. Do not lower the coverage floors of `vite.config.ts` and `room/vite.config.ts`, and do not skip or delete a test to pass.
 - Nothing of OG Lab may be indexed or read by crawlers, AI crawlers included. Keep `robots.txt`, the `X-Robots-Tag` header and the robots meta in the app and in the room; `npm run test:dist` fails a build that loses them.

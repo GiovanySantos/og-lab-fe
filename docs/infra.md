@@ -43,11 +43,10 @@ Where the app is published and how a commit gets there. The decisions are in [de
 
 ### Turnstile (the captcha of «Esqueci minha senha»)
 
-Set once per environment by the owner; nothing of it is in the repository (docs/decisions.md, 2026-12-09).
+One Turnstile widget, in managed mode, serves both hostnames; nothing of it is in the repository (docs/decisions.md, 2026-12-09).
 
-1. In Cloudflare's dashboard, **Turnstile › Add widget**: mode **Managed**, hostnames `oglab.app.br` and `beta.oglab.app.br`, one widget for both. It gives a site key (public) and a secret key, og-lab-be's single `TURNSTILE_SECRET_KEY` for both environments.
-2. The site key: **Workers & Pages › `oglab-app-prod` › Settings › Variables and Secrets › Add**, type **Text**, name `TURNSTILE_SITE_KEY`; the same key on `oglab-app-beta`. `keep_vars` keeps it on every deploy. Until it is set, `/app-config/captcha` answers 503 and recovery cannot be sent.
-3. The secret key goes to og-lab-be, as its docs say; never here.
+- Its **site key** is public, yet it is still not committed: it is the Worker variable `TURNSTILE_SITE_KEY`, set by the owner on `oglab-app-prod` and `oglab-app-beta` outside the repository, and `keep_vars` keeps it on every deploy. The script serves it at `/app-config/captcha` ([API proxy](#api-proxy)); until it is set, that path answers 503 and recovery cannot be sent.
+- Its **secret key** belongs to og-lab-be alone (its `TURNSTILE_SECRET_KEY`), which checks every token; never here.
 
 ## Workflows
 
@@ -76,57 +75,16 @@ The Cloudflare token can replace what https://oglab.app.br serves, so the workfl
 - **The GitHub environments** hold the secrets and accept only their branch (`beta` ← `dev`, `production` ← `main`), so no other branch's run can read them, even if the workflow file changed on it. A required reviewer on `production` adds a person before every production deploy.
 - **What remains trusted:** whoever can merge into `dev` (the review and the rulesets), the pinned wrangler and its lockfile, and the actions pinned by commit SHA.
 
-### Deploying by hand
+### Secrets and variables
 
-Normally never needed. With the two values in the shell (never in a file of the repository):
+Names only; the values live in GitHub and Cloudflare, never in the repository, a `VITE_` variable or a workflow file.
 
-```sh
-npm ci && npm run build
-npm ci --prefix deploy --ignore-scripts
-CLOUDFLARE_API_TOKEN=… CLOUDFLARE_ACCOUNT_ID=… deploy/node_modules/.bin/wrangler deploy --env beta
-```
+| Name | Kind | Where it lives | Used by |
+|---|---|---|---|
+| `CLOUDFLARE_API_TOKEN` | Secret | GitHub environments `beta` and `production` | The deploy job of `deploy-cloudflare.yml`: a Cloudflare API token scoped to deploying this app's Workers |
+| `CLOUDFLARE_ACCOUNT_ID` | Secret | GitHub environments `beta` and `production` | The same job |
+| `MAIN_DEPLOY_KEY` | Secret | GitHub environment `main` | «Deploy main»: the private deploy key that fast-forwards `main` |
+| `ENV_ID` | Worker variable | `wrangler.jsonc` (`"prod"` or `"beta"`) | The API proxy's `x-env-id` |
+| `TURNSTILE_SITE_KEY` | Worker variable | Set on each Worker outside the repository, kept by `keep_vars` | `/app-config/captcha` |
 
-`deploy/node_modules/.bin/wrangler deploy --dry-run --env prod` (or `--env beta`) checks `wrangler.jsonc`, lists the files and the bindings (`env.API (oglab-api)`, `env.ASSETS`, `env.ENV_ID`) without uploading anything. Run `npm run build` first: it needs `dist/` and `dist-worker/index.js`.
-
-## One-time setup (owner)
-
-Done once, before the first deploy, in this order.
-
-### 1. Cloudflare
-
-1. The zone `oglab.app.br` is on the Cloudflare account, with its nameservers pointed at Cloudflare and the zone active. No DNS record for `oglab.app.br` or `beta.oglab.app.br` may exist yet: the custom domains create their own.
-2. **Account ID:** in the dashboard, the account's home (or the zone's overview), "Account ID". Copy it.
-3. **API token:** My Profile › API Tokens › Create Token › Custom token, with only:
-   - Account › **Workers Scripts › Edit**, on this account;
-   - Zone › **Workers Routes › Edit**, on zone `oglab.app.br` only;
-   - Zone › **DNS › Read**, on zone `oglab.app.br` only.
-
-   No other permission and no other zone. Optionally restrict it by client IP and give it an expiry. Copy the token once; Cloudflare does not show it again.
-
-   If the first deploy refuses to attach a custom domain for lack of a permission, add Zone › **DNS › Edit** on `oglab.app.br` to the same token, and nothing more.
-
-### 2. GitHub
-
-Settings › Environments:
-
-1. **`beta`**: Deployment branches and tags › Selected branches › add `dev`. Environment secrets: `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-2. **`production`**: Deployment branches and tags › Selected branches › add `main`. The same two secrets. Optionally add yourself as a required reviewer, so every production deploy waits for a click.
-
-Never store the token as a repository secret, in a `VITE_` variable or in a file.
-
-### 3. First deploy
-
-Merging the pull request that adds this setup into `dev` runs CI, then deploys beta. Run «Deploy main» to publish production. Then check https://beta.oglab.app.br and https://oglab.app.br answer with the greeting, and that `curl -sI https://oglab.app.br` shows the `content-security-policy`, `x-robots-tag` and `strict-transport-security` headers.
-
-### 4. Sign-in through og-lab-be
-
-Before merging the pull request that adds the API proxy:
-
-1. og-lab-be's first deploy has created the Worker **`oglab-api`** in the same Cloudflare account, with no route and no `workers.dev` address. Check it under Workers & Pages.
-2. Nothing else to configure here: the binding `API` and the variable `ENV_ID` come from `wrangler.jsonc`, and the API token's **Workers Scripts › Edit** already covers a service binding. No new secret.
-3. After the deploy, check that `curl -s -o /dev/null -w '%{http_code}' -X POST https://beta.oglab.app.br/session/refresh` answers og-lab-be's status (not 502), and that signing in on beta works.
-
-### 5. Optional
-
-- **`www`:** a proxied DNS record for `www` (for example an `AAAA` to `100::`) and a Redirect Rule (Rules › Redirect Rules) from `www.oglab.app.br/*` to `https://oglab.app.br/${1}`, status 301, keeping the query string.
-- **Keep beta private:** Zero Trust › Access › Applications › Self-hosted, domain `beta.oglab.app.br`, with a policy that allows only the team's e-mails. Production stays open: everything private there is behind the sign-in.
+To try the configuration without deploying, run `npm run build`, then `deploy/node_modules/.bin/wrangler deploy --dry-run --env beta` (after `npm ci --prefix deploy --ignore-scripts`): it checks `wrangler.jsonc` and lists the files and bindings without uploading anything.
