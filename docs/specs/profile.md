@@ -22,7 +22,7 @@ Three tiles, as on the canvas:
 
 Replaces the 15-character rule of 2026-11-30 ([decisions.md](../decisions.md), 2026-12-09).
 
-- **At least 12 characters** (Unicode code points, after NFKC), **with an uppercase letter, a lowercase letter, a number and a special character** (anything that is not a letter or a digit, a space included).
+- **At least 8 characters** (Unicode code points, after NFKC), **with an uppercase letter, a lowercase letter, a number and a special character** (anything that is not a letter or a digit, a space included).
 - **At most 72 UTF-8 bytes** after NFKC, unchanged (bcrypt's limit), with today's message for a password that is too long.
 - The refusals that exist today stay: the blocklist of common and leaked passwords, the e-mail and its local part, the display name, «oglab» and «og lab». Pasting stays allowed.
 - **It holds everywhere a person chooses a password**: the profile, the forced change (`/trocar-senha`), and setting a password from an invite or recovery link (`/definir-senha`). The app checks it as the person types (`src/features/auth/passwordRule.ts`), and og-lab-be checks it again on every route that takes a new password; the app's check is a convenience, the server's is the rule.

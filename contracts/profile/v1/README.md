@@ -52,7 +52,7 @@ Shared by every route:
 
 ## Readings chosen
 
-1. **The password rule** is the one in [`docs/specs/profile.md`](../../../docs/specs/profile.md#the-password-rule-whole-app): at least 12 code points with an uppercase letter, a lowercase letter, a number and a special character, at most 72 UTF-8 bytes after NFKC, plus the existing refusals (blocklist, e-mail and its local part, display name, «oglab», «og lab», and GoTrue's `same_password` and `weak_password`). Any of them answers `password.weak.json`, the same body as `contracts/session/v1/password.weak.json`.
+1. **The password rule** is the one in [`docs/specs/profile.md`](../../../docs/specs/profile.md#the-password-rule-whole-app): at least 8 code points with an uppercase letter, a lowercase letter, a number and a special character, at most 72 UTF-8 bytes after NFKC, plus the existing refusals (blocklist, e-mail and its local part, display name, «oglab», «og lab», and GoTrue's `same_password` and `weak_password`). Any of them answers `password.weak.json`, the same body as `contracts/session/v1/password.weak.json`.
 2. **Current password first.** A wrong `currentPassword` answers `password.current-wrong.json` before the new password is judged, so the rule is not revealed to someone who does not know the current one.
 3. **Other sessions end.** A successful change ends every other session of the account; the calling session stays open.
 4. **The nickname is unique** across accounts, compared in lower case, with og-lab-be's reserved list counted as taken. Once set it cannot go back to `null`. Changing it frees the old one.

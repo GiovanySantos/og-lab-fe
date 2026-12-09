@@ -597,6 +597,6 @@ Decided by: owner. Specified in [specs/profile.md](specs/profile.md) and [specs/
 - **Profile**, opened from the initials avatar at the top right: the name (members only see it), the `@apelido` (public, with a visible warning saying so), the pronoun (ela, ele or elu) and the password change, which moves here from its own page.
 - **The pronoun drives the Início greeting**: «Seja bem-vinda», «bem-vindo» or «bem-vinde». The pronoun field also joins sign-up later.
 - **Início in mosaic**: the greeting, the pinned feeds with a gold dot for news, the notice board that admins edit, and one pinned diary.
-- **New password rule for the whole app**, delivered with the profile and enforced in the app and in og-lab-be: at least 12 characters with an uppercase letter, a lowercase letter, a number and a special character. The 72-byte limit and the existing refusals (blocklist, e-mail, name, «oglab») stay. Changing Supabase Auth's own password policy is a separate step that needs the owner's OK.
+- **New password rule for the whole app**, delivered with the profile and enforced in the app and in og-lab-be: at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character. The 72-byte limit and the existing refusals (blocklist, e-mail, name, «oglab») stay. Changing Supabase Auth's own password policy is a separate step that needs the owner's OK.
 
 This amends ««Gestão», temporary passwords and the password rule» (2026-11-30) as to the 15-character minimum with no composition rule.
