@@ -67,7 +67,7 @@ The type rule: a title inside a `Panel` uses `text-card-title`, whatever its hea
 
 - `ShellContainer` centres the top bar and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
 - `shell-inset` is the horizontal inset shared by the bar's content and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
-- Nothing has a fixed width. The navigation takes its own row below `xl` and wraps, so the bar's first row holds only the logo and the session slot until all three fit on one line; card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+- Nothing has a fixed width. The navigation (nine areas: Início, Academia OG, Discussões, Diários, Comunidade, Canais, Política, Biblioteca, Parceiros) takes its own row below `2xl` (1536 CSS px) and wraps, so the bar's first row holds only the logo and the session slot until all three fit on one line (decisions, 2026-12-09); card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
 
 ## Page header and the back-link space
 
@@ -175,7 +175,7 @@ The right slot of the top bar while signed in: the e-mail in `off-white`, read a
 
 «Sair» (`SignOutButton`, `src/features/auth/SignOutButton.tsx`) waits for the server: it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the button reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.», inserted with its text and inserted anew on a repeated failure, so it is read again. Its look follows the surface: on the top bar (`variant="bar"`) it is plain `off-white` text, right-aligned on its own line, since an alert panel would not fit the bar; on a panel (`variant="secondary"`, `/trocar-senha`) it is an `ErrorMessage` without `onRetry`, because «Sair» itself is the way to try again.
 
-Keyboard order below `xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Gestão» for an admin, then «Sair», while the eye meets the session slot first. Accepted (Tech Lead, 2026-11-28): the bar has only these stops, and none's meaning depends on the order.
+Keyboard order below `2xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Gestão» for an admin, then «Sair», while the eye meets the session slot first. Accepted (Tech Lead, 2026-11-28): the bar has only these stops, and none's meaning depends on the order.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
