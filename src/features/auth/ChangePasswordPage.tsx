@@ -39,7 +39,7 @@ export function ChangePasswordPage() {
       </p>
       <ChangePasswordForm email={state.user.email} />
       <div className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-        <SignOutButton variant="secondary" />
+        <SignOutButton />
       </div>
       <p className="mt-8 text-green-gray">Precisa de ajuda? Fale com a equipe OGLAB.</p>
     </AuthLayout>

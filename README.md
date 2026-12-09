@@ -96,7 +96,7 @@ Veja [Aula ao vivo e Zoom](#aula-ao-vivo-e-zoom) para o que dá para testar sem 
 ### 4. Primeiro acesso
 
 - **A conta de teste do seed:** `default@example.com`, com a senha `123@Mudar` (seção «3.3 Usuário de teste do seed» do README do og-lab-be). Ela só existe no Supabase local, criada pelo seed do og-lab-be: a senha é pública e só vale na sua máquina. É uma conta de aluno, que vê a Academia OG e as aulas ao vivo abertas.
-- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be como a seção «6. Primeiro admin para a Gestão» do README de lá ensina, com o e-mail de uma conta ativa do Supabase local. Se você já tinha entrado com essa conta, saia («Sair») e entre de novo. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece na barra de cima, e por ela você cria as outras contas: cada pessoa recebe um convite por e-mail e cria a própria senha.
+- **Virar admin para abrir a Gestão (`/gestao`):** rode o roteiro `supabase/scripts/grant-first-admin.sql` do og-lab-be como a seção «6. Primeiro admin para a Gestão» do README de lá ensina, com o e-mail de uma conta ativa do Supabase local. Se você já tinha entrado com essa conta, saia («Sair») e entre de novo. O roteiro arma a troca obrigatória de senha, então o primeiro acesso leva a `/trocar-senha`, onde você cria uma senha de pelo menos 15 caracteres; a senha antiga deixa de valer (na `default@example.com`, a `123@Mudar`). Daí em diante, «Gestão» aparece no menu lateral, e por ela você cria as outras contas: cada pessoa recebe um convite por e-mail e cria a própria senha.
 
 ## Modo simulado (sem backend)
 
@@ -109,7 +109,7 @@ Abra `http://127.0.0.1:5173`. O [MSW](https://mswjs.io) serve todos os contratos
 As contas fictícias:
 
 - qualquer e-mail e senha entram como Ana Souza, aluna;
-- `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a página inicial, com a «Gestão» na barra;
+- `bruno.lima@example.com` entra como Bruno Lima, admin no primeiro acesso: vai para `/trocar-senha` e depois para a página inicial, com a «Gestão» no menu lateral;
 - `carla.mendes@example.com` e `daniel.rocha@example.com` estão inativas e recebem o erro de login.
 
 Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. Nenhum e-mail sai de verdade: o convite de «Nova pessoa» e os links de recuperação de «Redefinir senha» e de «Esqueci minha senha» ficam na caixa de correio simulada (`src/mocks/mockMailbox.ts`), cada um com o link `/definir-senha?token_hash=…&type=invite|recovery` que o e-mail traria. O console do navegador mostra esse link a cada «envio»: abra-o na mesma aba (um recarregamento zera os mocks) para ver «Definir senha». «Esqueci minha senha» fica em `/esqueci-senha`, pelo link da página de login, com o widget do Cloudflare Turnstile carregado de `https://challenges.cloudflare.com` com uma chave de teste: é o único script de terceiros do app, só nessa página (docs/decisions.md, 2026-12-09). Sem rede até o Cloudflare, a página avisa que a verificação não carregou. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.

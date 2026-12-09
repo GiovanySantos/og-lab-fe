@@ -9,7 +9,7 @@ const variantClasses: Readonly<Record<ButtonVariant, string>> = {
   primary:
     'cursor-pointer border-success-green bg-success-green text-plant-black hover:border-botanical-green hover:bg-botanical-green',
   secondary: 'cursor-pointer border-action-green bg-plant-black text-off-white hover:bg-forest-green',
-  // On the oglab-green top bar, where the secondary fill and hover barely differ from the bar.
+  // On the oglab-green live class band, where the secondary fill and hover barely differ from it.
   bar: 'cursor-pointer border-off-white bg-transparent text-off-white hover:bg-plant-black',
   /*
    * An action that ends sessions or deletes (owner, 2026-12-01). Hover and press invert to an

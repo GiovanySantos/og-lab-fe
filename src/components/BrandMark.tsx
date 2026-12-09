@@ -1,5 +1,5 @@
 /**
- * Text placeholder for the OG LAB logo until its SVG arrives, on the top bar and on the login
+ * Text placeholder for the OG LAB logo until its SVG arrives, in the banner and on the login
  * panel. The logo is never cropped from the mockup PNG, and no separate "OG Lab" title is
  * added (§3 item 12).
  */

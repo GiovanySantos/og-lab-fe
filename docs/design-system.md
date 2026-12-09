@@ -11,15 +11,15 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 | Token | Value | §8 name | Use |
 |---|---|---|---|
 | `plant-black` | `#101510` | Preto vegetal | Page background and panel fill, hover fill of the `bar` button |
-| `oglab-green` | `#173D2B` | Verde OGLAB | Top bar, the live class band above Client View |
+| `oglab-green` | `#173D2B` | Verde OGLAB | The side menu's glass fill (50 % collapsed, 90 % expanded, solid where there is no blur or less transparency is asked for), the live class band above Client View |
 | `forest-green` | `#223E30` | Verde floresta | Status badge fill, progress track, hover fill of the secondary button, the rules between table rows |
 | `action-green` | `#39865B` | Verde ação | Panel and dialog border (mockup 01), secondary button outline, progress track outline, text field border, the rule under table headers, the temporary password's box |
 | `botanical-green` | `#6B9B73` | Verde botânico | Hover fill of the primary button |
-| `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo") |
-| `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button |
+| `og-gold` | `#E4C57B` | Dourado OG | Logo placeholder, focus ring, `emphasis` badge ("Ao vivo"), the side menu's current item (name, icon, 45 % inset ring, 16 % tint mixed into `oglab-green`) |
+| `off-white` | `#F5F4EF` | Off-white | Main text, outline of the `bar` button, the side menu's items, its 18 % edge and rule and its 10 % hover tint |
 | `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section and list status text, field and checkbox hints, a row's notes («Troca de senha pendente», «Sem nome», «(você)») and the text that stands in for its actions («Sua conta», «Cargo do sistema»), the help text under the login and password forms |
 | `alert-red` | `#E07171` | Vermelho de alerta | Error panel border, a text field's error message and border, a failed copy of the temporary password, the `danger` button's outline and label and its hover and press fill. The `danger` use (P1) takes the red outside its sense in requirements §8, which keeps it for alerts and errors, by the owner's decision of 2026-12-01 |
-| `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current navigation item and its indicator, `standard` badge, text links (`TextLink`, the back link), a checked checkbox |
+| `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current item of an area's own navigation («Gestão») and its indicator, `standard` badge, text links (`TextLink`, the back link), a checked checkbox |
 | `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
 
 Panels use the action-green border of mockup 01, not a darker one: it also meets 3:1 against the page.
@@ -36,12 +36,14 @@ Measured contrast (WCAG 2.x ratios):
 | `og-gold` against `alert-red` (focus ring beside a hovered `danger` button) | 1.86, never adjacent: the ring's 2 px offset leaves a `plant-black` gap, and the ring meets 11.06 against it |
 | `plant-black` on `success-green` (primary button) | 7.46 |
 | `plant-black` on `botanical-green` (primary hover) | 5.77 |
-| `success-green` on `oglab-green` (current navigation item) | 4.88 |
-| `green-gray` on `oglab-green` (unavailable navigation item) | 6.58 |
+| `off-white`, `green-gray` on the collapsed side menu (50 % `oglab-green` over the page's `plant-black` margin, the only thing it ever lies over) | 13.98, 8.39 |
+| `off-white`, `green-gray` on the expanded side menu (90 % `oglab-green`), worst case: over an `off-white` area | 8.25, 4.95 (over `success-green`, the primary button: 9.26, 5.55) |
+| `og-gold` on the side menu's current item (16 % `og-gold` mixed into `oglab-green`, opaque, so whatever lies under the menu) | 5.12 |
+| `off-white` on the side menu's 10 % `off-white` hover tint: collapsed; expanded, worst case over an `off-white` area | 10.48; 6.34 |
 | Badge text on `forest-green`: `green-gray`, `success-green`, `og-gold` | 6.36, 4.71, 6.99 |
 | `action-green` on `plant-black` (panel, track and field outline) | 4.17 |
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
-| `off-white` on `oglab-green` (signed-in e-mail in the top bar; the live class band's status; label and outline of the `bar` button, «Sair» and the band's «Sair da sala») | 10.97 |
+| `off-white` on `oglab-green` (the live class band's status; label and outline of the `bar` button, the band's «Sair da sala»; the side menu's items where it has no blur) | 10.97 |
 | `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label («Sair», «Sair da sala») does, and the outline stays (Understanding 1.4.11, Hover states) |
 
 ## Type
@@ -57,17 +59,18 @@ Measured contrast (WCAG 2.x ratios):
 | `text-back` | 18 px | Back link of inner screens |
 | `text-lg` | 18 px | Page subtitle under the h1 (Tailwind's own size, 28 px line, so `min-h-7` is one line) |
 | `text-button` | 17 px | Button label |
-| `text-base` | 16 px | Body text, navigation |
+| `text-base` | 16 px | Body text, navigation, the side menu's names (medium; semibold for the current item) |
 | `text-sm` | 14 px | Badge, note under an unavailable action, the note under «Entrar na aula» («A aula abre nesta página, com microfone e câmera desligados.»), the live class band's status, a text field's or a checkbox's hint, «Troca de senha pendente» under a status badge |
-| `text-xs` | 12 px | "Em breve" under a navigation item |
+| `text-xs` | 12 px | "Em breve" under a side menu area, the e-mail under «Sair» |
 
 The type rule: a title inside a `Panel` uses `text-card-title`, whatever its heading level; the heading level follows the page outline, the size follows the surface. `text-section` is only for a section title that stands on the page, outside any panel.
 
 ## Container
 
-- `ShellContainer` centres the top bar and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
-- `shell-inset` is the horizontal inset shared by the bar's content and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
-- Nothing has a fixed width. The navigation (nine areas: Início, Academia OG, Discussões, Diários, Comunidade, Canais, Política, Biblioteca, Parceiros) takes its own row below `2xl` (1536 CSS px) and wraps, so the bar's first row holds only the logo and the session slot until all three fit on one line (decisions, 2026-12-09); card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+- `ShellContainer` centres the logo and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
+- `shell-inset` is the horizontal inset shared by the logo and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
+- The shell (`AppShell`) adds a left padding that keeps the collapsed side menu off the logo and the content: 56 px (`pl-14`), 52 px from `sm` (`pl-13`), so content starts 92 px from the window's edge on phones and 112 px from `sm`, past the collapsed menu's right edge (78 px, 86 px from `sm`).
+- Nothing in the content has a fixed width; the side menu's two widths are its own (see "SideMenu"). Card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
 
 ## Page header and the back-link space
 
@@ -83,7 +86,7 @@ The subtitle is `text-lg` and at least one line tall (`min-h-7`), so a subtitle 
 
 ### BrandMark (`src/components/BrandMark.tsx`)
 
-The OG LAB logo, on the top bar and at the top of the login panel. Until its SVG arrives it is a text placeholder: «OG LAB» in `og-gold`, Space Grotesk (`font-heading`), 24 px bold, in a box at least 56 px tall (`min-h-14`). It is never cropped from a mockup PNG, and no separate "OG Lab" title goes next to it (§3 item 12).
+The OG LAB logo, alone in the banner above every signed-in page and at the top of the login panel. Until its SVG arrives it is a text placeholder: «OG LAB» in `og-gold`, Space Grotesk (`font-heading`), 24 px bold, in a box at least 56 px tall (`min-h-14`). It is never cropped from a mockup PNG, and no separate "OG Lab" title goes next to it (§3 item 12).
 
 ### Panel (`src/components/Panel.tsx`)
 
@@ -102,7 +105,7 @@ The bordered surface of §8: `plant-black` fill, 1 px border, `rounded-xl`, 24 p
 
 - `primary`: `success-green` fill with `plant-black` text; hover fill `botanical-green`.
 - `secondary`: `plant-black` fill, `off-white` text, `action-green` outline; hover fill `forest-green`.
-- `bar`: for a button on the `oglab-green` top bar («Sair») or the live class band («Sair da sala»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page on the bar.
+- `bar`: for a button on the `oglab-green` live class band («Sair da sala»), where the secondary fill (1.53:1) and hover (1.04:1) barely differ from the bar. Transparent fill, `off-white` outline and text (10.97:1); hover fill `plant-black`, keeping the outline. Not `green-gray`, `og-gold` or `success-green`, which already mean unavailable, focus and the current page.
 - `danger`: for an action that ends sessions or deletes, at its entry point and on the confirm button of its dialog: «Desativar» and «Redefinir senha» of a person, «Excluir» of a role (owner, 2026-12-01). Not for an action that undoes or only edits («Reativar», «Editar nome», «Editar cargos», «Renomear»), nor for a link. `plant-black` fill with `alert-red` outline and label (5.96:1); hover and press (`active`) invert to an `alert-red` fill under a `plant-black` label (5.96:1), since `alert-red` text on any other token fill falls under 4.5:1 (see the contrast table). Only `danger` has a press style (`active:`), on purpose: a touch screen shows no hover, so the fill under the finger is the feedback that the destructive action was touched before its dialog opens; the other variants keep hover alone. Focus is the kit's ring (11.06:1 on `plant-black`). The red never carries the meaning alone: the label says what happens and the dialog says the consequence; in forced colours the outline and label take system colours, the red and the hover fill go, and the label stays the signal.
 - `unavailable`: disabled, whatever the variant: no fill, dashed `green-gray` outline and text, no hover or pointer cue.
 
@@ -167,15 +170,26 @@ The live regions that must be read again even when their text repeats, the field
 
 ### NavItemLink (`src/components/NavItemLink.tsx`)
 
-A navigation item: its name on top and, under the current one, the 4 px `success-green` indicator (a border, so it survives forced colours); the current name is semibold `success-green`, and the router sets `aria-current="page"` on it, for its path or any path under it. Used by the main navigation, by «Gestão» in the top bar's session slot (`align="center"`, so it sits level with the e-mail and «Sair») and by the «Gestão» area's own navigation.
+An item of an area's own row of navigation: its name on top and, under the current one, the 4 px `success-green` indicator (a border, so it survives forced colours); the current name is semibold `success-green`, and the router sets `aria-current="page"` on it, for its path or any path under it. Used by the «Gestão» area's own navigation. The main navigation is the side menu, which has its own items.
+
+### SideMenu (`src/app/shell/SideMenu.tsx`)
+
+The main navigation (decisions, 2026-12-09): one vertical pill of liquid glass, fixed to the viewport at the left edge (12 px, 20 px from `sm`), vertically centred, over the content. It is the `nav` «Principal», inside the banner after the logo, so Tab reaches it after the skip link and before the content. The banner holds nothing else.
+
+- **Look** (`glass-menu`, `src/styles/index.css`): `oglab-green` at 50 %, `backdrop-filter: blur(22px) saturate(170%)` (with the `-webkit-` prefix), a 1 px `off-white` 18 % edge, an inset lit top and a soft drop shadow, 32 px radius, 10 px padding, 6 px between items. Expanded, the fill goes to 90 %, so the text keeps AA contrast over whatever content lies under it (see the contrast table, whose ratios take the content under the menu as unblurred, the worst case). Without `backdrop-filter`, or under `prefers-reduced-transparency: reduce`, the fill is solid `oglab-green`.
+- **Two widths**: collapsed, 66 px, icons only; expanded, 236 px, each icon followed by its name and, under an unbuilt area, «Em breve» (`text-xs`, `green-gray`), under «Sair», the signed-in e-mail. The width animates over 0.25 s (none under reduced motion, see "Motion"); the name column has a fixed width (160 px), so text never reflows during it, and a long e-mail wraps anywhere, never truncated. Expanded, the menu overlays the content, which never moves. Taller than the window (a short phone held up), the pill scrolls inside itself.
+- **Items**, in order: the nine areas (Início, Academia OG, Discussões, Diários, Comunidade, Canais, Política, Biblioteca, Parceiros), a 1 px rule, then «Gestão» for an admin only and «Sair». Each is a 44 px tall row whose 44 px icon box holds a 22 px stroke icon (stroke 1.8, `MenuIcon`, `src/app/shell/MenuIcon.tsx`, inline SVG, `aria-hidden`). A built area is a router link (`MenuLink`): `off-white`, with a 10 % `off-white` hover tint; the current one (`aria-current="page"`, for its path or any path under it) is semibold `og-gold` on the opaque `menu-current-fill`, inside a 1 px `og-gold` 45 % inset ring. An unbuilt area is the side menu's unavailable pattern (see "Unavailable, two patterns").
+- **Names in both states**: collapsed, the names and notes are `sr-only`, never removed, so every item keeps its accessible name; the width is presentation only, which is why no control carries `aria-expanded`: nothing is ever hidden from assistive technology, and a `nav` or a list cannot own that state.
+- **Opening and closing**: a mouse hover opens it and leaving closes it; focus entering it opens it and focus leaving closes it (except while the mouse still hovers it, as after a click on a link); Escape closes it wherever focus is, and focus stays put (the next focus move inside opens it again). On touch (the last pointer down was a finger or a pen) a tap on the pill toggles it, a tap on a link closes it as the page changes, a tap on «Sair» leaves it as it is, and a tap outside closes it; the focus a tapped link takes on some browsers does not open it.
+- **Above and below**: `z-20`, below the skip link (`z-30`) and Client View (`z-50`, which also makes the banner inert).
 
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
-The right slot of the top bar while signed in: the e-mail in `off-white`, read as «Conectado como …» (the prefix is screen-reader only), «Gestão» for an admin only (a `NavItemLink`, current on every `/gestao` page), and a `bar` «Sair» button. A long e-mail wraps anywhere and is never truncated. The slot always sits at the right end of its row (`ml-auto`), next to the logo or, on narrow windows, wrapped below it, so its alignment never depends on the e-mail's length. The «Gestão» link only serves the UI: `/admin` checks the admin role on every request.
+The side menu's last group, after the rule, while signed in: «Gestão» for an admin only (a `MenuLink`, current on every `/gestao` page), then «Sair». «Sair» is a button named by its label alone (`aria-labelledby`) and described by its note, the e-mail, read as «Conectado como …» (the prefix is screen-reader only). The «Gestão» link only serves the UI: `/admin` checks the admin role on every request.
 
-«Sair» (`SignOutButton`, `src/features/auth/SignOutButton.tsx`) waits for the server: it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the button reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.», inserted with its text and inserted anew on a repeated failure, so it is read again. Its look follows the surface: on the top bar (`variant="bar"`) it is plain `off-white` text, right-aligned on its own line, since an alert panel would not fit the bar; on a panel (`variant="secondary"`, `/trocar-senha`) it is an `ErrorMessage` without `onRetry`, because «Sair» itself is the way to try again.
+«Sair» waits for the server (`useSignOut`, `src/features/auth/useSignOut.ts`, shared with `SignOutButton`): it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the item reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.», inserted with its text and inserted anew on a repeated failure, so it is read again. In the side menu the alert is `text-sm` `off-white` under the item, drawn while the menu is expanded (it is, as the press just happened) and `sr-only` when it collapses. On a panel (`SignOutButton`, a secondary button, `/trocar-senha`) it is an `ErrorMessage` without `onRetry`, because «Sair» itself is the way to try again.
 
-Keyboard order below `2xl`: the navigation is drawn on the row under the logo and «Sair» (`order-last`) but stays before the session slot in the DOM, so Tab goes Academia OG, then «Gestão» for an admin, then «Sair», while the eye meets the session slot first. Accepted (Tech Lead, 2026-11-28): the bar has only these stops, and none's meaning depends on the order.
+Keyboard order: the skip link, the side menu's built areas (Academia OG once routed), «Gestão» for an admin, «Sair», then the content. Unbuilt areas are never focus stops.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
@@ -201,7 +215,7 @@ A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance 
 
 Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
 
-1. Top bar area (`UnavailableLabel`): plain text, the name with "Em breve" below it, in `green-gray`. Never a link, a button or a focus stop, with no pointer or hover cue. The profile slot now holds `SessionUser`; the profile page itself is not built.
+1. Side menu area (`MenuUnavailable`, `src/app/shell/SideMenuItem.tsx`): plain text, icon and name in `green-gray`, with "Em breve" under the name once the menu is expanded (read by screen readers in both states). Never a link, a button or a focus stop, with no pointer or hover cue. The profile page is not built and has no item.
 2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). Course cards use it until the course page exists.
 
 Live class cards are no longer unavailable: their page exists, so their action is a `ButtonLink` («Ver aula ao vivo» on a live class, «Ver detalhes» on a scheduled one) described by the card's title (`aria-describedby` to the title's id, never an `aria-label`), so three cards' links stay distinct in a list of links. The link only opens the page; «Entrar na aula» on the page is the only "Entrar" (owner, 2026-11-28).
@@ -210,7 +224,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 ## Login page
 
-`/entrar` (`src/features/auth/LoginPage.tsx`) has no top bar (owner, 2026-11-28), like `/trocar-senha` after it. Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
+`/entrar` (`src/features/auth/LoginPage.tsx`) has no banner and no side menu (owner, 2026-11-28), like `/trocar-senha` after it. Its layout, `AuthLayout` (`src/features/auth/AuthLayout.tsx`), is one `main`, vertically and horizontally centred, holding a `Panel` at most 448 px wide (`max-w-md`) that starts with the logo (`BrandMark`). The login page then puts, in order, the h1 «Entrar» (`text-display`), the notice when there is one, the form, and the help text in `green-gray` with no link.
 
 - On arrival, focus moves to the h1, a `PageTitle` like on every page (see "Focus"); the keyboard then goes E-mail, Senha, Manter conectado, Entrar. When there is a notice, the h1 is described by it (`aria-describedby`), so «Sua sessão expirou…» or «Você saiu da sua conta.» is read with the title after a session ends or «Sair».
 - «Manter conectado» is a `CheckboxField` after «Senha», unchecked, with the hint «Por até 7 dias neste navegador. Não marque em computador compartilhado.».
@@ -232,7 +246,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 ## Password change page
 
-`/trocar-senha` (`src/features/auth/ChangePasswordPage.tsx`) is the second screen in `AuthLayout`, with no top bar: the h1 «Trocar senha», described by «Sua senha atual é temporária. Crie uma senha sua para continuar.» and by the account line «Conta: …» (the label in `green-gray`, the e-mail after it, wrapping anywhere), then «Nova senha» (hint «Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.») and «Repita a nova senha», both `type="password"` with `autoComplete="new-password"`, «Salvar senha», a secondary «Sair» under the form, and the help text «Precisa de ajuda? Fale com a equipe OGLAB.» in `green-gray`, as on the login page. While a change is pending, the guard sends every private page here, keeping `voltar`.
+`/trocar-senha` (`src/features/auth/ChangePasswordPage.tsx`) is the second screen in `AuthLayout`, with no banner and no side menu: the h1 «Trocar senha», described by «Sua senha atual é temporária. Crie uma senha sua para continuar.» and by the account line «Conta: …» (the label in `green-gray`, the e-mail after it, wrapping anywhere), then «Nova senha» (hint «Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.») and «Repita a nova senha», both `type="password"` with `autoComplete="new-password"`, «Salvar senha», a secondary «Sair» under the form, and the help text «Precisa de ajuda? Fale com a equipe OGLAB.» in `green-gray`, as on the login page. While a change is pending, the guard sends every private page here, keeping `voltar`.
 
 - It follows the login form's patterns: field errors with focus on the first invalid field and the screen-reader-only alert region, one `alert` `Panel` for the server's refusal («Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.»), «Salvando…» on the button and in a status region when sent from a field.
 - Paste and password managers always work: no `maxLength`, no paste blocking; a phrase too long gets «Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.». The form also holds the account's e-mail in a hidden, read-only `autoComplete="username"` field, so a password manager files the new password under the right account.
@@ -320,7 +334,7 @@ A new frame of ours, if one ever comes, uses the same pair rather than a `:has()
 
 ## Focus
 
-Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`). Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`data-frame-focus-visible`, see "A frame's ring" under "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
+Every focusable element shows a 2 px `og-gold` outline with a 2 px offset on `:focus-visible` (11.06:1 on `plant-black`, 7.23:1 on `oglab-green`, 9.22:1 on the collapsed side menu); the side menu's 10 px padding keeps the ring inside the pill. Targets of a programmatic focus (the page h1 on arrival, the section h2 on retry, a panel h2 when its controls go) show it too when the person uses a keyboard. A frame takes the ring on its host instead (`data-frame-focus-visible`, see "A frame's ring" under "Live class page"). The skip link "Pular para o conteúdo" is the first focus stop from the top of the page.
 
 When a control that holds focus goes away, focus moves to the nearest heading that stays (the section's or the panel's h2, `tabIndex={-1}`), never to `<body>`; when inert content returns, it is released before that focus moves.
 
@@ -332,6 +346,8 @@ One exception, on purpose: the skip link's target, `<main id="conteudo" tabIndex
 
 Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge is static, nothing autoplays, and there are no celebration animations or sounds. Under `prefers-reduced-motion: reduce` a global rule (`src/styles/index.css`) cuts any animation to a single frame and turns transitions off (`transition-duration: 0s`); future motion must also be meaningful without it. Transitions go to 0s rather than 0.01ms because `transition-property` defaults to `all`: at any duration above zero every style change on the page becomes a one-frame transition, and a layout read in that frame sees the old layout (T9 caught the live page's scroll to the room landing 24 px low, the compact row's old padding). A transition of 0s never fires `transitionend`, so no app code waits for that event: under reduced motion it would never come. The live class room's documents carry the same rule, except that their transitions stay at 0.01ms, because Zoom's own code, which renders there, may wait for it (see "The room boundary").
 
+The side menu's width changes over 0.25 s as it opens and closes, in answer to the person's hover, focus or tap; under reduced motion the global rule makes it instant, and nothing waits for its end.
+
 Our movements are two scrolls, each once, in answer to the person's own action, never repeating. A scroll's `behavior` option overrides CSS, so the code sets it itself.
 
 - The live page's scroll to the room as it opens (see "Live class page", "Layout"): it only shows where the room went, once per entry. The code reads the media query: `instant` under reduced motion, `smooth` otherwise.
@@ -342,7 +358,8 @@ Our movements are two scrolls, each once, in answer to the person's own action, 
 In forced-colours mode (Windows contrast themes) the browser replaces the tokens with system colours. This is the only exception to "§8 tokens only".
 
 - Panels, buttons, badges and the progress track keep their borders, which the browser repaints in a system colour; disabled buttons turn `GrayText`. A `danger` button loses its red and its hover fill like any other: its label («Desativar», «Excluir») is the signal.
-- Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current navigation item's indicator is a 4 px bottom border.
+- Indicators are drawn with borders, never with backgrounds alone, because forced colours remove backgrounds. The current item of an area's own navigation has a 4 px bottom border; the side menu's current item, whose ring is a shadow that forced colours drop, gets a 2 px outline there instead, besides its semibold name and `aria-current`.
+- The side menu turns `Canvas` with a `CanvasText` edge and rule, and loses its blur and shadows.
 - A surface told apart only by its fill gets a transparent border, which the browser paints in a system colour: the Client View band's 1 px bottom border, its edge against the room.
 - The progress fill opts out with `forced-color-adjust: none` and uses `Highlight`, so the value stays visible.
 

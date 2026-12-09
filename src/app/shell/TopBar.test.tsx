@@ -23,29 +23,45 @@ const unbuiltAreas = menuAreas.filter((area) => area !== 'Academia OG');
 
 function renderTopBar() {
   const rendered = renderAcademiaRoute('/academia');
-  return { ...rendered, banner: screen.getByRole('banner') };
+  const banner = screen.getByRole('banner');
+  return { ...rendered, banner, menu: within(banner).getByRole('navigation', { name: 'Principal' }) };
+}
+
+/** The areas' list, the menu's first; the session group follows the rule. */
+function areaItems(menu: HTMLElement) {
+  const [areas] = within(menu).getAllByRole('list');
+  if (areas === undefined) {
+    throw new Error('The menu has no list of areas');
+  }
+  return within(areas).getAllByRole('listitem');
 }
 
 describe('TopBar', () => {
-  it('marks Academia OG as the current page', () => {
-    const { banner } = renderTopBar();
-    const navigation = within(banner).getByRole('navigation', { name: 'Principal' });
+  it('holds only the OG LAB logo and the side menu', () => {
+    const { banner, menu } = renderTopBar();
 
-    expect(within(navigation).getByRole('link', { name: 'Academia OG' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    expect(within(banner).getByText('OG LAB')).toBeInTheDocument();
+    expect(banner.children).toHaveLength(2);
+    expect(banner.lastElementChild).toBe(menu);
   });
 
-  it('lists the areas of the new map, in order', () => {
-    const { banner } = renderTopBar();
-    const navigation = within(banner).getByRole('navigation', { name: 'Principal' });
-    const items = within(navigation).getAllByRole('listitem');
+  it('marks Academia OG as the current page', () => {
+    const { menu } = renderTopBar();
 
-    // Each item's first line is its name; the second, under an unbuilt area, is "Em breve".
-    expect(items.map((item) => item.firstElementChild?.firstElementChild?.textContent)).toEqual(
-      menuAreas,
-    );
+    expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('lists the areas of the new map, in order, each with its icon hidden from screen readers', () => {
+    const { menu } = renderTopBar();
+    const items = areaItems(menu);
+
+    // An unbuilt area's text is its name followed by its note, "Em breve".
+    expect(items.map((item) => item.textContent.replace(/Em breve$/, ''))).toEqual(menuAreas);
+    for (const item of items) {
+      const icon = item.querySelector('svg');
+      expect(icon).toHaveAttribute('aria-hidden', 'true');
+      expect(icon).toHaveAttribute('stroke-width', '1.8');
+    }
   });
 
   it('has no «Eventos» nor «Curadoria» in the menu', () => {
@@ -56,57 +72,69 @@ describe('TopBar', () => {
   });
 
   it('shows the areas not built as text marked "Em breve", never as links or buttons', () => {
-    const { banner } = renderTopBar();
+    const { menu } = renderTopBar();
 
+    expect(within(menu).getAllByText('Em breve')).toHaveLength(unbuiltAreas.length);
     for (const area of unbuiltAreas) {
-      expect(within(banner).getByText(area)).toBeInTheDocument();
+      const item = within(menu).getByText(area).closest('li');
+      expect(item).toHaveTextContent(`${area}Em breve`);
+      expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
     }
-    expect(within(banner).getAllByText('Em breve')).toHaveLength(unbuiltAreas.length);
-    for (const area of unbuiltAreas) {
-      expect(within(banner).getByText(area).parentElement).toHaveTextContent(`${area}Em breve`);
-    }
-    expect(within(banner).getAllByRole('link')).toHaveLength(1);
-    expect(within(banner).getByRole('link')).toHaveAttribute('href', '/academia');
-    expect(within(banner).getAllByRole('button')).toHaveLength(1);
+    expect(within(menu).getAllByRole('link')).toHaveLength(1);
+    expect(within(menu).getByRole('link')).toHaveAttribute('href', '/academia');
+    expect(within(menu).getAllByRole('button')).toHaveLength(1);
   });
 
-  it('shows who is signed in, read as «Conectado como», and a «Sair» button', () => {
-    const { banner } = renderTopBar();
+  it('names every item for screen readers while the menu is collapsed', () => {
+    const { menu } = renderTopBar();
 
-    expect(within(banner).getByText(testUser.email)).toHaveTextContent(
-      `Conectado como ${testUser.email}`,
-    );
-    expect(within(banner).getByText('Conectado como')).toHaveClass('sr-only');
-    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveAttribute('type', 'button');
+    expect(menu).not.toHaveAttribute('data-expanded');
+    for (const area of menuAreas) {
+      expect(within(menu).getByText(area).closest('.sr-only')).not.toBeNull();
+    }
+    expect(within(menu).getByRole('link', { name: 'Academia OG' })).toBeInTheDocument();
+    expect(within(menu).getByRole('button', { name: 'Sair' })).toBeInTheDocument();
+  });
+
+  it('puts «Sair» after a rule, described by who is signed in, read as «Conectado como»', () => {
+    const { menu } = renderTopBar();
+    const signOut = within(menu).getByRole('button', { name: 'Sair' });
+
+    expect(signOut).toHaveAttribute('type', 'button');
+    expect(signOut).toHaveAccessibleDescription(`Conectado como ${testUser.email}`);
+    expect(within(menu).getByText(testUser.email)).toHaveTextContent(`Conectado como ${testUser.email}`);
+    expect(within(menu).getByText('Conectado como')).toHaveClass('sr-only');
+    expect(signOut.closest('ul')?.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('lets the keyboard stop on Academia OG, then on «Sair»', async () => {
     const user = userEvent.setup();
-    const { banner } = renderTopBar();
+    const { menu } = renderTopBar();
     const pageTitle = screen.getByRole('heading', { level: 1, name: 'Academia OG' });
 
-    // The page's h1 takes focus on arrival; the bar's order is read from the top of the page.
+    // The page's h1 takes focus on arrival; the menu's order is read from the top of the page.
     expect(pageTitle).toHaveFocus();
     pageTitle.blur();
     await user.tab();
     expect(screen.getByRole('link', { name: 'Pular para o conteúdo' })).toHaveFocus();
 
     await user.tab();
-    expect(within(banner).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
+    expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
 
     await user.tab();
-    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveFocus();
+    expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });
 
   it('shows «Gestão» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
     renderAcademiaRoute('/gestao/cargos', { session: 'admin' });
     await expectFocusedPageTitle('Cargos');
-    const banner = screen.getByRole('banner');
-    const gestao = within(banner).getByRole('link', { name: 'Gestão' });
+    const menu = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
+    const gestao = within(menu).getByRole('link', { name: 'Gestão' });
 
     expect(gestao).toHaveAttribute('href', '/gestao');
     expect(gestao).toHaveAttribute('aria-current', 'page');
+    expect(within(menu).getByRole('link', { name: 'Academia OG' })).not.toHaveAttribute('aria-current');
 
     screen.getByRole('heading', { level: 1 }).blur();
     await user.tab();
@@ -114,20 +142,20 @@ describe('TopBar', () => {
     await user.tab();
     expect(gestao).toHaveFocus();
     await user.tab();
-    expect(within(banner).getByRole('button', { name: 'Sair' })).toHaveFocus();
+    expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });
 
   it('shows no «Gestão» link to a student', () => {
-    const { banner } = renderTopBar();
+    const { menu } = renderTopBar();
 
-    expect(within(banner).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
   });
 
   it('signs out with «Sair» and lands on /entrar with its notice', async () => {
     const user = userEvent.setup();
-    const { banner, router, authClient } = renderTopBar();
+    const { menu, router, authClient } = renderTopBar();
 
-    await user.click(within(banner).getByRole('button', { name: 'Sair' }));
+    await user.click(within(menu).getByRole('button', { name: 'Sair' }));
 
     expect(await screen.findByText('Você saiu da sua conta.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/entrar');
