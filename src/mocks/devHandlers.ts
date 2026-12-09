@@ -2,6 +2,7 @@ import { academyHandlers, readMockScenario } from './academyHandlers';
 import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
+import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
 import {
   readEmailLinkScenario,
@@ -20,7 +21,9 @@ export type DevApiMode = 'mock' | 'be';
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
  * `recovery`, `emailLink`, `admin`, `access`, `liveClasses` and `liveJoin` parameters then have
- * no effect.
+ * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
+ * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
+ * must pair with it.
  */
 export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
   const session = readSessionScenario(params.get('session'));
@@ -29,11 +32,14 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     liveClasses: readMockScenario(params.get('liveClasses')),
   };
 
+  const captcha = captchaHandlers(readCaptchaScenario(params.get('captcha')));
+
   if (mode === 'be') {
     // No mock session scenario here: `session=expired` would answer 401 before og-lab-be is asked.
-    return academyHandlers(academy, beAccessCheck(), ['courses']);
+    return [...captcha, ...academyHandlers(academy, beAccessCheck(), ['courses'])];
   }
   return [
+    ...captcha,
     ...sessionHandlers(readLoginScenario(params.get('login')), {
       recovery: readRecoveryScenario(params.get('recovery')),
       emailLink: readEmailLinkScenario(params.get('emailLink')),

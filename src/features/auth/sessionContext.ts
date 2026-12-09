@@ -20,7 +20,7 @@ export interface SessionContextValue {
   /** «Entrar com e-mail e senha» of `restoreFailed`: no request, straight to the login form. */
   readonly abandonRestore: () => void;
   readonly changePassword: (newPassword: string) => Promise<PasswordChangeResult>;
-  readonly requestPasswordRecovery: (email: string) => Promise<PasswordRecoveryResult>;
+  readonly requestPasswordRecovery: (email: string, captchaToken: string) => Promise<PasswordRecoveryResult>;
   /** On success the person is signed in, with the password still to set. */
   readonly verifyEmailLink: (tokenHash: string, type: EmailLinkType) => Promise<EmailLinkResult>;
 }

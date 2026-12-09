@@ -123,7 +123,10 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
 
   const changePassword = useCallback((newPassword: string) => client.changePassword(newPassword), [client]);
 
-  const requestPasswordRecovery = useCallback((email: string) => client.requestPasswordRecovery(email), [client]);
+  const requestPasswordRecovery = useCallback(
+    (email: string, captchaToken: string) => client.requestPasswordRecovery(email, captchaToken),
+    [client],
+  );
 
   const verifyEmailLink = useCallback(
     async (tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult> => {

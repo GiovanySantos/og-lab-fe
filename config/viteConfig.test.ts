@@ -32,18 +32,20 @@ describe('the app Vite config', () => {
     expect(preview?.proxy).toBeUndefined();
   });
 
-  it('keeps only the two CSP directives on the dev server, where React Refresh runs inline', () => {
+  it('keeps only the two CSP directives on the dev server, where React Refresh runs inline, and frames Turnstile', () => {
     const { server } = appViteConfig({ command: 'serve', mode: 'test' });
 
     expect(server?.headers).toEqual(devServerHeaders('http://127.0.0.1:5174'));
-    expect(cspOf(server?.headers)).toBe("frame-src http://127.0.0.1:5174; frame-ancestors 'none'");
+    expect(cspOf(server?.headers)).toBe(
+      "frame-src http://127.0.0.1:5174 https://challenges.cloudflare.com; frame-ancestors 'none'",
+    );
   });
 
   it('builds the headers from the checked VITE_LIVE_ROOM_ORIGIN', () => {
     vi.stubEnv('VITE_LIVE_ROOM_ORIGIN', 'http://[::1]:5174');
     const config = appViteConfig({ command: 'serve', mode: 'test' });
 
-    expect(cspOf(config.server?.headers)).toContain('frame-src http://[::1]:5174;');
+    expect(cspOf(config.server?.headers)).toContain('frame-src http://[::1]:5174 https://challenges.cloudflare.com;');
     expect(cspOf(config.preview?.headers)).toContain('frame-src http://[::1]:5174;');
   });
 

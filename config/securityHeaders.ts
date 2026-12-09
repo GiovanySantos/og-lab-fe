@@ -1,6 +1,7 @@
 import type { Plugin } from 'vite';
 
-import { setPasswordPath } from '../src/features/auth/authPaths.ts';
+import { forgotPasswordPath, setPasswordPath } from '../src/features/auth/authPaths.ts';
+import { turnstileOrigin, turnstilePolicyName } from '../src/lib/turnstile.ts';
 
 import { appCsp } from './appCsp.ts';
 import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
@@ -36,6 +37,31 @@ export function builtAppCsp(roomOrigin: string | null): string {
   ].join('; ');
 }
 
+/**
+ * The CSP of «Esqueci minha senha», the only page that loads a third-party script: the built
+ * app's policy, with Turnstile's origin added to `script-src` and made the only `frame-src`
+ * (the page frames no room), and one Trusted Types policy, `oglab-turnstile`, which turns
+ * exactly Turnstile's script URL into a script URL (src/features/auth/turnstile.ts). Everything
+ * else is `builtAppCsp`'s, `frame-ancestors 'none'` included (docs/decisions.md, 2026-12-09).
+ */
+export function recoveryPageCsp(): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' ${turnstileOrigin}`,
+    "style-src 'self'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    `frame-src ${turnstileOrigin}`,
+    "frame-ancestors 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "object-src 'none'",
+    "require-trusted-types-for 'script'",
+    `trusted-types ${turnstilePolicyName}`,
+  ].join('; ');
+}
+
 /** Re-exported for the hosting headers' callers; defined with the Worker's in baseHeaders.ts. */
 export { strictTransportSecurity };
 
@@ -49,19 +75,39 @@ export function securityHeaders(roomOrigin: string | null): Record<string, strin
 }
 
 /**
- * The dev server's headers: the same, except that its CSP keeps only `appCsp`'s two directives,
- * since React Refresh needs an inline script there.
+ * The dev server's CSP: only `appCsp`'s two directives, since React Refresh needs an inline
+ * script there, with Turnstile's origin added to `frame-src`, because the dev server sends one
+ * policy for every path and `npm run dev` shows the recovery page's widget with Cloudflare's
+ * test site key. Built files never get this: hosting frames Turnstile on the recovery page only.
  */
+export function devServerCsp(roomOrigin: string | null): string {
+  return appCsp(roomOrigin, [turnstileOrigin]);
+}
+
+/** The dev server's headers: the same, with `devServerCsp`. */
 export function devServerHeaders(roomOrigin: string | null): Record<string, string> {
-  return { 'Content-Security-Policy': appCsp(roomOrigin), ...fixedSecurityHeaders };
+  return { 'Content-Security-Policy': devServerCsp(roomOrigin), ...fixedSecurityHeaders };
 }
 
 /**
- * Pages whose address carries a one-time token: no cache may keep them. `/definir-senha` opens
- * with the e-mailed `token_hash` (`contracts/session/v1/README.md`, «E-mail links»); the `/*`
- * block's `Referrer-Policy: no-referrer` already keeps it out of every `Referer`.
+ * Every address of a page: the exact path, and any path under it with a trailing slash, which
+ * hosting serves the same SPA for (`/definir-senha/` included: `*` matches nothing too).
  */
-export const noStorePagePaths = [setPasswordPath] as const;
+function pathVariants(path: string): readonly string[] {
+  return [path, `${path}/*`];
+}
+
+/**
+ * Pages whose address carries a one-time token: no cache may keep them, under any spelling the
+ * app answers. `/definir-senha` opens with the e-mailed `token_hash` (`contracts/session/v1/
+ * README.md`, «E-mail links»), and `/definir-senha/` would render the same page with it; the
+ * route itself is case-sensitive, so another case renders the not-found page. The `/*` block's
+ * `Referrer-Policy: no-referrer` already keeps the token out of every `Referer`.
+ */
+export const noStorePagePaths = pathVariants(setPasswordPath);
+
+/** The recovery page's addresses, which get `recoveryPageCsp` instead of the app's. */
+export const recoveryPagePaths = pathVariants(forgotPasswordPath);
 
 /** Vite's hashed files never change under the same name, so browsers keep them a year. */
 export const immutableAssetsCacheControl = 'public, max-age=31536000, immutable';
@@ -69,8 +115,10 @@ export const immutableAssetsCacheControl = 'public, max-age=31536000, immutable'
 /**
  * The `_headers` file Cloudflare Workers static assets reads from the assets directory: every
  * response carries the security headers, the crawler directive and HSTS, the hashed files
- * under `/assets/` are cached for good, and the token pages are never cached. One source with
- * `vite preview` (docs/infra.md).
+ * under `/assets/` are cached for good, the token pages are never cached, and the recovery page
+ * swaps the CSP for its own: the detach (`! Content-Security-Policy`) comes after the `/*` rule
+ * it undoes, as Cloudflare applies the rules in file order. One source with `vite preview`
+ * (docs/infra.md).
  */
 export function hostingHeadersFile(roomOrigin: string | null): string {
   const everyResponse = { ...securityHeaders(roomOrigin), 'Strict-Transport-Security': strictTransportSecurity };
@@ -81,6 +129,9 @@ export function hostingHeadersFile(roomOrigin: string | null): string {
     block('/*', everyResponse),
     block('/assets/*', { 'Cache-Control': immutableAssetsCacheControl }),
     ...noStorePagePaths.map((path) => block(path, { 'Cache-Control': 'no-store' })),
+    ...recoveryPagePaths.map((path) =>
+      [block(path, {}), '  ! Content-Security-Policy', `  Content-Security-Policy: ${recoveryPageCsp()}`].join('\n'),
+    ),
   ].join('\n\n')}\n`;
 }
 

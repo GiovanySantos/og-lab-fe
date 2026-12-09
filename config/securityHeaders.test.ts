@@ -5,6 +5,9 @@ import {
   devServerHeaders,
   hostingHeadersFile,
   hostingHeadersPlugin,
+  noStorePagePaths,
+  recoveryPageCsp,
+  recoveryPagePaths,
   securityHeaders,
   trustedTypesDirectives,
 } from './securityHeaders';
@@ -30,6 +33,27 @@ describe('the app security headers (spec E4)', () => {
         "trusted-types 'none'",
       ].join('; '),
     );
+  });
+
+  it('gives the recovery page the same policy, plus Turnstile’s script and frame and its one Trusted Types policy', () => {
+    expect(recoveryPageCsp()).toBe(
+      [
+        "default-src 'self'",
+        "script-src 'self' https://challenges.cloudflare.com",
+        "style-src 'self'",
+        "img-src 'self' data:",
+        "font-src 'self'",
+        "connect-src 'self'",
+        'frame-src https://challenges.cloudflare.com',
+        "frame-ancestors 'none'",
+        "base-uri 'none'",
+        "form-action 'self'",
+        "object-src 'none'",
+        "require-trusted-types-for 'script'",
+        'trusted-types oglab-turnstile',
+      ].join('; '),
+    );
+    expect(recoveryPageCsp()).not.toMatch(/'unsafe-inline'|'unsafe-eval'|\*|'allow-duplicates'/);
   });
 
   it('enforces Trusted Types with no policy in the built app only, never on the dev server', () => {
@@ -81,7 +105,7 @@ describe('the hosting headers file (dist/_headers)', () => {
         '  Cross-Origin-Resource-Policy: same-origin',
         '  Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
         '  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex',
-        '  Strict-Transport-Security: max-age=31536000',
+        '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
         '',
         '/assets/*',
         '  Cache-Control: public, max-age=31536000, immutable',
@@ -89,15 +113,41 @@ describe('the hosting headers file (dist/_headers)', () => {
         '/definir-senha',
         '  Cache-Control: no-store',
         '',
+        '/definir-senha/*',
+        '  Cache-Control: no-store',
+        '',
+        '/esqueci-senha',
+        '  ! Content-Security-Policy',
+        `  Content-Security-Policy: ${recoveryPageCsp()}`,
+        '',
+        '/esqueci-senha/*',
+        '  ! Content-Security-Policy',
+        `  Content-Security-Policy: ${recoveryPageCsp()}`,
+        '',
       ].join('\n'),
     );
   });
 
-  it('names the checked room origin when there is one, without includeSubDomains or preload', () => {
+  it('names the checked room origin when there is one, with includeSubDomains and without preload', () => {
     const file = hostingHeadersFile(room);
 
     expect(file).toContain(`frame-src ${room};`);
-    expect(file).not.toMatch(/includeSubDomains|preload/);
+    expect(file).toContain('Strict-Transport-Security: max-age=31536000; includeSubDomains\n');
+    expect(file).not.toMatch(/preload/);
+  });
+
+  it('never caches /definir-senha under any spelling the app renders: with a trailing slash or a path after it', () => {
+    expect(noStorePagePaths).toEqual(['/definir-senha', '/definir-senha/*']);
+  });
+
+  it('detaches the app CSP on the recovery page only after the /* rule set it, as Cloudflare applies rules in order', () => {
+    const file = hostingHeadersFile(room);
+    const everyPath = file.indexOf('/*\n');
+
+    for (const path of recoveryPagePaths) {
+      expect(file.indexOf(`\n${path}\n  ! Content-Security-Policy\n`)).toBeGreaterThan(everyPath);
+    }
+    expect(recoveryPagePaths).toEqual(['/esqueci-senha', '/esqueci-senha/*']);
   });
 
   it('is written by a build-only plugin as the _headers asset', () => {

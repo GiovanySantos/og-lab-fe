@@ -3,10 +3,12 @@
  * is the only page the app may frame, and nothing may frame the app. It names no Zoom origin,
  * since Zoom's code runs only in the room. In development the dev server sends it; in
  * production hosting sends it from the same checked origin (`dist/_headers`). A build with no
- * room origin (`null`, the v0) may frame nothing at all: `frame-src 'none'`.
+ * room origin (`null`, the v0) may frame nothing at all: `frame-src 'none'`. Only the dev server
+ * passes `extraFrameSources` (Turnstile's origin, `devServerCsp`).
  */
-export function appCsp(roomOrigin: string | null): string {
-  const frameSource = roomOrigin === null ? "'none'" : singleSource(roomOrigin);
+export function appCsp(roomOrigin: string | null, extraFrameSources: readonly string[] = []): string {
+  const sources = [...(roomOrigin === null ? [] : [roomOrigin]), ...extraFrameSources].map(singleSource);
+  const frameSource = sources.length === 0 ? "'none'" : sources.join(' ');
 
   return [`frame-src ${frameSource}`, "frame-ancestors 'none'"].join('; ');
 }

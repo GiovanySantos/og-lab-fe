@@ -13,6 +13,7 @@ import logoutDefault from '../../contracts/session/v1/logout.default.json';
 import passwordDefault from '../../contracts/session/v1/password.default.json';
 import passwordNotRequired from '../../contracts/session/v1/password.not-required.json';
 import passwordWeak from '../../contracts/session/v1/password.weak.json';
+import passwordRecoveryCaptchaFailed from '../../contracts/session/v1/password-recovery.captcha-failed.json';
 import passwordRecoveryDefault from '../../contracts/session/v1/password-recovery.default.json';
 import rateLimited from '../../contracts/session/v1/rate-limited.json';
 import refreshDefault from '../../contracts/session/v1/refresh.default.json';
@@ -36,8 +37,11 @@ export type SessionScenario = 'default' | 'expired' | 'remember' | 'must-change'
 /** The answer to the sign-in; `default` signs in by e-mail. */
 export type LoginScenario = 'default' | 'invalid-credentials' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
 
-/** The answer to «Esqueci minha senha»; `default` sends the e-mail when the account can use it. */
-export type RecoveryScenario = 'default' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
+/**
+ * The answer to «Esqueci minha senha»; `default` sends the e-mail when the account can use it,
+ * `captcha-failed` answers as og-lab-be does when Turnstile refuses the token.
+ */
+export type RecoveryScenario = 'default' | 'captcha-failed' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
 
 /** The answer to an e-mailed link; `default` checks the token the mock mailbox issued. */
 export type EmailLinkScenario = 'default' | 'invalid' | 'rate-limited' | 'forbidden' | 'unavailable';
@@ -58,10 +62,18 @@ const loginScenarios: readonly LoginScenario[] = [
   'unavailable',
 ];
 
-const recoveryScenarios: readonly RecoveryScenario[] = ['default', 'invalid-input', 'rate-limited', 'forbidden', 'unavailable'];
+const recoveryScenarios: readonly RecoveryScenario[] = [
+  'default',
+  'captcha-failed',
+  'invalid-input',
+  'rate-limited',
+  'forbidden',
+  'unavailable',
+];
 const emailLinkScenarios: readonly EmailLinkScenario[] = ['default', 'invalid', 'rate-limited', 'forbidden', 'unavailable'];
 
 const recoveryFailureFixtures: Readonly<Record<Exclude<RecoveryScenario, 'default'>, ContractFixture>> = {
+  'captcha-failed': passwordRecoveryCaptchaFailed,
   'invalid-input': invalidInput,
   'rate-limited': rateLimited,
   forbidden,
@@ -234,6 +246,11 @@ function isRecoveryEmail(value: unknown): value is string {
   return typeof value === 'string' && value.trim() !== '' && value.trim().length <= 254;
 }
 
+/** The session v1 captcha token: a string of 1 to 2048 characters. */
+function isCaptchaToken(value: unknown): value is string {
+  return typeof value === 'string' && value.length >= 1 && value.length <= 2048;
+}
+
 function isLinkType(value: unknown): value is MockLinkType {
   return linkTypes.some((type) => type === value);
 }
@@ -341,7 +358,11 @@ export function sessionHandlers(
     http.post(sessionPaths.passwordRecovery, async ({ request }) => {
       const body = await readBody(request);
 
-      if (!hasExactKeys(body, ['email']) || !isRecoveryEmail(body['email'])) {
+      if (
+        !hasExactKeys(body, ['email', 'captchaToken']) ||
+        !isRecoveryEmail(body['email']) ||
+        !isCaptchaToken(body['captchaToken'])
+      ) {
         return fixtureResponse(invalidInput);
       }
       if (recovery !== 'default') {

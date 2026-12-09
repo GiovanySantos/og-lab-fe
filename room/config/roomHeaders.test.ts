@@ -18,16 +18,16 @@ describe('the room hosting headers (room/dist/_headers)', () => {
         '  Cross-Origin-Resource-Policy: same-origin',
         '  Permissions-Policy: camera=(self), microphone=(self), geolocation=(), display-capture=(self), payment=(), usb=()',
         `  X-Robots-Tag: ${robotsDirective}`,
-        '  Strict-Transport-Security: max-age=31536000',
+        '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
         '',
       ].join('\n'),
     );
     expect(roomHeadersFile(app)).toContain(`frame-ancestors ${app}`);
   });
 
-  it('never sends X-Frame-Options, which would stop the app framing the room, nor COEP', () => {
+  it('never sends X-Frame-Options, which would stop the app framing the room, nor COEP, nor HSTS preload', () => {
     expect(roomFixedHeaders).not.toHaveProperty('X-Frame-Options');
-    expect(roomHeadersFile(app)).not.toMatch(/X-Frame-Options|Cross-Origin-Embedder-Policy|includeSubDomains|preload/);
+    expect(roomHeadersFile(app)).not.toMatch(/X-Frame-Options|Cross-Origin-Embedder-Policy|preload/);
   });
 
   it('refuses an app origin that could add a directive, as roomCsp does', () => {

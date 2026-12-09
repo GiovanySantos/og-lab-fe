@@ -10,6 +10,7 @@ import worker, {
   handleRequest,
   isApiPath,
 } from './index.ts';
+import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
 const origin = 'https://beta.oglab.app.br';
 
@@ -277,6 +278,89 @@ describe('the hosting Worker', () => {
     );
 
     expect(response.headers.get('Cache-Control')).toBe(immutableAssetsCacheControl);
+  });
+
+  it('passes an existing hashed file through without the browser’s conditional headers', async () => {
+    const assets = recordingBinding(() => new Response('console.log(1)', { headers: { 'Content-Type': 'text/javascript' } }));
+    const request = new Request(`${origin}/assets/index-abc.js`, {
+      headers: { 'If-None-Match': '"index-html-etag"', 'If-Modified-Since': 'Wed, 01 Dec 2026 00:00:00 GMT' },
+    });
+
+    const response = await handleRequest(request, betaEnv(recordingBinding().binding, { ASSETS: assets.binding }));
+
+    const forwarded = onlyRequest(assets.received);
+    expect(forwarded.headers.has('If-None-Match')).toBe(false);
+    expect(forwarded.headers.has('If-Modified-Since')).toBe(false);
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('console.log(1)');
+    expect(response.headers.get('Cache-Control')).toBe(immutableAssetsCacheControl);
+  });
+
+  it.each([
+    ['the SPA’s index.html', () => new Response('<!doctype html>', { headers: { 'Content-Type': 'text/html; charset=utf-8' } })],
+    ['the SPA’s index.html, typed in capitals', () => new Response('<!doctype html>', { headers: { 'Content-Type': 'Text/HTML' } })],
+    ['a 404', () => new Response(null, { status: 404 })],
+  ])('answers a missing hashed file with a bare 404 that no cache keeps, when the assets give %s', async (_case, answer) => {
+    const api = recordingBinding();
+    const assets = recordingBinding(answer);
+
+    const response = await handleRequest(
+      new Request(`${origin}/assets/does-not-exist.js`),
+      betaEnv(api.binding, { ASSETS: assets.binding }),
+    );
+
+    expect(response.status).toBe(404);
+    expect(await response.text()).toBe('');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.get('Content-Type')).toBeNull();
+    expectSecurityHeaders(response);
+    expect(api.received).toHaveLength(0);
+  });
+
+  it('answers 404 under /assets/ when there is no assets binding', async () => {
+    const response = await handleRequest(new Request(`${origin}/assets/index-abc.js`), betaEnv(recordingBinding().binding));
+
+    expect(response.status).toBe(404);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('serves the environment’s Turnstile site key, never cached, and never asks og-lab-be', async () => {
+    const api = recordingBinding();
+
+    const response = await handleRequest(
+      new Request(`${origin}${captchaConfigPath}`),
+      betaEnv(api.binding, { TURNSTILE_SITE_KEY: ' 0x4AAAAAAAexample_Key-1 ' }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({ siteKey: '0x4AAAAAAAexample_Key-1' });
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expectSecurityHeaders(response);
+    expect(api.received).toHaveLength(0);
+  });
+
+  it.each<[string, string | undefined]>([
+    ['no key is set', undefined],
+    ['the key is empty', ''],
+    ['the key could break out of the JSON or a header', '0x4AAA"; script'],
+  ])('answers a bare 503 for the site key when %s', async (_case, key) => {
+    const env = key === undefined ? betaEnv(recordingBinding().binding) : betaEnv(recordingBinding().binding, { TURNSTILE_SITE_KEY: key });
+
+    const response = await handleRequest(new Request(`${origin}${captchaConfigPath}`), env);
+
+    expect(response.status).toBe(503);
+    expect(await response.text()).toBe('');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
+  it('refuses anything but GET and HEAD for the site key', async () => {
+    const response = await handleRequest(
+      new Request(`${origin}${captchaConfigPath}`, { method: 'POST', body: '{}' }),
+      betaEnv(recordingBinding().binding, { TURNSTILE_SITE_KEY: '1x00000000000000000000AA' }),
+    );
+
+    expect(response.status).toBe(405);
   });
 
   it('answers 404 for any other path when there is no assets binding', async () => {

@@ -132,7 +132,11 @@ describe('the hosting headers audit (dist/_headers)', () => {
       "dist/_headers: no Content-Security-Policy with frame-ancestors 'none'",
       'dist/_headers: no Content-Security-Policy that enforces Trusted Types',
       'dist/_headers: no Referrer-Policy with "no-referrer"',
+      'dist/_headers: no Strict-Transport-Security with a year and includeSubDomains, without preload',
       'dist/_headers: no Cache-Control with "no-store" for /definir-senha',
+      'dist/_headers: no Cache-Control with "no-store" for /definir-senha/*',
+      'dist/_headers: no Content-Security-Policy of its own for /esqueci-senha',
+      'dist/_headers: no Content-Security-Policy of its own for /esqueci-senha/*',
     ]);
   });
 
@@ -142,6 +146,13 @@ describe('the hosting headers audit (dist/_headers)', () => {
     ['DENY', 'X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN', 'no X-Frame-Options with "DENY"'],
     ['no referrer', 'Referrer-Policy: no-referrer', 'Referrer-Policy: origin', 'no Referrer-Policy with "no-referrer"'],
     ['no-store on /definir-senha', '/definir-senha\n  Cache-Control: no-store', '/definir-senha\n  Cache-Control: max-age=60', 'no Cache-Control with "no-store" for /definir-senha'],
+    ['no-store on /definir-senha/', '/definir-senha/*\n  Cache-Control: no-store', '/definir-senha/*\n  Cache-Control: max-age=60', 'no Cache-Control with "no-store" for /definir-senha/*'],
+    ['includeSubDomains', 'max-age=31536000; includeSubDomains\n', 'max-age=31536000\n', 'no Strict-Transport-Security with a year and includeSubDomains'],
+    ['HSTS without preload', 'max-age=31536000; includeSubDomains\n', 'max-age=31536000; includeSubDomains; preload\n', 'no Strict-Transport-Security with a year and includeSubDomains, without preload'],
+    ['the recovery page’s frame-ancestors', "frame-src https://challenges.cloudflare.com; frame-ancestors 'none'", 'frame-src https://challenges.cloudflare.com', "no frame-ancestors 'none' for /esqueci-senha"],
+    ['the recovery page’s one policy', 'trusted-types oglab-turnstile', "trusted-types oglab-turnstile 'allow-duplicates'", 'no Trusted Types with only oglab-turnstile for /esqueci-senha'],
+    ['the recovery page’s script-src', "script-src 'self' https://challenges.cloudflare.com", "script-src 'self' https://challenges.cloudflare.com https://cdn.example.com", 'a script-src or frame-src other than self and Turnstile for /esqueci-senha'],
+    ['Turnstile kept out of connect-src', "connect-src 'self'; frame-src https://challenges", "connect-src 'self' https://challenges.cloudflare.com; frame-src https://challenges", "Turnstile's origin in connect-src for /esqueci-senha"],
   ])('finds an app _headers that loses %s', (_case, from, to, problem) => {
     const text = hostingHeadersFile(null).replace(from, to);
 

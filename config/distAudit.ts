@@ -1,4 +1,5 @@
-import { setPasswordPath } from '../src/features/auth/authPaths.ts';
+import { forgotPasswordPath, setPasswordPath } from '../src/features/auth/authPaths.ts';
+import { turnstileOrigin, turnstilePolicyName } from '../src/lib/turnstile.ts';
 import { robotsDirective } from './crawlers.ts';
 import { findSecrets } from './publicEnv.ts';
 
@@ -106,16 +107,28 @@ export function auditCrawlers(label: string, files: readonly BuiltFile[]): strin
 
 /** The headers of a `_headers` file's `/*` block, by name. */
 function everyResponseHeaders(text: string): Map<string, string> {
-  return blockHeaders(text, '/*');
+  const headers = new Map<string, string>();
+
+  for (const [header, value] of blockHeaders(text, '/*')) {
+    if (value !== null) {
+      headers.set(header, value);
+    }
+  }
+  return headers;
 }
 
-/** The headers of a `_headers` file's block for `path`, by name. */
-function blockHeaders(text: string, path: string): Map<string, string> {
-  const headers = new Map<string, string>();
+/** The headers of a `_headers` file's block for `path`, by name; a detach (`! Name`) maps to `null`. */
+function blockHeaders(text: string, path: string): Map<string, string | null> {
+  const headers = new Map<string, string | null>();
   const lines = text.split(/\r?\n/);
   const start = lines.findIndex((line) => line.trim() === path);
 
   for (const line of start === -1 ? [] : lines.slice(start + 1)) {
+    const detach = /^\s+!\s*([A-Za-z-]+)\s*$/.exec(line);
+    if (detach !== null) {
+      headers.set(detach[1] ?? '', null);
+      continue;
+    }
     const match = /^\s+([A-Za-z-]+):\s*(.*?)\s*$/.exec(line);
     if (match === null) {
       break;
@@ -123,6 +136,48 @@ function blockHeaders(text: string, path: string): Map<string, string> {
     headers.set(match[1] ?? '', match[2] ?? '');
   }
   return headers;
+}
+
+/** A CSP's directives, by name. */
+function directives(csp: string): Map<string, string> {
+  return new Map(
+    csp
+      .split(';')
+      .map((directive) => directive.trim().split(/\s+/))
+      .filter((parts) => parts[0] !== '')
+      .map(([name = '', ...sources]) => [name, sources.join(' ')]),
+  );
+}
+
+/**
+ * The recovery page's block: it must send a CSP of its own, which is framed by nobody, enforces
+ * Trusted Types with only `oglab-turnstile`, and names Turnstile's origin in `script-src` and
+ * `frame-src` alone.
+ */
+function auditRecoveryHeaders(name: string, text: string, path: string): string[] {
+  const block = blockHeaders(text, path);
+  const csp = block.get('Content-Security-Policy') ?? '';
+  const parsed = directives(csp);
+  const problems: string[] = [];
+
+  if (!block.has('Content-Security-Policy') || csp === '') {
+    return [`${name}: no Content-Security-Policy of its own for ${path}`];
+  }
+  if (parsed.get('frame-ancestors') !== "'none'") {
+    problems.push(`${name}: no frame-ancestors 'none' for ${path}`);
+  }
+  if (parsed.get('require-trusted-types-for') !== "'script'" || parsed.get('trusted-types') !== turnstilePolicyName) {
+    problems.push(`${name}: no Trusted Types with only ${turnstilePolicyName} for ${path}`);
+  }
+  if (parsed.get('script-src') !== `'self' ${turnstileOrigin}` || parsed.get('frame-src') !== turnstileOrigin) {
+    problems.push(`${name}: a script-src or frame-src other than self and Turnstile for ${path}`);
+  }
+  for (const [directive, sources] of parsed) {
+    if (directive !== 'script-src' && directive !== 'frame-src' && sources.includes(turnstileOrigin)) {
+      problems.push(`${name}: Turnstile's origin in ${directive} for ${path}`);
+    }
+  }
+  return problems;
 }
 
 /** What both `_headers` files must send on every response, whatever else differs. */
@@ -157,8 +212,10 @@ const appDeniedFeatures = ['camera', 'microphone', 'geolocation', 'display-captu
  * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
  * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
  * the powerful features off, no referrer, and a Content-Security-Policy that frames nothing
- * into the app and enforces Trusted Types; and `/definir-senha`, whose address carries an
- * e-mailed token, must never be cached.
+ * into the app and enforces Trusted Types, and HSTS with `includeSubDomains`; `/definir-senha`,
+ * whose address carries an e-mailed token, must never be cached, with or without a trailing
+ * slash; and «Esqueci minha senha» must swap the CSP for its own, which lets in Turnstile and
+ * nothing else (docs/decisions.md, 2026-12-09).
  */
 export function auditHostingHeaders(label: string, files: readonly BuiltFile[]): string[] {
   const file = files.find(({ fileName }) => fileName === '_headers');
@@ -170,6 +227,7 @@ export function auditHostingHeaders(label: string, files: readonly BuiltFile[]):
   const name = `${label}/_headers`;
   const headers = everyResponseHeaders(file.text);
   const csp = headers.get('Content-Security-Policy') ?? '';
+  const hsts = headers.get('Strict-Transport-Security') ?? '';
   const permissions = (headers.get('Permissions-Policy') ?? '').split(/,\s*/);
   const problems = auditSharedHeaders(name, headers);
 
@@ -185,8 +243,16 @@ export function auditHostingHeaders(label: string, files: readonly BuiltFile[]):
   if (headers.get('Referrer-Policy') !== 'no-referrer') {
     problems.push(`${name}: no Referrer-Policy with "no-referrer"`);
   }
-  if (blockHeaders(file.text, setPasswordPath).get('Cache-Control') !== 'no-store') {
-    problems.push(`${name}: no Cache-Control with "no-store" for ${setPasswordPath}`);
+  if (!/^max-age=31536000; includeSubDomains$/.test(hsts)) {
+    problems.push(`${name}: no Strict-Transport-Security with a year and includeSubDomains, without preload`);
+  }
+  for (const path of [setPasswordPath, `${setPasswordPath}/*`]) {
+    if (blockHeaders(file.text, path).get('Cache-Control') !== 'no-store') {
+      problems.push(`${name}: no Cache-Control with "no-store" for ${path}`);
+    }
+  }
+  for (const path of [forgotPasswordPath, `${forgotPasswordPath}/*`]) {
+    problems.push(...auditRecoveryHeaders(name, file.text, path));
   }
   for (const feature of appDeniedFeatures) {
     if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=()`)) {
