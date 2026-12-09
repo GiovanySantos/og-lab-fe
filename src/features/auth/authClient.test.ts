@@ -5,6 +5,7 @@ import unauthorized from '../../../contracts/auth/v1/unauthorized.json';
 import createDefault from '../../../contracts/session/v1/create.default.json';
 import forbidden from '../../../contracts/session/v1/forbidden.json';
 import passwordWeak from '../../../contracts/session/v1/password.weak.json';
+import captchaFailed from '../../../contracts/session/v1/password-recovery.captcha-failed.json';
 import rateLimited from '../../../contracts/session/v1/rate-limited.json';
 import refreshNoSession from '../../../contracts/session/v1/refresh.no-session.json';
 import unavailable from '../../../contracts/session/v1/unavailable.json';
@@ -14,7 +15,7 @@ import { fixtureResponse, mockCookie, resetMockSessions, sessionHandlers } from 
 import { answerRefreshes, bearerOf, failRoute, issueShortLivedTokens, recordRequests } from '../../test/authMocks';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
-import { type AuthChange, refreshDelaySeconds, sessionPaths } from './authClient';
+import { type AuthChange, captchaFailedError, refreshDelaySeconds, sessionPaths } from './authClient';
 
 const credentials = { email: 'ana.souza@example.com', password: ' senha com espaços ', remember: false };
 const ana = createDefault.body.session.user;
@@ -380,5 +381,51 @@ describe('createSessionClient: the forced password change', () => {
 
     await expect(client.changePassword('uma frase longa e minha')).resolves.toEqual({ ok: false, failure });
     expect(changes).toEqual([]);
+  });
+});
+
+describe('createSessionClient: password recovery', () => {
+  it('sends the e-mail and the captcha token, exactly, and reads the 202 as sent', async () => {
+    const client = createTestAuthClient();
+    const requests = recordRequests(sessionPaths.passwordRecovery);
+
+    await expect(client.requestPasswordRecovery('ana.souza@example.com', 'token-1')).resolves.toEqual({ ok: true });
+    await expect(requests[0]?.json()).resolves.toEqual({ email: 'ana.souza@example.com', captchaToken: 'token-1' });
+  });
+
+  it.each([
+    ['captcha-failed', 'captchaFailed'],
+    ['invalid-input', 'invalidInput'],
+    ['rate-limited', 'rateLimited'],
+    ['forbidden', 'unavailable'],
+    ['unavailable', 'unavailable'],
+  ] as const)('reads the %s answer as %s', async (recovery, failure) => {
+    server.use(...sessionHandlers('default', { recovery }));
+
+    await expect(createTestAuthClient().requestPasswordRecovery('ana.souza@example.com', 'token-1')).resolves.toEqual({
+      ok: false,
+      failure,
+    });
+  });
+
+  it('tells the captcha’s 400 apart by the contract’s exact error only', async () => {
+    expect(captchaFailedError).toBe(captchaFailed.body.error);
+    server.use(
+      http.post(sessionPaths.passwordRecovery, () => HttpResponse.json({ error: 'The captcha could not be verified' }, { status: 400 })),
+    );
+
+    await expect(createTestAuthClient().requestPasswordRecovery('ana.souza@example.com', 'token-1')).resolves.toEqual({
+      ok: false,
+      failure: 'invalidInput',
+    });
+  });
+
+  it('reads no answer at all as unavailable', async () => {
+    failRoute(sessionPaths.passwordRecovery);
+
+    await expect(createTestAuthClient().requestPasswordRecovery('ana.souza@example.com', 'token-1')).resolves.toEqual({
+      ok: false,
+      failure: 'unavailable',
+    });
   });
 });

@@ -29,8 +29,9 @@ export const fixedSecurityHeaders = {
 } as const;
 
 /**
- * HSTS for the hosted app only (never `vite preview`, which is plain http): a year, without
- * `includeSubDomains` or `preload`, so no other host of the zone is bound to https by the app
- * and the domain can still leave https if it ever must (docs/infra.md).
+ * HSTS for the hosted app only (never `vite preview`, which is plain http): a year, with
+ * `includeSubDomains`, since every web host of the zone is https-only and the mail hosts (`send`,
+ * `rsend`) serve no web traffic, and without `preload`, so the domain can still leave https if it
+ * ever must (docs/infra.md; docs/decisions.md, 2026-12-09).
  */
-export const strictTransportSecurity = 'max-age=31536000';
+export const strictTransportSecurity = 'max-age=31536000; includeSubDomains';

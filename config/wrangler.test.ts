@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
 // From the string, so Vitest's jsdom URL never reaches node:url.
 const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -28,6 +29,7 @@ interface WranglerEnv {
 interface WranglerConfig {
   readonly main: string;
   readonly no_bundle: boolean;
+  readonly keep_vars?: boolean;
   readonly assets: { readonly run_worker_first: readonly string[]; readonly binding: string };
   readonly env: Record<string, WranglerEnv>;
 }
@@ -45,9 +47,9 @@ function config(): WranglerConfig {
 }
 
 describe('wrangler.jsonc', () => {
-  it('runs the Worker first exactly for og-lab-be’s paths of src/lib/apiPaths.ts', () => {
+  it('runs the Worker first exactly for og-lab-be’s paths, the hashed files and the captcha key', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
-    const expected = prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]);
+    const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath];
 
     expect(prefixes).toEqual(['session', 'admin', 'academy']);
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
@@ -67,6 +69,12 @@ describe('wrangler.jsonc', () => {
 
     expect(env?.services).toEqual([{ binding: 'API', service: 'oglab-api' }]);
     expect(env?.vars).toEqual({ ENV_ID: envId });
+  });
+
+  it.each(['prod', 'beta'])('keeps the dashboard’s variables on deploy and names no Turnstile key in env.%s', (name) => {
+    // TURNSTILE_SITE_KEY is set in Cloudflare's dashboard, never here (AGENTS.md).
+    expect(config().keep_vars).toBe(true);
+    expect(config().env[name]?.vars).not.toHaveProperty('TURNSTILE_SITE_KEY');
   });
 
   it('names each environment its own ENV_ID and binds both to the same og-lab-be service', () => {

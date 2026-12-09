@@ -115,7 +115,7 @@ export function SetPasswordPage() {
           chega no mesmo e-mail.
         </p>
         <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2">
-          <ButtonLink to={forgotPasswordPath}>Pedir um novo link</ButtonLink>
+          <ButtonLink to={forgotPasswordPath} reloadDocument>Pedir um novo link</ButtonLink>
           <TextLink to={loginPath}>Voltar para o login</TextLink>
         </div>
       </AuthLayout>

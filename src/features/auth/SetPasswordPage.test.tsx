@@ -178,6 +178,42 @@ describe('/definir-senha: a dead link', () => {
     expect(verifications).toHaveLength(0);
   });
 
+  it('renders the page with a trailing slash too, which hosting therefore never caches either', async () => {
+    const link = issueLink('recovery');
+    const { router } = openLink(link.path.replace('/definir-senha?', '/definir-senha/?'));
+
+    expect(await screen.findByRole('button', { name: 'Continuar' })).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.search).toBe('');
+    });
+  });
+
+  it.each(['/DEFINIR-SENHA', '/Definir-Senha'])('renders nothing of the page at %s, whose headers hosting does not pin', async (path) => {
+    const verifications = recordRequests(sessionPaths.emailLink);
+    renderRoute(`${path}?token_hash=abc&type=invite`);
+
+    await expectFocusedPageTitle('Página não encontrada');
+    expect(screen.queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument();
+    expect(verifications).toHaveLength(0);
+  });
+
+  it('leads to «Esqueci minha senha» in a new document, which carries that page’s own CSP', async () => {
+    openLink('/definir-senha');
+
+    const link = await screen.findByRole('link', { name: 'Pedir um novo link' });
+    let documentNavigation: boolean | undefined;
+    const lastListener = (event: MouseEvent) => {
+      documentNavigation = !event.defaultPrevented;
+      event.preventDefault();
+    };
+
+    window.addEventListener('click', lastListener);
+    await userEvent.setup().click(link);
+    window.removeEventListener('click', lastListener);
+
+    expect(documentNavigation).toBe(true);
+  });
+
   it('shows the same page for a link used already, after «Continuar»', async () => {
     const link = issueLink('recovery');
     await createTestAuthClient().verifyEmailLink(link.tokenHash, link.type);

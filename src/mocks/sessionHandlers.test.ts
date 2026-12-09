@@ -13,6 +13,7 @@ import invalidInput from '../../contracts/session/v1/invalid-input.json';
 import logoutDefault from '../../contracts/session/v1/logout.default.json';
 import passwordNotRequired from '../../contracts/session/v1/password.not-required.json';
 import passwordWeak from '../../contracts/session/v1/password.weak.json';
+import passwordRecoveryCaptchaFailed from '../../contracts/session/v1/password-recovery.captcha-failed.json';
 import passwordRecoveryDefault from '../../contracts/session/v1/password-recovery.default.json';
 import rateLimited from '../../contracts/session/v1/rate-limited.json';
 import refreshDefault from '../../contracts/session/v1/refresh.default.json';
@@ -174,6 +175,9 @@ function lastLink() {
   return { tokenHash: mail.tokenHash, type: mail.type };
 }
 
+/** The token Cloudflare's always-passing test key hands out. */
+const captchaToken = 'XXXX.DUMMY.TOKEN.XXXX';
+
 describe('the e-mail routes of the session mock', () => {
   it.each([
     ['an active account', anaEmail, 1],
@@ -181,7 +185,7 @@ describe('the e-mail routes of the session mock', () => {
     ['an unknown e-mail', 'ninguem@example.com', 0],
     ['an inactive account', 'carla.mendes@example.com', 0],
   ])('answers the same 202 with no body for %s, and sends an e-mail only to an active account', async (_case, email, sent) => {
-    const response = await answer(post(sessionPaths.passwordRecovery, { email }));
+    const response = await answer(post(sessionPaths.passwordRecovery, { email, captchaToken }));
 
     expect(response.status).toBe(passwordRecoveryDefault.status);
     expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -193,21 +197,25 @@ describe('the e-mail routes of the session mock', () => {
     const outcome = createAccount(elisa.email, elisa.displayName, elisa.roleIds);
     expect(outcome.ok).toBe(true);
 
-    expect((await answer(post(sessionPaths.passwordRecovery, { email: elisa.email }))).status).toBe(202);
+    expect((await answer(post(sessionPaths.passwordRecovery, { email: elisa.email, captchaToken }))).status).toBe(202);
     expect(mockMails().map(({ type }) => type)).toEqual(['invite', 'invite']);
 
     const token = tokenOf(await (await answer(post(sessionPaths.emailLink, lastLink()))).json());
     expect((await answer(post(sessionPaths.password, { newPassword: 'uma frase longa e minha' }, token))).status).toBe(204);
-    await answer(post(sessionPaths.passwordRecovery, { email: elisa.email }));
+    await answer(post(sessionPaths.passwordRecovery, { email: elisa.email, captchaToken }));
     expect(mockMails().at(-1)?.type).toBe('recovery');
   });
 
   it.each([
-    ['no e-mail', {}],
-    ['an empty e-mail', { email: '  ' }],
-    ['an e-mail of 255 characters', { email: `${'a'.repeat(243)}@example.com` }],
-    ['an extra key', { email: anaEmail, remember: true }],
-    ['a number', { email: 1 }],
+    ['no e-mail', { captchaToken }],
+    ['an empty e-mail', { email: '  ', captchaToken }],
+    ['an e-mail of 255 characters', { email: `${'a'.repeat(243)}@example.com`, captchaToken }],
+    ['an extra key', { email: anaEmail, captchaToken, remember: true }],
+    ['a number', { email: 1, captchaToken }],
+    ['no captcha token', { email: anaEmail }],
+    ['an empty captcha token', { email: anaEmail, captchaToken: '' }],
+    ['a captcha token of 2049 characters', { email: anaEmail, captchaToken: 'a'.repeat(2049) }],
+    ['a captcha token that is a number', { email: anaEmail, captchaToken: 1 }],
   ])('refuses a recovery request with %s', async (_case, body) => {
     const response = await answer(post(sessionPaths.passwordRecovery, body));
 
@@ -215,12 +223,19 @@ describe('the e-mail routes of the session mock', () => {
     expect(mockMails()).toEqual([]);
   });
 
+  it('takes a captcha token of exactly 2048 characters', async () => {
+    const response = await answer(post(sessionPaths.passwordRecovery, { email: anaEmail, captchaToken: 'a'.repeat(2048) }));
+
+    expect(response.status).toBe(202);
+  });
+
   it.each([
+    ['captcha-failed', passwordRecoveryCaptchaFailed],
     ['rate-limited', rateLimited],
     ['forbidden', forbidden],
     ['unavailable', unavailable],
   ] as const)('answers the %s recovery scenario with its fixture and sends nothing', async (scenario, fixture) => {
-    const response = await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }), { recovery: scenario });
+    const response = await answer(post(sessionPaths.passwordRecovery, { email: anaEmail, captchaToken }), { recovery: scenario });
 
     expect(response.status).toBe(fixture.status);
     await expect(response.json()).resolves.toEqual(fixture.body);
@@ -229,7 +244,7 @@ describe('the e-mail routes of the session mock', () => {
 
   it('turns a recovery link into a session with a pending change, once, ending the other sessions', async () => {
     const before = issueMockSession();
-    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail, captchaToken }));
     const link = lastLink();
 
     const response = await answer(post(sessionPaths.emailLink, link));
@@ -269,7 +284,7 @@ describe('the e-mail routes of the session mock', () => {
     ['an unknown token', { tokenHash: 'f'.repeat(56), type: 'recovery' }],
     ['the other type', null],
   ])('answers %s with the one generic 401, keeping the cookie', async (_case, link) => {
-    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail, captchaToken }));
     const sent = lastLink();
     const cookie = mockCookie();
 
@@ -281,7 +296,7 @@ describe('the e-mail routes of the session mock', () => {
   });
 
   it('answers a link of an account deactivated since with the same 401', async () => {
-    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail }));
+    await answer(post(sessionPaths.passwordRecovery, { email: anaEmail, captchaToken }));
     const account = findMockAccount(anaId);
     if (account !== undefined) {
       account.status = 'inactive';

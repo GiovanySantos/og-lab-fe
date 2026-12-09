@@ -67,8 +67,10 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
   return [
     // The public routes: the sign-in and the two pages of the e-mailed links.
     { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
-    { path: 'esqueci-senha', element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
-    { path: 'definir-senha', element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
+    // Case-sensitive: hosting's no-store and the recovery page's own CSP match these exact
+    // spellings (config/securityHeaders.ts), so no other case may render either page.
+    { path: 'esqueci-senha', caseSensitive: true, element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
+    { path: 'definir-senha', caseSensitive: true, element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
     {
       path: 'trocar-senha',
       element: (

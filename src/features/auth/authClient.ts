@@ -1,4 +1,5 @@
 import { NetworkError, requestTimeoutMs } from '../../lib/http';
+import { isRecord } from '../../lib/json';
 import type { SessionLink } from '../../lib/session';
 import { type SessionBody, type SignedInUser, parseSessionBody } from './authContract';
 import { sessionRequest } from './sessionRequest';
@@ -30,8 +31,17 @@ export type RestoreResult =
 
 export type PasswordChangeFailure = 'weak' | 'rateLimited' | 'unavailable';
 
-/** `invalidInput`: the e-mail was refused (400); 403 and 5xx read as `unavailable`. */
-export type PasswordRecoveryFailure = 'invalidInput' | 'rateLimited' | 'unavailable';
+/**
+ * `captchaFailed`: Turnstile refused the token (`password-recovery.captcha-failed.json`);
+ * `invalidInput`: any other 400; 403 and 5xx read as `unavailable`.
+ */
+export type PasswordRecoveryFailure = 'captchaFailed' | 'invalidInput' | 'rateLimited' | 'unavailable';
+
+/**
+ * The `error` of `contracts/session/v1/password-recovery.captcha-failed.json`, which tells this
+ * 400 from `invalid-input.json`'s by the exact string (readings chosen 13).
+ */
+export const captchaFailedError = 'The captcha could not be verified.';
 
 export type PasswordRecoveryResult =
   | { readonly ok: true }
@@ -71,8 +81,11 @@ export interface AuthClient extends SessionLink {
   signOut(): Promise<boolean>;
   /** The forced change; never rejects. */
   changePassword(newPassword: string): Promise<PasswordChangeResult>;
-  /** «Esqueci minha senha»: the same success whether or not the account exists; never rejects. */
-  requestPasswordRecovery(email: string): Promise<PasswordRecoveryResult>;
+  /**
+   * «Esqueci minha senha», with the Turnstile token of this one request: the same success whether
+   * or not the account exists; never rejects.
+   */
+  requestPasswordRecovery(email: string, captchaToken: string): Promise<PasswordRecoveryResult>;
   /** An e-mailed link, verified only now, on the person's click; signs in like `signIn`. Never rejects. */
   verifyEmailLink(tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult>;
   onChange(listener: (change: AuthChange) => void): () => void;
@@ -392,14 +405,23 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
     }
   }
 
-  async function requestPasswordRecovery(email: string): Promise<PasswordRecoveryResult> {
+  async function requestPasswordRecovery(email: string, captchaToken: string): Promise<PasswordRecoveryResult> {
     try {
-      const { status } = await sessionRequest(sessionPaths.passwordRecovery, { email }, null, timeoutMs);
+      const { status, data } = await sessionRequest(
+        sessionPaths.passwordRecovery,
+        { email, captchaToken },
+        null,
+        timeoutMs,
+      );
 
       if (status === 202) {
         return { ok: true };
       }
-      return { ok: false, failure: status === 400 ? 'invalidInput' : status === 429 ? 'rateLimited' : 'unavailable' };
+      if (status === 400) {
+        const captchaFailed = isRecord(data) && data['error'] === captchaFailedError;
+        return { ok: false, failure: captchaFailed ? 'captchaFailed' : 'invalidInput' };
+      }
+      return { ok: false, failure: status === 429 ? 'rateLimited' : 'unavailable' };
     } catch {
       return { ok: false, failure: 'unavailable' };
     }

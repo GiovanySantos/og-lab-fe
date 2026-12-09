@@ -13,15 +13,29 @@
   // No *.workers.dev address: the app answers only on its own domains.
   "workers_dev": false,
   "preview_urls": false,
+  // Keeps the variables set in Cloudflare's dashboard on deploy, TURNSTILE_SITE_KEY of each
+  // environment among them: the site key is public, but the repository holds no key (docs/infra.md).
+  "keep_vars": true,
   "assets": {
     // Holds `_headers`, written by the build from config/securityHeaders.ts.
     "directory": "./dist",
     "binding": "ASSETS",
     // Every path the app routes in the browser gets index.html, with a 200.
     "not_found_handling": "single-page-application",
-    // The script runs only for og-lab-be's paths (src/lib/apiPaths.ts; config/wrangler.test.ts
-    // holds the two in step). Static files and the SPA's navigations never invoke it.
-    "run_worker_first": ["/session", "/session/*", "/admin", "/admin/*", "/academy", "/academy/*"]
+    // The script runs for og-lab-be's paths (src/lib/apiPaths.ts; config/wrangler.test.ts holds
+    // the two in step), for the hashed files, so a missing one answers 404 rather than index.html
+    // cached for a year, and for the Turnstile site key of the recovery page. The SPA's
+    // navigations and the files at the root never invoke it.
+    "run_worker_first": [
+      "/session",
+      "/session/*",
+      "/admin",
+      "/admin/*",
+      "/academy",
+      "/academy/*",
+      "/assets/*",
+      "/app-config/captcha"
+    ]
   },
   "env": {
     // From main, after «Deploy main» and a green CI.

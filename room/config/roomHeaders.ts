@@ -25,8 +25,8 @@ export const roomFixedHeaders = {
   'X-Robots-Tag': robotsDirective,
 } as const;
 
-/** The app's HSTS (config/baseHeaders.ts): a year, without `includeSubDomains` or `preload`. */
-export const roomStrictTransportSecurity = 'max-age=31536000';
+/** The app's HSTS (config/baseHeaders.ts): a year, with `includeSubDomains`, without `preload`. */
+export const roomStrictTransportSecurity = 'max-age=31536000; includeSubDomains';
 
 /** The room's headers for `vite preview` and, with HSTS, for hosting (`room/dist/_headers`). */
 export function roomSecurityHeaders(appOrigin: string): Record<string, string> {

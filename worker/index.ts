@@ -1,13 +1,17 @@
 import { fixedSecurityHeaders, strictTransportSecurity } from '../config/baseHeaders.ts';
 import { immutableAssetsCacheControl, securityHeaders } from '../config/securityHeaders.ts';
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { captchaConfigPath, isTurnstileSiteKey } from '../src/lib/turnstile.ts';
 
 /**
  * The hosting Worker's script (docs/infra.md, "API proxy"). Cloudflare runs it only for
  * og-lab-be's paths (`assets.run_worker_first` in wrangler.jsonc, from `apiPathPattern`): the
  * built files and the SPA's navigations are served as static assets, without it. It forwards each
  * request, as the browser sent it, to the `oglab-api` Worker through the `API` service binding,
- * naming the environment in `x-env-id` and the client's address in `X-Forwarded-For`.
+ * naming the environment in `x-env-id` and the client's address in `X-Forwarded-For`. It also
+ * runs for `/assets/*`, so a hashed file that does not exist answers 404 instead of the SPA's
+ * index.html cached for a year, and for `/app-config/captcha`, which hands the recovery page the
+ * environment's Turnstile site key.
  */
 
 /** The part of a Cloudflare service binding (or of the assets binding) this script calls. */
@@ -20,6 +24,12 @@ export interface Env {
   readonly API?: FetchBinding;
   readonly ASSETS?: FetchBinding;
   readonly ENV_ID?: string;
+  /**
+   * The environment's Turnstile site key: public, but set per environment as a plain-text
+   * variable in Cloudflare's dashboard, never in the repository (`keep_vars` in wrangler.jsonc
+   * keeps it across deploys; docs/infra.md).
+   */
+  readonly TURNSTILE_SITE_KEY?: string;
 }
 
 /** The environments og-lab-be knows, each with its own Supabase project. */
@@ -73,10 +83,12 @@ function withSecurityHeaders(response: Response, pathname: string): Response {
 }
 
 /**
- * The headers of `dist/_headers` for a static file, should one ever be served through the
- * script: `run_worker_first` keeps every path but og-lab-be's away from it
- * (config/wrangler.test.ts), so this only fails closed. The script cannot know the build's room origin, so the CSP frames
- * nothing, as the published build does (docs/infra.md, "API proxy").
+ * The headers of `dist/_headers` for a static file served through the script: the hashed files
+ * under `/assets/`, which `run_worker_first` sends here, and, failing closed, any other path that
+ * should never reach it (config/wrangler.test.ts). Cloudflare does not apply `_headers` to what
+ * the script answers, so it sets them itself. The script cannot know the build's room origin, so
+ * the CSP frames nothing, as the published build does (docs/infra.md, "API proxy"); a script or
+ * a style is no document, so its CSP is moot anyway.
  */
 function withAssetHeaders(response: Response, pathname: string): Response {
   return withHeaders(response, {
@@ -87,8 +99,65 @@ function withAssetHeaders(response: Response, pathname: string): Response {
 }
 
 /** A failure with no detail: nothing about the bindings or og-lab-be reaches the browser. */
-function failure(status: 404 | 502, pathname: string): Response {
-  return withSecurityHeaders(new Response(null, { status }), pathname);
+function failure(status: 404 | 405 | 502 | 503, pathname: string): Response {
+  const response = withSecurityHeaders(new Response(null, { status }), pathname);
+
+  // Whatever the path, a failure is never kept: a missing hashed file may exist after a deploy.
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+/** Vite's hashed files: every one exists in the build, and nothing under it is HTML. */
+function isAssetPath(pathname: string): boolean {
+  return pathname.startsWith('/assets/');
+}
+
+/**
+ * A hashed file, or a 404 when the build has none of that name. The assets binding answers a
+ * missing path with the SPA's index.html (`not_found_handling`), which must never be cached for
+ * a year under a script's name; it is told apart by its HTML type, which no hashed file has. The
+ * request goes without its conditional headers, so the answer is always the file itself and a
+ * 304 can never confirm an index.html some cache kept under that name.
+ */
+async function serveAsset(request: Request, assets: FetchBinding, pathname: string): Promise<Response> {
+  const headers = new Headers(request.headers);
+
+  headers.delete('If-None-Match');
+  headers.delete('If-Modified-Since');
+
+  const response = await assets.fetch(new Request(request, { headers }));
+  const type = response.headers.get('Content-Type') ?? '';
+
+  if (!response.ok || type.toLowerCase().startsWith('text/html')) {
+    await response.body?.cancel();
+    return failure(404, pathname);
+  }
+  return withAssetHeaders(response, pathname);
+}
+
+/**
+ * `GET /app-config/captcha`: `{ "siteKey": string }`, never cached, so a key changed in the
+ * dashboard reaches the next visit. Without a well-formed key it answers a bare 503, and the
+ * recovery page says the check could not load.
+ */
+function captchaConfig(request: Request, env: Env, pathname: string): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return failure(405, pathname);
+  }
+
+  const siteKey = env.TURNSTILE_SITE_KEY?.trim();
+
+  if (!isTurnstileSiteKey(siteKey)) {
+    return failure(503, pathname);
+  }
+
+  const response = withSecurityHeaders(
+    new Response(JSON.stringify({ siteKey }), { headers: { 'Content-Type': 'application/json' } }),
+    pathname,
+  );
+
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
 }
 
 /**
@@ -126,7 +195,13 @@ export function forwardedRequest(request: Request, envId: string): Request {
 export async function handleRequest(request: Request, env: Env): Promise<Response> {
   const { pathname } = new URL(request.url);
 
-  // Only og-lab-be's paths should ever reach the script; anything else is the assets'.
+  if (pathname === captchaConfigPath) {
+    return captchaConfig(request, env, pathname);
+  }
+  if (isAssetPath(pathname)) {
+    return env.ASSETS === undefined ? failure(404, pathname) : serveAsset(request, env.ASSETS, pathname);
+  }
+  // Only og-lab-be's paths should reach the script past this point; anything else is the assets'.
   if (!isApiPath(pathname)) {
     return env.ASSETS === undefined
       ? failure(404, pathname)

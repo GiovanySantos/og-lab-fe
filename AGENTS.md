@@ -30,6 +30,6 @@ your branch  --pull request-->  dev  --«Deploy main» job-->  main
 - Change the tests with the code. Do not lower the coverage floors of `vite.config.ts` and `room/vite.config.ts`, and do not skip or delete a test to pass.
 - Nothing of OG Lab may be indexed or read by crawlers, AI crawlers included. Keep `robots.txt`, the `X-Robots-Tag` header and the robots meta in the app and in the room; `npm run test:dist` fails a build that loses them.
 - The app holds no Supabase value and talks only to og-lab-be, on its own origin. Never add a secret or a key to the code, to a `VITE_` variable or to a workflow.
-- Privacy comes first: every photo or video a person sends must be stripped of all its metadata by og-lab-be before it is stored, keeping only the media; the app never relies on the browser for this. Do not add analytics, trackers or third-party scripts.
+- Privacy comes first: every photo or video a person sends must be stripped of all its metadata by og-lab-be before it is stored, keeping only the media; the app never relies on the browser for this. Do not add analytics, trackers or third-party scripts; the one exception, approved by the owner, is Cloudflare Turnstile on «Esqueci minha senha» only ([docs/decisions.md](docs/decisions.md), 2026-12-09).
 - Desktop matters as much as mobile; follow the design system's breakpoints and accessibility target.
 - Before adding a dependency, check it is needed, maintained and free of advisories; CI's dependency review refuses one with a moderate or worse advisory.

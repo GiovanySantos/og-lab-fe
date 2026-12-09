@@ -26,7 +26,7 @@ function LoginBody({ state }: { readonly state: SessionState }) {
   return (
     <>
       <LoginForm />
-      <TextLink to={forgotPasswordPath} className="mt-4">
+      <TextLink to={forgotPasswordPath} reloadDocument className="mt-4">
         Esqueci minha senha
       </TextLink>
     </>
