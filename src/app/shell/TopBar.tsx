@@ -17,7 +17,8 @@ export function TopBar({ areas, sessionSlot }: TopBarProps) {
       <ShellContainer>
         <div className="shell-inset flex flex-wrap items-center justify-between gap-x-6 gap-y-2 rounded-xl bg-oglab-green py-3">
           <BrandMark />
-          <div className="order-last w-full xl:order-none xl:w-auto">
+          {/* Nine areas fit beside the logo and the session slot only from 2xl (decisions, 2026-12-09). */}
+          <div className="order-last w-full 2xl:order-none 2xl:w-auto">
             <MainNavigation areas={areas} />
           </div>
           {sessionSlot}

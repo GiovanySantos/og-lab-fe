@@ -18,7 +18,7 @@ function routePaths(children: readonly RouteObject[], parent = ''): string[] {
   });
 }
 
-const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Biblioteca', 'Parceiros'];
+const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Canais', 'Política', 'Biblioteca', 'Parceiros'];
 
 const greeting = `Olá, ${testUser.displayName ?? ''}!`;
 

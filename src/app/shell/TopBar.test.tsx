@@ -14,6 +14,8 @@ const menuAreas = [
   'Discussões',
   'Diários',
   'Comunidade',
+  'Canais',
+  'Política',
   'Biblioteca',
   'Parceiros',
 ];
