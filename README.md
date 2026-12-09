@@ -2,6 +2,8 @@
 
 Frontend da Academia OG, do OG Lab: React, TypeScript estrito, Vite, Tailwind CSS v4, TanStack Query e React Router. O app conversa só com o [og-lab-be](https://github.com/GiovanySantos/og-lab-be), na própria origem, e não guarda nenhum valor do Supabase. A sala da aula ao vivo, onde roda o SDK do Zoom, é um pacote à parte, em `room/`.
 
+O og-lab-fe funciona junto com o backend, [og-lab-be](https://github.com/GiovanySantos/og-lab-be): o frontend serve as páginas e repassa ao backend as rotas `/session`, `/admin` e `/academy`. Os dois repositórios são públicos. Para contribuir, veja o [CONTRIBUTING.md](CONTRIBUTING.md); para reportar uma vulnerabilidade, o [SECURITY.md](SECURITY.md).
+
 > **O que está publicado.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) o app tem login (`/entrar`), a troca de senha obrigatória (`/trocar-senha`), «Sair» e a «Gestão» para administradores. A página inicial (`/`) cumprimenta pelo nome da pessoa, ou pelo e-mail quando ela não tem nome («Olá, Ana Souza!»), e todas as áreas do menu seguem «Em breve». A Academia OG e a aula ao vivo continuam no código, com os testes (que usam a tabela `academiaRoutes`), mas fora das rotas do app: `/academia` mostra a página não encontrada, inclusive no `npm run dev`. O `npm run dev` e o `npm run dev:be` voltaram a subir o MSW. Veja [docs/decisions.md](docs/decisions.md) (2026-12-08).
 
 ## O que roda onde
@@ -229,9 +231,9 @@ O app é publicado no Cloudflare (Workers static assets, com um script pequeno q
 - O build escreve o `dist/_headers`, com a CSP, o `X-Robots-Tag` e o HSTS (com `includeSubDomains`, sem `preload`), o `no-store` de `/definir-senha` e `/definir-senha/*` e a CSP própria de `/esqueci-senha`, que libera só o Turnstile, a partir do `config/securityHeaders.ts`; o `test:dist` falha sem ele.
 - **Proxy da API:** o Worker roda o script `worker/index.ts` só em `/session`, `/admin`, `/academy`, `/assets/*` e `/app-config/captcha` (`assets.run_worker_first`); os arquivos da raiz e a navegação do app nunca o chamam. Em `/assets/*`, um arquivo que não existe responde 404 sem cache, em vez do `index.html` guardado por um ano; em `/app-config/captcha`, ele entrega a chave do site do Turnstile do ambiente. Ele repassa a requisição como veio (método, caminho, query, corpo, `Origin`, cookies e `Set-Cookie`) ao Worker `oglab-api` do og-lab-be, pelo service binding `API`, troca qualquer `x-env-id` do navegador pelo do ambiente (variável `ENV_ID`: `prod` ou `beta`), põe o `CF-Connecting-IP` no `X-Forwarded-For` e acrescenta os mesmos cabeçalhos de segurança e de robôs. Sem o binding, responde 502 sem detalhe.
 - **O deploy exige que o Worker `oglab-api` exista na conta do Cloudflare.** Um Worker com service binding para um serviço inexistente não publica: o primeiro deploy do og-lab-be vem antes.
-- **Turnstile:** o dono cria o widget no painel do Cloudflare (modo gerenciado, um widget só para os hosts `oglab.app.br` e `beta.oglab.app.br`) e põe a mesma chave do site, como texto, na variável `TURNSTILE_SITE_KEY` dos Workers `oglab-app-prod` e `oglab-app-beta` (o `keep_vars` do `wrangler.jsonc` a mantém a cada deploy); a chave secreta vai só para o og-lab-be. O passo a passo está em [docs/infra.md](docs/infra.md#turnstile-the-captcha-of-esqueci-minha-senha).
+- **Turnstile:** um widget só, em modo gerenciado, serve os dois hosts. A chave do site fica na variável `TURNSTILE_SITE_KEY` dos Workers `oglab-app-prod` e `oglab-app-beta`, definida fora do repositório (o `keep_vars` do `wrangler.jsonc` a mantém a cada deploy); a chave secreta vai só para o og-lab-be. Veja [docs/infra.md](docs/infra.md#turnstile-the-captcha-of-esqueci-minha-senha).
 - O wrangler fica fora da instalação do app, em `deploy/` (`npm ci --prefix deploy --ignore-scripts`), com versão exata.
-- A arquitetura, os workflows e a configuração única no Cloudflare e no GitHub estão em [docs/infra.md](docs/infra.md).
+- A arquitetura, os workflows, a segurança do deploy e os nomes dos segredos e variáveis estão em [docs/infra.md](docs/infra.md).
 
 ## Problemas comuns
 
@@ -254,9 +256,10 @@ O app é publicado no Cloudflare (Workers static assets, com um script pequeno q
 Os documentos de engenharia ficam em inglês:
 
 - [Fluxo de mudanças](docs/workflow.md): da branch ao PR na `dev` e ao job «Deploy main».
-- [Infraestrutura](docs/infra.md): o Cloudflare, os ambientes de produção e beta, os workflows de deploy e a configuração única.
+- [Infraestrutura](docs/infra.md): o Cloudflare, os ambientes de produção e beta, os workflows de deploy e os nomes dos segredos e variáveis.
 - [Design system](docs/design-system.md): tokens, tipografia, componentes, estados e as regras de acessibilidade que eles seguem.
 - [Registro de decisões](docs/decisions.md): as decisões datadas, com quem as tomou, inclusive o portão de lançamento (release gate) e o que está em aberto. As specs de lotes fechados ficam no histórico do git: a do login em `git show 5615f43:docs/specs/auth-login.md`, a do login no Supabase local em `git show 0876de5:docs/specs/local-supabase-login.md`, a da camada de autenticação em `git show 4ecd1a5:docs/specs/auth-layer.md` e a das ações da Gestão em `git show 53ef141:docs/specs/gestao-actions.md`.
 - [Spec da aula ao vivo](docs/specs/live-class-zoom.md): o Zoom embutido, a sala, o handshake e os estados da página. Continua aberta até o teste na conta Zoom da OGLAB.
 - [Segurança](SECURITY.md): como relatar uma falha em particular, o escopo e as regras para testar.
+- [Como contribuir](CONTRIBUTING.md) e o [código de conduta](CODE_OF_CONDUCT.md).
 - Contratos: as fixtures em `contracts/academy/v1/`, `contracts/session/v1/`, `contracts/admin/v1/`, `contracts/auth/v1/` (o 401 compartilhado e o 403 da troca de senha pendente) e `contracts/live/v1/`, uma por resposta e cenário de cada rota, cada pasta com o seu README quando tem um. O og-lab-be guarda cópias idênticas: uma mudança aqui é uma mudança de contrato.
