@@ -29,11 +29,11 @@
 
 - «Novo diário» asks for the name, one or more strains and the checkbox «Público por link». Every field can be changed later in the settings.
 - Unchecked means **members only**: any signed-in member who may view Diários reads it. Checked means **public**: also readable without signing in, by its link and in the public list (see "Public diaries").
-- **The `@apelido` is asked on the first diary.** If the account has no nickname yet, the same modal asks for it first, with the warning that it is public; the diary and the nickname are created together, or neither is. A member who already has one is not asked; it is changed in the profile.
+- **The form does not ask for an `@apelido`.** Every member already has one before creating a diary: it is set during account setup and edited in the profile ([profile.md](profile.md)).
 
 ## The nickname (`@apelido`)
 
-- One per account, unique, chosen by the member, changeable later in the profile ([profile.md](profile.md)).
+- One per account, **required for every member**, unique, chosen by the member during account setup and changeable later in the profile ([profile.md](profile.md)).
 - 3 to 20 characters from `a-z`, `0-9`, `_` and `.`, starting with a letter or digit; stored and compared in lower case, so `@Aninha` and `@aninha` are the same. Reserved names are refused as taken (see "Reserved nicknames").
 - It is the only identity a diary ever shows: authors of diaries and messages, reporters in «Denúncias» and everything public appear by `@apelido`, never by name or e-mail.
 - Changing it changes it everywhere at once, past messages included; the old one becomes free for others.

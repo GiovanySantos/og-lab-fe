@@ -10,7 +10,7 @@ The admin v1 conventions apply: one fixture per response and scenario, camelCase
 
 ## The model
 
-- **Profile.** `{ "displayName", "email", "nickname", "pronoun" }`. `displayName` is admin v1's display name, seen by members and «Gestão» only. `nickname` is the public `@apelido` of [`contracts/diaries/v1/`](../../diaries/v1/README.md), without the `@`, or `null` until set. `pronoun` is `ela`, `ele`, `elu` or `null`. `email` is read-only here.
+- **Profile.** `{ "displayName", "email", "nickname", "pronoun" }`. `displayName` is admin v1's display name, seen by members and «Gestão» only. `nickname` is the public `@apelido` of [`contracts/diaries/v1/`](../../diaries/v1/README.md), without the `@`; required for every member, so `null` only for an account that has not set it yet (a member created before this contract). `pronoun` is `ela`, `ele`, `elu` or `null`. `email` is read-only here.
 
 ## Requests
 
@@ -26,7 +26,7 @@ Every route needs `Authorization: Bearer <access token>` of an active account in
 Inputs, checked before any store call; anything else gets `invalid-input.json`:
 
 - `displayName`: as admin v1's account name (NFC, trimmed, 1 to 80 characters, no Cc or Cf).
-- `nickname`: as in [`contracts/diaries/v1/`](../../diaries/v1/README.md) (3 to 20 of `a-z`, `0-9`, `_`, `.`, starting with a letter or digit, lower-cased before the check), or `null` only while the account has none.
+- `nickname`: as in [`docs/specs/diaries.md`](../../../docs/specs/diaries.md#the-nickname-apelido) (3 to 20 of `a-z`, `0-9`, `_`, `.`, starting with a letter or digit, lower-cased before the check); never `null`.
 - `pronoun`: `ela`, `ele`, `elu` or `null`.
 - `currentPassword`, `newPassword`: non-empty strings, at most 1024 characters before normalisation. Bodies have exactly the keys above.
 
@@ -55,8 +55,8 @@ Shared by every route:
 1. **The password rule** is the one in [`docs/specs/profile.md`](../../../docs/specs/profile.md#the-password-rule-whole-app): at least 8 code points with an uppercase letter, a lowercase letter, a number and a special character, at most 72 UTF-8 bytes after NFKC, plus the existing refusals (blocklist, e-mail and its local part, display name, «oglab», «og lab», and GoTrue's `same_password` and `weak_password`). Any of them answers `password.weak.json`, the same body as `contracts/session/v1/password.weak.json`.
 2. **Current password first.** A wrong `currentPassword` answers `password.current-wrong.json` before the new password is judged, so the rule is not revealed to someone who does not know the current one.
 3. **Other sessions end.** A successful change ends every other session of the account; the calling session stays open.
-4. **The nickname is unique** across accounts, compared in lower case, and a reserved nickname ([`docs/specs/diaries.md`](../../../docs/specs/diaries.md#reserved-nicknames): staff and authority words in every gender form, and the prefixes `oglab`, `admin` and `suporte`, compared after lower-casing and removing accents, `.`, `_` and `-`) answers `nickname-taken.json`. Once set it cannot go back to `null`. Changing it frees the old one.
+4. **The nickname is unique** across accounts, compared in lower case, and a reserved nickname ([`docs/specs/diaries.md`](../../../docs/specs/diaries.md#reserved-nicknames): staff and authority words in every gender form, and the prefixes `oglab`, `admin` and `suporte`, compared after lower-casing and removing accents, `.`, `_` and `-`) answers `nickname-taken.json`. It is required: it can be changed but never cleared. Changing it frees the old one.
 5. **Repeats that change nothing succeed** with the current profile and write no audit row.
 6. **Exact keys.** Each body has exactly the keys above; a missing or extra key or a wrong type makes it off-contract in the app's validator.
 7. **The same people as admin v1.** Ana Souza is `@aninha`, pronoun `ela`; `profile.new.json` is her profile before either was set.
-8. **The proxies.** `/profile` is a new backend prefix; the app's page is `/perfil` (see diaries v1, reading 15).
+8. **The proxies.** `/profile` is a new backend prefix; the app's page is `/perfil` (see diaries v1, reading 14).

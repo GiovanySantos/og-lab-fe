@@ -1,5 +1,5 @@
 {
-  "endpoint": "POST /diaries",
+  "endpoint": "POST /diaries, POST /diaries/{id}/messages",
   "status": 409,
   "headers": {
     "Cache-Control": "no-store"
