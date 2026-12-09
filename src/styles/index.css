@@ -88,15 +88,17 @@
 }
 
 /*
- * The side menu's liquid glass (decisions, 2026-12-09): the OG Lab green at half opacity over a
- * blurred, saturated backdrop, a faint off-white edge and a lit top; collapsed, it only ever lies
- * over the page's margin, kept clear by the shell's left padding. Where the backdrop cannot be
- * blurred, or the person asks for less transparency, the fill turns solid OG Lab green, so the
- * text keeps its contrast whatever lies under the menu. Forced colours repaint it in system
- * colours and drop the shadows; the blur goes too, since the fill it shows through is gone.
+ * The menu's liquid glass (decisions, 2026-12-09): the OG Lab green over a blurred, saturated
+ * backdrop, a faint off-white edge and a lit top. The fill is 50 % only where the menu lies over
+ * the page's margin alone: the collapsed pill, from `md`, kept clear of the content by the
+ * shell's left padding. The phone's bar and the expanded pill lie over the content, so there the
+ * fill is 90 %, at which their text keeps AA contrast over any token behind it, off-white
+ * included. Where the backdrop cannot be blurred, or the person asks for less transparency, the
+ * fill turns solid OG Lab green. Forced colours repaint it in system colours and drop the
+ * shadows; the blur goes too, since the fill it shows through is gone.
  */
 @utility glass-menu {
-  background-color: --alpha(var(--color-oglab-green) / 50%);
+  background-color: --alpha(var(--color-oglab-green) / 90%);
   -webkit-backdrop-filter: blur(22px) saturate(170%);
   backdrop-filter: blur(22px) saturate(170%);
   border: 1px solid --alpha(var(--color-off-white) / 18%);
@@ -105,10 +107,15 @@
     inset 0 -1px 0 --alpha(var(--color-plant-black) / 20%),
     0 18px 44px --alpha(var(--color-plant-black) / 50%);
 
-  /* Expanded, the menu lies over the content, so the fill thickens: at 90 % its text keeps AA
-     contrast over any token behind it, off-white included (decisions, 2026-12-09). */
-  &[data-expanded] {
-    background-color: --alpha(var(--color-oglab-green) / 90%);
+  /* The pill: 20 px from the window's top and bottom at most, so a short window scrolls it. */
+  @media (width >= 48rem) {
+    max-height: calc(100vh - 2.5rem);
+    max-height: calc(100dvh - 2.5rem);
+    background-color: --alpha(var(--color-oglab-green) / 50%);
+
+    &[data-expanded] {
+      background-color: --alpha(var(--color-oglab-green) / 90%);
+    }
   }
 
   /* The fallbacks name the expanded state too, so its 90 % fill, more specific, never wins. */
@@ -136,6 +143,84 @@
       border-color: CanvasText;
       -webkit-backdrop-filter: none;
       backdrop-filter: none;
+    }
+  }
+}
+
+/*
+ * The menu's scrolling list: a scroll that never hands over to the page. The phone's bar hides
+ * its scrollbar (the edge fades say more items lie beyond); the pill keeps a thin, faint one.
+ */
+@utility menu-scroller {
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+
+  @media (width >= 48rem) {
+    scrollbar-width: thin;
+    scrollbar-color: --alpha(var(--color-off-white) / 35%) transparent;
+  }
+}
+
+/*
+ * A soft fade on an edge of the menu beyond which items lie (`data-more-start`, `data-more-end`,
+ * set by the menu from its scroll): left and right on the phone's bar, top and bottom on the
+ * pill. It never takes a pointer, and forced colours, which would paint it opaque, drop it.
+ */
+@utility menu-fades {
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    z-index: 1;
+    pointer-events: none;
+    opacity: 0;
+    inset-block: 0;
+    width: 2rem;
+  }
+
+  &::before {
+    left: 0;
+    border-radius: 1.875rem 0 0 1.875rem;
+    background: linear-gradient(to right, --alpha(var(--color-oglab-green) / 90%), transparent);
+  }
+
+  &::after {
+    right: 0;
+    border-radius: 0 1.875rem 1.875rem 0;
+    background: linear-gradient(to left, --alpha(var(--color-oglab-green) / 90%), transparent);
+  }
+
+  &[data-more-start]::before,
+  &[data-more-end]::after {
+    opacity: 1;
+  }
+
+  @media (width >= 48rem) {
+    &::before,
+    &::after {
+      inset-block: auto;
+      inset-inline: 0;
+      width: auto;
+      height: 2rem;
+    }
+
+    &::before {
+      top: 0;
+      border-radius: 2rem 2rem 0 0;
+      background: linear-gradient(to bottom, --alpha(var(--color-oglab-green) / 90%), transparent);
+    }
+
+    &::after {
+      bottom: 0;
+      border-radius: 0 0 2rem 2rem;
+      background: linear-gradient(to top, --alpha(var(--color-oglab-green) / 90%), transparent);
+    }
+  }
+
+  @media (forced-colors: active) {
+    &::before,
+    &::after {
+      display: none;
     }
   }
 }

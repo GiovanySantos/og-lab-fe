@@ -87,10 +87,13 @@ interface MenuIconProps {
   readonly name: MenuIconName;
 }
 
-/** A 22 px stroke icon in a 44 px box; decorative, since every item carries its name in text. */
+/**
+ * A 22 px stroke icon, in a 44 px box from `md` and a 44 × 28 px box on phones, where the name
+ * sits under it; decorative, since every item carries its name in text.
+ */
 export function MenuIcon({ name }: MenuIconProps) {
   return (
-    <span className="flex size-11 flex-none items-center justify-center">
+    <span className="flex h-7 w-11 flex-none items-center justify-center md:h-11">
       <svg
         width="22"
         height="22"
