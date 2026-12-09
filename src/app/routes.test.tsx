@@ -61,9 +61,9 @@ describe('the published app, signed in', () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
-    const items = within(navigation).getAllByRole('listitem');
+    const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
 
-    expect(items.map((item) => item.firstElementChild?.firstElementChild?.textContent)).toEqual(menuAreas);
+    expect(items.map((item) => item.textContent)).toEqual(menuAreas.map((area) => `${area}Em breve`));
     expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length);
     expect(within(navigation).queryAllByRole('link')).toEqual([]);
   });

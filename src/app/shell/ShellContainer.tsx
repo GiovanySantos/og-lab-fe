@@ -5,9 +5,9 @@ interface ShellContainerProps {
 }
 
 /**
- * Centred container shared by the top bar and every page (§8 common container).
- * The window margin sits outside it, so on a wide window the inner box, and the
- * bar inside it, is exactly `max-w-shell` (1460 px, as in the mockups).
+ * Centred container shared by the banner's logo and every page (§8 common container).
+ * The window margin sits outside it, so on a wide window the inner box is exactly
+ * `max-w-shell` (1460 px, as in the mockups).
  */
 export function ShellContainer({ children }: ShellContainerProps) {
   return (
