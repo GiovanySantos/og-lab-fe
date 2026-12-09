@@ -7,7 +7,7 @@
 
 ## What a diary is
 
-- A diary belongs to one member, its owner, and has a name, one or more strains («genéticas») and an optional «sobre» text.
+- A diary belongs to one member, its owner, and has a name and one or more strains («genéticas»). A diary has no description or other free text; everything else is in its feed.
 - **Text only.** No photos or videos in v1: they come once og-lab-be has storage that strips every metadata before storing ([AGENTS.md](../../AGENTS.md), privacy).
 - **A continuous feed in the style of Discord.** One text box at the bottom; every member who may open the diary can write in it, the owner included. The newest messages show first at the bottom, and older ones load as the reader scrolls up. There are no "entries" separate from comments: every message is a message.
 - **No notifications** of any kind in v1.
@@ -17,7 +17,7 @@
 
 | Screen | Canvas board | Notes |
 |---|---|---|
-| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos», «Meus diários» and «Fixados», «Novo diário». Each item: title, `@apelido`, strains, «Público por link» or «Só membros», last activity. |
+| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos» and «Meus diários», «Novo diário». Each item: title, `@apelido`, strains, «Público por link» or «Só membros», last activity. |
 | Diary | `V2Diario`, `V2DiarioCelular`, `V2NovaEntradaCelular` | One tile holding only the feed and the text box; the gear opens the settings modal (owner only). |
 | New diary | `V2NovoDiario`, `V2NovoDiarioCelular` | Modal. |
 | Settings | `V2DiarioConfig` | Modal, owner only. |
@@ -34,32 +34,42 @@
 ## The nickname (`@apelido`)
 
 - One per account, unique, chosen by the member, changeable later in the profile ([profile.md](profile.md)).
-- 3 to 20 characters from `a-z`, `0-9`, `_` and `.`, starting with a letter or digit; stored and compared in lower case, so `@Aninha` and `@aninha` are the same. A short list of reserved names (such as `admin`, `oglab`, `og.lab`, `moderacao`, `suporte`) is refused as taken.
+- 3 to 20 characters from `a-z`, `0-9`, `_` and `.`, starting with a letter or digit; stored and compared in lower case, so `@Aninha` and `@aninha` are the same. Reserved names are refused as taken (see "Reserved nicknames").
 - It is the only identity a diary ever shows: authors of diaries and messages, reporters in «Denúncias» and everything public appear by `@apelido`, never by name or e-mail.
 - Changing it changes it everywhere at once, past messages included; the old one becomes free for others.
+
+### Reserved nicknames
+
+Decided by the owner: a nickname may not suggest a staff role or official authority, in any gender form. Community names such as `breeder` or `mestre` stay allowed.
+
+- **How it is compared**: the candidate is lower-cased, stripped of accents and stripped of `.`, `_` and `-`, then compared with the list. So `Mod.Erador`, `mod_eradora` and `suporte` are all refused.
+- **Exact words**: `admin`, `adm`, `administrador`, `administradora`, `administradore`, `mod`, `moderador`, `moderadora`, `moderadore`, `moderacao`, `suporte`, `sistema`, `gestao`, `gestor`, `gestora`, `gestore`, `equipe`, `staff`, `oficial`, `oglab`, `root`, `dono`, `dona`, `done`, `fundador`, `fundadora`, `fundadore`, `coordenador`, `coordenadora`, `coordenadore`, `diretor`, `diretora`, `diretore`, `ceo`, `presidente`, `coop`, `curadoria`, `seguranca`, `contato`, `ajuda`, `bot`.
+- **Prefixes**: anything that starts with `oglab`, `admin` or `suporte` (`oglab_oficial`, `admin2`, `suporte.ana`).
+- **Easy to extend**: og-lab-be keeps the words and prefixes in one place (one list, no logic spread across routes), and adding an entry needs no contract change: a reserved nickname answers the same `nickname-taken` as a taken one. Nicknames already in use when an entry is added are not changed.
 
 ## Messages
 
 - 1 to 4000 characters, plain text, line breaks kept; no Markdown, no links turned into anchors, no mentions in v1.
 - **The author edits** their own message; an edited message shows «(editada)». **The author deletes** their own message: it is removed for good, with no placeholder left in the feed.
-- **The diary's owner deletes anyone's message** in their diary, and **deletes the whole diary**, messages included, after a confirmation (`ConfirmDialog`, a `danger` action).
+- **The diary's owner deletes anyone's message** in their diary, and **deletes the whole diary**, messages included, after a confirmation (`ConfirmDialog`, a `danger` action). **An admin may also delete a whole diary**, with the same confirmation, from the diary itself; the deletion is recorded in og-lab-be's audit log.
 - Message actions are icon buttons with a tooltip and an accessible name: a flag to report («Denunciar»), a bin to delete («Apagar»), a pencil to edit («Editar»). Each shows only to whoever may use it; a member never sees «Denunciar» on their own message.
 - Sending requires the `participate` action on Diários; a visitor on the public page sees «Para comentar, entre com sua conta de membro.» and «Entrar».
 
 ## Search and the list
 
 - One search field matches the nickname, the title and the strains, case- and accent-insensitive, as the member types (debounced).
-- «Todos» lists every diary the member may read; «Meus diários», the member's own; «Fixados», the ones the member pinned.
+- «Todos» lists every diary the member may read; «Meus diários», the member's own. There is no «Fixados» filter: a member pins at most one diary.
 - Ordered by last activity (the newest message, else the creation), newest first, loaded in pages as the list scrolls.
 
 ## Pinning
 
-- Any member pins or unpins any diary they can read, from its settings («Fixado no seu início») or from the list. Pins are personal and private.
-- Pinned diaries appear on the member's Início ([home.md](home.md)).
+- **A member pins at most one diary**, their own or someone else's, with the pin button on the diary or in the list. Pins are personal and private.
+- Pinning another diary replaces the current one, with a short notice («Diário fixado no seu início. "[anterior]" deixou de estar fixado.»). Unpinning leaves none.
+- The pinned diary is the «Diário fixado» tile of the member's Início ([home.md](home.md)).
 
 ## The settings modal
 
-Opened by the gear on the diary, owner only. It holds: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public, «sobre» (optional, up to 1000 characters), the start date and the message count, the pin toggle, «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». A save sends the whole set and refuses a stale write (another tab changed it since).
+Opened by the gear on the diary, owner only. It holds only: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public, «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». No description, start date, message count or pin toggle. A save sends the whole set and refuses a stale write (another tab changed it since).
 
 ## Public diaries
 
@@ -78,7 +88,7 @@ This changes the 2026-12-06 decision that a public diary is reachable only by it
 - **«Gestão» › «Denúncias»** (admins only): on the left, the reported messages, the most recently reported first, each with its text, `@apelido`, diary and send time, and its number of reports; on the right, the selected message with the diary, the author, the first report's date and time, who reported it, and its actions:
   - **Ignorar**: closes its reports; the message stays.
   - **Excluir mensagem**: deletes the message for good and closes its reports.
-  - **Suspender `@apelido`**: 7 days, 30 days or «Sem prazo», with a reason that is recorded, then closes the reports; the message stays unless the admin also deletes it. It uses the account standing that already exists ([`contracts/access/v1/`](../../contracts/access/v1/README.md)): 7 and 30 days set `suspended` until then, «Sem prazo» sets `banned`. A suspended or banned account cannot sign in and its sessions end. An admin cannot suspend themselves or another admin.
+  - **Suspender `@apelido`**: 7 days, 30 days or «Sem prazo», with a reason that is recorded, then closes the reports; the message stays unless the admin also deletes it. It uses the account standing that already exists ([`contracts/access/v1/`](../../contracts/access/v1/README.md)): 7 and 30 days set `suspended` until then, «Sem prazo» sets `banned` (confirmed by the owner). A suspended or banned account cannot sign in and its sessions end. An admin cannot suspend themselves or another admin.
 - A report shows the message's current text; an author's edit does not clear its reports, and an author's or owner's delete closes them.
 - Every resolution is recorded in og-lab-be's audit log with the admin and the action.
 
@@ -94,10 +104,8 @@ All in Brazilian Portuguese, as on the canvas. Empty list: «Nenhum diário aind
 
 ## Out of v1
 
-Photos and videos, notifications, mentions, reactions, the keyed allow-list, admins deleting a whole diary from «Gestão», and importing Discord history.
+Photos and videos, notifications, mentions, reactions, a diary description, the keyed allow-list, a «Gestão» screen for diaries, and importing Discord history.
 
-## Open questions
+## Settled with the owner (2026-12-09)
 
-1. «Sobre»: the briefing puts it in the settings; the settings board shows the start date and message count but no free-text field. This spec adds an optional text field; confirm.
-2. Whether an admin may delete a whole diary (today only its owner can; admins act per message).
-3. The reserved nickname list, to be agreed with the owner before og-lab-be ships it.
+No free-text «sobre»; admins may delete a whole diary; one pinned diary per member; «Sem prazo» is `banned`; the reserved nickname list above.

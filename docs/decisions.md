@@ -571,12 +571,14 @@ Decided by: owner.
 Decided by: owner. Specified in [specs/diaries.md](specs/diaries.md), contract `contracts/diaries/v1/` (not yet implemented by og-lab-be).
 
 - **Text only** in the first version; photos come once storage strips metadata in og-lab-be.
-- **A diary is one continuous feed in the style of Discord**: one text box, every member comments, older messages load on scroll. Its name, strains, visibility, public link, «sobre» and deletion live in a settings modal opened by the gear.
+- **A diary is one continuous feed in the style of Discord**: one text box, every member comments, older messages load on scroll. Its name, strains, visibility, public link and deletion live in a settings modal opened by the gear; a diary has no description or other free text.
 - **New diary**: a name, one or more strains and the checkbox «Público por link», all editable later. Unchecked is visible to members only; checked is also readable without signing in. Visitors only read; commenting needs a member account.
 - **A unique `@apelido`**, asked on the first diary if the account has none, changeable later in the profile. It is the only identity diaries show.
 - **Search** by nickname, title and strain.
-- **Messages**: the author edits (marked «(editada)») or deletes for good, with no placeholder; the diary's owner deletes others' messages and the whole diary, with a confirmation. Actions are icons with tooltips: a flag to report, a bin to delete, a pencil to edit.
-- **Reports have no reason.** «Gestão» › «Denúncias» lists the reported messages on the left and, on the right, the selected one with its text, diary, author, send time, first report and reporters, and the actions: ignore, delete the message, or suspend the author for 7 days, 30 days or with no limit, with a recorded reason, through the existing account standing.
+- **Messages**: the author edits (marked «(editada)») or deletes for good, with no placeholder; the diary's owner deletes others' messages and the whole diary, with a confirmation; an admin may also delete a whole diary, with the same confirmation. Actions are icons with tooltips: a flag to report, a bin to delete, a pencil to edit.
+- **Reports have no reason.** «Gestão» › «Denúncias» lists the reported messages on the left and, on the right, the selected one with its text, diary, author, send time, first report and reporters, and the actions: ignore, delete the message, or suspend the author for 7 days, 30 days or with no limit, with a recorded reason, through the existing account standing («Sem prazo» is the `banned` standing).
+- **One pinned diary per member**, their own or someone else's; pinning another replaces it, with a short notice. It is the Início's «Diário fixado» tile; the diaries list has no «Fixados» filter.
+- **Reserved nicknames**: no `@apelido` that suggests a staff role or official authority, in any gender form (admin, moderador, suporte, gestor, equipe, oficial, dono, fundador, diretor and the others listed in [specs/diaries.md](specs/diaries.md#reserved-nicknames)), nor any that starts with `oglab`, `admin` or `suporte`, compared after lower-casing and removing accents, `.`, `_` and `-`. Community names such as breeder or mestre stay allowed. The list is kept in one place in og-lab-be and is easy to extend.
 - **No notifications** for now.
 - **Access**: Diários' rules in the access catalogue open it to the basic plan (`view`, `participate` and `create-space` for `novato` on `basic`), changeable in «Gestão».
 - **Later, outside v1**: an allow-list of sites and APIs, each with a key and a limit, that may read public diaries as a showcase. The public API is designed with it in mind.
@@ -596,7 +598,7 @@ Decided by: owner. Specified in [specs/profile.md](specs/profile.md) and [specs/
 
 - **Profile**, opened from the initials avatar at the top right: the name (members only see it), the `@apelido` (public, with a visible warning saying so), the pronoun (ela, ele or elu) and the password change, which moves here from its own page.
 - **The pronoun drives the Início greeting**: «Seja bem-vinda», «bem-vindo» or «bem-vinde». The pronoun field also joins sign-up later.
-- **Início in mosaic**: the greeting, the pinned feeds with a gold dot for news, the notice board that admins edit, and one pinned diary.
+- **Início in mosaic**: the greeting, the pinned feeds of Discussões and Comunidade with a gold dot for news, the notice board that admins edit, whose notices last 24 hours, and the member's one pinned diary.
 - **New password rule for the whole app**, delivered with the profile and enforced in the app and in og-lab-be: at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character. The 72-byte limit and the existing refusals (blocklist, e-mail, name, «oglab») stay. Changing Supabase Auth's own password policy is a separate step that needs the owner's OK.
 
 This amends ««Gestão», temporary passwords and the password rule» (2026-11-30) as to the 15-character minimum with no composition rule.

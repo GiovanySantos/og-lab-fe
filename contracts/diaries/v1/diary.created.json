@@ -12,15 +12,14 @@
         "Jack Herer"
       ],
       "visibility": "members",
-      "about": null,
       "owner": {
         "nickname": "aninha"
       },
       "createdAt": "2026-12-09T15:00:00.000Z",
       "lastActivityAt": "2026-12-09T15:00:00.000Z",
       "updatedAt": "2026-12-09T15:00:00.000Z",
-      "messageCount": 0,
       "isOwner": true,
+      "canDelete": true,
       "pinned": false,
       "hasNew": false
     }

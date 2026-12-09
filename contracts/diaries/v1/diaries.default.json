@@ -13,15 +13,14 @@
           "Northern Lights"
         ],
         "visibility": "public",
-        "about": "Primeiro indoor, armário 60x60, LED 100 W.",
         "owner": {
           "nickname": "aninha"
         },
         "createdAt": "2026-11-20T12:00:00.000Z",
         "lastActivityAt": "2026-12-08T11:30:00.000Z",
         "updatedAt": "2026-11-21T08:00:00.000Z",
-        "messageCount": 3,
         "isOwner": true,
+        "canDelete": true,
         "pinned": true,
         "hasNew": false
       },
@@ -33,16 +32,15 @@
           "Blue Dream"
         ],
         "visibility": "members",
-        "about": null,
         "owner": {
           "nickname": "cobalo"
         },
         "createdAt": "2026-11-25T09:00:00.000Z",
         "lastActivityAt": "2026-12-07T21:10:00.000Z",
         "updatedAt": "2026-11-25T09:00:00.000Z",
-        "messageCount": 12,
         "isOwner": false,
-        "pinned": true,
+        "canDelete": false,
+        "pinned": false,
         "hasNew": true
       }
     ],
