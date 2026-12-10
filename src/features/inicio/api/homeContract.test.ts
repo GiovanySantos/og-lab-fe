@@ -66,7 +66,7 @@ describe('the home contract validator', () => {
     expect(homeRefusals.forbidden).toEqual({ status: forbidden.status, error: forbidden.body.error });
     expect(homeFailureMessage(new HttpError(404, notFound.body.error))).toBe('Este aviso já expirou ou foi excluído.');
     expect(homeFailureMessage(new HttpError(403, forbidden.body.error))).toBe('Sua conta não pode fazer esta alteração.');
-    expect(homeFailureMessage(new HttpError(400, 'Invalid home request.'))).toBe('Confira o que foi escrito e tente de novo.');
+    expect(homeFailureMessage(new HttpError(400, 'Invalid home request.'))).toBe('Não foi possível salvar. Confira os campos.');
     expect(homeFailureMessage(new HttpError(429, 'x'))).toBe('Muitas ações seguidas. Aguarde um minuto e tente de novo.');
     expect(homeFailureMessage(new Error('x'))).toBe('Não foi possível concluir agora. Tente de novo em instantes.');
   });

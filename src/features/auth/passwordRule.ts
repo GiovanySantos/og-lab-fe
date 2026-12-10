@@ -43,8 +43,8 @@ function meets(id: PasswordCheckId, normalized: string): boolean {
     case 'number':
       return /\p{N}/u.test(normalized);
     case 'special':
-      // Anything that is not a letter or a number, a space included.
-      return /[^\p{L}\p{N}]/u.test(normalized);
+      // Anything that is not a letter, a number or a space (owner, 2026-12-10).
+      return /[^\p{L}\p{N}\p{White_Space}]/u.test(normalized);
   }
 }
 

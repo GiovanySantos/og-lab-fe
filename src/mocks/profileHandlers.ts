@@ -27,11 +27,13 @@ import {
 /**
  * `default`: every account has its nickname (Ana is `@aninha`, «ela», as in the fixtures;
  * Bruno `@bruno`, «ele»). `new`: no account has a nickname or a pronoun yet, so the first
- * sign-in asks for the nickname. `error`: every route answers 503.
+ * sign-in asks for the nickname. `unnamed`: as `new`, and no account has a name either
+ * (`profile.unnamed.json`), so the first sign-in asks for the name too. `error`: every route
+ * answers 503. An account without a name in the directory (daniel.rocha) always reads `""`.
  */
-export type ProfileScenario = 'default' | 'new' | 'error';
+export type ProfileScenario = 'default' | 'new' | 'unnamed' | 'error';
 
-const profileScenarios: readonly ProfileScenario[] = ['default', 'new', 'error'];
+const profileScenarios: readonly ProfileScenario[] = ['default', 'new', 'unnamed', 'error'];
 
 export function readProfileScenario(value: string | null): ProfileScenario {
   return profileScenarios.find((scenario) => scenario === value) ?? 'default';
@@ -41,6 +43,8 @@ export function readProfileScenario(value: string | null): ProfileScenario {
 export const mockWrongCurrentPassword = 'senhaerrada';
 
 interface MockProfile {
+  /** True until a name is saved, in the `unnamed` scenario. */
+  unnamed: boolean;
   nickname: string | null;
   pronoun: Pronoun | null;
 }
@@ -50,8 +54,8 @@ const reservedWords = ['admin', 'moderador', 'moderadora', 'suporte', 'gestor', 
 const reservedPrefixes = ['oglab', 'admin', 'suporte'];
 
 const seededProfiles: Readonly<Record<string, MockProfile>> = {
-  [anaId]: { nickname: profileDefault.body.profile.nickname, pronoun: 'ela' },
-  [brunoId]: { nickname: 'bruno', pronoun: 'ele' },
+  [anaId]: { unnamed: false, nickname: profileDefault.body.profile.nickname, pronoun: 'ela' },
+  [brunoId]: { unnamed: false, nickname: 'bruno', pronoun: 'ele' },
 };
 
 let scenarioInUse: ProfileScenario = 'default';
@@ -69,19 +73,21 @@ function profileOf(account: MockAccount): MockProfile {
   if (profile === undefined) {
     const seeded = seededProfiles[account.id];
     profile =
-      scenarioInUse === 'new' || seeded === undefined ? { nickname: null, pronoun: null } : { ...seeded };
+      scenarioInUse === 'default' && seeded !== undefined
+        ? { ...seeded }
+        : { unnamed: scenarioInUse === 'unnamed', nickname: null, pronoun: null };
     profiles.set(account.id, profile);
   }
   return profile;
 }
 
 function profileBody(account: MockAccount) {
-  const { nickname, pronoun } = profileOf(account);
+  const { unnamed, nickname, pronoun } = profileOf(account);
 
   return {
     profile: {
-      // The contract's name is a string; an account without one shows its e-mail's local part.
-      displayName: account.displayName ?? account.email.split('@')[0] ?? '',
+      // An account without a name reads "" (contract, «The model»).
+      displayName: unnamed ? '' : (account.displayName ?? ''),
       email: account.email,
       nickname,
       pronoun,
@@ -147,7 +153,7 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
 
         if (
           displayName === '' ||
-          Array.from(displayName).length > 80 ||
+          displayName.length > 64 ||
           /[\p{Cc}\p{Cf}]/u.test(displayName) ||
           !/^[a-z0-9][a-z0-9_.]{2,19}$/.test(nickname)
         ) {
@@ -157,6 +163,7 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
           return fixtureResponse(nicknameTaken);
         }
         account.displayName = displayName;
+        profileOf(account).unnamed = false;
         profileOf(account).nickname = nickname;
         return HttpResponse.json(profileBody(account), { headers: noStore });
       }),

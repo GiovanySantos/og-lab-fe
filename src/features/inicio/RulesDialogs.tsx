@@ -90,7 +90,7 @@ export function RulesDialog({ isAdmin, onClose, onAccepted }: RulesDialogProps) 
     if (reading.rules === null) {
       return (
         <p id={descriptionId} className="mt-4">
-          Ainda não há regras da comunidade.
+          As regras ainda não foram publicadas.
         </p>
       );
     }

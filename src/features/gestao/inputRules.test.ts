@@ -51,8 +51,11 @@ describe('the password rule (docs/specs/profile.md, «The password rule»)', () 
     expect(newPasswordError('ABCDEF1!')).toBe('A senha precisa ter uma letra minúscula.');
     expect(newPasswordError('Abcdefg!')).toBe('A senha precisa ter um número.');
     expect(newPasswordError('Abcdefg1')).toBe('A senha precisa ter um caractere especial, como ! ou #.');
-    // A space is a special character; accented letters are letters.
-    expect(newPasswordError('Ação ok 1')).toBeUndefined();
+    // A space is not a special character; accented letters are letters; any Unicode number counts.
+    expect(newPasswordError('Ação ok 1')).toBe('A senha precisa ter um caractere especial, como ! ou #.');
+    expect(newPasswordError('Ação ok 1!')).toBeUndefined();
+    expect(newPasswordError('Ação ok ²!')).toBeUndefined();
+    expect(newPasswordError('Ação\tok 1')).toBe('A senha precisa ter um caractere especial, como ! ou #.');
     // Code points: 7 emoji are 7 code points, though 14 UTF-16 units.
     expect(newPasswordError('😀'.repeat(7))).toBe('A senha precisa ter pelo menos 8 caracteres.');
   });

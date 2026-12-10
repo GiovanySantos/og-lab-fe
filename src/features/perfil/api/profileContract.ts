@@ -98,15 +98,15 @@ export function nicknameError(value: string): string | undefined {
   return undefined;
 }
 
-/** The display name rule (admin v1): 1 to 80 code points after trimming, no control characters. */
+/** The display name rule (admin v1): 1 to 64 UTF-16 code units after NFC and trimming (Zoom's `first_name`), no Cc or Cf. */
 export function displayNameError(value: string): string | undefined {
   const name = value.normalize('NFC').trim();
 
   if (name === '') {
     return 'Escreva seu nome.';
   }
-  if (Array.from(name).length > 80) {
-    return 'O nome pode ter até 80 caracteres.';
+  if (name.length > 64) {
+    return 'O nome pode ter até 64 caracteres.';
   }
   if (/[\p{Cc}\p{Cf}]/u.test(name)) {
     return 'O nome tem um caractere que não pode ser usado.';
@@ -114,10 +114,16 @@ export function displayNameError(value: string): string | undefined {
   return undefined;
 }
 
+/**
+ * A 400 `invalid-input.json` names no field (contract, readings chosen 9): the app checked every
+ * field already, so the server's refusal gets one general message (owner, 2026-12-10).
+ */
+export const invalidInputMessage = 'Não foi possível salvar. Confira os campos.';
+
 /** The pt-BR text for a failed profile write that no field explains. The server's text is never shown. */
 export function profileFailureMessage(error: unknown): string {
   if (error instanceof HttpError && error.status === 400) {
-    return 'Confira os dados e tente de novo.';
+    return invalidInputMessage;
   }
   if (error instanceof HttpError && error.status === 429) {
     return 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.';

@@ -132,9 +132,9 @@ describe('the session mock against contracts/session/v1', () => {
     expect(weak.status).toBe(passwordWeak.status);
     await expect(weak.json()).resolves.toEqual(passwordWeak.body);
 
-    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2' }, token))).status).toBe(204);
+    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2!' }, token))).status).toBe(204);
 
-    const again = await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2' }, token));
+    const again = await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2!' }, token));
     expect(again.status).toBe(passwordNotRequired.status);
     await expect(again.json()).resolves.toEqual(passwordNotRequired.body);
   });
@@ -201,7 +201,7 @@ describe('the e-mail routes of the session mock', () => {
     expect(mockMails().map(({ type }) => type)).toEqual(['invite', 'invite']);
 
     const token = tokenOf(await (await answer(post(sessionPaths.emailLink, lastLink()))).json());
-    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2' }, token))).status).toBe(204);
+    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2!' }, token))).status).toBe(204);
     await answer(post(sessionPaths.passwordRecovery, { email: elisa.email, captchaToken }));
     expect(mockMails().at(-1)?.type).toBe('recovery');
   });
@@ -274,7 +274,7 @@ describe('the e-mail routes of the session mock', () => {
     );
 
     const second = issueMockSession(created);
-    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2' }, token))).status).toBe(204);
+    expect((await answer(post(sessionPaths.password, { newPassword: 'Uma frase longa e minha 2!' }, token))).status).toBe(204);
     expect(findMockAccount(created)?.mustChangePassword).toBe(false);
     expect(isLiveMockAccessToken(token)).toBe(true);
     expect(isLiveMockAccessToken(second)).toBe(false);

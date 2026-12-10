@@ -5,6 +5,7 @@ import currentWrong from '../../../../contracts/profile/v1/password.current-wron
 import weak from '../../../../contracts/profile/v1/password.weak.json';
 import profileDefault from '../../../../contracts/profile/v1/profile.default.json';
 import profileNew from '../../../../contracts/profile/v1/profile.new.json';
+import profileUnnamed from '../../../../contracts/profile/v1/profile.unnamed.json';
 import { HttpError } from '../../../lib/http';
 import { firstName, greeting, initialsOf, welcomeWord } from './profileApi';
 import {
@@ -28,6 +29,7 @@ describe('the profile contract validator', () => {
       pronoun: 'ela',
     });
     expect(parseProfileBody(profileNew.body)).toMatchObject({ nickname: null, pronoun: null });
+    expect(parseProfileBody(profileUnnamed.body)).toMatchObject({ displayName: '', nickname: null });
     expect(parseNoContent(null)).toBeNull();
   });
 
@@ -51,7 +53,7 @@ describe('the profile contract validator', () => {
     expect(profileRefusals.weak).toEqual({ status: weak.status, error: weak.body.error });
     expect(isProfileRefusal(new HttpError(409, nicknameTaken.body.error), 'nicknameTaken')).toBe(true);
     expect(isProfileRefusal(new HttpError(422, weak.body.error), 'currentWrong')).toBe(false);
-    expect(profileFailureMessage(new HttpError(400, 'x'))).toBe('Confira os dados e tente de novo.');
+    expect(profileFailureMessage(new HttpError(400, 'x'))).toBe('Não foi possível salvar. Confira os campos.');
     expect(profileFailureMessage(new Error('x'))).toBe('Não foi possível salvar agora. Tente de novo em instantes.');
   });
 
@@ -62,7 +64,10 @@ describe('the profile contract validator', () => {
     expect(nicknameError('a'.repeat(21))).toMatch(/^Use de 3 a 20/);
     expect(nicknameError('ana_1.x')).toBeUndefined();
     expect(displayNameError(' ')).toBe('Escreva seu nome.');
-    expect(displayNameError('a'.repeat(81))).toBe('O nome pode ter até 80 caracteres.');
+    expect(displayNameError('a'.repeat(64))).toBeUndefined();
+    expect(displayNameError('a'.repeat(65))).toBe('O nome pode ter até 64 caracteres.');
+    // UTF-16 code units, as Zoom counts them: 32 emoji are 64 units.
+    expect(displayNameError('😀'.repeat(33))).toBe('O nome pode ter até 64 caracteres.');
     expect(displayNameError('Ana​')).toBe('O nome tem um caractere que não pode ser usado.');
   });
 });

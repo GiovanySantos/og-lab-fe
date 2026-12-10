@@ -15,7 +15,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 import { readEmailLink } from './emailLink';
 
-const longPhrase = 'Uma frase longa que é só minha 2';
+const longPhrase = 'Uma frase longa que é só minha 2!';
 
 /** A link the mock mailbox issued to Ana (recovery) or to a newly invited Elisa (invite). */
 function issueLink(type: MockLinkType) {

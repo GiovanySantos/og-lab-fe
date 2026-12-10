@@ -1,5 +1,6 @@
 import { HttpError, isContractError } from '../../../lib/http';
 import { hasExactKeys } from '../../../lib/json';
+import { invalidInputMessage } from '../../perfil/api/profileContract';
 
 /** A notice of the board (`contracts/home/v1/`, «The model»): plain text, valid for 24 hours. */
 export interface Notice {
@@ -132,7 +133,7 @@ export function homeFailureMessage(error: unknown): string {
     return 'Sua conta não pode fazer esta alteração.';
   }
   if (error instanceof HttpError && error.status === 400) {
-    return 'Confira o que foi escrito e tente de novo.';
+    return invalidInputMessage;
   }
   if (error instanceof HttpError && error.status === 429) {
     return 'Muitas ações seguidas. Aguarde um minuto e tente de novo.';

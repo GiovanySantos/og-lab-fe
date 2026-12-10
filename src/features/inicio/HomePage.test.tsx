@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import rulesPending from '../../../contracts/home/v1/rules.pending.json';
 import unavailable from '../../../contracts/home/v1/unavailable.json';
+import profileInvalid from '../../../contracts/profile/v1/invalid-input.json';
 import { mockNotices, publishMockRules, removeMockNotice, resetMockHome } from '../../mocks/homeHandlers';
 import { resetMockProfiles } from '../../mocks/profileHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
@@ -210,7 +211,9 @@ describe('the community rules', () => {
     renderRoute('/');
 
     const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
-    expect(button).toHaveAccessibleDescription(', aceite pendente');
+    await waitFor(() => {
+      expect(button).toHaveAccessibleDescription(', aceite pendente');
+    });
 
     await user.click(button);
     const dialog = screen.getByRole('dialog', { name: 'Regras da comunidade' });
@@ -255,17 +258,26 @@ describe('the community rules', () => {
     resetMockHome('default', 'pending');
     renderRoute('/');
 
-    await screen.findByRole('button', { name: 'Regras da comunidade' });
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Regras da comunidade' })).toHaveAccessibleDescription(', aceite pendente');
+    });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ver todos' })).toBeEnabled();
   });
 
-  it('hides the button from members while no version exists, and lets an admin write the first', async () => {
+  it('shows the button with no alert while no version exists, and says the rules are not published', async () => {
+    const user = userEvent.setup();
     resetMockHome('default', 'none');
     renderRoute('/');
 
-    await screen.findByRole('button', { name: 'Ver todos' });
-    expect(screen.queryByRole('button', { name: 'Regras da comunidade' })).not.toBeInTheDocument();
+    const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
+    expect(button).not.toHaveAccessibleDescription();
+    await user.click(button);
+
+    const dialog = screen.getByRole('dialog', { name: 'Regras da comunidade' });
+    expect(dialog).toHaveAccessibleDescription('As regras ainda não foram publicadas.');
+    expect(within(dialog).queryByRole('button', { name: 'Escrever regras' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Li e aceito' })).not.toBeInTheDocument();
   });
 
   it('lets an admin publish a new version, which counts as the admin’s acceptance', async () => {
@@ -276,7 +288,7 @@ describe('the community rules', () => {
     const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
     expect(button).not.toHaveAccessibleDescription();
     await user.click(button);
-    expect(screen.getByText('Ainda não há regras da comunidade.')).toBeInTheDocument();
+    expect(screen.getByText('As regras ainda não foram publicadas.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Escrever regras' }));
 
     const form = screen.getByRole('dialog', { name: 'Escrever regras' });
@@ -359,6 +371,49 @@ describe('the nickname dialog of the first sign-in', () => {
       /Use de 3 a 20 letras sem acento, números, _ ou ponto, começando por letra ou número\./,
     );
     expect(requests).toHaveLength(0);
+  });
+
+  it('asks an account without a name for its name too, and only for what is missing', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('unnamed');
+    const requests = recordRequests('/profile/identity');
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Seu nome e seu @apelido' });
+    const name = within(dialog).getByLabelText('Nome · só membros veem');
+    expect(name).toHaveFocus();
+    // Nothing typed: the name is required, 1 to 64 characters.
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(name).toHaveAccessibleDescription('Escreva seu nome.');
+
+    await user.type(name, 'a'.repeat(65));
+    await user.type(within(dialog).getByLabelText('Apelido'), 'ana.grow');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(name).toHaveAccessibleDescription('O nome pode ter até 64 caracteres.');
+    expect(requests).toHaveLength(0);
+
+    await user.clear(name);
+    await user.type(name, 'Ana Souza');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await expect(requests[0]?.json()).resolves.toEqual({ displayName: 'Ana Souza', nickname: 'ana.grow' });
+    expect(screen.getByText('Seja bem-vinde, Ana!')).toBeInTheDocument();
+  });
+
+  it('shows one general message when the server refuses the input', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('new');
+    server.use(http.put('/profile/identity', () => fixtureResponse(profileInvalid)));
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha seu @apelido' });
+    await user.type(within(dialog).getByLabelText('Apelido'), 'ana.grow');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    expect(await within(dialog).findByText('Não foi possível salvar. Confira os campos.')).toBeInTheDocument();
   });
 
   it('stands over every signed-in page, not only Início', async () => {

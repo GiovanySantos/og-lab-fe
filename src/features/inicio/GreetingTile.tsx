@@ -52,9 +52,9 @@ export function GreetingTile({ isAdmin, className = '' }: GreetingTileProps) {
 }
 
 /**
- * «Regras da comunidade»: an icon button that shows a gold dot, and says «, aceite pendente»,
- * while the current version is not accepted. Members see no button while no version exists;
- * admins see it, to write the first one. Accepting never blocks the app (owner, 2026-12-10).
+ * «Regras da comunidade»: an icon button, always shown (owner, 2026-12-10), with a gold dot and
+ * «, aceite pendente» while the current version is not accepted. While no version exists it has
+ * no alert and its dialog says the rules were not published yet. Accepting never blocks the app.
  */
 function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
   const read = useRules();
@@ -64,8 +64,6 @@ function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
   const noteId = useId();
   const buttonRef = useRef<HTMLButtonElement>(null);
   const hasRules = reading?.rules !== undefined && reading.rules !== null;
-  // A failed reading still shows the button: the dialog says so and tries again.
-  const shown = reading === undefined ? read.isError : hasRules || isAdmin;
   const pending = hasRules && !reading.accepted;
 
   return (
@@ -73,39 +71,37 @@ function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
       <p role="status" className="text-sm empty:sr-only">
         {status.text}
       </p>
-      {shown && (
-        <button
-          ref={buttonRef}
-          type="button"
-          aria-label="Regras da comunidade"
-          aria-describedby={pending ? noteId : undefined}
-          onClick={() => {
-            status.clear();
-            setOpen(true);
-          }}
-          className="group absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border border-off-white/30 bg-plant-black/25 hover:bg-plant-black/45 active:bg-plant-black/60"
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-label="Regras da comunidade"
+        aria-describedby={pending ? noteId : undefined}
+        onClick={() => {
+          status.clear();
+          setOpen(true);
+        }}
+        className="group absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border border-off-white/30 bg-plant-black/25 hover:bg-plant-black/45 active:bg-plant-black/60"
+      >
+        <HomeIcon name="alert" />
+        {/* The tooltip repeats the name, so it is hidden from assistive technology. */}
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-full right-0 z-10 mt-2 hidden rounded-lg border border-off-white/30 bg-plant-black px-3 py-1 text-sm whitespace-nowrap text-off-white group-hover:block group-focus-visible:block"
         >
-          <HomeIcon name="alert" />
-          {/* The tooltip repeats the name, so it is hidden from assistive technology. */}
-          <span
-            aria-hidden="true"
-            className="pointer-events-none absolute top-full right-0 z-10 mt-2 hidden rounded-lg border border-off-white/30 bg-plant-black px-3 py-1 text-sm whitespace-nowrap text-off-white group-hover:block group-focus-visible:block"
-          >
-            Regras da comunidade
-          </span>
-          {pending && (
-            <>
-              <span
-                aria-hidden="true"
-                className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-og-gold forced-colors:bg-[CanvasText]"
-              />
-              <span id={noteId} hidden>
-                , aceite pendente
-              </span>
-            </>
-          )}
-        </button>
-      )}
+          Regras da comunidade
+        </span>
+        {pending && (
+          <>
+            <span
+              aria-hidden="true"
+              className="absolute top-1.5 right-1.5 size-2.5 rounded-full bg-og-gold forced-colors:bg-[CanvasText]"
+            />
+            <span id={noteId} hidden>
+              , aceite pendente
+            </span>
+          </>
+        )}
+      </button>
       {open && (
         <RulesDialog
           isAdmin={isAdmin}

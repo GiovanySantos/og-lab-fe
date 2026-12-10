@@ -14,7 +14,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
 
-const longPhrase = 'Uma frase longa que é só minha 2';
+const longPhrase = 'Uma frase longa que é só minha 2!';
 
 function newPasswordField() {
   return screen.getByLabelText('Nova senha');

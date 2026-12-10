@@ -5,10 +5,12 @@ import { flushSync } from 'react-dom';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { Panel } from '../../components/Panel';
+import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import { profileApi, profileKeys, useProfile } from './api/profileApi';
 import {
   type Profile,
+  displayNameError,
   isProfileRefusal,
   nicknameError,
   nicknameTakenMessage,
@@ -18,30 +20,49 @@ import {
 import { NicknameField } from './NicknameField';
 
 /**
- * The required nickname dialog of the first sign-in (docs/specs/home.md): every signed-in page
- * renders it while the profile has no `@apelido`. It has no close button, Escape does nothing,
- * and the native modal makes the rest of the app, the menu and «Sair» included, inert until a
- * nickname is saved. A profile that cannot be read shows nothing: og-lab-be stays the rule.
+ * The required dialog of the first sign-in (docs/specs/home.md): every signed-in page renders it
+ * while the profile has no `@apelido`, or no name (`displayName: ""`, owner 2026-12-10). It asks
+ * only for what is missing. It has no close button, Escape does nothing, and the native modal
+ * makes the rest of the app, the menu and «Sair» included, inert until it is saved. A profile
+ * that cannot be read shows nothing: og-lab-be stays the rule.
  */
 export function NicknameGate() {
   const profile = useProfile();
 
-  if (profile.data === undefined || profile.data.nickname !== null) {
+  if (profile.data === undefined || (profile.data.nickname !== null && profile.data.displayName !== '')) {
     return null;
   }
-  return <NicknameDialog profile={profile.data} />;
+  return <IdentityDialog profile={profile.data} />;
 }
 
-function NicknameDialog({ profile }: { readonly profile: Profile }) {
+interface Errors {
+  readonly displayName: string | undefined;
+  readonly nickname: string | undefined;
+}
+
+const noErrors: Errors = { displayName: undefined, nickname: undefined };
+
+function dialogTitle(asksName: boolean, asksNickname: boolean): string {
+  if (asksName && asksNickname) {
+    return 'Seu nome e seu @apelido';
+  }
+  return asksName ? 'Seu nome' : 'Escolha seu @apelido';
+}
+
+function IdentityDialog({ profile }: { readonly profile: Profile }) {
   const queryClient = useQueryClient();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const asksName = profile.displayName === '';
+  const asksNickname = profile.nickname === null;
+  const nameRef = useRef<HTMLInputElement>(null);
+  const nicknameRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const introId = useId();
-  const [error, setError] = useState<string | undefined>(undefined);
+  const [errors, setErrors] = useState<Errors>(noErrors);
   const [sentFromField, setSentFromField] = useState(false);
   const fieldAlert = useFieldAlert();
   const mutation = useMutation({
-    mutationFn: (nickname: string) => profileApi.saveIdentity(profile.displayName, nickname),
+    mutationFn: ({ displayName, nickname }: { readonly displayName: string; readonly nickname: string }) =>
+      profileApi.saveIdentity(displayName, nickname),
     onSuccess: (saved) => {
       // The gate closes on the saved profile; focus goes back where it was.
       queryClient.setQueryData(profileKeys.profile, saved);
@@ -49,10 +70,10 @@ function NicknameDialog({ profile }: { readonly profile: Profile }) {
     onError: (failure) => {
       if (isProfileRefusal(failure, 'nicknameTaken')) {
         flushSync(() => {
-          setError(nicknameTakenMessage);
+          setErrors({ displayName: undefined, nickname: nicknameTakenMessage });
           fieldAlert.clear();
         });
-        reportFirstInvalid([{ input: inputRef.current, error: nicknameTakenMessage }], fieldAlert.announceLater);
+        reportFirstInvalid([{ input: nicknameRef.current, error: nicknameTakenMessage }], fieldAlert.announceLater);
       }
     },
     gcTime: 0,
@@ -64,18 +85,31 @@ function NicknameDialog({ profile }: { readonly profile: Profile }) {
       return;
     }
 
-    const value = new FormData(event.currentTarget).get('nickname');
-    const nickname = typeof value === 'string' ? value : '';
-    const fieldError = nicknameError(nickname);
+    const form = new FormData(event.currentTarget);
+    const displayName = asksName ? readField(form, 'displayName') : profile.displayName;
+    const nickname = profile.nickname ?? readField(form, 'nickname');
+    const next: Errors = {
+      displayName: asksName ? displayNameError(displayName) : undefined,
+      nickname: asksNickname ? nicknameError(nickname) : undefined,
+    };
 
     mutation.reset();
     flushSync(() => {
-      setError(fieldError);
+      setErrors(next);
       fieldAlert.clear();
     });
-    if (!reportFirstInvalid([{ input: inputRef.current, error: fieldError }], fieldAlert.announceLater)) {
+
+    const failed = reportFirstInvalid(
+      [
+        { input: nameRef.current, error: next.displayName },
+        { input: nicknameRef.current, error: next.nickname },
+      ],
+      fieldAlert.announceLater,
+    );
+
+    if (!failed) {
       setSentFromField(document.activeElement !== submitRef.current);
-      mutation.mutate(normalizeNickname(nickname));
+      mutation.mutate({ displayName: displayName.normalize('NFC').trim(), nickname: normalizeNickname(nickname) });
     }
   };
 
@@ -83,9 +117,15 @@ function NicknameDialog({ profile }: { readonly profile: Profile }) {
     mutation.isError && !isProfileRefusal(mutation.error, 'nicknameTaken') ? profileFailureMessage(mutation.error) : undefined;
 
   return (
-    <Dialog title="Escolha seu @apelido" describedBy={introId} initialFocusRef={inputRef}>
+    <Dialog
+      title={dialogTitle(asksName, asksNickname)}
+      describedBy={introId}
+      initialFocusRef={asksName ? nameRef : nicknameRef}
+    >
       <p id={introId} className="mt-2">
-        É como você aparece nos diários. Dá para trocar depois no Perfil.
+        {asksNickname
+          ? 'É como você aparece nos diários. Dá para trocar depois no Perfil.'
+          : 'É como os membros e a equipe veem você. Dá para trocar depois no Perfil.'}
       </p>
       <form method="post" noValidate onSubmit={handleSubmit} className="mt-4 flex flex-col gap-6">
         <p role="alert" className="sr-only">
@@ -94,7 +134,16 @@ function NicknameDialog({ profile }: { readonly profile: Profile }) {
         <p role="status" className="sr-only">
           {mutation.isPending && sentFromField ? 'Salvando…' : ''}
         </p>
-        <NicknameField ref={inputRef} error={error} />
+        {asksName && (
+          <TextField
+            ref={nameRef}
+            label="Nome · só membros veem"
+            name="displayName"
+            autoComplete="name"
+            error={errors.displayName}
+          />
+        )}
+        {asksNickname && <NicknameField ref={nicknameRef} error={errors.nickname} />}
         <div role="alert" className="empty:sr-only">
           {requestError !== undefined && (
             <Panel tone="alert">
@@ -108,4 +157,9 @@ function NicknameDialog({ profile }: { readonly profile: Profile }) {
       </form>
     </Dialog>
   );
+}
+
+function readField(form: FormData, name: string): string {
+  const value = form.get(name);
+  return typeof value === 'string' ? value : '';
 }
