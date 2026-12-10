@@ -7,7 +7,7 @@ import type { RestoreResult } from '../features/auth/authClient';
 import { apiPathPattern } from '../lib/apiPaths';
 import { expectFocusedPageTitle } from '../test/pageTitle';
 import { renderAcademiaRoute, renderRoute } from '../test/renderRoute';
-import { createFakeAuthClient, createTestAuthClient, testAdmin, testUser } from '../test/testAuthClient';
+import { createFakeAuthClient, createTestAuthClient, testUser } from '../test/testAuthClient';
 import { academiaRoutes, routes } from './routes';
 
 /** Every path the router knows, joined with its parents'. */
@@ -20,7 +20,8 @@ function routePaths(children: readonly RouteObject[], parent = ''): string[] {
 
 const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Canais', 'Política', 'Biblioteca', 'Parceiros'];
 
-const greeting = `Olá, ${testUser.displayName ?? ''}!`;
+// The home page's h1, visually hidden: the tiles name themselves (docs/specs/home.md).
+const greeting = 'Início';
 
 describe('the app routes and the backend', () => {
   it.each([
@@ -81,7 +82,7 @@ describe('the published app, signed in', () => {
   it('shows «Gestão» to an admin, leading to «Pessoas»', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/', { session: 'admin' });
-    await expectFocusedPageTitle(`Olá, ${testAdmin.displayName ?? ''}!`);
+    await expectFocusedPageTitle(greeting);
     const gestao = within(screen.getByRole('banner')).getByRole('link', { name: 'Gestão' });
 
     expect(gestao).toHaveAttribute('href', '/gestao');
@@ -110,7 +111,8 @@ describe('the published app, signed in', () => {
       const home = screen.getByRole('link', { name: 'Ir para o início' });
       expect(home).toHaveAttribute('href', '/');
       expect(screen.queryByRole('heading', { name: 'Academia OG' })).not.toBeInTheDocument();
-      expect(fetchSpy).not.toHaveBeenCalled();
+      // No academy or live request: only the shell's own profile reading.
+      expect(fetchSpy.mock.calls.map(([input]) => (input instanceof Request ? input.url : input.toString())).filter((url) => !url.endsWith('/profile'))).toEqual([]);
 
       await user.click(home);
 
@@ -135,7 +137,7 @@ describe('the published app, signed in', () => {
     expect(router.state.location.search).toBe(search);
     expect(router.state.historyAction).toBe('REPLACE');
     if (pathname === '/') {
-      await expectFocusedPageTitle(`Olá, ${testAdmin.displayName ?? ''}!`);
+      await expectFocusedPageTitle(greeting);
     }
   });
 });
@@ -153,7 +155,7 @@ describe('the session guard', () => {
     expect(router.state.location.search).toBe(search);
     expect(router.state.historyAction).toBe('REPLACE');
     expect(screen.queryByRole('banner')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Olá/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Seja bem-vind/)).not.toBeInTheDocument();
   });
 
   it('shows only «Verificando acesso…» while the session is being restored', () => {
@@ -213,7 +215,7 @@ describe('the session guard', () => {
     });
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/entrar');
-    expect(screen.queryByText(/Olá/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Seja bem-vind/)).not.toBeInTheDocument();
   });
 
   it('shows no notice after a reload of the login page itself', async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { newPasswordError, passwordTooLongMessage } from '../auth/passwordRule';
+import { newPasswordError, passwordChecks, passwordTooLongMessage } from '../auth/passwordRule';
 import { displayNameError, emailError, normalizeName, readPage, readSearch, roleNameError, searchError } from './inputRules';
 
 describe('the staff input rules (contracts/admin/v1, «Requests»)', () => {
@@ -43,19 +43,37 @@ describe('the staff input rules (contracts/admin/v1, «Requests»)', () => {
   });
 });
 
-describe('the password rule (spec «Password rule»)', () => {
-  it('needs 15 code points and at most 72 bytes after NFKC, and no composition rule', () => {
-    expect(newPasswordError('quinze letras a')).toBeUndefined();
-    expect(newPasswordError('catorze letras')).toBe('A senha precisa ter pelo menos 15 caracteres.');
-    expect(newPasswordError('a'.repeat(72))).toBeUndefined();
-    expect(newPasswordError('a'.repeat(73))).toBe(passwordTooLongMessage);
-    expect(newPasswordError('é'.repeat(36))).toBeUndefined();
-    expect(newPasswordError('é'.repeat(37))).toBe(passwordTooLongMessage);
+describe('the password rule (docs/specs/profile.md, «The password rule»)', () => {
+  it('needs 8 code points with an uppercase, a lowercase, a number and a special character', () => {
+    expect(newPasswordError('Abcdef1!')).toBeUndefined();
+    expect(newPasswordError('Abcde1!')).toBe('A senha precisa ter pelo menos 8 caracteres.');
+    expect(newPasswordError('abcdef1!')).toBe('A senha precisa ter uma letra maiúscula.');
+    expect(newPasswordError('ABCDEF1!')).toBe('A senha precisa ter uma letra minúscula.');
+    expect(newPasswordError('Abcdefg!')).toBe('A senha precisa ter um número.');
+    expect(newPasswordError('Abcdefg1')).toBe('A senha precisa ter um caractere especial, como ! ou #.');
+    // A space is a special character; accented letters are letters.
+    expect(newPasswordError('Ação ok 1')).toBeUndefined();
+    // Code points: 7 emoji are 7 code points, though 14 UTF-16 units.
+    expect(newPasswordError('😀'.repeat(7))).toBe('A senha precisa ter pelo menos 8 caracteres.');
+  });
+
+  it('allows at most 72 bytes after NFKC', () => {
+    expect(newPasswordError(`Aa1!${'a'.repeat(68)}`)).toBeUndefined();
+    expect(newPasswordError(`Aa1!${'a'.repeat(69)}`)).toBe(passwordTooLongMessage);
+    expect(newPasswordError(`Aa1!${'é'.repeat(34)}`)).toBeUndefined();
+    expect(newPasswordError(`Aa1!${'é'.repeat(35)}`)).toBe(passwordTooLongMessage);
     expect(passwordTooLongMessage).toBe(
       'Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.',
     );
-    // 15 emoji are 15 code points, though 30 UTF-16 units.
-    expect(newPasswordError('😀'.repeat(15))).toBeUndefined();
-    expect(newPasswordError('😀'.repeat(14))).toBe('A senha precisa ter pelo menos 15 caracteres.');
+  });
+
+  it('reports each part of the rule for the checklist', () => {
+    expect(passwordChecks('abc').map(({ id, met }) => [id, met])).toEqual([
+      ['length', false],
+      ['uppercase', false],
+      ['lowercase', true],
+      ['number', false],
+      ['special', false],
+    ]);
   });
 });

@@ -362,10 +362,10 @@ describe('createSessionClient: the forced password change', () => {
     const { client, changes } = await signedInAsBruno();
     const token = await client.getAccessToken();
 
-    await expect(client.changePassword('uma frase longa e minha')).resolves.toEqual({ ok: true });
+    await expect(client.changePassword('Uma frase longa e minha 2')).resolves.toEqual({ ok: true });
 
     expect(requests.map(bearerOf)).toEqual([token]);
-    await expect(requests[0]?.json()).resolves.toEqual({ newPassword: 'uma frase longa e minha' });
+    await expect(requests[0]?.json()).resolves.toEqual({ newPassword: 'Uma frase longa e minha 2' });
     expect(changes).toHaveLength(1);
     expect(changes).toMatchObject([{ type: 'userChanged', user: { mustChangePassword: false } }]);
   });
@@ -379,7 +379,7 @@ describe('createSessionClient: the forced password change', () => {
     server.use(http.post(sessionPaths.password, answer));
     const { client, changes } = await signedInAsBruno();
 
-    await expect(client.changePassword('uma frase longa e minha')).resolves.toEqual({ ok: false, failure });
+    await expect(client.changePassword('Uma frase longa e minha 2')).resolves.toEqual({ ok: false, failure });
     expect(changes).toEqual([]);
   });
 });

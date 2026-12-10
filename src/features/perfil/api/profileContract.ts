@@ -1,0 +1,126 @@
+import { HttpError, isContractError } from '../../../lib/http';
+import { hasExactKeys } from '../../../lib/json';
+
+/** `ela`, `ele`, `elu`, or `null` when none was chosen (`contracts/profile/v1/`). */
+export type Pronoun = 'ela' | 'ele' | 'elu';
+
+export const pronouns: readonly Pronoun[] = ['ela', 'ele', 'elu'];
+
+/** The signed-in person's own profile (`contracts/profile/v1/`, «The model»). */
+export interface Profile {
+  readonly displayName: string;
+  readonly email: string;
+  /** The public `@apelido`, without the `@`; `null` until it is set. */
+  readonly nickname: string | null;
+  readonly pronoun: Pronoun | null;
+}
+
+export class ProfileContractError extends Error {
+  override readonly name = 'ProfileContractError';
+}
+
+function isPronoun(value: unknown): value is Pronoun {
+  return value === 'ela' || value === 'ele' || value === 'elu';
+}
+
+function parseProfile(value: unknown): Profile {
+  if (!hasExactKeys(value, ['displayName', 'email', 'nickname', 'pronoun'])) {
+    throw new ProfileContractError('A profile without exactly its four keys');
+  }
+
+  const { displayName, email, nickname, pronoun } = value;
+
+  if (typeof displayName !== 'string' || typeof email !== 'string') {
+    throw new ProfileContractError('A profile whose name or e-mail is not a string');
+  }
+  if (nickname !== null && typeof nickname !== 'string') {
+    throw new ProfileContractError('A profile whose nickname is neither a string nor null');
+  }
+  if (pronoun !== null && !isPronoun(pronoun)) {
+    throw new ProfileContractError('A profile with an unknown pronoun');
+  }
+  return { displayName, email, nickname, pronoun };
+}
+
+/** The body of `profile.default.json` and `profile.new.json`: `{ "profile": … }`. */
+export function parseProfileBody(data: unknown): Profile {
+  if (!hasExactKeys(data, ['profile'])) {
+    throw new ProfileContractError('A profile body without exactly the key «profile»');
+  }
+  return parseProfile(data['profile']);
+}
+
+/** A 204 sends no body; anything else is off-contract. */
+export function parseNoContent(data: unknown): null {
+  if (data !== null) {
+    throw new ProfileContractError('A 204 with a body');
+  }
+  return null;
+}
+
+/**
+ * The refusals of `contracts/profile/v1/` that the screens tell apart, by status and exact
+ * `error` string, never shown. `profileContract.test.ts` pins them to the fixtures.
+ */
+export const profileRefusals = {
+  nicknameTaken: { status: 409, error: 'This nickname is taken.' },
+  currentWrong: { status: 422, error: 'The current password is wrong.' },
+  weak: { status: 422, error: 'This password cannot be used.' },
+} as const;
+
+export type ProfileRefusal = keyof typeof profileRefusals;
+
+export function isProfileRefusal(error: unknown, refusal: ProfileRefusal): boolean {
+  const { status, error: text } = profileRefusals[refusal];
+  return isContractError(error, status, text);
+}
+
+/** The nickname rule (docs/specs/diaries.md): 3 to 20 of a-z, 0-9, `_` and `.`, starting with a letter or digit. */
+const nicknamePattern = /^[a-z0-9][a-z0-9_.]{2,19}$/;
+
+/** The nickname as it is sent: trimmed, without a leading `@`, lower-cased. */
+export function normalizeNickname(value: string): string {
+  return value.trim().replace(/^@/, '').toLowerCase();
+}
+
+export const nicknameTakenMessage = 'Esse @apelido já está em uso.';
+
+/** The client's check of a nickname before any request; the server's is the rule. */
+export function nicknameError(value: string): string | undefined {
+  const nickname = normalizeNickname(value);
+
+  if (nickname === '') {
+    return 'Escolha um @apelido.';
+  }
+  if (!nicknamePattern.test(nickname)) {
+    return 'Use de 3 a 20 letras sem acento, números, _ ou ponto, começando por letra ou número.';
+  }
+  return undefined;
+}
+
+/** The display name rule (admin v1): 1 to 80 code points after trimming, no control characters. */
+export function displayNameError(value: string): string | undefined {
+  const name = value.normalize('NFC').trim();
+
+  if (name === '') {
+    return 'Escreva seu nome.';
+  }
+  if (Array.from(name).length > 80) {
+    return 'O nome pode ter até 80 caracteres.';
+  }
+  if (/[\p{Cc}\p{Cf}]/u.test(name)) {
+    return 'O nome tem um caractere que não pode ser usado.';
+  }
+  return undefined;
+}
+
+/** The pt-BR text for a failed profile write that no field explains. The server's text is never shown. */
+export function profileFailureMessage(error: unknown): string {
+  if (error instanceof HttpError && error.status === 400) {
+    return 'Confira os dados e tente de novo.';
+  }
+  if (error instanceof HttpError && error.status === 429) {
+    return 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.';
+  }
+  return 'Não foi possível salvar agora. Tente de novo em instantes.';
+}

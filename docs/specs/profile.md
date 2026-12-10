@@ -1,6 +1,6 @@
 # Profile (v1)
 
-- Date: 2026-12-09. Status: specified, not built. Neither og-lab-be nor this app implements it yet.
+- Date: 2026-12-09. Status: built in the app against the mocks (`src/features/perfil/`, at `/perfil`); og-lab-be implements `contracts/profile/v1/` in parallel.
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)) and the final screens plan ([canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Perfil`, `V2PerfilErro`, `V2PerfilCelular`).
 - Contract: [`contracts/profile/v1/`](../../contracts/profile/v1/README.md).
 

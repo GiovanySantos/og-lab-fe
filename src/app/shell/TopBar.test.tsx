@@ -37,12 +37,13 @@ function areaItems(menu: HTMLElement) {
 }
 
 describe('TopBar', () => {
-  it('holds only the OG LAB logo and the side menu', () => {
+  it('holds the OG LAB logo, the side menu and, after it in Tab order, the profile avatar', () => {
     const { banner, menu } = renderTopBar();
 
     expect(within(banner).getByText('OG LAB')).toBeInTheDocument();
-    expect(banner.children).toHaveLength(2);
-    expect(banner.lastElementChild).toBe(menu);
+    expect(banner.children).toHaveLength(3);
+    expect(banner.children[1]).toBe(menu);
+    expect(banner.lastElementChild).toContainElement(within(banner).getByRole('link', { name: 'Perfil' }));
   });
 
   it('marks Academia OG as the current page', () => {

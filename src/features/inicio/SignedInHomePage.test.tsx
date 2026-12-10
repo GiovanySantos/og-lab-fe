@@ -1,48 +1,19 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { SessionContext, type SessionContextValue } from '../auth/sessionContext';
-import type { SessionState } from '../auth/sessionState';
-import { testUser } from '../../test/testAuthClient';
-import { SignedInHomePage } from './SignedInHomePage';
-
-function renderWith(state: SessionState) {
-  const value: SessionContextValue = {
-    state,
-    signIn: () => Promise.resolve({ ok: false, failure: { kind: 'unavailable' } }),
-    signOut: () => Promise.resolve(true),
-    retryRestore: () => Promise.resolve(),
-    abandonRestore: () => undefined,
-    changePassword: () => Promise.resolve({ ok: true }),
-    requestPasswordRecovery: () => Promise.resolve({ ok: true }),
-    verifyEmailLink: () => Promise.resolve({ ok: false, failure: 'unavailable' }),
-  };
-
-  render(
-    <SessionContext value={value}>
-      <MemoryRouter>
-        <SignedInHomePage />
-      </MemoryRouter>
-    </SessionContext>,
-  );
-  return screen.getByRole('heading', { level: 1 });
-}
+import { renderRoute } from '../../test/renderRoute';
 
 describe('SignedInHomePage', () => {
-  it('greets the person by display name', () => {
-    expect(renderWith({ status: 'signedIn', user: { ...testUser, displayName: 'Ana Souza' } })).toHaveTextContent(
-      /^Olá, Ana Souza!$/,
-    );
+  it('gives an admin the notice board’s «Novo aviso» and a member none', async () => {
+    renderRoute('/', { session: 'admin' });
+
+    expect(await screen.findByRole('button', { name: 'Novo aviso' })).toBeInTheDocument();
   });
 
-  it('greets by e-mail when the person has no display name', () => {
-    expect(renderWith({ status: 'signedIn', user: { ...testUser, displayName: null } })).toHaveTextContent(
-      `Olá, ${testUser.email}!`,
-    );
-  });
+  it('gives a member no «Novo aviso»', async () => {
+    renderRoute('/');
 
-  it('greets with «Olá!» alone when there is no session', () => {
-    expect(renderWith({ status: 'signedOut', reason: 'initial' })).toHaveTextContent(/^Olá!$/);
+    await screen.findByRole('button', { name: 'Ver todos' });
+    expect(screen.queryByRole('button', { name: 'Novo aviso' })).not.toBeInTheDocument();
   });
 });

@@ -7,7 +7,7 @@ import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import type { PasswordChangeFailure, PasswordChangeResult } from './authClient';
-import { newPasswordError } from './passwordRule';
+import { newPasswordError, passwordRuleHint } from './passwordRule';
 import { useSession } from './useSession';
 
 interface FieldErrors {
@@ -122,7 +122,7 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
         type="password"
         autoComplete="new-password"
         required
-        hint="Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem."
+        hint={passwordRuleHint}
         error={errors.password}
       />
       <TextField

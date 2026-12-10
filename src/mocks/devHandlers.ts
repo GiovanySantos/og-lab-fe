@@ -3,7 +3,9 @@ import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
 import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
+import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
+import { profileHandlers, readProfileScenario } from './profileHandlers';
 import {
   readEmailLinkScenario,
   readLoginScenario,
@@ -16,11 +18,11 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy and live mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile and home mocks
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `access`, `liveClasses` and `liveJoin` parameters then have
+ * `recovery`, `emailLink`, `admin`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices` and `rules` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -48,5 +50,11 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
+    ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
+    ...homeHandlers({
+      notices: readNoticesScenario(params.get('notices')),
+      rules: readRulesScenario(params.get('rules')),
+      session,
+    }),
   ];
 }
