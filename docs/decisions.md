@@ -642,3 +642,54 @@ This amends «The profile, the pronoun greeting and a new password rule» (2026-
 Decided by: owner. Specified in [specs/home.md](specs/home.md#first-delivery).
 
 - Início is built right after its contract, before Diários, Discussões and Comunidade. Until the Diários page exists, «Diário fixado» reads «Nenhum diário fixado.» with no «Ver diários» link; until Discussões and Comunidade have contracts, «Feeds fixados» reads «Nenhum feed fixado.».
+
+## 2026-12-10: Accepting the community rules does not block the app
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#community-rules), contract `contracts/home/v1/` (readings chosen 8, unchanged).
+
+- A member who has not accepted the current version of the community rules keeps using the whole app; only the alert on the greeting tile's «Regras da comunidade» button reminds them. No route refuses such a member, and no required dialog asks for the acceptance.
+- This closes the open question of [specs/home.md](specs/home.md#open-questions) and confirms the default of «Community rules on the greeting tile, accepted per version» (2026-12-10).
+
+## 2026-12-10: Início and the profile built against the mocks
+
+Decided by: Tech Lead (technical), within the specifications of [specs/home.md](specs/home.md) and [specs/profile.md](specs/profile.md).
+
+- **The mosaic grid starts at `lg`** (1024 CSS px), not `md`: at `md` the content box, past the side menu, leaves the 5-column notice tile about 250 px wide. Below `lg` the tiles stack in the spec's order (greeting, pinned feeds, notices, pinned diary). Each row is at least the canvas's height (140/171/200 px for members, 150/191/220 px for admins) and grows rather than clipping, so large text and three long notices never overflow.
+- **The mosaic's colours join the tokens** as `tile-green`, `tile-deep-green`, `tile-gold`, `tile-dark` and `tile-dark-edge` (the dark tile's border). The canvas's gold dot is drawn with `og-gold`, as the side menu does.
+- **The nickname dialog stands over every signed-in page**, not only Início, so a deep link (`/gestao`, `/perfil`) cannot bypass it. It is the kit's `Dialog` without `onDismiss`, which makes it required.
+- **Dates** of notices and rules are shown in Brasília time (`America/Sao_Paulo`), the community's.
+- **The password rule of 2026-12-09 is enforced as the person types** in the profile, the forced change and «Definir senha» (`src/features/auth/passwordRule.ts`): «a number» is any Unicode number (`\p{N}`) and «a special character» anything that is neither a letter nor a number, a space included.
+- `/profile` and `/home` join the backend prefixes of the dev proxy and the hosting Worker (`src/lib/apiPaths.ts`, `wrangler.jsonc`).
+
+## 2026-12-10: The display name, an account without a name, and the password rule's exact characters
+
+Decided by: owner. Specified in [specs/profile.md](specs/profile.md) and [specs/home.md](specs/home.md#first-sign-in-the-nickname); contracts `contracts/profile/v1/` and `contracts/session/v1/` updated.
+
+- **«Nome» is 1 to 64 characters** (UTF-16 code units, Zoom's limit), the same as admin v1's account name, in the profile and wherever a member sets it. This replaces the 1 to 80 of the profile specification of 2026-12-09.
+- **An account without a name** reads `displayName: ""` from `GET /profile` (`profile.unnamed.json`), never `null`. The first sign-in's required dialog then asks for «Nome» (required, 1 to 64) together with the `@apelido`; an account that has a name sees only the `@apelido`.
+- **The password rule's characters, exactly**, after NFKC: an uppercase letter is `\p{Lu}`, a lowercase letter `\p{Ll}`, a number any `\p{N}`, and a special character any code point that is not a letter, a number or a space (`[^\p{L}\p{N}\p{White_Space}]`). A space is no longer a special character. `contracts/session/v1/README.md` now describes the rule, at least 8 code points and at most 72 UTF-8 bytes with the four kinds of character, so og-lab-be applies it identically on every route that takes a new password.
+
+This amends «The profile, the pronoun greeting and a new password rule» (2026-12-09) and «Início and the profile built against the mocks» (2026-12-10) as to the length of «Nome» and what a special character is.
+
+## 2026-12-10: A server refusal that names no field gets one general message
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#notice-board) and [specs/profile.md](specs/profile.md).
+
+- `invalid-input.json` of `contracts/home/v1/` and `contracts/profile/v1/` stays as it is, naming no field. The app checks every field before sending; when og-lab-be still refuses, the dialog or tile that sent the request shows «Não foi possível salvar. Confira os campos.».
+
+## 2026-12-10: The community rules button is always on the greeting tile
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#community-rules).
+
+- The «Regras da comunidade» button shows on the greeting tile even while no version of the rules was ever published. It then has no alert, and its dialog says «As regras ainda não foram publicadas.»; admins still get «Escrever regras» there.
+- The rules' limit of 10 000 characters may change later.
+- Every change of the rules asks every member to accept again. Today the button's alert is the only reminder; once a notification system exists, a change will also send each member a notification asking to accept again.
+
+This amends «Community rules on the greeting tile, accepted per version» (2026-12-10) as to members seeing no button while no version exists.
+
+## 2026-12-10: The notice board will become admin-written notifications
+
+Decided by: owner.
+
+- Later, the notices of Início's board become notifications that admins write in a «Gestão» menu, built together with the notification system. Until then, admins keep creating, editing and deleting notices on the board's own tile ([specs/home.md](specs/home.md#notice-board)).
+

@@ -2,7 +2,7 @@ import { useLiveText } from './useLiveText';
 
 /** A field checked on submit: its input and its message, if it failed. */
 export interface CheckedField {
-  readonly input: HTMLInputElement | null;
+  readonly input: HTMLInputElement | HTMLTextAreaElement | null;
   readonly error: string | undefined;
 }
 

@@ -4,9 +4,11 @@ import { createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
 import { resetMockAccess } from './accessStore';
 import { type DevApiMode, devHandlers } from './devHandlers';
+import { readNoticesScenario, readRulesScenario, resetMockHome } from './homeHandlers';
 import { readMeetingScenario } from './liveHandlers';
 import { type MockAccount, findMockAccountByEmail, mockAccounts, resetMockDirectory } from './mockDirectory';
 import { type MockLinkType, onMockMail, restoreMockLink } from './mockMailbox';
+import { readProfileScenario, resetMockProfiles } from './profileHandlers';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 
 /**
@@ -21,6 +23,8 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockDirectory();
   resetMockAccess();
   resetMockSessions(readSessionScenario(params.get('session')));
+  resetMockProfiles(readProfileScenario(params.get('profile')));
+  resetMockHome(readNoticesScenario(params.get('notices')), readRulesScenario(params.get('rules')));
 
   const worker = setupWorker(...devHandlers(params, mode));
 

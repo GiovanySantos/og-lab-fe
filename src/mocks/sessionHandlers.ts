@@ -29,10 +29,11 @@ import { type MockLinkType, consumeMockLink, sendMockLink } from './mockMailbox'
 /**
  * `default`: no cookie at start. `expired`: every refresh and API call answers 401. `remember`
  * and `must-change`: the cookie of Ana's remembered session, or of Bruno's pending change, is
- * already there, so the start restores it. `restore-failed`: a cookie whose refresh answers 503
- * until a sign-in replaces it (N2).
+ * already there, so the start restores it. `admin`: the cookie of Bruno's remembered session,
+ * his own password already set, so the start lands an admin on the app. `restore-failed`: a
+ * cookie whose refresh answers 503 until a sign-in replaces it (N2).
  */
-export type SessionScenario = 'default' | 'expired' | 'remember' | 'must-change' | 'restore-failed';
+export type SessionScenario = 'default' | 'expired' | 'remember' | 'must-change' | 'admin' | 'restore-failed';
 
 /** The answer to the sign-in; `default` signs in by e-mail. */
 export type LoginScenario = 'default' | 'invalid-credentials' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
@@ -52,7 +53,7 @@ export interface ContractFixture {
   readonly body: JsonBodyType;
 }
 
-const sessionScenarios: readonly SessionScenario[] = ['default', 'expired', 'remember', 'must-change', 'restore-failed'];
+const sessionScenarios: readonly SessionScenario[] = ['default', 'expired', 'remember', 'must-change', 'admin', 'restore-failed'];
 const loginScenarios: readonly LoginScenario[] = [
   'default',
   'invalid-credentials',
@@ -142,6 +143,13 @@ export function resetMockSessions(scenario: SessionScenario = 'default'): void {
     jar = open(anaId, true).refreshToken;
   } else if (scenario === 'must-change') {
     jar = open(brunoId, false).refreshToken;
+  } else if (scenario === 'admin') {
+    const bruno = findMockAccount(brunoId);
+
+    if (bruno !== undefined) {
+      bruno.mustChangePassword = false;
+    }
+    jar = open(brunoId, true).refreshToken;
   } else if (scenario === 'restore-failed') {
     jar = brokenCookie;
   }
@@ -204,6 +212,11 @@ export function fixtureResponse(fixture: ContractFixture) {
   return fixture.body === null
     ? new HttpResponse(null, { status: fixture.status, headers })
     : HttpResponse.json(fixture.body, { status: fixture.status, headers });
+}
+
+/** A 204 fixture written without a `body` key (profile and home v1): its status and pinned headers. */
+export function noContentResponse(fixture: { readonly status: number; readonly headers: Readonly<Record<string, string>> }) {
+  return new HttpResponse(null, { status: fixture.status, headers: fixture.headers });
 }
 
 interface SessionTemplate {

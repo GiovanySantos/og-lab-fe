@@ -17,12 +17,12 @@ const appDir = dirname(fileURLToPath(import.meta.url));
 export const appHost = '127.0.0.1';
 export const appPort = 5173;
 
-/** og-lab-be's dev server: the session, staff and academy routes. */
+/** og-lab-be's dev server: the session, staff, academy, profile and home routes. */
 export const devApiTarget = 'http://127.0.0.1:3000';
 
 /**
  * The one proxy key (spec L2), a regular expression because it starts with `^`: `/session`,
- * `/admin` and `/academy`, alone or followed by `/` or `?`, so `/sessions`, `/administracao`
+ * `/admin`, `/academy`, `/profile` and `/home`, alone or followed by `/` or `?`, so `/sessions`, `/administracao`
  * and the app's own `/gestao` stay with the app.
  */
 export const apiProxyKey = apiPathPattern;

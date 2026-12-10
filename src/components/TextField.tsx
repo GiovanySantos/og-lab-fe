@@ -1,5 +1,7 @@
 import { type InputHTMLAttributes, type Ref, useId } from 'react';
 
+import { fieldErrorClasses } from './fieldErrorClasses';
+
 interface TextFieldProps
   extends Omit<
     InputHTMLAttributes<HTMLInputElement>,
@@ -14,7 +16,13 @@ interface TextFieldProps
   readonly error?: string | undefined;
   readonly ref?: Ref<HTMLInputElement>;
   readonly className?: string;
+  /**
+   * `pill` draws the error on a `plant-black` pill, for a field on a mosaic tile whose fill
+   * would leave `alert-red` under 4.5:1 (the green tiles).
+   */
+  readonly errorTone?: 'plain' | 'pill';
 }
+
 
 // Browsers paint autofilled fields in their own colours; an inset shadow and the text fill
 // colour, both §8 tokens, keep the field plant black with off-white text.
@@ -26,7 +34,7 @@ const inputClasses =
  * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
  * on top, never colour alone.
  */
-export function TextField({ label, hint, error, ref, className = '', ...inputProps }: TextFieldProps) {
+export function TextField({ label, hint, error, ref, className = '', errorTone = 'plain', ...inputProps }: TextFieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-dica`;
   const errorId = `${inputId}-erro`;
@@ -54,7 +62,7 @@ export function TextField({ label, hint, error, ref, className = '', ...inputPro
         </p>
       )}
       {invalid && (
-        <p id={errorId} className="text-alert-red">
+        <p id={errorId} className={fieldErrorClasses(errorTone)}>
           {error}
         </p>
       )}

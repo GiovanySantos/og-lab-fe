@@ -1,29 +1,425 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { HomePage } from './HomePage';
+import rulesPending from '../../../contracts/home/v1/rules.pending.json';
+import unavailable from '../../../contracts/home/v1/unavailable.json';
+import profileInvalid from '../../../contracts/profile/v1/invalid-input.json';
+import { mockNotices, publishMockRules, removeMockNotice, resetMockHome } from '../../mocks/homeHandlers';
+import { resetMockProfiles } from '../../mocks/profileHandlers';
+import { fixtureResponse } from '../../mocks/sessionHandlers';
+import { recordRequests } from '../../test/authMocks';
+import { renderRoute } from '../../test/renderRoute';
+import { server } from '../../test/server';
+import { homePaths } from './api/homeApi';
 
-function renderHome(name?: string) {
-  render(
-    <MemoryRouter>
-      <HomePage name={name} />
-    </MemoryRouter>,
-  );
-  return screen.getByRole('heading', { level: 1 });
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+function tile(name: string): HTMLElement {
+  return screen.getByRole('region', { name });
 }
 
-describe('HomePage', () => {
-  it('greets with «Olá!» when there is no name', () => {
-    expect(renderHome()).toHaveTextContent(/^Olá!$/);
+async function openNoticeDialog(user: ReturnType<typeof userEvent.setup>, title: string) {
+  await user.click(await screen.findByRole('button', { name: title }));
+  return screen.findByRole('dialog', { name: title });
+}
+
+describe('Início in mosaic', () => {
+  it('greets by pronoun and shows the four tiles, the empty ones of the first delivery included', async () => {
+    renderRoute('/');
+
+    expect(await screen.findByText('Seja bem-vinda, Ana!')).toBeInTheDocument();
+    expect(screen.getByText('Bom te ver de novo por aqui.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toHaveFocus();
+    expect(within(tile('Feeds fixados')).getByText('Nenhum feed fixado.')).toBeInTheDocument();
+
+    const diary = tile('Diário fixado');
+    expect(within(diary).getByText('Nenhum diário fixado.')).toBeInTheDocument();
+    expect(within(diary).queryByRole('link')).not.toBeInTheDocument();
     expect(document.title).toBe('Início · OGLAB');
   });
 
-  it('greets with «Olá!» when the name is blank', () => {
-    expect(renderHome('   ')).toHaveTextContent(/^Olá!$/);
+  it('greets with «bem-vinde» when no pronoun is chosen, waiting for the profile first', async () => {
+    resetMockProfiles('new');
+    renderRoute('/');
+
+    expect(screen.getByText('Carregando a saudação…')).toBeInTheDocument();
+    expect(await screen.findByText('Seja bem-vinde, Ana!')).toBeInTheDocument();
   });
 
-  it('greets by the trimmed name', () => {
-    expect(renderHome('  Ana Souza ')).toHaveTextContent(/^Olá, Ana Souza!$/);
+  it('shows the 3 newest notices, each opening whole with its links in a new tab', async () => {
+    const user = userEvent.setup();
+    renderRoute('/');
+
+    const board = tile('Mural de avisos');
+    const items = await within(board).findAllByRole('listitem');
+    expect(items).toHaveLength(3);
+    expect(within(items[0] ?? board).getByRole('button')).toHaveAccessibleName('Aula ao vivo hoje às 20h');
+    expect(within(board).queryByRole('button', { name: 'Enquete do próximo tema' })).not.toBeInTheDocument();
+    // In the summary the link is plain text.
+    expect(within(board).queryByRole('link')).not.toBeInTheDocument();
+
+    const dialog = await openNoticeDialog(user, 'Aula ao vivo hoje às 20h');
+    const link = within(dialog).getByRole('link', { name: /https:\/\/oglab\.app\.br\/academia/ });
+    expect(link).toHaveAttribute('href', 'https://oglab.app.br/academia');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer nofollow ugc');
+    expect(within(dialog).queryByRole('button', { name: 'Editar' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Excluir' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fechar' }));
+    expect(screen.getByRole('button', { name: 'Aula ao vivo hoje às 20h' })).toHaveFocus();
+  });
+
+  it('lists every valid notice in «Ver todos»', async () => {
+    const user = userEvent.setup();
+    renderRoute('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Ver todos' }));
+    const list = screen.getByRole('dialog', { name: 'Mural de avisos' });
+
+    expect(list).toHaveAccessibleDescription('4 avisos.');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(4);
+    await user.click(within(list).getByRole('button', { name: 'Enquete do próximo tema' }));
+    expect(screen.getByRole('dialog', { name: 'Enquete do próximo tema' })).toBeInTheDocument();
+  });
+
+  it('says so when there is no notice, with no «Ver todos»', async () => {
+    resetMockHome('empty');
+    renderRoute('/');
+
+    expect(await screen.findByText('Nenhum aviso por enquanto.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Ver todos' })).not.toBeInTheDocument();
+  });
+
+  it('shows a failed board with «Tentar novamente» while the other tiles render', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(homePaths.notices, () => fixtureResponse(unavailable), { once: true }));
+    renderRoute('/');
+
+    expect(await screen.findByText('Não foi possível carregar os avisos.')).toBeInTheDocument();
+    expect(screen.getByText('Seja bem-vinda, Ana!')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByRole('button', { name: 'Ver todos' })).toBeInTheDocument();
+  });
+
+  it('hides a notice whose 24 hours end while the page is open, without a new reading', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    const requests = recordRequests(homePaths.notices);
+    renderRoute('/');
+
+    await screen.findByRole('button', { name: 'Ver todos' });
+    const oldest = mockNotices().find((notice) => notice.title === 'Enquete do próximo tema');
+    expect(oldest).toBeDefined();
+
+    const reads = requests.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(Date.parse(oldest?.expiresAt ?? '') - Date.now() + 1000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Ver todos' }));
+
+    expect(screen.getByRole('dialog', { name: 'Mural de avisos' })).toHaveAccessibleDescription('3 avisos.');
+    expect(requests.length).toBe(reads);
+  });
+});
+
+describe('the notice board for admins', () => {
+  it('publishes, edits and deletes a notice', async () => {
+    const user = userEvent.setup();
+    renderRoute('/', { session: 'admin' });
+
+    await user.click(await screen.findByRole('button', { name: 'Novo aviso' }));
+    let form = screen.getByRole('dialog', { name: 'Novo aviso' });
+    expect(within(form).getByLabelText('Título')).toHaveFocus();
+
+    // Checked before any request: both fields are required.
+    await user.click(within(form).getByRole('button', { name: 'Publicar' }));
+    expect(within(form).getByLabelText('Título')).toHaveAccessibleDescription(/Escreva um título\./);
+
+    await user.type(within(form).getByLabelText('Título'), 'Encontro presencial');
+    expect(within(form).getByLabelText('Título')).toHaveAccessibleDescription(/^19 de 80 caracteres/);
+    await user.type(within(form).getByLabelText('Texto'), 'Detalhes em https://oglab.app.br/canais.');
+    await user.click(within(form).getByRole('button', { name: 'Publicar' }));
+
+    expect(await screen.findByText('Aviso publicado.')).toBeInTheDocument();
+    const dialog = await openNoticeDialog(user, 'Encontro presencial');
+    expect(within(dialog).getByRole('link')).toHaveAttribute('href', 'https://oglab.app.br/canais');
+
+    await user.click(within(dialog).getByRole('button', { name: 'Editar' }));
+    form = screen.getByRole('dialog', { name: 'Editar aviso' });
+    await user.clear(within(form).getByLabelText('Título'));
+    await user.type(within(form).getByLabelText('Título'), 'Encontro adiado');
+    await user.click(within(form).getByRole('button', { name: 'Salvar' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Encontro adiado' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Excluir' }));
+    const confirm = screen.getByRole('dialog', { name: 'Excluir este aviso?' });
+    expect(within(confirm).getByRole('button', { name: 'Cancelar' })).toHaveFocus();
+    await user.click(within(confirm).getByRole('button', { name: 'Excluir' }));
+
+    expect(await screen.findByText('Aviso excluído.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Mural de avisos' })).toHaveFocus();
+    expect(mockNotices().some((notice) => notice.title === 'Encontro adiado')).toBe(false);
+  });
+
+  it('says a notice expired or was deleted meanwhile, and reads the board again', async () => {
+    const user = userEvent.setup();
+    renderRoute('/', { session: 'admin' });
+
+    const dialog = await openNoticeDialog(user, 'Aula ao vivo hoje às 20h');
+    await user.click(within(dialog).getByRole('button', { name: 'Editar' }));
+    const id = mockNotices().find((notice) => notice.title === 'Aula ao vivo hoje às 20h')?.id ?? '';
+    removeMockNotice(id);
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(await screen.findAllByText('Este aviso já expirou ou foi excluído.')).not.toHaveLength(0);
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Editar aviso' })).not.toBeInTheDocument();
+    });
+    expect(screen.getByRole('dialog', { name: 'Aviso' })).toHaveAccessibleDescription(
+      'Este aviso já expirou ou foi excluído.',
+    );
+  });
+
+  it('refuses a title over 80 characters before any request', async () => {
+    const user = userEvent.setup();
+    const requests = recordRequests(homePaths.notices);
+    renderRoute('/', { session: 'admin' });
+
+    await user.click(await screen.findByRole('button', { name: 'Novo aviso' }));
+    const before = requests.length;
+    await user.type(screen.getByLabelText('Título'), 'a'.repeat(81));
+    await user.type(screen.getByLabelText('Texto'), 'Texto.');
+    await user.click(screen.getByRole('button', { name: 'Publicar' }));
+
+    expect(screen.getByLabelText('Título')).toHaveAccessibleDescription(
+      '81 de 80 caracteres, acima do limite O título pode ter até 80 caracteres.',
+    );
+    expect(screen.getByLabelText('Título')).toHaveFocus();
+    expect(requests.length).toBe(before);
+  });
+});
+
+describe('the community rules', () => {
+  it('shows the alert until the current version is accepted, then lets the member reread', async () => {
+    const user = userEvent.setup();
+    resetMockHome('default', 'pending');
+    renderRoute('/');
+
+    const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
+    await waitFor(() => {
+      expect(button).toHaveAccessibleDescription(', aceite pendente');
+    });
+
+    await user.click(button);
+    const dialog = screen.getByRole('dialog', { name: 'Regras da comunidade' });
+    expect(within(dialog).getByRole('button', { name: 'Fechar' })).toHaveFocus();
+    expect(within(dialog).getByText('Atualizadas em 10/12/2026')).toBeInTheDocument();
+    expect(within(dialog).getByRole('link')).toHaveAttribute('href', 'https://oglab.app.br/canais');
+    expect(within(dialog).queryByRole('button', { name: 'Editar regras' })).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Li e aceito' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    expect(await screen.findByText('Regras aceitas.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+    expect(button).not.toHaveAccessibleDescription();
+
+    await user.click(button);
+    expect(screen.getByText('Você aceitou esta versão.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Li e aceito' })).not.toBeInTheDocument();
+  });
+
+  it('shows the new text when the rules changed while the member read them', async () => {
+    const user = userEvent.setup();
+    resetMockHome('default', 'pending');
+    renderRoute('/');
+
+    await user.click(await screen.findByRole('button', { name: 'Regras da comunidade' }));
+    publishMockRules('Regra nova: seja gentil.');
+    await user.click(screen.getByRole('button', { name: 'Li e aceito' }));
+
+    expect(
+      await screen.findByText('As regras mudaram enquanto você lia. Leia de novo antes de aceitar.'),
+    ).toBeInTheDocument();
+    expect(await screen.findByText('Regra nova: seja gentil.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Li e aceito' }));
+    expect(await screen.findByText('Regras aceitas.')).toBeInTheDocument();
+  });
+
+  it('never blocks the app: a member who has not accepted keeps using it', async () => {
+    resetMockHome('default', 'pending');
+    renderRoute('/');
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Regras da comunidade' })).toHaveAccessibleDescription(', aceite pendente');
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Ver todos' })).toBeEnabled();
+  });
+
+  it('shows the button with no alert while no version exists, and says the rules are not published', async () => {
+    const user = userEvent.setup();
+    resetMockHome('default', 'none');
+    renderRoute('/');
+
+    const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
+    expect(button).not.toHaveAccessibleDescription();
+    await user.click(button);
+
+    const dialog = screen.getByRole('dialog', { name: 'Regras da comunidade' });
+    expect(dialog).toHaveAccessibleDescription('As regras ainda não foram publicadas.');
+    expect(within(dialog).queryByRole('button', { name: 'Escrever regras' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Li e aceito' })).not.toBeInTheDocument();
+  });
+
+  it('lets an admin publish a new version, which counts as the admin’s acceptance', async () => {
+    const user = userEvent.setup();
+    resetMockHome('default', 'none');
+    renderRoute('/', { session: 'admin' });
+
+    const button = await screen.findByRole('button', { name: 'Regras da comunidade' });
+    expect(button).not.toHaveAccessibleDescription();
+    await user.click(button);
+    expect(screen.getByText('As regras ainda não foram publicadas.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Escrever regras' }));
+
+    const form = screen.getByRole('dialog', { name: 'Escrever regras' });
+    expect(form).toHaveAccessibleDescription('Salvar publica uma nova versão, e todos precisam aceitar de novo.');
+    await user.type(within(form).getByLabelText('Texto'), 'Respeito acima de tudo.');
+    await user.click(within(form).getByRole('button', { name: 'Salvar' }));
+
+    expect(await screen.findByText('Respeito acima de tudo.')).toBeInTheDocument();
+    expect(screen.getByText('Você aceitou esta versão.')).toBeInTheDocument();
+    expect(screen.queryByText(/As regras mudaram/)).not.toBeInTheDocument();
+  });
+
+  it('tells an admin whose save met a newer version to check and save again', async () => {
+    const user = userEvent.setup();
+    renderRoute('/', { session: 'admin' });
+
+    await user.click(await screen.findByRole('button', { name: 'Regras da comunidade' }));
+    await user.click(screen.getByRole('button', { name: 'Editar regras' }));
+    publishMockRules('Outra versão.');
+    await user.type(screen.getByLabelText('Texto'), ' Mais uma.');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    expect(
+      await screen.findByText('As regras mudaram enquanto você editava. Confira o texto atual e salve de novo.'),
+    ).toBeInTheDocument();
+    expect(rulesPending.body.rules.version).toBe(2);
+  });
+});
+
+describe('the nickname dialog of the first sign-in', () => {
+  it('cannot be skipped, refuses a taken nickname and closes once one is saved', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('new');
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha seu @apelido' });
+    const field = within(dialog).getByLabelText('Apelido');
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(
+      'Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.',
+    );
+    expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Salvar']);
+
+    // Escape does nothing, and a browser's own close opens it again.
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    fireEvent(dialog, new Event('cancel', { cancelable: true }));
+    expect(dialog).toHaveAttribute('open');
+    act(() => {
+      if (dialog instanceof HTMLDialogElement) {
+        dialog.close();
+      }
+    });
+    expect(dialog).toHaveAttribute('open');
+
+    await user.type(field, 'admin.ana');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(await within(dialog).findByText('Esse @apelido já está em uso.')).toBeInTheDocument();
+    expect(field).toHaveFocus();
+
+    await user.clear(field);
+    await user.type(field, '@Ana.Grow');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+  });
+
+  it('checks the nickname rule before any request', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('new');
+    const requests = recordRequests('/profile/identity');
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha seu @apelido' });
+    await user.type(within(dialog).getByLabelText('Apelido'), 'ab');
+    await user.keyboard('{Enter}');
+
+    expect(within(dialog).getByLabelText('Apelido')).toHaveAccessibleDescription(
+      /Use de 3 a 20 letras sem acento, números, _ ou ponto, começando por letra ou número\./,
+    );
+    expect(requests).toHaveLength(0);
+  });
+
+  it('asks an account without a name for its name too, and only for what is missing', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('unnamed');
+    const requests = recordRequests('/profile/identity');
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Seu nome e seu @apelido' });
+    const name = within(dialog).getByLabelText('Nome · só membros veem');
+    expect(name).toHaveFocus();
+    // Nothing typed: the name is required, 1 to 64 characters.
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(name).toHaveAccessibleDescription('Escreva seu nome.');
+
+    await user.type(name, 'a'.repeat(65));
+    await user.type(within(dialog).getByLabelText('Apelido'), 'ana.grow');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(name).toHaveAccessibleDescription('O nome pode ter até 64 caracteres.');
+    expect(requests).toHaveLength(0);
+
+    await user.clear(name);
+    await user.type(name, 'Ana Souza');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+    await expect(requests[0]?.json()).resolves.toEqual({ displayName: 'Ana Souza', nickname: 'ana.grow' });
+    expect(screen.getByText('Seja bem-vinde, Ana!')).toBeInTheDocument();
+  });
+
+  it('shows one general message when the server refuses the input', async () => {
+    const user = userEvent.setup();
+    resetMockProfiles('new');
+    server.use(http.put('/profile/identity', () => fixtureResponse(profileInvalid)));
+    renderRoute('/');
+
+    const dialog = await screen.findByRole('dialog', { name: 'Escolha seu @apelido' });
+    await user.type(within(dialog).getByLabelText('Apelido'), 'ana.grow');
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    expect(await within(dialog).findByText('Não foi possível salvar. Confira os campos.')).toBeInTheDocument();
+  });
+
+  it('stands over every signed-in page, not only Início', async () => {
+    resetMockProfiles('new');
+    renderRoute('/gestao', { session: 'admin' });
+
+    expect(await screen.findByRole('dialog', { name: 'Escolha seu @apelido' })).toBeInTheDocument();
   });
 });

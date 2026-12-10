@@ -9,10 +9,13 @@ import { SetPasswordPage } from '../features/auth/SetPasswordPage';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
+import { NicknameGate } from '../features/perfil/NicknameGate';
+import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
+import { ProfileAvatar } from './shell/ProfileAvatar';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
@@ -59,8 +62,8 @@ const academiaAreaRoutes: RouteObject[] = [
 
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
- * page, the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
- * `/admin` or `/academy`, which the dev proxy and the hosting Worker send to og-lab-be
+ * page, «Perfil», the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
+ * `/admin`, `/academy`, `/profile` or `/home`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
@@ -83,12 +86,13 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} />
+          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<ProfileAvatar />} overlay={<NicknameGate />} />
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,
       children: [
         { index: true, element: <SignedInHomePage /> },
+        { path: 'perfil', element: <ProfilePage /> },
         ...areaRoutes,
         gestaoRoute,
         { path: '*', element: <NotFoundPage /> },

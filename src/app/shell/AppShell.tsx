@@ -10,9 +10,13 @@ interface AppShellProps {
   readonly areas: readonly NavigationArea[];
   /** The side menu's last group, such as «Gestão» and «Sair»; nothing when omitted. */
   readonly sessionSlot?: ReactNode;
+  /** The banner's top right corner: the profile avatar; nothing when omitted. */
+  readonly accountSlot?: ReactNode;
+  /** Above every page: the required nickname dialog; nothing when omitted. */
+  readonly overlay?: ReactNode;
 }
 
-export function AppShell({ areas, sessionSlot }: AppShellProps) {
+export function AppShell({ areas, sessionSlot, accountSlot, overlay }: AppShellProps) {
   return (
     // The shell keeps the menu off the logo and the content (decisions, 2026-12-09): below `md`,
     // room under the content for the phone's bottom bar (about 96 px, plus the safe area); from
@@ -24,7 +28,7 @@ export function AppShell({ areas, sessionSlot }: AppShellProps) {
       >
         Pular para o conteúdo
       </a>
-      <TopBar areas={areas} sessionSlot={sessionSlot} />
+      <TopBar areas={areas} sessionSlot={sessionSlot} accountSlot={accountSlot} />
       <main id="conteudo" tabIndex={-1} className="flex-1 pb-16 focus:outline-none">
         <ShellContainer>
           <div className="shell-inset">
@@ -32,6 +36,7 @@ export function AppShell({ areas, sessionSlot }: AppShellProps) {
           </div>
         </ShellContainer>
       </main>
+      {overlay}
     </div>
   );
 }

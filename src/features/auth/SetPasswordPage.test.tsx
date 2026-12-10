@@ -15,7 +15,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 import { readEmailLink } from './emailLink';
 
-const longPhrase = 'uma frase longa que é só minha';
+const longPhrase = 'Uma frase longa que é só minha 2!';
 
 /** A link the mock mailbox issued to Ana (recovery) or to a newly invited Elisa (invite). */
 function issueLink(type: MockLinkType) {
@@ -84,7 +84,7 @@ describe('/definir-senha: an invite', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/');
     });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Olá, Elisa Prado!' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Início' })).toBeInTheDocument();
     expect(findMockAccount(link.accountId)?.mustChangePassword).toBe(false);
   });
 

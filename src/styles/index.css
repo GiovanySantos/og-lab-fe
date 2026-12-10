@@ -3,7 +3,7 @@
 @import '@fontsource-variable/space-grotesk';
 
 /*
- * Design tokens. Colours are exactly the 11 of requirements §8; the default
+ * Design tokens. Colours are the 11 of requirements §8 and the mosaic's five; the default
  * palette is removed so a utility class cannot use any other colour.
  * Fonts follow the reference (Space Grotesk, Inter) until decision 20 closes:
  * a swap changes the import above and the family token below.
@@ -21,6 +21,12 @@
   --color-alert-red: #e07171;
   --color-success-green: #69b578;
   --color-info-blue: #77aedd;
+  /* The mosaic's tile fills and the dark tile's edge (owner, 2026-12-09; design-system.md, «Mosaic»). */
+  --color-tile-green: #1f6b35;
+  --color-tile-deep-green: #2f5d46;
+  --color-tile-gold: #c9a24a;
+  --color-tile-dark: #16201a;
+  --color-tile-dark-edge: #2d4d3a;
 
   --font-heading: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
   --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;

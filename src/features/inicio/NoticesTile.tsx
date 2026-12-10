@@ -1,0 +1,187 @@
+import { useEffect, useId, useRef, useState } from 'react';
+
+import { Button } from '../../components/Button';
+import { ErrorMessage } from '../../components/QueryStates';
+import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
+import { useLiveText } from '../../components/useLiveText';
+import { nextExpiry, useNotices, validNotices } from './api/homeApi';
+import type { Notice } from './api/homeContract';
+import { HomeIcon } from './homeIcons';
+import { AllNoticesDialog, DeleteNoticeDialog, NoticeDialog, NoticeFormDialog, NoticeSummaryButton } from './NoticeDialogs';
+
+/** How many notices the tile shows; «Ver todos» lists every one (docs/specs/home.md). */
+export const noticesOnTile = 3;
+
+// setTimeout's largest delay; a notice never lasts longer than 24 hours anyway.
+const maxTimerMs = 2_147_483_647;
+
+/**
+ * The clock the board filters by: it moves when the next notice expires, so a notice whose
+ * `expiresAt` passes while the page is open leaves the board without a new reading.
+ */
+function useExpiryClock(notices: readonly Notice[] | undefined): number {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const next = nextExpiry(notices ?? [], now);
+
+    if (next === null) {
+      return undefined;
+    }
+
+    const timer = setTimeout(
+      () => {
+        setNow(Date.now());
+      },
+      Math.min(Math.max(next - Date.now(), 0) + 1, maxTimerMs),
+    );
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [notices, now]);
+
+  return now;
+}
+
+type FormState = { readonly mode: 'create' } | { readonly mode: 'edit'; readonly id: string } | null;
+
+interface NoticesTileProps {
+  readonly isAdmin: boolean;
+  readonly className?: string;
+}
+
+/**
+ * «Mural de avisos»: the 3 newest valid notices, each opening whole in a dialog, and «Ver todos»
+ * for every one. Admins also get «Novo aviso», and «Editar» and «Excluir» on an opened notice.
+ */
+export function NoticesTile({ isAdmin, className = '' }: NoticesTileProps) {
+  const titleId = useId();
+  const read = useNotices();
+  const now = useExpiryClock(read.data);
+  const notices = read.data === undefined ? undefined : validNotices(read.data, now);
+  const [listOpen, setListOpen] = useState(false);
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [form, setForm] = useState<FormState>(null);
+  const [deleting, setDeleting] = useState(false);
+  const status = useLiveText();
+  const countRef = useRef<HTMLParagraphElement>(null);
+  // Where focus goes once an opened notice is deleted: its button is gone.
+  const afterDeleteRef = useRef<HTMLElement | null>(null);
+  const opened = openId === null ? undefined : notices?.find((notice) => notice.id === openId);
+  const editing = form?.mode === 'edit' ? notices?.find((notice) => notice.id === form.id) : undefined;
+
+  const retry = () => {
+    document.getElementById(titleId)?.focus();
+    void read.refetch();
+  };
+
+  return (
+    <Tile tone="dark" labelledBy={titleId} className={className}>
+      <div className="flex flex-wrap items-center gap-2.5">
+        <TileTitle id={titleId} icon={<span className="text-og-gold"><HomeIcon name="megaphone" /></span>}>
+          Mural de avisos
+        </TileTitle>
+        {isAdmin && notices !== undefined && (
+          <Button
+            className="ml-auto"
+            onClick={() => {
+              status.clear();
+              setForm({ mode: 'create' });
+            }}
+          >
+            Novo aviso
+          </Button>
+        )}
+      </div>
+      <p role="status" className="text-sm text-green-gray empty:sr-only">
+        {notices === undefined && !read.isError ? 'Carregando avisos…' : status.text}
+      </p>
+      {notices === undefined ? (
+        read.isError && !read.isFetching ? (
+          <ErrorMessage onRetry={retry}>Não foi possível carregar os avisos.</ErrorMessage>
+        ) : (
+          <>
+            <TilePlaceholder className="h-18" />
+            <TilePlaceholder className="h-18" />
+            <TilePlaceholder className="h-18" />
+          </>
+        )
+      ) : notices.length === 0 ? (
+        <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-3">Nenhum aviso por enquanto.</p>
+      ) : (
+        <>
+          <ul className="flex flex-col gap-2">
+            {notices.slice(0, noticesOnTile).map((notice) => (
+              <li key={notice.id}>
+                <NoticeSummaryButton notice={notice} onOpen={setOpenId} />
+              </li>
+            ))}
+          </ul>
+          <Button
+            variant="secondary"
+            className="self-start"
+            onClick={() => {
+              setListOpen(true);
+            }}
+          >
+            Ver todos
+          </Button>
+        </>
+      )}
+      {listOpen && notices !== undefined && (
+        <AllNoticesDialog
+          notices={notices}
+          onOpen={setOpenId}
+          countRef={countRef}
+          onClose={() => {
+            setListOpen(false);
+          }}
+        />
+      )}
+      {openId !== null && (
+        <NoticeDialog
+          notice={opened}
+          isAdmin={isAdmin}
+          returnFocusRef={afterDeleteRef}
+          onClose={() => {
+            setOpenId(null);
+          }}
+          onEdit={() => {
+            setForm({ mode: 'edit', id: openId });
+          }}
+          onDelete={() => {
+            setDeleting(true);
+          }}
+        />
+      )}
+      {form !== null && (form.mode === 'create' || editing !== undefined) && (
+        <NoticeFormDialog
+          notice={editing}
+          onCancel={() => {
+            setForm(null);
+          }}
+          onSaved={(_notice, created) => {
+            setForm(null);
+            status.announceLater(created ? 'Aviso publicado.' : 'Aviso salvo.');
+          }}
+        />
+      )}
+      {deleting && opened !== undefined && (
+        <DeleteNoticeDialog
+          notice={opened}
+          returnFocusRef={afterDeleteRef}
+          onCancel={() => {
+            setDeleting(false);
+          }}
+          onDeleted={() => {
+            // Both dialogs close; focus lands on «Ver todos»'s count, or on the tile's title.
+            afterDeleteRef.current = listOpen ? countRef.current : document.getElementById(titleId);
+            setDeleting(false);
+            setOpenId(null);
+            status.announceLater('Aviso excluído.');
+          }}
+        />
+      )}
+    </Tile>
+  );
+}

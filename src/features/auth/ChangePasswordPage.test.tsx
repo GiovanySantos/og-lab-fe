@@ -14,7 +14,7 @@ import { createTestAuthClient } from '../../test/testAuthClient';
 import { sessionPaths } from './authClient';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
 
-const longPhrase = 'uma frase longa que é só minha';
+const longPhrase = 'Uma frase longa que é só minha 2!';
 
 function newPasswordField() {
   return screen.getByLabelText('Nova senha');
@@ -85,7 +85,7 @@ describe('/trocar-senha (criterion 17)', () => {
     expect(username).toHaveAttribute('readonly');
     expect(username).not.toBeVisible();
     expect(newPasswordField()).toHaveAccessibleDescription(
-      'Pelo menos 15 caracteres. Uma frase com algumas palavras funciona bem.',
+      'Pelo menos 8 caracteres, com letra maiúscula, letra minúscula, número e caractere especial.',
     );
 
     await user.click(newPasswordField());
@@ -101,11 +101,11 @@ describe('/trocar-senha (criterion 17)', () => {
   });
 
   it.each([
-    ['14 characters', 'catorze letras', 'catorze letras', 'Nova senha', 'A senha precisa ter pelo menos 15 caracteres.'],
+    ['7 characters', 'Sete7!x', 'Sete7!x', 'Nova senha', 'A senha precisa ter pelo menos 8 caracteres.'],
     [
       '73 bytes',
-      'é'.repeat(37),
-      'é'.repeat(37),
+      `Aa1!${'é'.repeat(35)}`,
+      `Aa1!${'é'.repeat(35)}`,
       'Nova senha',
       'Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.',
     ],

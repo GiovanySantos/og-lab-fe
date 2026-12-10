@@ -16,8 +16,12 @@ interface DialogProps {
   readonly title: string;
   /** The id of the text that says what the dialog is about, read when it opens. */
   readonly describedBy?: string | undefined;
-  /** Escape. The parent unmounts the dialog to close it. */
-  readonly onDismiss: () => void;
+  /**
+   * Escape. The parent unmounts the dialog to close it. Without it the dialog is required: Escape
+   * does nothing and the browser cannot close it, so only its own action leads on (the nickname
+   * dialog of the first sign-in).
+   */
+  readonly onDismiss?: (() => void) | undefined;
   /** While a request runs, Escape does nothing, so its answer always has a place to land. */
   readonly busy?: boolean;
   /** Takes focus when the dialog opens; the title by default. */
@@ -48,6 +52,7 @@ export function Dialog({
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const titleId = useId();
+  const locked = busy || onDismiss === undefined;
 
   /*
    * The safety net under Escape: a browser may close the dialog by itself, without `cancel`
@@ -61,7 +66,7 @@ export function Dialog({
     if (dialog === null || dialog.open) {
       return;
     }
-    if (busy) {
+    if (locked) {
       dialog.showModal();
       (initialFocusRef?.current ?? titleRef.current)?.focus();
     } else {
@@ -105,9 +110,9 @@ export function Dialog({
     };
   }, [initialFocusRef, returnFocusRef]);
 
-  // While busy, Escape is stopped before the browser turns it into `cancel`.
+  // While busy, and always when required, Escape is stopped before the browser turns it into `cancel`.
   const handleKeyDown = (event: KeyboardEvent<HTMLDialogElement>) => {
-    if (event.key === 'Escape' && busy) {
+    if (event.key === 'Escape' && locked) {
       event.preventDefault();
     }
   };
@@ -115,7 +120,7 @@ export function Dialog({
   // Escape fires `cancel`; the dialog stays open here and closes only by unmounting.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
-    if (!busy) {
+    if (!locked) {
       onDismiss();
     }
   };

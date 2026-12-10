@@ -33,6 +33,10 @@
       "/admin/*",
       "/academy",
       "/academy/*",
+      "/profile",
+      "/profile/*",
+      "/home",
+      "/home/*",
       "/assets/*",
       "/app-config/captcha"
     ]

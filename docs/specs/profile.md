@@ -1,6 +1,6 @@
 # Profile (v1)
 
-- Date: 2026-12-09. Status: specified, not built. Neither og-lab-be nor this app implements it yet.
+- Date: 2026-12-09. Status: built in the app against the mocks (`src/features/perfil/`, at `/perfil`); og-lab-be implements `contracts/profile/v1/` in parallel.
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)) and the final screens plan ([canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Perfil`, `V2PerfilErro`, `V2PerfilCelular`).
 - Contract: [`contracts/profile/v1/`](../../contracts/profile/v1/README.md).
 
@@ -13,7 +13,7 @@ A round avatar with the member's initials sits at the top right of every signed-
 Three tiles, as on the canvas:
 
 1. **Nome e apelido**, with one «Salvar».
-   - **Nome**, labelled «só membros veem»: the display name that members and «Gestão» see today. 1 to 80 characters. The member edits it here, and admins keep «Renomear» in «Gestão» (owner, 2026-12-10).
+   - **Nome**, labelled «só membros veem»: the display name that members and «Gestão» see today. 1 to 64 characters (UTF-16 code units, Zoom's limit, as in admin v1; owner, 2026-12-10). An account without a name reads `""` from `GET /profile` and is asked for it in the first sign-in's dialog ([home.md](home.md#first-sign-in-the-nickname)). The member edits it here, and admins keep «Renomear» in «Gestão» (owner, 2026-12-10).
    - **`@apelido`**: the same unique nickname as in Diários ([diaries.md](diaries.md#the-nickname-apelido)), with a visible warning right under it: «Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.» **Every member must have one**: a member who has none is asked for it on Início at the first sign-in, in a required dialog with the same public warning, which offers no other way on, not even «Sair» ([home.md](home.md#first-sign-in-the-nickname)). It can be changed here but never cleared. Diaries never ask for it.
 2. **Pronome**: «Ela», «Ele» or «Elu», with its own «Salvar». It drives the Início greeting: «Seja bem-vinda», «Seja bem-vindo» or «Seja bem-vinde» ([home.md](home.md)). With none chosen, the greeting uses «bem-vinde». The tile previews the greeting with the member's first name.
 3. **Senha**: «Senha atual», «Nova senha» with the rule as a live checklist, «Repita a nova senha», «Trocar senha» and the link «Esqueci minha senha». This moves the voluntary password change here from its own page; the forced change at `/trocar-senha` stays where it is.
@@ -22,7 +22,7 @@ Three tiles, as on the canvas:
 
 Replaces the 15-character rule of 2026-11-30 ([decisions.md](../decisions.md), 2026-12-09).
 
-- **At least 8 characters** (Unicode code points, after NFKC), **with an uppercase letter, a lowercase letter, a number and a special character** (anything that is not a letter or a digit, a space included).
+- **At least 8 characters** (Unicode code points, after NFKC), **with an uppercase letter, a lowercase letter, a number and a special character** (owner, 2026-12-10). Exactly, after NFKC: an uppercase letter is `\p{Lu}`, a lowercase letter `\p{Ll}`, a number any `\p{N}`, and a special character any code point that is not a letter, a number or a space, that is, one that matches `[^\p{L}\p{N}\p{White_Space}]`. A space counts toward the length but is not a special character.
 - **At most 72 UTF-8 bytes** after NFKC, unchanged (bcrypt's limit), with today's message for a password that is too long.
 - The refusals that exist today stay: the blocklist of common and leaked passwords, the e-mail and its local part, the display name, «oglab» and «og lab». Pasting stays allowed.
 - **It holds everywhere a person chooses a password**: the profile, the forced change (`/trocar-senha`), and setting a password from an invite or recovery link (`/definir-senha`). The app checks it as the person types (`src/features/auth/passwordRule.ts`), and og-lab-be checks it again on every route that takes a new password; the app's check is a convenience, the server's is the rule.
@@ -35,6 +35,7 @@ Replaces the 15-character rule of 2026-11-30 ([decisions.md](../decisions.md), 2
 - Needs the current password; a wrong one answers a generic «Senha atual incorreta.» and counts toward the sign-in rate limit.
 - On success, every other session of the account ends and this one stays; the form clears and shows «Senha trocada.».
 - Errors (`V2PerfilErro`) show in the tile, next to the field they concern, with focus moved there.
+- **A server refusal that names no field** (`invalid-input.json`, which the contract keeps as it is): the app checks every field before sending, so when og-lab-be still refuses, the tile shows one general message, «Não foi possível salvar. Confira os campos.» (owner, 2026-12-10).
 
 ## Not in v1
 
