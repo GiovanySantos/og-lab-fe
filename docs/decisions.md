@@ -602,3 +602,43 @@ Decided by: owner. Specified in [specs/profile.md](specs/profile.md) and [specs/
 - **New password rule for the whole app**, delivered with the profile and enforced in the app and in og-lab-be: at least 8 characters with an uppercase letter, a lowercase letter, a number and a special character. The 72-byte limit and the existing refusals (blocklist, e-mail, name, «oglab») stay. Changing Supabase Auth's own password policy is a separate step that needs the owner's OK.
 
 This amends ««Gestão», temporary passwords and the password rule» (2026-11-30) as to the 15-character minimum with no composition rule.
+
+## 2026-12-10: No «Sair» inside the nickname dialog
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#first-sign-in-the-nickname).
+
+- The `@apelido` is required: the dialog that asks for it at the first sign-in offers no «Sair», and nothing in the app, the menu and «Sair» included, is usable until a nickname is saved.
+
+This amends the 2026-12-09 specification of the dialog ([specs/home.md](specs/home.md)), which kept «Sair» reachable inside it; «Grow diaries v1» (2026-12-09) already said nothing else in the app is usable until the nickname is saved, and stands.
+
+## 2026-12-10: Members edit their own «Nome»
+
+Decided by: owner. Specified in [specs/profile.md](specs/profile.md).
+
+- A member edits their display name («Nome») in the profile, as the profile specification of 2026-12-09 proposed, and admins keep «Renomear» in «Gestão». This closes the profile's open question.
+
+## 2026-12-10: The notice board's contract
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#notice-board), contract `contracts/home/v1/` (not yet implemented by og-lab-be).
+
+- **A notice** has a title of 1 to 80 characters, a text of 1 to 500 characters, a publication date and an expiry. The text is plain text: `http` and `https` links become clickable when shown, found by the app on display; no HTML, markdown or image.
+- **24 hours** from publication, computed by og-lab-be; editing does not restart them. Reading returns only the valid notices, newest first.
+- **No limit** on simultaneous notices. Início's tile shows the 3 newest, each with its title, date and a two-line summary; clicking one opens it whole, and «Ver todos» lists every valid notice.
+- **Only admins** create, edit and remove notices; members only read.
+
+## 2026-12-10: Community rules on the greeting tile, accepted per version
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#community-rules), contract `contracts/home/v1/` (not yet implemented by og-lab-be).
+
+- The welcome and the rules brought from Discord do not go on the notice board, whose notices disappear in 24 hours. They become the community rules, opened from an alert-icon button («Regras da comunidade») in the top right corner of Início's greeting tile.
+- Admins edit the text; every published change is a new version. og-lab-be records each member's acceptance per version.
+- The button shows the alert while the member has not accepted the current version, and stays without it for rereading once accepted; a new version brings the alert back.
+- By default accepting does not block the app. That default awaits the owner's confirmation (open question in [specs/home.md](specs/home.md#open-questions)).
+
+This amends «The profile, the pronoun greeting and a new password rule» (2026-12-09) and the 2026-12-09 Início specification as to where Discord's welcome and rules land: on the community rules, no longer on the notice board.
+
+## 2026-12-10: Início's first delivery shows empty tiles for areas that do not exist yet
+
+Decided by: owner. Specified in [specs/home.md](specs/home.md#first-delivery).
+
+- Início is built right after its contract, before Diários, Discussões and Comunidade. Until the Diários page exists, «Diário fixado» reads «Nenhum diário fixado.» with no «Ver diários» link; until Discussões and Comunidade have contracts, «Feeds fixados» reads «Nenhum feed fixado.».
