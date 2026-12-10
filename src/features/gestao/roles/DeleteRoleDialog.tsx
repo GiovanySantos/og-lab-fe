@@ -112,6 +112,14 @@ function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogPr
       describedBy={messageId}
       onDismiss={onClose}
       initialFocusRef={closeRef}
+      footer={
+        <>
+          <Button ref={closeRef} variant="secondary" onClick={onClose}>
+            Fechar
+          </Button>
+          <TextLink to={gestaoPaths.liveClasses}>Ir para Acesso às aulas ao vivo</TextLink>
+        </>
+      }
     >
       <p id={messageId} className="mt-4">
         {guardMessage(classes.length)}
@@ -125,12 +133,6 @@ function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogPr
           ))}
         </ul>
       )}
-      <div className="mt-6 flex flex-wrap items-center gap-3">
-        <Button ref={closeRef} variant="secondary" onClick={onClose}>
-          Fechar
-        </Button>
-        <TextLink to={gestaoPaths.liveClasses}>Ir para Acesso às aulas ao vivo</TextLink>
-      </div>
     </Dialog>
   );
 }

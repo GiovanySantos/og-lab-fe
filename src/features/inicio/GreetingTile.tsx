@@ -1,12 +1,15 @@
 import { useId, useRef, useState } from 'react';
 
 import { ErrorMessage } from '../../components/QueryStates';
+import { ReservedMessage } from '../../components/ReservedMessage';
 import { Tile, TilePlaceholder } from '../../components/Tile';
 import { useLiveText } from '../../components/useLiveText';
 import { greeting, useProfile } from '../perfil/api/profileApi';
 import { useRules } from './api/homeApi';
 import { HomeIcon } from './homeIcons';
 import { RulesDialog } from './RulesDialogs';
+
+const rulesAcceptedMessage = 'Regras aceitas.';
 
 interface GreetingTileProps {
   readonly isAdmin: boolean;
@@ -68,9 +71,8 @@ function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
 
   return (
     <>
-      <p role="status" className="text-sm empty:sr-only">
-        {status.text}
-      </p>
+      {/* Its room is kept, so «Regras aceitas.» never makes the tile taller. */}
+      <ReservedMessage role="status" messages={[rulesAcceptedMessage]} message={status.text} messageClassName="text-sm" />
       <button
         ref={buttonRef}
         type="button"
@@ -110,7 +112,7 @@ function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
           }}
           onAccepted={() => {
             setOpen(false);
-            status.announceLater('Regras aceitas.');
+            status.announceLater(rulesAcceptedMessage);
           }}
         />
       )}

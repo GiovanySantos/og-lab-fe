@@ -16,14 +16,19 @@ import { formatNoticeDate, formatRulesDate, nextExpiry, validNotices } from './h
 import {
   HomeContractError,
   homeFailureMessage,
+  homeFailureMessages,
   homeRefusals,
+  longTextMessages,
   noticeTextError,
+  noticeTextMax,
   noticeTitleError,
+  noticeTitleMessages,
   parseNoContent,
   parseNoticeBody,
   parseNotices,
   parseRulesReading,
   rulesTextError,
+  rulesTextMax,
 } from './homeContract';
 
 describe('the home contract validator', () => {
@@ -102,3 +107,32 @@ describe('the board helpers', () => {
     expect(formatRulesDate('2026-12-10T12:00:00.000Z')).toBe('10/12/2026');
   });
 });
+
+// The lists size the reserved rooms (design-system.md, «Layout stability»).
+describe('the home messages lists', () => {
+  it('hold every error a notice’s title and text and the rules’ text can show', () => {
+    for (const value of ['', 'a'.repeat(81), 'Aviso\u0007']) {
+      expect(noticeTitleMessages).toContain(noticeTitleError(value));
+    }
+    for (const value of ['', 'a'.repeat(501), 'Texto\u0007']) {
+      expect(longTextMessages(noticeTextMax)).toContain(noticeTextError(value));
+    }
+    for (const value of ['', 'a'.repeat(10_001), 'Texto\u0007']) {
+      expect(longTextMessages(rulesTextMax)).toContain(rulesTextError(value));
+    }
+  });
+
+  it('hold every failure a home write can show', () => {
+    for (const error of [
+      new HttpError(404, notFound.body.error),
+      new HttpError(403, forbidden.body.error),
+      new HttpError(400, 'x'),
+      new HttpError(429, 'x'),
+      new HttpError(503, 'x'),
+      new Error('offline'),
+    ]) {
+      expect(homeFailureMessages).toContain(homeFailureMessage(error));
+    }
+  });
+});
+

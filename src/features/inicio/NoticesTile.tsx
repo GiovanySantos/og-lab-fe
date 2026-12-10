@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 
 import { Button } from '../../components/Button';
+import { buttonClasses } from '../../components/buttonClasses';
 import { ErrorMessage } from '../../components/QueryStates';
+import { ReservedMessage } from '../../components/ReservedMessage';
 import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { useLiveText } from '../../components/useLiveText';
 import { nextExpiry, useNotices, validNotices } from './api/homeApi';
@@ -11,6 +13,9 @@ import { AllNoticesDialog, DeleteNoticeDialog, NoticeDialog, NoticeFormDialog, N
 
 /** How many notices the tile shows; «Ver todos» lists every one (docs/specs/home.md). */
 export const noticesOnTile = 3;
+
+const loadingNoticesMessage = 'Carregando avisos…';
+const statusMessages = [loadingNoticesMessage, 'Aviso publicado.', 'Aviso salvo.', 'Aviso excluído.'];
 
 // setTimeout's largest delay; a notice never lasts longer than 24 hours anyway.
 const maxTimerMs = 2_147_483_647;
@@ -81,53 +86,68 @@ export function NoticesTile({ isAdmin, className = '' }: NoticesTileProps) {
         <TileTitle id={titleId} icon={<span className="text-og-gold"><HomeIcon name="megaphone" /></span>}>
           Mural de avisos
         </TileTitle>
-        {isAdmin && notices !== undefined && (
-          <Button
-            className="ml-auto"
-            onClick={() => {
-              status.clear();
-              setForm({ mode: 'create' });
-            }}
-          >
-            Novo aviso
-          </Button>
-        )}
+        {isAdmin &&
+          (notices !== undefined ? (
+            <Button
+              className="ml-auto"
+              onClick={() => {
+                status.clear();
+                setForm({ mode: 'create' });
+              }}
+            >
+              Novo aviso
+            </Button>
+          ) : (
+            // The button's room while the board loads, so the title row never changes.
+            <span aria-hidden="true" className={`${buttonClasses('primary', false)} invisible ml-auto`}>
+              Novo aviso
+            </span>
+          ))}
       </div>
-      <p role="status" className="text-sm text-green-gray empty:sr-only">
-        {notices === undefined && !read.isError ? 'Carregando avisos…' : status.text}
-      </p>
-      {notices === undefined ? (
-        read.isError && !read.isFetching ? (
-          <ErrorMessage onRetry={retry}>Não foi possível carregar os avisos.</ErrorMessage>
+      <ReservedMessage
+        role="status"
+        messages={statusMessages}
+        message={notices === undefined && !read.isError ? loadingNoticesMessage : status.text}
+        messageClassName="text-sm text-green-gray"
+      />
+      {/*
+        The board's body keeps the room of three notices and «Ver todos» in every state, loading,
+        empty and failed included, so its arrival never moves the tiles around or under it.
+      */}
+      <div className="flex min-h-[var(--notices-body)] flex-col gap-2.5 [--notices-body:calc(3*var(--notice-row)+2*0.5rem+0.625rem+2.875rem)] [--notice-row:5.75rem]">
+        {notices === undefined ? (
+          read.isError && !read.isFetching ? (
+            <ErrorMessage onRetry={retry}>Não foi possível carregar os avisos.</ErrorMessage>
+          ) : (
+            <div aria-hidden="true" className="flex flex-col gap-2">
+              <TilePlaceholder className="h-[var(--notice-row)]" />
+              <TilePlaceholder className="h-[var(--notice-row)]" />
+              <TilePlaceholder className="h-[var(--notice-row)]" />
+            </div>
+          )
+        ) : notices.length === 0 ? (
+          <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-3">Nenhum aviso por enquanto.</p>
         ) : (
           <>
-            <TilePlaceholder className="h-18" />
-            <TilePlaceholder className="h-18" />
-            <TilePlaceholder className="h-18" />
+            <ul className="flex flex-col gap-2">
+              {notices.slice(0, noticesOnTile).map((notice) => (
+                <li key={notice.id}>
+                  <NoticeSummaryButton notice={notice} onOpen={setOpenId} />
+                </li>
+              ))}
+            </ul>
+            <Button
+              variant="secondary"
+              className="self-start"
+              onClick={() => {
+                setListOpen(true);
+              }}
+            >
+              Ver todos
+            </Button>
           </>
-        )
-      ) : notices.length === 0 ? (
-        <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-3">Nenhum aviso por enquanto.</p>
-      ) : (
-        <>
-          <ul className="flex flex-col gap-2">
-            {notices.slice(0, noticesOnTile).map((notice) => (
-              <li key={notice.id}>
-                <NoticeSummaryButton notice={notice} onOpen={setOpenId} />
-              </li>
-            ))}
-          </ul>
-          <Button
-            variant="secondary"
-            className="self-start"
-            onClick={() => {
-              setListOpen(true);
-            }}
-          >
-            Ver todos
-          </Button>
-        </>
-      )}
+        )}
+      </div>
       {listOpen && notices !== undefined && (
         <AllNoticesDialog
           notices={notices}

@@ -59,6 +59,9 @@
 @layer base {
   html {
     color-scheme: dark;
+    /* The page's scrollbar keeps its room even while the page fits the window, so content that
+       grows past the fold never narrows the page and shifts it sideways («Layout stability»). */
+    scrollbar-gutter: stable;
   }
 
   body {

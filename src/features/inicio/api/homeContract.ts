@@ -130,16 +130,29 @@ export function homeFailureMessage(error: unknown): string {
     return noticeGoneMessage;
   }
   if (isHomeRefusal(error, 'forbidden')) {
-    return 'Sua conta não pode fazer esta alteração.';
+    return homeForbiddenMessage;
   }
   if (error instanceof HttpError && error.status === 400) {
     return invalidInputMessage;
   }
   if (error instanceof HttpError && error.status === 429) {
-    return 'Muitas ações seguidas. Aguarde um minuto e tente de novo.';
+    return homeRateLimitedMessage;
   }
-  return 'Não foi possível concluir agora. Tente de novo em instantes.';
+  return homeUnavailableMessage;
 }
+
+const homeForbiddenMessage = 'Sua conta não pode fazer esta alteração.';
+const homeRateLimitedMessage = 'Muitas ações seguidas. Aguarde um minuto e tente de novo.';
+const homeUnavailableMessage = 'Não foi possível concluir agora. Tente de novo em instantes.';
+
+/** Every text `homeFailureMessage` can return: the room a home dialog's request alert keeps. */
+export const homeFailureMessages: readonly string[] = [
+  noticeGoneMessage,
+  homeForbiddenMessage,
+  invalidInputMessage,
+  homeRateLimitedMessage,
+  homeUnavailableMessage,
+];
 
 export const noticeTitleMax = 80;
 export const noticeTextMax = 500;
@@ -160,13 +173,20 @@ export function noticeTitleError(value: string): string | undefined {
   const length = textLength(value);
 
   if (length === 0) {
-    return 'Escreva um título.';
+    return noticeTitleMessages[0];
   }
   if (length > noticeTitleMax) {
-    return `O título pode ter até ${String(noticeTitleMax)} caracteres.`;
+    return noticeTitleMessages[1];
   }
-  return hasForbiddenCharacter(value.trim(), false) ? 'O título tem um caractere que não pode ser usado.' : undefined;
+  return hasForbiddenCharacter(value.trim(), false) ? noticeTitleMessages[2] : undefined;
 }
+
+/** Every error `noticeTitleError` can return: the room the «Título» field keeps. */
+export const noticeTitleMessages = [
+  'Escreva um título.',
+  `O título pode ter até ${String(noticeTitleMax)} caracteres.`,
+  'O título tem um caractere que não pode ser usado.',
+] as const;
 
 export function noticeTextError(value: string): string | undefined {
   return longTextError(value, noticeTextMax);
@@ -177,17 +197,25 @@ export function rulesTextError(value: string): string | undefined {
 }
 
 function longTextError(value: string, max: number): string | undefined {
+  const [missing, tooLong, character] = longTextMessages(max);
   const length = textLength(value);
 
   if (length === 0) {
-    return 'Escreva o texto.';
+    return missing;
   }
   if (length > max) {
-    return `O texto pode ter até ${max.toLocaleString('pt-BR')} caracteres.`;
+    return tooLong;
   }
-  return hasForbiddenCharacter(value.replaceAll('\r\n', '\n').trim(), true)
-    ? 'O texto tem um caractere que não pode ser usado.'
-    : undefined;
+  return hasForbiddenCharacter(value.replaceAll('\r\n', '\n').trim(), true) ? character : undefined;
+}
+
+/** Every error a long text of at most `max` code points can show: the room its field keeps. */
+export function longTextMessages(max: number): readonly [string, string, string] {
+  return [
+    'Escreva o texto.',
+    `O texto pode ter até ${max.toLocaleString('pt-BR')} caracteres.`,
+    'O texto tem um caractere que não pode ser usado.',
+  ];
 }
 
 /** What is sent: NFC, trimmed, line breaks as line feeds. */

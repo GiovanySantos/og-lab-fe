@@ -1,6 +1,7 @@
 import { type InputHTMLAttributes, type Ref, useId } from 'react';
 
 import { fieldErrorClasses } from './fieldErrorClasses';
+import { ReservedMessage } from './ReservedMessage';
 
 interface TextFieldProps
   extends Omit<
@@ -21,6 +22,12 @@ interface TextFieldProps
    * would leave `alert-red` under 4.5:1 (the green tiles).
    */
   readonly errorTone?: 'plain' | 'pill';
+  /**
+   * Every error the field can show. With it the error's room is kept from the first render, as
+   * tall as the longest message, so an error appearing never moves what lies under the field
+   * (design-system.md, «Layout stability»).
+   */
+  readonly errorMessages?: readonly string[] | undefined;
 }
 
 
@@ -34,7 +41,16 @@ const inputClasses =
  * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
  * on top, never colour alone.
  */
-export function TextField({ label, hint, error, ref, className = '', errorTone = 'plain', ...inputProps }: TextFieldProps) {
+export function TextField({
+  label,
+  hint,
+  error,
+  ref,
+  className = '',
+  errorTone = 'plain',
+  errorMessages,
+  ...inputProps
+}: TextFieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-dica`;
   const errorId = `${inputId}-erro`;
@@ -61,10 +77,14 @@ export function TextField({ label, hint, error, ref, className = '', errorTone =
           {hint}
         </p>
       )}
-      {invalid && (
-        <p id={errorId} className={fieldErrorClasses(errorTone)}>
-          {error}
-        </p>
+      {errorMessages !== undefined ? (
+        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName={fieldErrorClasses(errorTone)} />
+      ) : (
+        invalid && (
+          <p id={errorId} className={fieldErrorClasses(errorTone)}>
+            {error}
+          </p>
+        )
       )}
     </div>
   );

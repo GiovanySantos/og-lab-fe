@@ -693,3 +693,14 @@ Decided by: owner.
 
 - Later, the notices of Início's board become notifications that admins write in a «Gestão» menu, built together with the notification system. Until then, admins keep creating, editing and deleting notices on the board's own tile ([specs/home.md](specs/home.md#notice-board)).
 
+## 2026-12-10: Layout stability
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#layout-stability).
+
+- Nothing changes size or jumps while a page is used. The owner saw «Pronome salvo.» appear inside the profile's pronoun tile on a wide desktop and make it taller, pushing the password tile beside it.
+- **Messages have room from the start**: status lines, request alerts and field errors take reserved room, as tall as the longest message each can show, from the first render (`ReservedMessage`). Saving, failing or typing never changes a tile's or a dialog's height. This amends «Section states» only for the mosaic screens and dialogs; the older screens (Academia OG, «Gestão»'s pages) follow it when they are next reworked.
+- **Placeholders have the content's height**: a mosaic tile that loads is drawn with its loaded layout and still placeholders; a body whose height depends on the reading (the notice board) keeps the room of its fullest state in every state, empty and failed included.
+- **Dialogs scroll inside**: title and buttons pinned, only the body scrolls, for every `Dialog`, `ConfirmDialog` and `FormDialog` of the app. A dialog's refusal shows in a compact alert box instead of a padded `Panel`.
+- **No horizontal scroll and no sideways shift**: `scrollbar-gutter: stable` on the page.
+- **Tested widths**: 360, 768, 1024, 1440 and 1920 CSS px, and short windows (1366 × 768; 360 × 640 for dialogs), with component tests (`expectStableLayout`) that fail when a tile or dialog changes shape on a status or an error.
+

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { Button } from './Button';
 import { buttonClasses } from './buttonClasses';
 import { ConfirmDialog, type ConfirmTone } from './ConfirmDialog';
+import { Dialog } from './Dialog';
 import { FormDialog } from './FormDialog';
 import { TextField } from './TextField';
 
@@ -220,3 +221,44 @@ describe('FormDialog', () => {
     expect(onSubmit).toHaveBeenCalledTimes(2);
   });
 });
+
+// design-system.md, «Layout stability»: a dialog taller than the window scrolls its body only.
+describe('Dialog layout', () => {
+  it('pins the title and the footer around a body that scrolls, inside one form when it has onSubmit', async () => {
+    const user = userEvent.setup();
+    const onSubmit = vi.fn((event: { preventDefault: () => void }) => {
+      event.preventDefault();
+    });
+    render(
+      <Dialog title="Novo aviso" onSubmit={onSubmit} footer={<Button type="submit">Publicar</Button>}>
+        <TextField label="Título" name="title" />
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Novo aviso' });
+    const body = dialog.querySelector('[data-dialog-body]');
+    const footer = dialog.querySelector('[data-dialog-footer]');
+
+    expect(dialog).toHaveClass('open:flex', 'flex-col', 'overflow-hidden', 'max-h-[calc(100dvh-2rem)]');
+    expect(body).toHaveClass('min-h-0', 'flex-1', 'overflow-y-auto');
+    expect(body).toContainElement(screen.getByLabelText('Título'));
+    expect(footer).toHaveClass('flex-none');
+    expect(body).not.toContainElement(screen.getByRole('button', { name: 'Publicar' }));
+    expect(screen.getByRole('button', { name: 'Publicar' }).closest('form')).toBe(screen.getByLabelText('Título').closest('form'));
+
+    await user.type(screen.getByLabelText('Título'), 'Aviso{Enter}');
+    expect(onSubmit).toHaveBeenCalledTimes(1);
+  });
+
+  it('has no footer or form when it is not given one', () => {
+    render(
+      <Dialog title="Aviso">
+        <p>Texto.</p>
+      </Dialog>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Aviso' });
+
+    expect(dialog.querySelector('[data-dialog-footer]')).toBeNull();
+    expect(dialog.querySelector('form')).toBeNull();
+  });
+});
+

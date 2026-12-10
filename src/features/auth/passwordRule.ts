@@ -48,6 +48,9 @@ function meets(id: PasswordCheckId, normalized: string): boolean {
   }
 }
 
+/** Every error `newPasswordError` can return: the room the new password's field keeps. */
+export const newPasswordErrorMessages: readonly string[] = [...checkTexts.map((check) => check.error), passwordTooLongMessage];
+
 /** Each part of the composition rule and whether `password` meets it, after NFKC. */
 export function passwordChecks(password: string): readonly PasswordCheck[] {
   const normalized = password.normalize('NFKC');

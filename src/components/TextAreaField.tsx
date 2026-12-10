@@ -1,5 +1,7 @@
 import { type Ref, type TextareaHTMLAttributes, useId, useState } from 'react';
 
+import { ReservedMessage } from './ReservedMessage';
+
 interface TextAreaFieldProps
   extends Omit<
     TextareaHTMLAttributes<HTMLTextAreaElement>,
@@ -14,6 +16,8 @@ interface TextAreaFieldProps
   readonly ref?: Ref<HTMLTextAreaElement>;
   /** Tailwind rows, such as `min-h-40`. */
   readonly sizeClassName?: string;
+  /** As `TextField`'s: every error the field can show, whose room is then kept from the start. */
+  readonly errorMessages?: readonly string[] | undefined;
 }
 
 /** Code points after trimming, as the backend counts them. */
@@ -33,6 +37,7 @@ export function TextAreaField({
   defaultValue = '',
   ref,
   sizeClassName = 'min-h-32',
+  errorMessages,
   ...props
 }: TextAreaFieldProps) {
   const fieldId = useId();
@@ -63,10 +68,14 @@ export function TextAreaField({
         {count.toLocaleString('pt-BR')} de {maxLength.toLocaleString('pt-BR')} caracteres
         {over ? ', acima do limite' : ''}
       </p>
-      {invalid && (
-        <p id={errorId} className="text-alert-red">
-          {error}
-        </p>
+      {errorMessages !== undefined ? (
+        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName="text-alert-red" />
+      ) : (
+        invalid && (
+          <p id={errorId} className="text-alert-red">
+            {error}
+          </p>
+        )
       )}
     </div>
   );
