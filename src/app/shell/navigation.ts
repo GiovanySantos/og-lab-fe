@@ -8,9 +8,12 @@ export interface NavigationArea {
   readonly icon: MenuIconName;
 }
 
+/** The home page, the shell's index route; «Início» in the menu. */
+export const homePath = '/';
+
 /** The area map approved by the owner, in menu order (decisions, 2026-12-06 and 2026-12-09). */
 export const navigationAreas: readonly NavigationArea[] = [
-  { label: 'Início', to: null, icon: 'home' },
+  { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
   { label: 'Discussões', to: null, icon: 'discussions' },
   { label: 'Diários', to: null, icon: 'diaries' },
@@ -22,11 +25,11 @@ export const navigationAreas: readonly NavigationArea[] = [
 ];
 
 /**
- * The published menu (decisions, 2026-12-07 and 2026-12-08): the same areas in the same order,
- * every one "Em breve", Início included, since no area is routed yet and the home page is the
- * index route itself.
+ * The published menu (decisions, 2026-12-07, 2026-12-08 and 2026-12-10): the same areas in the
+ * same order, every one "Em breve" except «Início», which links to the home page, the index route
+ * built with the mosaic Início.
  */
 export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
   ...area,
-  to: null,
+  to: area.to === homePath ? homePath : null,
 }));

@@ -94,6 +94,10 @@ describe('SideMenu', () => {
     await user.tab();
     expectOpen(menu, false);
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
+    expectOpen(menu, true);
+
+    await user.tab();
     expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
     expectOpen(menu, true);
 
@@ -108,7 +112,7 @@ describe('SideMenu', () => {
 
   it('closes on Escape with focus kept where it was, and opens again when focus moves on', async () => {
     const { menu, user } = renderMenu();
-    const academia = within(menu).getByRole('link', { name: 'Academia OG' });
+    const home = within(menu).getByRole('link', { name: 'Início' });
     screen.getByRole('heading', { level: 1 }).blur();
     await user.tab();
     await user.tab();
@@ -116,7 +120,7 @@ describe('SideMenu', () => {
 
     await user.keyboard('{Escape}');
     expectOpen(menu, false);
-    expect(academia).toHaveFocus();
+    expect(home).toHaveFocus();
 
     await user.tab();
     expectOpen(menu, true);
@@ -200,7 +204,7 @@ describe('SideMenu', () => {
     screen.getByRole('heading', { level: 1 }).blur();
     await user.tab();
     await user.tab();
-    expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
+    expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
     expectOpen(menu, false);
 
     await tap(user, within(menu).getByText('Canais'));

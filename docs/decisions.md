@@ -704,3 +704,11 @@ Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](d
 - **No horizontal scroll and no sideways shift**: `scrollbar-gutter: stable` on the page.
 - **Tested widths**: 360, 768, 1024, 1440 and 1920 CSS px, and short windows (1366 × 768; 360 × 640 for dialogs), with component tests (`expectStableLayout`) that fail when a tile or dialog changes shape on a status or an error.
 
+## 2026-12-10: «Início» in the side menu is a link
+
+Decided by: owner.
+
+- The home page exists (the mosaic Início), so the side menu's «Início» is a link to `/` in every variant of the menu, the published one included, current (`aria-current="page"`) only on the home page itself. Every other area without a page stays "Em breve".
+
+This amends «The v0 is published on Cloudflare, in production and beta» (2026-12-07), whose menu had every area "Em breve", Início included.
+
