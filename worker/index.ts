@@ -53,6 +53,19 @@ function isSessionPath(pathname: string): boolean {
 }
 
 /**
+ * The public, read-only diaries API (`contracts/diaries/v1/`, «Public API, ready for keys»):
+ * `/diaries/public` and below. Anyone may call it, so it is held apart from the member routes: it
+ * never sees the reader's session and never answers with a cookie, a CORS grant or a cacheable
+ * body, whatever og-lab-be sends.
+ */
+export function isPublicDiariesPath(pathname: string): boolean {
+  return pathname === '/diaries/public' || pathname.startsWith('/diaries/public/');
+}
+
+/** The request headers that would tie a public read to an account: dropped before og-lab-be. */
+export const droppedPublicRequestHeaders = ['Cookie', 'Authorization'] as const;
+
+/**
  * A copy with `headers` set: a fetched response's headers are immutable. It keeps the status,
  * the body and every other header, each `Set-Cookie` included.
  */
@@ -66,6 +79,19 @@ function withHeaders(response: Response, headers: Readonly<Record<string, string
 }
 
 /**
+ * Removes what a public answer must never carry: any `Set-Cookie`, and every CORS header, so no
+ * other site can read it from a browser (no CORS in v1; a keyed allow-list is a later version).
+ */
+function withoutPublicGrants(headers: Headers): void {
+  headers.delete('Set-Cookie');
+  for (const name of [...headers.keys()]) {
+    if (name.toLowerCase().startsWith('access-control-')) {
+      headers.delete(name);
+    }
+  }
+}
+
+/**
  * The same headers as the built files (`dist/_headers`), with a CSP for data, and
  * `Cache-Control: no-store` when og-lab-be set none, and always on `/session`.
  */
@@ -76,7 +102,10 @@ function withSecurityHeaders(response: Response, pathname: string): Response {
     'Content-Security-Policy': apiResponseCsp,
   });
 
-  if (isSessionPath(pathname) || !secured.headers.has('Cache-Control')) {
+  if (isPublicDiariesPath(pathname)) {
+    withoutPublicGrants(secured.headers);
+  }
+  if (isSessionPath(pathname) || isPublicDiariesPath(pathname) || !secured.headers.has('Cache-Control')) {
     secured.headers.set('Cache-Control', 'no-store');
   }
   return secured;
@@ -171,7 +200,8 @@ export const droppedAddressHeaders = ['Forwarded', 'X-Real-IP', 'True-Client-IP'
  * The request og-lab-be gets: the same method, URL, body, cookies and `Origin`, with `x-env-id`
  * set from the Worker's own variable (whatever the browser sent is dropped),
  * `X-Forwarded-For` replaced by the address Cloudflare saw and the other address headers
- * (`droppedAddressHeaders`) removed. Redirects go back to the browser.
+ * (`droppedAddressHeaders`) removed. On the public diaries API the `Cookie` and `Authorization`
+ * are removed too (`droppedPublicRequestHeaders`). Redirects go back to the browser.
  */
 export function forwardedRequest(request: Request, envId: string): Request {
   const headers = new Headers(request.headers);
@@ -180,6 +210,12 @@ export function forwardedRequest(request: Request, envId: string): Request {
   headers.set(envIdHeader, envId);
   for (const name of droppedAddressHeaders) {
     headers.delete(name);
+  }
+
+  if (isPublicDiariesPath(new URL(request.url).pathname)) {
+    for (const name of droppedPublicRequestHeaders) {
+      headers.delete(name);
+    }
   }
 
   const clientIp = request.headers.get('CF-Connecting-IP');

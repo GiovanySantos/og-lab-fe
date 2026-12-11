@@ -794,3 +794,12 @@ Decided by: owner (the public page's version, the «@» and the text box's line;
 - **`create-space` on Diários** (added after the PR above merged, to match og-lab-be's migration 20261211120000): `contracts/access/v1/` lists the area's and the page's actions as `view`, `participate`, `create-space`, `moderate`, seeds `view`, `participate` and `create-space` for `novato` on `basic` with no `moderate` rule, and the app shows «Novo diário» only when `GET /access/me` allows `create-space` (its room kept, invisible, while that reading is under way; none when it fails).
 
 This amends «Public diaries are listed and readable without a session» (2026-12-09) as to the visitor's «Entrar» on the public page.
+
+## 2026-12-11: The hosting Worker keeps the public diaries API sessionless, cookieless, CORS-free and uncached
+
+Decided by: owner (the public routes gain no cookie, CORS or cache), Tech Lead (how). Recorded in [infra.md](infra.md#api-proxy).
+
+- og-lab-be now serves `contracts/diaries/v1/` (og-lab-be #30), and the Worker already forwards `/diaries` and `/diaries/*` (`run_worker_first`, `apiPathPattern`). The public routes, `/diaries/public` and below, are called by anyone, so the Worker no longer relies on og-lab-be alone for what the contract promises there.
+- **On the way in** it deletes the browser's `Cookie` and `Authorization`: a public read never reaches og-lab-be tied to a session, even though the app already sends it with `credentials: 'omit'`.
+- **On the way out** it deletes every `Set-Cookie` and every `Access-Control-*` header and always sets `Cache-Control: no-store`, whatever og-lab-be sent. The member diary routes keep their cookies, token and og-lab-be's `Cache-Control` as before.
+- A later allow-list of keyed sites (contract rule 10) is a contract change that reverses the CORS part of this entry on purpose.
