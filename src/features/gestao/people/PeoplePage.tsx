@@ -4,13 +4,14 @@ import { useSearchParams } from 'react-router';
 import { Button } from '../../../components/Button';
 import { useLiveText } from '../../../components/useLiveText';
 import { useSession } from '../../auth/useSession';
-import { readFailed, useAccountsPage, useRoles } from '../api/adminApi';
+import { readFailed, useAccountsPage, useAdminLiveClasses, useRoles } from '../api/adminApi';
 import type { AccountsPage } from '../api/adminContract';
 import { GestaoHeader } from '../GestaoHeader';
+import { gestaoPaths } from '../gestaoPaths';
 import { readPage, readSearch } from '../inputRules';
 import { ReadFailure } from '../ReadFailure';
 import { AccountSearch } from './AccountSearch';
-import { AccountsTable } from './AccountsTable';
+import { AccountList } from './AccountList';
 import { Pagination } from './Pagination';
 import { type PeopleDialog, PeopleDialogs } from './PeopleDialogs';
 
@@ -24,10 +25,11 @@ function countText(page: AccountsPage, search: string | null): string {
 }
 
 /**
- * `/gestao/pessoas` (spec «Screens»): search, the accounts table, its pages, «Nova pessoa» and
- * each row's actions. The search and the page live in the address (`?busca=`, `?pagina=`).
- * The table, its actions and «Nova pessoa» wait for the roles as well as the accounts, so a
- * role set is never shown, or sent, from a list of roles that has not arrived.
+ * `/gestao/pessoas`, the full list the panel's «Pessoas» tile leads to («Ver todas»): search,
+ * the accounts, their pages and «Nova pessoa»; a row opens the person's record. The search and
+ * the page live in the address (`?busca=`, `?pagina=`). The list and «Nova pessoa» wait for
+ * the roles as well as the accounts, so a role set is never shown, or sent, from a list of
+ * roles that has not arrived.
  */
 export function PeoplePage() {
   const { state } = useSession();
@@ -36,6 +38,7 @@ export function PeoplePage() {
   const page = readPage(params.get('pagina'));
   const accounts = useAccountsPage(search, page);
   const roles = useRoles();
+  const liveClasses = useAdminLiveClasses();
   const [dialog, setDialog] = useState<PeopleDialog | null>(null);
   const actionStatus = useLiveText();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -84,7 +87,7 @@ export function PeoplePage() {
       */}
       <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 lg:flex-nowrap short:mt-4">
         <div className="min-w-0 grow basis-full lg:basis-96">
-          <AccountSearch search={search} />
+          <AccountSearch search={search} base={gestaoPaths.people} />
         </div>
         {/* Kept one button tall while the roles load, so nothing moves when it appears. */}
         <div className="min-h-11.5 shrink-0 lg:mt-8">
@@ -126,20 +129,32 @@ export function PeoplePage() {
         </div>
       )}
       {ready && data.accounts.length > 0 && (
-        <AccountsTable
+        <AccountList
           accounts={data.accounts}
           roles={roleList}
           ownId={ownId}
-          onAction={(kind, account) => {
-            open({ kind, account });
+          onOpen={(account) => {
+            open({ kind: 'person', account });
           }}
+          // From `md` the rows scroll inside the list, never the page (decisions, 2026-12-10).
+          className="mt-4 md:min-h-28 md:flex-1 md:scroll-inside md:pr-1"
         />
       )}
-      {paged && <Pagination search={search} page={page} pageCount={pageCount} lineId={pageLineId} />}
+      {paged && (
+        <Pagination
+          base={gestaoPaths.people}
+          search={search}
+          page={page}
+          pageCount={pageCount}
+          lineId={pageLineId}
+          className="mt-6 short:mt-3"
+        />
+      )}
       {dialog !== null && roleList !== undefined && (
         <PeopleDialogs
           dialog={dialog}
           roles={roleList}
+          liveClasses={liveClasses.data}
           ownId={ownId}
           refetchAccount={async (id) => (await accounts.refetch()).data?.accounts.find((account) => account.id === id)}
           onDone={(status) => {

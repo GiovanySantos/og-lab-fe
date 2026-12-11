@@ -36,3 +36,18 @@ export function roleNames(roleIds: readonly string[], roles: readonly AdminRole[
 export function ruleText(roleIds: readonly string[], roles: readonly AdminRole[]): string {
   return roleIds.length === 0 ? 'Aberta a todas as contas ativas.' : `Só para: ${roleNames(roleIds, roles).join(', ')}.`;
 }
+
+/** The classes an account with `roleIds` sees: those open to every active account and those of one of its roles. */
+export function classesSeenWith(roleIds: readonly string[], liveClasses: readonly AdminLiveClass[]): AdminLiveClass[] {
+  return liveClasses.filter((liveClass) => liveClass.roleIds.length === 0 || liveClass.roleIds.some((id) => roleIds.includes(id)));
+}
+
+/** The classes that name `roleId` among their roles. */
+export function classesUsing(roleId: string, liveClasses: readonly AdminLiveClass[]): AdminLiveClass[] {
+  return liveClasses.filter((liveClass) => liveClass.roleIds.includes(roleId));
+}
+
+/** Classes in the order they start. */
+export function byStart(liveClasses: readonly AdminLiveClass[]): AdminLiveClass[] {
+  return [...liveClasses].sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
+}

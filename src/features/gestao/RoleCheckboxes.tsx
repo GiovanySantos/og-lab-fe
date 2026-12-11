@@ -19,6 +19,10 @@ interface RoleCheckboxesProps {
   readonly adminHint?: string | undefined;
   /** The first box, for a form that sends focus there. */
   readonly firstRef?: Ref<HTMLInputElement> | undefined;
+  /** The legend for screen readers only, where a heading of the group already shows what the boxes are. */
+  readonly legendHidden?: boolean;
+  /** The boxes side by side, wrapping, instead of one under another («Acesso às aulas ao vivo»). */
+  readonly inline?: boolean;
   readonly className?: string;
 }
 
@@ -33,11 +37,13 @@ export function RoleCheckboxes({
   onChange,
   adminHint: hint,
   firstRef,
+  legendHidden = false,
+  inline = false,
   className = '',
 }: RoleCheckboxesProps) {
   return (
-    <fieldset className={`flex min-w-0 flex-col ${className}`}>
-      <legend className="mb-1 font-semibold">{legend}</legend>
+    <fieldset className={`flex min-w-0 ${inline ? 'flex-row flex-wrap gap-x-5' : 'flex-col'} ${className}`}>
+      <legend className={legendHidden ? 'sr-only' : 'mb-1 font-semibold'}>{legend}</legend>
       {roles.map((role, index) => (
         <CheckboxField
           key={role.id}

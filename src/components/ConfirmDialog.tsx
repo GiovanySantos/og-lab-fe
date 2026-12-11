@@ -1,7 +1,7 @@
 import { type ReactNode, type RefObject, useId, useRef } from 'react';
 
 import { Button } from './Button';
-import { Dialog } from './Dialog';
+import { Dialog, type DialogSize } from './Dialog';
 import { panelClasses } from './panelClasses';
 import { ReservedMessage } from './ReservedMessage';
 
@@ -29,6 +29,8 @@ interface ConfirmDialogProps {
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
   readonly returnFocusRef?: RefObject<HTMLElement | null> | undefined;
+  /** `Dialog`'s width. */
+  readonly size?: DialogSize | undefined;
   /** More content under the message, such as the list a deletion affects. */
   readonly children?: ReactNode;
 }
@@ -52,6 +54,7 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
   returnFocusRef,
+  size,
   children,
 }: ConfirmDialogProps) {
   const messageId = useId();
@@ -65,6 +68,7 @@ export function ConfirmDialog({
       busy={pending}
       initialFocusRef={cancelRef}
       returnFocusRef={returnFocusRef}
+      size={size}
       footer={
         <>
           <Button

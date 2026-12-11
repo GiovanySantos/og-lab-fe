@@ -2,7 +2,7 @@ import { type ReactNode, type RefObject, type SubmitEvent, useRef, useState } fr
 
 import { Button } from './Button';
 import { RequestAlert } from './ConfirmDialog';
-import { Dialog } from './Dialog';
+import { Dialog, type DialogSize } from './Dialog';
 
 interface FormDialogProps {
   readonly title: string;
@@ -23,6 +23,8 @@ interface FormDialogProps {
   /** The first field, usually: it takes focus when the dialog opens. */
   readonly initialFocusRef?: RefObject<HTMLElement | null> | undefined;
   readonly returnFocusRef?: RefObject<HTMLElement | null> | undefined;
+  /** `Dialog`'s width. */
+  readonly size?: DialogSize | undefined;
   /** The fields; their own errors use `TextField`'s `error`. */
   readonly children: ReactNode;
 }
@@ -50,6 +52,7 @@ export function FormDialog({
   onCancel,
   initialFocusRef,
   returnFocusRef,
+  size,
   children,
 }: FormDialogProps) {
   const submitRef = useRef<HTMLButtonElement>(null);
@@ -71,6 +74,7 @@ export function FormDialog({
       busy={pending}
       initialFocusRef={initialFocusRef}
       returnFocusRef={returnFocusRef}
+      size={size}
       onSubmit={handleSubmit}
       footer={
         <>

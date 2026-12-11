@@ -1,16 +1,12 @@
-import { useMutation } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 
-import { Button } from '../../../components/Button';
 import { Tile } from '../../../components/Tile';
-import { useToast } from '../../../components/toastContext';
 import { BodyState, DiaryHeader, MessageBubble } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { gestaoPaths } from '../gestaoPaths';
-import { DeleteReportedMessageDialog, SuspendDialog } from './ReportDialogs';
 import { formatReportInstant } from './reportFormat';
-import { reportsApi } from './reportsApi';
-import { type ReportEntry, isReportRefusal, reportFailureMessage } from './reportsContract';
+import type { ReportEntry } from './reportsContract';
+import { useReportActions } from './useReportActions';
 
 interface ReportDetailProps {
   /** The message open; `undefined` from `md` while the queue has none to open. */
@@ -73,26 +69,23 @@ interface LoadedDetailProps {
 }
 
 function LoadedDetail({ entry, titleId, back, onResolved, onGone }: LoadedDetailProps) {
-  const showToast = useToast();
-  const [dialog, setDialog] = useState<'delete' | 'suspend' | null>(null);
-  const done = (message: string) => {
-    setDialog(null);
-    onResolved(entry.messageId, message);
-  };
+  const { actions, dialogs } = useReportActions(entry, onResolved, onGone);
 
-  const ignore = useMutation({
-    mutationFn: () => reportsApi.ignore(entry.messageId),
-    onSuccess: () => {
-      done('Denúncias ignoradas. A mensagem continua no diário.');
-    },
-    onError: (error) => {
-      showToast(reportFailureMessage(error));
-      if (isReportRefusal(error, 'notFound')) {
-        onGone();
-      }
-    },
-  });
+  return (
+    <>
+      <DiaryHeader titleId={titleId} title="Mensagem denunciada" back={back} />
+      {/* A focusable region, so a keyboard scrolls it when it is taller than the tile. */}
+      <div role="region" aria-label="Detalhes da denúncia" tabIndex={0} className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 px-2 scroll-inside">
+        <ReportFacts entry={entry} />
+      </div>
+      <div className="flex flex-none flex-wrap items-center gap-2.5">{actions}</div>
+      {dialogs}
+    </>
+  );
+}
 
+/** The reported message's bubble, then «Diário», «Autor», the dates, the count and who reported it. */
+export function ReportFacts({ entry }: { readonly entry: ReportEntry }) {
   const facts: readonly (readonly [string, string])[] = [
     ['Diário', entry.diary.title],
     ['Autor', `@${entry.author.nickname}`],
@@ -104,73 +97,17 @@ function LoadedDetail({ entry, titleId, back, onResolved, onGone }: LoadedDetail
 
   return (
     <>
-      <DiaryHeader titleId={titleId} title="Mensagem denunciada" back={back} />
-      {/* A focusable region, so a keyboard scrolls it when it is taller than the tile. */}
-      <div role="region" aria-label="Detalhes da denúncia" tabIndex={0} className="-mx-2 flex min-h-0 flex-1 flex-col gap-4 px-2 scroll-inside">
-        <div className="flex items-start gap-2.5">
-          <MessageBubble message={{ author: entry.author, text: entry.text, createdAt: entry.sentAt, editedAt: null }} />
-        </div>
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[0.9375rem]">
-          {facts.map(([term, value]) => (
-            <div key={term} className="contents">
-              <dt className="text-green-gray">{term}</dt>
-              <dd className="wrap-break-word">{value}</dd>
-            </div>
-          ))}
-        </dl>
+      <div className="flex items-start gap-2.5">
+        <MessageBubble message={{ author: entry.author, text: entry.text, createdAt: entry.sentAt, editedAt: null }} />
       </div>
-      <div className="flex flex-none flex-wrap items-center gap-2.5">
-        <Button
-          variant="secondary"
-          onClick={() => {
-            if (!ignore.isPending) {
-              ignore.mutate();
-            }
-          }}
-        >
-          {ignore.isPending ? 'Ignorando…' : 'Ignorar'}
-        </Button>
-        <Button
-          variant="danger"
-          onClick={() => {
-            setDialog('delete');
-          }}
-        >
-          Excluir mensagem
-        </Button>
-        {entry.author.isAdmin ? (
-          <p className="text-sm text-green-gray">@{entry.author.nickname} tem o cargo admin: a suspensão não se aplica.</p>
-        ) : (
-          <Button
-            variant="secondary"
-            onClick={() => {
-              setDialog('suspend');
-            }}
-          >
-            Suspender @{entry.author.nickname}
-          </Button>
-        )}
-      </div>
-      {dialog === 'delete' && (
-        <DeleteReportedMessageDialog
-          entry={entry}
-          onCancel={() => {
-            setDialog(null);
-          }}
-          onDone={done}
-          onGone={onGone}
-        />
-      )}
-      {dialog === 'suspend' && (
-        <SuspendDialog
-          entry={entry}
-          onCancel={() => {
-            setDialog(null);
-          }}
-          onDone={done}
-          onGone={onGone}
-        />
-      )}
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[0.9375rem]">
+        {facts.map(([term, value]) => (
+          <div key={term} className="contents">
+            <dt className="text-green-gray">{term}</dt>
+            <dd className="wrap-break-word">{value}</dd>
+          </div>
+        ))}
+      </dl>
     </>
   );
 }

@@ -28,21 +28,17 @@ const gestaoRoute: RouteObject = {
     </RequireAdmin>
   ),
   children: [
-    { index: true, element: <Navigate to={gestaoPaths.people} replace /> },
+    {
+      index: true,
+      lazy: async () => ({ Component: (await import('../features/gestao/GestaoHomePage')).GestaoHomePage }),
+    },
     {
       path: 'pessoas',
       lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
     },
-    {
-      path: 'cargos',
-      lazy: async () => ({ Component: (await import('../features/gestao/roles/RolesPage')).RolesPage }),
-    },
-    {
-      path: 'aulas-ao-vivo',
-      lazy: async () => ({
-        Component: (await import('../features/gestao/liveAccess/LiveAccessPage')).LiveAccessPage,
-      }),
-    },
+    // «Cargos» and «Acesso às aulas ao vivo» became the panel's dialogs (2026-12-11).
+    { path: 'cargos', element: <Navigate to={gestaoPaths.home} replace /> },
+    { path: 'aulas-ao-vivo', element: <Navigate to={gestaoPaths.home} replace /> },
     {
       path: 'denuncias/:messageId?',
       lazy: async () => ({ Component: (await import('../features/gestao/reports/ReportsPage')).ReportsPage }),
