@@ -6,8 +6,9 @@ import type { MeetingClientFactory } from './features/live/meetingClient';
 import { applyReadingFont, readReadingFont } from './lib/readingFont';
 import './styles/index.css';
 
-// The reading font chosen on this device, before the first render, so the page never redraws in another font.
-void applyReadingFont(readReadingFont());
+// The reading font chosen on this device, applied now and awaited before the first render, so
+// the page is never laid out in Roboto and then again in OpenDyslexic.
+const readingFontReady = applyReadingFont(readReadingFont());
 
 let devMeetingClient: MeetingClientFactory | undefined;
 
@@ -23,6 +24,8 @@ if (import.meta.env.DEV) {
     console.warn('Mock Service Worker did not start; API requests will fail.', error);
   }
 }
+
+await readingFontReady;
 
 const rootElement = document.getElementById('root');
 

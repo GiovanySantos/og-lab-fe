@@ -57,19 +57,66 @@ function loadDyslexicFont(): Promise<unknown> {
   return dyslexicFontLoad;
 }
 
+/** The part of `document.fonts` this module uses, so a test can hand it a fake; jsdom has none. */
+export interface FontLoader {
+  load: (font: string, text?: string) => Promise<unknown>;
+}
+
+/**
+ * The longest the first render waits for OpenDyslexic's two faces. Past it the page is drawn in
+ * Roboto and swaps when they arrive (`font-display: swap`), so a slow network never holds the
+ * page back for long.
+ */
+export const dyslexicFacesWaitMs = 1500;
+
+// The text the faces are asked for: a letter, since the space is left to Roboto (`unicode-range`)
+// and a request for it alone would load no face.
+const dyslexicFaces = ['400 1em "OpenDyslexic OG"', '700 1em "OpenDyslexic OG"'];
+
+function documentFonts(): FontLoader | undefined {
+  return 'fonts' in document ? document.fonts : undefined;
+}
+
+/**
+ * Waits for OpenDyslexic's regular and bold faces, at most `dyslexicFacesWaitMs`. Text laid out
+ * before they arrive is laid out again in them, and a page drawn in Roboto first would move
+ * («Layout stability»). A face that fails to load only means Roboto shows meanwhile.
+ */
+function dyslexicFacesLoaded(fonts: FontLoader | undefined): Promise<void> {
+  if (fonts === undefined) {
+    return Promise.resolve();
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, dyslexicFacesWaitMs);
+  });
+  const faces = Promise.all(dyslexicFaces.map((face) => fonts.load(face, 'a'))).then(
+    () => undefined,
+    () => undefined,
+  );
+  return Promise.race([faces, timeout]).finally(() => {
+    clearTimeout(timer);
+  });
+}
+
 /**
  * Applies a reading font to the document: `data-font="dyslexic"` on the root swaps the font
  * tokens (`src/styles/index.css`); Roboto is the root without it. When OpenDyslexic cannot load,
- * the page goes back to Roboto.
+ * the page goes back to Roboto. The promise settles once OpenDyslexic's faces are ready (or
+ * after `dyslexicFacesWaitMs`), so `main.tsx` renders the first time in the chosen font.
  */
-export function applyReadingFont(font: ReadingFont, root: HTMLElement = document.documentElement): Promise<void> {
+export function applyReadingFont(
+  font: ReadingFont,
+  root: HTMLElement = document.documentElement,
+  fonts: FontLoader | undefined = documentFonts(),
+): Promise<void> {
   if (font === 'default') {
     delete root.dataset['font'];
     return Promise.resolve();
   }
   root.dataset['font'] = 'dyslexic';
   return loadDyslexicFont().then(
-    () => undefined,
+    () => dyslexicFacesLoaded(fonts),
     () => {
       dyslexicFontLoad = null;
       delete root.dataset['font'];

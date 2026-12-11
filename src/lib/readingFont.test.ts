@@ -1,6 +1,13 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { applyReadingFont, readReadingFont, readingFontStorageKey, saveReadingFont } from './readingFont';
+import {
+  type FontLoader,
+  applyReadingFont,
+  dyslexicFacesWaitMs,
+  readReadingFont,
+  readingFontStorageKey,
+  saveReadingFont,
+} from './readingFont';
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
@@ -25,6 +32,7 @@ function brokenStorage() {
 
 afterEach(() => {
   delete document.documentElement.dataset['font'];
+  vi.useRealTimers();
 });
 
 describe('the reading font', () => {
@@ -55,5 +63,44 @@ describe('the reading font', () => {
 
     await applyReadingFont('default');
     expect(document.documentElement).not.toHaveAttribute('data-font');
+  });
+
+  it('settles once the regular and bold OpenDyslexic faces have loaded', async () => {
+    const requested: string[] = [];
+    let finish: (value: unknown) => void = () => undefined;
+    const loaded = new Promise<unknown>((resolve) => {
+      finish = resolve;
+    });
+    const fonts: FontLoader = {
+      load: (font, text) => {
+        requested.push(`${font} ${String(text)}`);
+        return loaded;
+      },
+    };
+    let settled = false;
+    const applied = applyReadingFont('dyslexic', document.documentElement, fonts).then(() => {
+      settled = true;
+    });
+
+    await vi.waitFor(() => {
+      expect(requested).toEqual(['400 1em "OpenDyslexic OG" a', '700 1em "OpenDyslexic OG" a']);
+    });
+    expect(settled).toBe(false);
+    finish([]);
+    await applied;
+    expect(settled).toBe(true);
+  });
+
+  it('stops waiting for the faces after a while, or when one fails', async () => {
+    vi.useFakeTimers();
+    const stalled = applyReadingFont('dyslexic', document.documentElement, { load: () => new Promise(() => undefined) });
+    await vi.advanceTimersByTimeAsync(dyslexicFacesWaitMs);
+    await expect(stalled).resolves.toBeUndefined();
+    vi.useRealTimers();
+
+    await expect(
+      applyReadingFont('dyslexic', document.documentElement, { load: () => Promise.reject(new Error('Network')) }),
+    ).resolves.toBeUndefined();
+    expect(document.documentElement.dataset['font']).toBe('dyslexic');
   });
 });
