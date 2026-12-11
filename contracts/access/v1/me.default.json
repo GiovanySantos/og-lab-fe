@@ -43,7 +43,9 @@
         {
           "id": "diarios",
           "actions": [
-            "view"
+            "view",
+            "participate",
+            "create-space"
           ]
         }
       ]

@@ -2,6 +2,7 @@ import { type RefObject, useId, useRef } from 'react';
 
 import { Button } from '../../components/Button';
 import { Tile } from '../../components/Tile';
+import { mayAct, useMyAccess } from '../access/accessApi';
 import { useReachEdge } from '../../lib/useReachEdge';
 import { type DiaryScope, listedDiaries, useDiaryList } from './api/diariesApi';
 import type { Diary } from './api/diariesContract';
@@ -23,6 +24,9 @@ interface DiaryListProps {
   readonly newDiaryRef: RefObject<HTMLButtonElement | null>;
   readonly className?: string;
 }
+
+/** Whether this person may start a diary: `create-space` on Diários, from `GET /access/me`. */
+type Creation = 'pending' | 'allowed' | 'denied';
 
 const scopes: readonly { readonly value: DiaryScope; readonly label: string }[] = [
   { value: 'all', label: 'Todos' },
@@ -49,6 +53,10 @@ export function DiaryList({
   const titleId = useId();
   const list = useDiaryList(scope, query);
   const diaries = listedDiaries(list.data);
+  const access = useMyAccess();
+  // A failed reading shows no «Novo diário»: og-lab-be would refuse a diary without `create-space` anyway.
+  const creation: Creation =
+    access.data === undefined ? (access.isError ? 'denied' : 'pending') : mayAct(access.data, 'diarios', 'create-space') ? 'allowed' : 'denied';
   const regionRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLLIElement>(null);
 
@@ -64,19 +72,25 @@ export function DiaryList({
 
   return (
     <Tile tone="deep-green" labelledBy={titleId} className={className}>
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex min-h-11 flex-wrap items-center gap-2.5">
         <h2 id={titleId} tabIndex={-1} className="flex-1 text-card-title font-bold">
           Diários
         </h2>
-        <button
-          ref={newDiaryRef}
-          type="button"
-          onClick={onNewDiary}
-          className="inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green"
-        >
-          <DiaryIcon name="plus" />
-          Novo diário
-        </button>
+        {/* Only for whom `create-space` allows it (GET /access/me); while that reading is under way
+            the button keeps its room, invisible, so the header never moves. */}
+        {creation !== 'denied' && (
+          <button
+            ref={newDiaryRef}
+            type="button"
+            onClick={onNewDiary}
+            aria-hidden={creation === 'pending' ? true : undefined}
+            tabIndex={creation === 'pending' ? -1 : undefined}
+            className={`${creation === 'pending' ? 'invisible ' : ''}inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green`}
+          >
+            <DiaryIcon name="plus" />
+            Novo diário
+          </button>
+        )}
       </div>
       <div className="flex flex-wrap items-center gap-2.5" role="search">
         <DiarySearchField label="Buscar diários" placeholder="Buscar diários" value={search} onChange={onSearch} />
@@ -106,6 +120,7 @@ export function DiaryList({
           diaries={diaries}
           scope={scope}
           query={query}
+          canCreate={creation === 'allowed'}
           selectedId={selectedId}
           endRef={endRef}
           onClearSearch={() => {
@@ -122,12 +137,13 @@ interface ListBodyProps {
   readonly diaries: readonly Diary[];
   readonly scope: DiaryScope;
   readonly query: string;
+  readonly canCreate: boolean;
   readonly selectedId: string | undefined;
   readonly endRef: RefObject<HTMLLIElement | null>;
   readonly onClearSearch: () => void;
 }
 
-function ListBody({ list, diaries, scope, query, selectedId, endRef, onClearSearch }: ListBodyProps) {
+function ListBody({ list, diaries, scope, query, canCreate, selectedId, endRef, onClearSearch }: ListBodyProps) {
   if (list.isPending) {
     return <BodyState role="status" icon={<DiaryIcon name="leaf" />} title="Carregando diários…" />;
   }
@@ -167,7 +183,11 @@ function ListBody({ list, diaries, scope, query, selectedId, endRef, onClearSear
         role="status"
         icon={<DiaryIcon name="leaf" />}
         title={scope === 'mine' ? 'Você ainda não tem diários.' : 'Nenhum diário ainda.'}
-        hint="Comece o seu em «Novo diário»: dê um nome, diga as genéticas e escolha se ele fica só para membros ou público por link."
+        hint={
+          canCreate
+            ? 'Comece o seu em «Novo diário»: dê um nome, diga as genéticas e escolha se ele fica só para membros ou público por link.'
+            : 'Os diários dos membros vão aparecer aqui.'
+        }
       />
     );
   }
