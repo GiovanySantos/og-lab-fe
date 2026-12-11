@@ -27,6 +27,11 @@ export function formatDiaryTime(instant: string): string {
   return timeFormat.format(new Date(instant));
 }
 
+/** «08/12/2026 11:02», the day and the time in Brasília time. */
+export function formatDiaryInstant(instant: string): string {
+  return `${formatDiaryDay(instant)} ${formatDiaryTime(instant)}`;
+}
+
 /** `path` with the non-empty `entries` as its query string. */
 export function withQuery(path: string, entries: Readonly<Record<string, string | null>>): string {
   const query = new URLSearchParams();

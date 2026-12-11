@@ -409,6 +409,24 @@ describe('the text box', () => {
     expectComposerLine(form, before, '');
   });
 
+  it('sizes the box with its borders and shows a scrollbar only past five lines', async () => {
+    const user = userEvent.setup();
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole<HTMLTextAreaElement>('textbox', { name: 'Mensagem' });
+    // jsdom lays nothing out: a 1 px border on each side, and a line of text per 24 px.
+    vi.spyOn(box, 'offsetHeight', 'get').mockImplementation(() => box.clientHeight + 2);
+    vi.spyOn(box, 'clientHeight', 'get').mockReturnValue(44);
+    vi.spyOn(box, 'scrollHeight', 'get').mockImplementation(() => 20 + 24 * box.value.split('\n').length);
+
+    await user.type(box, 'Uma linha');
+    expect(box.style.height).toBe('46px');
+    expect(box.style.overflowY).toBe('hidden');
+
+    await user.type(box, '{Shift>}{Enter}{Enter}{Enter}{Enter}{Enter}{/Shift}');
+    expect(box.style.height).toBe('132px');
+    expect(box.style.overflowY).toBe('auto');
+  });
+
   it('counts near the limit and refuses an empty or long message before any request', async () => {
     const user = userEvent.setup();
     const { tile } = await openNorthern();

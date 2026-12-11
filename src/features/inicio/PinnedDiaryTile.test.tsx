@@ -18,12 +18,13 @@ describe('Início › «Diário fixado»', () => {
 
     const link = await screen.findByRole('link', { name: 'Diário fixado Northern Lights no armário' });
     expect(link).toHaveAttribute('href', diaryPath(northern));
-    expect(within(link).getByText('@aninha')).toBeInTheDocument();
+    expect(within(link).getByText('por @aninha')).toBeInTheDocument();
     expect(within(link).getByText('Northern Lights', { selector: 'span.truncate' })).toBeInTheDocument();
     expect(
       await within(link).findByText('Responderam bem ao LST: copa mais plana, todas as pontas na mesma altura.'),
-    ).toHaveClass('line-clamp-2');
-    expect(link).toHaveAccessibleDescription(/@aninha · 09\/12\/2026/);
+    ).toHaveClass('line-clamp-3');
+    expect(within(link).getByText('Última mensagem')).toBeInTheDocument();
+    expect(link).toHaveAccessibleDescription(/^por @aninha.*Última mensagem.*@aninha · 09\/12\/2026 \d{2}:\d{2}$/);
     expect(within(link).queryByText(', tem novidade')).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Diário fixado' })).toContainElement(link);
 

@@ -211,7 +211,7 @@ export function DiarySearchField({
 
 interface DiaryRowLinkProps {
   readonly to: string;
-  /** The diary open beside the list, from `md`: `aria-current` and the gold inset ring. */
+  /** The diary open beside the list, from `md`: `aria-current` and a lighter fill, never a coloured ring. */
   readonly selected: boolean;
   readonly title: string;
   readonly nickname: string;
@@ -230,7 +230,7 @@ export function DiaryRowLink({ to, selected, title, nickname, lastActivityAt, ba
     <Link
       to={to}
       aria-current={selected ? 'page' : undefined}
-      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-og-gold)_60%,transparent)] forced-colors:border-[Highlight] forced-colors:border-2' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
+      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 forced-colors:border-[Highlight] forced-colors:border-2' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-start justify-between gap-2">

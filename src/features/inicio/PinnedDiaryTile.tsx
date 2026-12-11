@@ -4,7 +4,7 @@ import { Link } from 'react-router';
 import { ErrorMessage } from '../../components/QueryStates';
 import { Tile, TileTitle } from '../../components/Tile';
 import { TextLink } from '../../components/TextLink';
-import { feedMessages, formatDiaryDay, useDiaryMessages, usePinnedDiary } from '../diarios/api/diariesApi';
+import { feedMessages, formatDiaryInstant, useDiaryMessages, usePinnedDiary } from '../diarios/api/diariesApi';
 import type { Diary } from '../diarios/api/diariesContract';
 import { NewDot, StrainChips } from '../diarios/diaryParts';
 import { diariesPath, diaryPath } from '../diarios/diaryPaths';
@@ -15,10 +15,12 @@ import { HomeIcon } from './homeIcons';
 const tileRoom = 'max-md:min-h-[17.5rem]';
 
 /**
- * «Diário fixado» (docs/specs/home.md, «Tiles»): the member's one pinned diary, its name with the
- * dot when it has news, its `@apelido`, its strains and its last message, cut at two lines, with
- * «@apelido · dd/mm/aaaa». The whole tile is the link to the diary. With no pin, «Nenhum diário
- * fixado.» and «Ver diários».
+ * «Diário fixado» (docs/specs/home.md, «Tiles»; proposal A, owner, 2026-12-11): the member's one
+ * pinned diary. From `md` two columns: on the left «Diário fixado» at the top and, at the foot, the
+ * name with the dot when it has news, «por @apelido» and the strains; on the right a dark bubble as
+ * tall as the tile with «Última mensagem», the text cut at three lines and «@apelido · dd/mm/aaaa
+ * HH:MM». Below `md` the bubble goes under the diary. The whole tile is the link to the diary.
+ * With no pin, «Nenhum diário fixado.» and «Ver diários».
  */
 export function PinnedDiaryTile({ className }: { readonly className: string }) {
   const titleId = useId();
@@ -66,14 +68,23 @@ function GoldPlaceholder({ className }: { readonly className: string }) {
   return <span aria-hidden="true" className={`block rounded-[1.375rem] bg-tile-dark/12 ${className}`} />;
 }
 
-/** The loaded layout, still: the name, the nickname, a chip and the message's lines. */
+/** The two columns from `md` (proposal A, owner, 2026-12-11): the diary on the left, the last message on the right. */
+const columns = 'grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:grid-rows-1';
+
+/** The last message's dark bubble, as tall as the tile from `md`. */
+const bubble =
+  'flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-[1.375rem] bg-tile-dark/88 px-4 py-3.5 text-off-white max-md:min-h-36';
+
+/** The loaded layout, still: the name, the nickname and a chip on the left, the message's bubble on the right. */
 function PinnedPlaceholder() {
   return (
-    <div className="flex flex-1 flex-col gap-2.5">
-      <GoldPlaceholder className="h-7 w-2/3" />
-      <GoldPlaceholder className="h-5 w-1/4" />
-      <GoldPlaceholder className="h-8 w-1/3" />
-      <GoldPlaceholder className="mt-auto h-12" />
+    <div className={columns}>
+      <div className="flex min-w-0 flex-col gap-1.5">
+        <GoldPlaceholder className="mt-1 h-7 w-2/3 md:mt-auto" />
+        <GoldPlaceholder className="h-5 w-1/3" />
+        <GoldPlaceholder className="h-8 w-1/3" />
+      </div>
+      <span aria-hidden="true" className={bubble} />
     </div>
   );
 }
@@ -82,56 +93,62 @@ function PinnedDiaryLink({ diary, className }: { readonly diary: Diary; readonly
   const headingId = useId();
   const nameId = useId();
   const newId = useId();
-  const detailsId = useId();
+  const ownerId = useId();
+  const messageId = useId();
 
   return (
     <section aria-labelledby={headingId} className={`flex ${className}`}>
       <Link
         to={diaryPath(diary.id)}
         aria-labelledby={`${headingId} ${nameId}${diary.hasNew ? ` ${newId}` : ''}`}
-        aria-describedby={detailsId}
-        className="flex min-h-full min-w-0 flex-1 flex-col gap-2.5 rounded-[2rem] border border-transparent bg-tile-gold p-5 text-tile-dark hover:bg-[color-mix(in_srgb,var(--color-tile-gold)_90%,var(--color-off-white))] short:gap-1.5 short:p-4"
+        aria-describedby={`${ownerId} ${messageId}`}
+        className="flex min-h-full min-w-0 flex-1 flex-col rounded-[2rem] border border-transparent bg-tile-gold p-5 text-tile-dark hover:bg-[color-mix(in_srgb,var(--color-tile-gold)_90%,var(--color-off-white))] short:p-4"
       >
-        <h2 id={headingId} className="text-card-title font-bold">
-          Diário fixado
-        </h2>
-        <span className="flex items-center gap-2">
-          <span id={nameId} className="min-w-0 text-lg font-semibold wrap-break-word">
-            {diary.title}
+        <span className={columns}>
+          <span className="flex min-w-0 flex-col gap-1.5">
+            <h2 id={headingId} className="text-sm font-semibold">
+              Diário fixado
+            </h2>
+            <span className="mt-1 flex items-center gap-2 md:mt-auto">
+              <span id={nameId} className="min-w-0 text-xl leading-[1.3] font-bold wrap-break-word">
+                {diary.title}
+              </span>
+              {diary.hasNew && <NewDot id={newId} onGold />}
+            </span>
+            <span id={ownerId} className="flex flex-col gap-1.5">
+              <span className="text-sm wrap-break-word">por @{diary.owner.nickname}</span>
+              <span className="mt-0.5 flex flex-wrap gap-1.5">
+                <StrainChips strains={diary.strains} tone="on-gold" />
+              </span>
+            </span>
           </span>
-          {diary.hasNew && <NewDot id={newId} onGold />}
-        </span>
-        <span id={detailsId} className="flex min-h-0 flex-1 flex-col gap-2.5 short:gap-1.5">
-          <span className="text-sm">@{diary.owner.nickname}</span>
-          <span className="flex flex-wrap gap-1.5">
-            <StrainChips strains={diary.strains} tone="on-gold" />
-          </span>
-          <LastMessage diaryId={diary.id} />
+          <LastMessage id={messageId} diaryId={diary.id} />
         </span>
       </Link>
     </section>
   );
 }
 
-/** The diary's newest message, from the newest page of its feed. */
-function LastMessage({ diaryId }: { readonly diaryId: string }) {
+/** The diary's newest message, from the newest page of its feed, in a dark bubble. */
+function LastMessage({ id, diaryId }: { readonly id: string; readonly diaryId: string }) {
   const feed = useDiaryMessages(diaryId);
   const last = feedMessages(feed.data).at(-1);
 
-  if (feed.isPending) {
-    return <GoldPlaceholder className="mt-auto h-12" />;
-  }
   return (
-    <span className="mt-auto flex flex-col">
-      {feed.isError ? (
+    <span id={id} className={bubble}>
+      <span className="text-xs font-semibold text-og-gold">Última mensagem</span>
+      {feed.isPending ? (
+        <span aria-hidden="true" className="block h-12 rounded-[1.375rem] bg-off-white/12" />
+      ) : feed.isError ? (
         <span className="text-sm">Não foi possível carregar a última mensagem.</span>
       ) : last === undefined ? (
         <span className="text-sm">Ainda não há mensagens.</span>
       ) : (
         <>
-          <span className="line-clamp-2 wrap-anywhere">{last.text}</span>
-          <span className="text-sm">
-            @{last.author.nickname} · <time dateTime={last.createdAt}>{formatDiaryDay(last.createdAt)}</time>
+          <span className="line-clamp-3 leading-6 wrap-anywhere">{last.text}</span>
+          <span className="mt-auto text-sm wrap-break-word text-green-gray">
+            @{last.author.nickname} ·{' '}
+            <time dateTime={last.createdAt}>{formatDiaryInstant(last.createdAt)}</time>
           </span>
         </>
       )}
