@@ -258,7 +258,8 @@ describe('SideMenu', () => {
     expect(menu.style.getPropertyValue('--menu-scrollbar')).toBe('8px');
   });
 
-  it('scrolls its own list, never the page, to bring the current item into view', () => {
+  it('centres the current item on the phone\'s bar by scrolling its own list, never the page', () => {
+    emulatePhoneLayout();
     // jsdom lays nothing out: the list is 300 px wide and the current item sits past its right edge.
     const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
       const item = this.getAttribute('aria-current') === 'page';
@@ -268,8 +269,25 @@ describe('SideMenu', () => {
       const { menu } = renderMenu();
       const scroller = menu.querySelector('.menu-scroller');
 
-      expect(scroller?.scrollLeft).toBe(102);
+      // The item's centre (371) moves to the list's (150).
+      expect(scroller?.scrollLeft).toBe(221);
       expect(scroller?.scrollTop).toBe(0);
+    } finally {
+      rects.mockRestore();
+    }
+  });
+
+  it('brings the current item just into the pill\'s view, vertically', () => {
+    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+      const item = this.getAttribute('aria-current') === 'page';
+      return DOMRect.fromRect(item ? { x: 10, y: 500, width: 44, height: 44 } : { x: 0, y: 0, width: 66, height: 400 });
+    });
+    try {
+      const { menu } = renderMenu();
+      const scroller = menu.querySelector('.menu-scroller');
+
+      expect(scroller?.scrollTop).toBe(144);
+      expect(scroller?.scrollLeft).toBe(0);
     } finally {
       rects.mockRestore();
     }

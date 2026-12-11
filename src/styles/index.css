@@ -233,10 +233,34 @@
 
 /*
  * A soft fade on an edge of the menu beyond which items lie (`data-more-start`, `data-more-end`,
- * set by the menu from its scroll): left and right on the phone's bar, top and bottom on the
- * pill. It never takes a pointer, and forced colours, which would paint it opaque, drop it.
+ * set by the menu from its scroll). On the phone's bar the items themselves fade out over the
+ * last 36 px of that side (a mask on the scrolling list, owner, 2026-12-11), so the bar's glass
+ * and edge stay whole; the list keeps that much scroll padding, so an item brought into view by
+ * focus never sits in the fade. On the pill an overlay of the menu's own green fades the top and
+ * the bottom. It never takes a pointer, and forced colours drop it.
  */
 @utility menu-fades {
+  @media (width < 48rem) {
+    & > .menu-scroller {
+      scroll-padding-inline: 2.25rem;
+    }
+
+    &[data-more-end] > .menu-scroller {
+      -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 2.25rem), transparent);
+      mask-image: linear-gradient(to right, #000 calc(100% - 2.25rem), transparent);
+    }
+
+    &[data-more-start] > .menu-scroller {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 2.25rem);
+      mask-image: linear-gradient(to right, transparent, #000 2.25rem);
+    }
+
+    &[data-more-start][data-more-end] > .menu-scroller {
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 2.25rem, #000 calc(100% - 2.25rem), transparent);
+      mask-image: linear-gradient(to right, transparent, #000 2.25rem, #000 calc(100% - 2.25rem), transparent);
+    }
+  }
+
   &::before,
   &::after {
     content: '';
@@ -248,24 +272,12 @@
     width: 2rem;
   }
 
-  &::before {
-    left: 0;
-    border-radius: 1.875rem 0 0 1.875rem;
-    background: linear-gradient(to right, --alpha(var(--color-oglab-green) / 90%), transparent);
-  }
-
-  &::after {
-    right: 0;
-    border-radius: 0 1.875rem 1.875rem 0;
-    background: linear-gradient(to left, --alpha(var(--color-oglab-green) / 90%), transparent);
-  }
-
-  &[data-more-start]::before,
-  &[data-more-end]::after {
-    opacity: 1;
-  }
-
   @media (width >= 48rem) {
+    &[data-more-start]::before,
+    &[data-more-end]::after {
+      opacity: 1;
+    }
+
     &::before,
     &::after {
       inset-block: auto;
@@ -291,6 +303,11 @@
     &::before,
     &::after {
       display: none;
+    }
+
+    & > .menu-scroller {
+      -webkit-mask-image: none !important;
+      mask-image: none !important;
     }
   }
 }

@@ -140,8 +140,9 @@ export function SideMenu({ areas, sessionSlot }: SideMenuProps) {
     };
   }, [measure]);
 
-  // The current item is brought into the scroll's view on every page, at once. The menu's own
-  // scroll moves, never the page's: no `scrollIntoView`, which may scroll every ancestor.
+  // The current item is brought into the scroll's view on every page, at once: centred on the
+  // phone's bar (owner, 2026-12-11), just into view on the pill. The menu's own scroll moves,
+  // never the page's: no `scrollIntoView`, which may scroll every ancestor.
   useLayoutEffect(() => {
     const scroller = scrollerRef.current;
     const current = scroller?.querySelector<HTMLElement>('[aria-current="page"]');
@@ -150,9 +151,13 @@ export function SideMenu({ areas, sessionSlot }: SideMenuProps) {
     }
     const view = scroller.getBoundingClientRect();
     const item = current.getBoundingClientRect();
-    scroller.scrollLeft += Math.min(0, item.left - view.left) + Math.max(0, item.right - view.right);
-    scroller.scrollTop += Math.min(0, item.top - view.top) + Math.max(0, item.bottom - view.bottom);
-  }, [pathname]);
+    if (isPillLayout()) {
+      scroller.scrollTop += Math.min(0, item.top - view.top) + Math.max(0, item.bottom - view.bottom);
+    } else {
+      scroller.scrollLeft += item.left + item.width / 2 - (view.left + view.width / 2);
+    }
+    measure();
+  }, [pathname, measure]);
 
   const isTouch = () => modality.current === 'touch' || modality.current === 'pen';
 
