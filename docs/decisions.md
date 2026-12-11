@@ -803,3 +803,11 @@ Decided by: owner (the public routes gain no cookie, CORS or cache), Tech Lead (
 - **On the way in** it deletes the browser's `Cookie` and `Authorization`: a public read never reaches og-lab-be tied to a session, even though the app already sends it with `credentials: 'omit'`.
 - **On the way out** it deletes every `Set-Cookie` and every `Access-Control-*` header and always sets `Cache-Control: no-store`, whatever og-lab-be sent. The member diary routes keep their cookies, token and og-lab-be's `Cache-Control` as before.
 - A later allow-list of keyed sites (contract rule 10) is a contract change that reverses the CORS part of this entry on purpose.
+
+## 2026-12-11: `/access` is forwarded to og-lab-be
+
+Decided by: owner (2026-12-11, after «Novo diário» did not show in beta), Tech Lead (how). Recorded in [infra.md](infra.md#api-proxy).
+
+- «Novo diário» shows only when `GET /access/me` allows `create-space` on `diarios`, and hides when the read fails. `/access` was not a backend prefix here, so `/access/me` fell to the SPA's index.html and every read failed, admins' included.
+- `/access` joins `apiPathPattern` (the dev proxy and the Worker's `isApiPath`) and `assets.run_worker_first` (`/access`, `/access/*`), as `contracts/access/v1/` reading 14 asks of the change that first calls it. og-lab-be serves `GET /access/me` from og-lab-be #32; the `/admin/access` routes come later and are forwarded by the same prefix.
+- `/access` answers get the API proxy's headers and `Cache-Control: no-store` when og-lab-be sets none, like `/profile` and `/home`; no app route may start with `/access` (`/acesso` is not one).

@@ -51,7 +51,7 @@ describe('wrangler.jsonc', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
     const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath];
 
-    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries']);
+    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'access']);
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
   });
 

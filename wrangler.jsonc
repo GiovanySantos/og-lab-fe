@@ -39,6 +39,8 @@
       "/home/*",
       "/diaries",
       "/diaries/*",
+      "/access",
+      "/access/*",
       "/assets/*",
       "/app-config/captcha"
     ]
