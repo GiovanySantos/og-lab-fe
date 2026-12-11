@@ -316,7 +316,7 @@ describe('the profile page keeps every tile the same size', () => {
     expectStableLayout(senha, shape);
   });
 
-  it('while it loads: each placeholder keeps the room of its tile’s messages', async () => {
+  it('while it loads: each placeholder keeps its tile’s title and the room of its messages', async () => {
     let release = () => {};
     const held = new Promise<void>((resolve) => {
       release = resolve;
@@ -330,6 +330,10 @@ describe('the profile page keeps every tile the same size', () => {
 
     expect(await screen.findByText('Carregando seu perfil…')).toBeInTheDocument();
     const loading = ['Nome e apelido', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)));
+    // The real titles, not bars: a bar of another height made a tile 1 to 10 px off when the profile arrived.
+    for (const name of ['Nome e apelido', 'Pronome', 'Senha']) {
+      expect(within(tile(name)).getByRole('heading', { level: 2, name })).toBeInTheDocument();
+    }
     release();
     await screen.findByLabelText('Apelido');
 

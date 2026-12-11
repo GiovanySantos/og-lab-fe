@@ -196,6 +196,9 @@ class Page {
   }
 }
 
+/** A flag set on a screen's window just before the audit leaves it. */
+const leavingMark = '__layoutAuditLeaving';
+
 /** What the page looks like now: its scroll, `main`'s, and the screen's readiness. */
 const probe = `(() => {
   const root = document.documentElement;
@@ -356,7 +359,14 @@ async function run(): Promise<string[]> {
       for (const size of sizes) {
         await page.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
         for (const path of screens) {
+          // Marks the screen being left: `Page.navigate` answers before that document goes, and a
+          // reading of it would pass for the new screen, whose tiles may still be placeholders.
+          await page.evaluate(`window.${leavingMark} = true`);
           await page.send('Page.navigate', { url: base + path });
+          await waitFor(`${path} to replace the last screen`, async () => {
+            const left = await page.evaluate(`window.${leavingMark} === undefined && document.readyState === 'complete'`);
+            return left === true ? true : undefined;
+          });
           const measure = await waitFor(`${path} to load`, async () => {
             const value = asMeasure(await page.evaluate(probe));
             return value?.ready === true ? value : undefined;
