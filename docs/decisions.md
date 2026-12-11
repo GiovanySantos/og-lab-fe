@@ -811,3 +811,11 @@ Decided by: owner (2026-12-11, after «Novo diário» did not show in beta), Tec
 - «Novo diário» shows only when `GET /access/me` allows `create-space` on `diarios`, and hides when the read fails. `/access` was not a backend prefix here, so `/access/me` fell to the SPA's index.html and every read failed, admins' included.
 - `/access` joins `apiPathPattern` (the dev proxy and the Worker's `isApiPath`) and `assets.run_worker_first` (`/access`, `/access/*`), as `contracts/access/v1/` reading 14 asks of the change that first calls it. og-lab-be serves `GET /access/me` from og-lab-be #32; the `/admin/access` routes come later and are forwarded by the same prefix.
 - `/access` answers get the API proxy's headers and `Cache-Control: no-store` when og-lab-be sets none, like `/profile` and `/home`; no app route may start with `/access` (`/acesso` is not one).
+
+## 2026-12-11: Selection by fill, not by a coloured border; «Diário fixado» in two columns
+
+Decided by: owner (2026-12-11, testing Diários on Windows), Tech Lead (how). Recorded in [design-system.md](design-system.md#mosaic).
+
+- **Selection is a subtle change of background**, never a coloured border, ring or inset shadow. Diários' open row loses its `og-gold` inset ring and keeps its lighter fill (`off-white` at 14 %). The rest of the app (the «Denúncias» rows, the side menu's current item, the account menu's ring on `/perfil`, the pressed `IconButton`, the menu bar's indicator) moves to the rule in a follow-up pull request; the focus ring is not a selection and stays.
+- **Início's «Diário fixado» uses proposal A («Duas colunas»)** of the canvas: the diary on the left, the last message in a dark bubble on the right, cut at three lines, with the date and the time (`formatDiaryInstant`, «dd/mm/aaaa HH:MM», the format «Denúncias» already used; the comma drawn on the canvas is only illustration).
+- **The diary's text box shows no scrollbar before it needs one.** Its height now adds its border to `scrollHeight`; the 2 px it lacked made Windows draw a scrollbar on the empty box.

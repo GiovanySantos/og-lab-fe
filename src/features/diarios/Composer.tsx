@@ -49,13 +49,18 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
     },
   });
 
-  // The box follows its text's height, within its bounds; the tile never changes size.
+  // The box follows its text's height, within its bounds; the tile never changes size. The height
+  // is a border box, so it adds the borders to `scrollHeight`, which leaves them out: without them
+  // the text overflowed by 2 px and Windows drew a scrollbar on an empty box (owner, 2026-12-11).
+  // The scrollbar only shows once the text passes the maximum.
   useLayoutEffect(() => {
     const box = boxRef.current;
 
     if (box !== null) {
       box.style.height = 'auto';
-      box.style.height = `${String(Math.min(Math.max(box.scrollHeight, 44), maxBoxHeight))}px`;
+      const content = box.scrollHeight + box.offsetHeight - box.clientHeight;
+      box.style.height = `${String(Math.min(Math.max(content, 44), maxBoxHeight))}px`;
+      box.style.overflowY = content > maxBoxHeight ? 'auto' : 'hidden';
     }
   }, [text]);
 
