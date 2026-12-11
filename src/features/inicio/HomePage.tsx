@@ -5,6 +5,7 @@ import { Tile, TileEmptyState, TileTitle } from '../../components/Tile';
 import { GreetingTile } from './GreetingTile';
 import { HomeIcon } from './homeIcons';
 import { NoticesTile } from './NoticesTile';
+import { PinnedDiaryTile } from './PinnedDiaryTile';
 
 interface HomePageProps {
   /** Admins also get «Novo aviso», the notice edits and «Editar regras»; og-lab-be decides anyway. */
@@ -28,7 +29,7 @@ export function HomePage({ isAdmin }: HomePageProps) {
         <GreetingTile isAdmin={isAdmin} className={`md:col-span-5 md:col-start-1 md:row-start-1 ${tileFit}`} />
         <FeedsTile className={`md:col-span-7 md:col-start-6 md:row-span-2 md:row-start-1 ${tileFit}`} />
         <NoticesTile isAdmin={isAdmin} className={`md:col-span-5 md:col-start-1 md:row-span-2 md:row-start-2 ${tileFit}`} />
-        <DiaryTile className={`md:col-span-7 md:col-start-6 md:row-start-3 ${tileFit}`} />
+        <PinnedDiaryTile className={`md:col-span-7 md:col-start-6 md:row-start-3 ${tileFit}`} />
       </div>
     </>
   );
@@ -48,22 +49,6 @@ function FeedsTile({ className }: { readonly className: string }) {
         icon={<HomeIcon name="feeds" />}
         title="Nenhum feed fixado."
         hint="Os feeds que você fixar em Discussões e Comunidade vão aparecer aqui."
-      />
-    </Tile>
-  );
-}
-
-/** «Diário fixado»: empty, with no link, until the Diários page exists (first delivery). */
-function DiaryTile({ className }: { readonly className: string }) {
-  const titleId = useId();
-
-  return (
-    <Tile tone="gold" labelledBy={titleId} className={className}>
-      <TileTitle id={titleId}>Diário fixado</TileTitle>
-      <TileEmptyState
-        icon={<HomeIcon name="leaf" />}
-        title="Nenhum diário fixado."
-        hint="O diário que você fixar em Diários vai aparecer aqui."
       />
     </Tile>
   );

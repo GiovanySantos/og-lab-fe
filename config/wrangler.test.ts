@@ -55,6 +55,15 @@ describe('wrangler.jsonc', () => {
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
   });
 
+  it('runs the Worker on the public diaries’ API, and leaves the public pages to the static assets and their _headers', () => {
+    const first = config().assets.run_worker_first;
+
+    // `/diaries/public/…` is og-lab-be's, under `/diaries/*`: the Worker adds X-Robots-Tag to it.
+    expect(first).toContain('/diaries/*');
+    // `/public/…` is the app's own page, served as index.html with the `/*` headers.
+    expect(first.some((path) => path === '/public' || path.startsWith('/public/'))).toBe(false);
+  });
+
   it('uploads the script the build job made, without bundling it in the deploy job', () => {
     expect(config().main).toBe('./dist-worker/index.js');
     expect(config().no_bundle).toBe(true);

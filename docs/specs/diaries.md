@@ -1,7 +1,7 @@
 # Grow diaries (v1)
 
-- Date: 2026-12-09, amended 2026-12-11. Status: the members' part (list, diary, feed, pin, settings, reports sent) is built in the app against the mocks (`src/features/diarios/`, route `/diarios`); the public page and «Gestão› Denúncias» are the second part, not built. og-lab-be does not implement the contract yet.
-- Layout: the prototype approved by the owner on 2026-12-11 ([«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), list B and messages C) wins over the canvas boards below for the layout; the canvas keeps the states and structure ([decisions.md](../decisions.md), 2026-12-11).
+- Date: 2026-12-09, amended 2026-12-11. Status: built in the app against the mocks: the members' part (list, diary, feed, pin, settings, reports sent; `src/features/diarios/`, route `/diarios`), the public pages (`src/features/diarios/public/`, `/public/diaries`), «Gestão» › Denúncias (`src/features/gestao/reports/`, `/gestao/denuncias`) and Início's «Diário fixado». og-lab-be does not implement the contract yet.
+- Layout: the prototypes approved by the owner on 2026-12-11 ([«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), list B and messages C; [part 2 prototype](https://claude.ai/artifact/Q4aHVxYT81mxgQdXoRyzCA): the public pages, «Denúncias», the pinned tile) win over the canvas boards below for the layout; the canvas keeps the states and structure ([decisions.md](../decisions.md), 2026-12-11).
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)), the final screens plan approved by the owner on 2026-12-09 ([canvas «OG Lab — Telas: plano final de implementação»](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Lista*`, `V2Diario*`, `V2NovoDiario*`, `V2NovaEntradaCelular`, `V2Publica*` and `V2Denuncias`), which wins over the earlier [«OG Lab — Diários»](https://claude.ai/artifact/4jTfpqeJfq3pHims2C72BM) canvas wherever the two differ.
 - Contract: [`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md). The nickname lives in the profile ([profile.md](profile.md), [`contracts/profile/v1/`](../../contracts/profile/v1/README.md)).
 - Look: the mosaic ([design-system.md](../design-system.md#mosaic)). This spec states behaviour; the canvas holds the layout of every screen and state.
@@ -22,8 +22,8 @@
 | Diary | `V2Diario`, `V2DiarioCelular`, `V2NovaEntradaCelular` | One tile holding only the feed and the text box; the gear opens the settings modal (owner only). |
 | New diary | `V2NovoDiario`, `V2NovoDiarioCelular` | Modal. |
 | Settings | `V2DiarioConfig` | Modal, owner only. |
-| Public diary | `V2Publica`, `V2PublicaCelular` | The feed tile alone, read-only, with «Entrar» in place of the text box. |
-| Reports | `V2Denuncias` | «Gestão» › Denúncias, admins only. |
+| Public diaries | `V2Publica`, `V2PublicaCelular`; part 2 prototype | The members' page minus everything else: the public list and the diary side by side from `md`, separate screens on a phone; «Diário público, somente leitura.» in place of the text box; no menu, no avatar, no «Entrar», no link out (owner, 2026-12-11; see "Public diaries"). |
+| Reports | `V2Denuncias`; part 2 prototype | «Gestão» › Denúncias, admins only: the reported messages beside the message chosen; separate screens on a phone. |
 | States | `V2ListaVazia`, `V2ListaBusca`, `V2ListaCarregando`, `V2ListaErro`, `V2DiarioVazio` | Empty, no search result, loading, error, a diary with no messages. |
 
 ## Creating a diary
@@ -54,7 +54,7 @@ Decided by the owner: a nickname may not suggest a staff role or official author
 - **The author edits** their own message; an edited message shows «(editada)». **The author deletes** their own message: it is removed for good, with no placeholder left in the feed.
 - **The diary's owner deletes anyone's message** in their diary, and **deletes the whole diary**, messages included, after a confirmation (`ConfirmDialog`, a `danger` action). **An admin may also delete a whole diary**, with the same confirmation, from the diary itself; the deletion is recorded in og-lab-be's audit log.
 - Message actions are icon buttons with a tooltip and an accessible name: a flag to report («Denunciar»), a bin to delete («Apagar»), a pencil to edit («Editar»). Each shows only to whoever may use it; a member never sees «Denunciar» on their own message.
-- Sending requires the `participate` action on Diários; a visitor on the public page sees «Para comentar, entre com sua conta de membro.» and «Entrar».
+- Sending requires the `participate` action on Diários. A visitor on the public page only reads: «Diário público, somente leitura.» stands in place of the text box, with no «Entrar» (owner, 2026-12-11).
 
 ## Search and the list
 
@@ -77,6 +77,10 @@ Opened by the gear on the diary, owner only. It holds only: the name, the strain
 This changes the 2026-12-06 decision that a public diary is reachable only by its link ([decisions.md](../decisions.md), 2026-12-09).
 
 - A public diary is readable without signing in at `/public/diaries/:id`, and listed with the other public diaries at `/public/diaries`. Visitors only read.
+- **The page** (owner, 2026-12-11): the members' Diários page with everything else taken away. No side menu, no menu bar, no avatar or account menu, no «Entrar», and no link anywhere except between the public list and a public diary; «OG LAB» in the banner is plain text. From `md` the list (five columns) and the diary (seven) side by side, `/public/diaries` opening the list's first diary; on a phone separate screens, with «‹ Diários públicos» to go back. A row shows `@apelido · dd/mm/aaaa` (last activity), the title and the strains; the diary its title, «por @apelido · dd/mm/aaaa», the strains and the feed (day dividers dd/mm/aaaa, HH:MM on each bubble), with «Diário público, somente leitura.» in place of the text box. No report, pin, edit or delete action. The search filters the list as on the members' page.
+- **Not found**: a private, unknown or malformed diary shows the same «Diário não encontrado.», so a private diary cannot be told from one that never existed. Any other address under `/public` is the not-found page, whose only link goes to the public list.
+- **Apart from the members' app**: an address under `/public` loads its own app (`src/main.tsx`, `PublicApp`), in its own chunk, with no session client, no `AuthProvider` and no shell; it calls only the public `GET` routes, with no token and no cookie (`credentials: 'omit'`), and never `/access/me`, `/profile` or a member route. Every text from the API is rendered as text: no HTML, no link made from a URL.
+- **Kept on record, not adopted**: the same page with an «Entrar» button in the banner and in place of the text box. The owner wants no navigation out of the public page ([decisions.md](../decisions.md), 2026-12-11).
 - **The public page and the public API show only the `@apelido`**: no name, no e-mail, no account id, no flags about the reader.
 - **Still no indexing.** The public routes keep `robots.txt`, the robots meta and `X-Robots-Tag`, and og-lab-be sends the header on every public response and refuses known crawler user agents ([decisions.md](../decisions.md), 2026-12-06).
 - **A per-IP rate limit** on every public route, set in og-lab-be's configuration.
@@ -86,10 +90,10 @@ This changes the 2026-12-06 decision that a public diary is reachable only by it
 ## Reports and moderation
 
 - **A report has no reason.** «Denunciar» asks for a confirmation and sends; reporting the same message twice counts once. The reporter sees «Denúncia enviada».
-- **«Gestão» › «Denúncias»** (admins only): on the left, the reported messages, the most recently reported first, each with its text, `@apelido`, diary and send time, and its number of reports; on the right, the selected message with the diary, the author, the first report's date and time, who reported it, and its actions:
+- **«Gestão» › «Denúncias»** (admins only, `/gestao/denuncias`): on the left, the reported messages, the most recently reported first, each with its text cut at two lines, `@apelido · diário · dd/mm/aaaa HH:MM` (sent) and its number of reports; on the right, the selected message's bubble with «Diário», «Autor», «Enviada em», «Primeira denúncia», «Denúncias» and «Denunciada por» (`@apelidos`), and its actions. With none: «Nenhuma denúncia aberta.». On a phone, the list and the message are separate screens. A toast confirms each action:
   - **Ignorar**: closes its reports; the message stays.
-  - **Excluir mensagem**: deletes the message for good and closes its reports.
-  - **Suspender `@apelido`**: 7 days, 30 days or «Sem prazo», with a reason that is recorded, then closes the reports; the message stays unless the admin also deletes it. It uses the account standing that already exists ([`contracts/access/v1/`](../../contracts/access/v1/README.md)): 7 and 30 days set `suspended` until then, «Sem prazo» sets `banned` (confirmed by the owner). A suspended or banned account cannot sign in and its sessions end. An admin cannot suspend themselves or another admin.
+  - **Excluir mensagem**: after a confirmation, deletes the message for good and closes its reports.
+  - **Suspender `@apelido`**: a dialog with 7 days, 30 days or «Sem prazo», a required «Motivo» that is recorded, and «Excluir a mensagem também»; it closes the reports, and the message stays unless that box is checked (one request: `suspend` takes `deleteMessage`). An author who is an admin gets no such button, only a short note (the report entry says `isAdmin`). It uses the account standing that already exists ([`contracts/access/v1/`](../../contracts/access/v1/README.md)): 7 and 30 days set `suspended` until then, «Sem prazo» sets `banned` (confirmed by the owner). A suspended or banned account cannot sign in and its sessions end. An admin cannot suspend themselves or another admin.
 - A report shows the message's current text; an author's edit does not clear its reports, and an author's or owner's delete closes them.
 - Every resolution is recorded in og-lab-be's audit log with the admin and the action.
 

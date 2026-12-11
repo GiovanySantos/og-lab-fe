@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
+import { useDebouncedSearch } from '../../lib/useDebounced';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { type DiaryScope, listedDiaries, useDiary, useDiaryList } from './api/diariesApi';
 import { NewDiaryDialog } from './DiaryDialogs';
@@ -10,25 +11,9 @@ import { DiaryList } from './DiaryList';
 import { DiaryPanel } from './DiaryPanel';
 import { diariesPath, diaryPath } from './diaryPaths';
 
-/** How long the search waits after the last key before it asks. */
-export const searchDebounceMs = 300;
 
 /** The side-by-side layout, from `md` (48rem), as the shell's. */
 const wideQuery = '(min-width: 48rem)';
-
-function useDebounced(value: string, ms: number): string {
-  const [settled, setSettled] = useState(value);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setSettled(value.normalize('NFC').trim());
-    }, ms);
-    return () => {
-      clearTimeout(timer);
-    };
-  }, [value, ms]);
-  return settled;
-}
 
 /**
  * Diários (docs/specs/diaries.md; layout approved by the owner on 2026-12-11): from `md` the list
@@ -43,7 +28,7 @@ export function DiariesPage() {
   const wide = useMediaQuery(wideQuery, true);
   const [scope, setScope] = useState<DiaryScope>('all');
   const [search, setSearch] = useState('');
-  const query = useDebounced(search, searchDebounceMs);
+  const query = useDebouncedSearch(search);
   const [creating, setCreating] = useState(false);
   const newDiaryRef = useRef<HTMLButtonElement>(null);
   const list = useDiaryList(scope, query);

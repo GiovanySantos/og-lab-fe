@@ -43,6 +43,10 @@ const gestaoRoute: RouteObject = {
         Component: (await import('../features/gestao/liveAccess/LiveAccessPage')).LiveAccessPage,
       }),
     },
+    {
+      path: 'denuncias/:messageId?',
+      lazy: async () => ({ Component: (await import('../features/gestao/reports/ReportsPage')).ReportsPage }),
+    },
     { path: '*', element: <NotFoundPage /> },
   ],
 };

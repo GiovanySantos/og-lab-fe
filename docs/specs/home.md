@@ -12,7 +12,7 @@ Four tiles in the mosaic grid, as on the canvas; on a phone they stack in this o
 1. **Greeting** (`#1F6B35`): «Seja bem-vinda, [primeiro nome]!», «bem-vindo» or «bem-vinde» by the profile's pronoun (`ela`, `ele`, `elu`), «bem-vinde» when none is chosen. Below it, one short line («Bom te ver de novo por aqui.»). The first name is the first word of the display name. In its top right corner, the button that opens the community rules ([Community rules](#community-rules)).
 2. **Feeds fixados** (`#2F5D46`): the member's pinned feeds from Discussões and Comunidade as pill links, each with its area («Discussões ·»), its title and its place. **No diaries here**: the one pinned diary has its own tile. A **gold dot** (`#E6C36A`, 10 px) marks a feed with messages newer than the member's last visit to it, with the hidden text «, tem novidade» for screen readers. Until Discussões and Comunidade have contracts, the tile shows its empty state ([First delivery](#first-delivery)).
 3. **Mural de avisos** (`#16201A` with its border): the community notices; see [Notice board](#notice-board). This is where Discord's `avisos-e-anuncios` lands. The welcome and the rules from Discord do **not** go here, since notices disappear in 24 hours: they are the community rules of the greeting tile.
-4. **Diário fixado** (`#C9A24A`, the whole tile a link): the member's one pinned diary ([diaries.md](diaries.md#pinning)), with its title, its `@apelido`, its strains, its last message and the gold dot when it `hasNew`. Until the Diários page exists, the tile is always empty ([First delivery](#first-delivery)).
+4. **Diário fixado** (`#C9A24A`, the whole tile a link to the diary): the member's one pinned diary ([diaries.md](diaries.md#pinning)), from `GET /diaries/pinned`, with its title, its `@apelido`, its strains, its last message cut at two lines with «@apelido · dd/mm/aaaa» (from the newest page of `GET /diaries/{id}/messages`), and the dot when it `hasNew`, drawn in `tile-dark` on the gold, with the hidden text «, tem novidade». With no pin: «Nenhum diário fixado.» and «Ver diários» (decisions, 2026-12-11).
 
 No tile repeats what the page already says: no section-title tiles, counters or tips ([design-system.md](../design-system.md#mosaic)).
 
@@ -43,15 +43,15 @@ Decided by the owner (2026-12-10). Contract: [`contracts/home/v1/`](../../contra
 
 The Início ships right after this specification, before Diários, Discussões and Comunidade exist. Until each of those areas exists:
 
-- **Diário fixado** is always empty: «Nenhum diário fixado.», with no «Ver diários» link until the Diários page exists. The Início does not call `GET /diaries/pinned` before then.
+- **Diário fixado** was always empty, with no «Ver diários», until the Diários page existed; it now reads the pinned diary (see "Tiles", decisions 2026-12-11).
 - **Feeds fixados** is always empty: «Nenhum feed fixado.», until Discussões and Comunidade have contracts.
 - The greeting, the community rules and the notice board work in full.
 
 ## States
 
-- **Empty** (`V2InicioVazio`): no pins and no notices. The greeting stays; the pinned feeds tile reads «Nenhum feed fixado.»; the notices tile reads «Nenhum aviso por enquanto.»; with no pinned diary, its tile reads «Nenhum diário fixado.» and, once the Diários page exists, invites to «Ver diários» (link to the list).
+- **Empty** (`V2InicioVazio`): no pins and no notices. The greeting stays; the pinned feeds tile reads «Nenhum feed fixado.»; the notices tile reads «Nenhum aviso por enquanto.»; with no pinned diary, its tile reads «Nenhum diário fixado.» and invites to «Ver diários» (link to the list).
 - **Loading** (`V2InicioCarregando`): each tile keeps its size and shows a still placeholder (no shimmer under `prefers-reduced-motion`), and the greeting waits for the profile rather than guessing a pronoun.
-- **Error** (`V2InicioErro`): a tile whose data failed shows the design system's error message with «Tentar de novo»; the others still render. Errors never move the grid.
+- **Error** (`V2InicioErro`): a tile whose data failed shows the design system's error message with «Tentar de novo»; the others still render. Errors never move the grid: from `md` the pinned diary's row is a fixed share of the window, and on a phone its tile keeps the loaded tile's height in every state. A pinned diary whose last message could not be read still shows and links, with «Não foi possível carregar a última mensagem.».
 
 ## First sign-in: the nickname
 

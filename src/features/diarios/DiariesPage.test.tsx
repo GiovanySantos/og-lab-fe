@@ -66,8 +66,24 @@ function composerShape(root: Element): string {
   return layoutShape(root).replace('TEXTAREA(#)', 'TEXTAREA');
 }
 
-function expectComposerStable(root: Element, before: string) {
-  expect(composerShape(root)).toBe(before);
+/** The tile's shape without the line under the text box, which takes no room until it shows something. */
+function composerFrame(root: Element): string {
+  const copy = root.cloneNode(true);
+
+  if (!(copy instanceof Element)) {
+    return '';
+  }
+  copy.querySelector('[data-composer-line]')?.remove();
+  return composerShape(copy);
+}
+
+/**
+ * Nothing but the line under the box changes (owner, 2026-12-11): it is empty, and takes no room,
+ * until it shows the count near the limit or an error; the feed gives way to it inside the tile.
+ */
+function expectComposerLine(root: Element, before: string, text: string) {
+  expect(composerFrame(root)).toBe(before);
+  expect(root.querySelector('[data-composer-line]')?.textContent).toBe(text);
   expectMessagesReserved(root);
 }
 
@@ -378,7 +394,7 @@ describe('the text box', () => {
     const { tile } = await openNorthern();
     const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
     const form = box.closest('form') ?? tile;
-    const before = composerShape(form);
+    const before = composerFrame(form);
 
     await user.type(box, 'Linha 1{Shift>}{Enter}{/Shift}Linha 2');
     expect(box).toHaveValue('Linha 1\nLinha 2');
@@ -387,19 +403,20 @@ describe('the text box', () => {
     const feed = within(tile).getByRole('region', { name: 'Mensagens' });
     expect(await within(feed).findByText(/Linha 1\s+Linha 2/)).toBeInTheDocument();
     expect(box).toHaveValue('');
-    expectComposerStable(form, before);
+    expectComposerLine(form, before, '');
   });
 
   it('counts near the limit and refuses an empty or long message before any request', async () => {
     const user = userEvent.setup();
     const { tile } = await openNorthern();
     const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
-    const before = composerShape(tile);
+    const before = composerFrame(tile);
+    expectComposerLine(tile, before, '');
 
     await user.click(within(tile).getByRole('button', { name: 'Enviar' }));
     expect(box).toHaveAccessibleDescription('Escreva a mensagem.');
     expect(box).toHaveAttribute('aria-invalid', 'true');
-    expectComposerStable(tile, before);
+    expectComposerLine(tile, before, 'Escreva a mensagem.');
 
     await user.click(box);
     await user.paste('a'.repeat(3600));
@@ -409,7 +426,9 @@ describe('the text box', () => {
     expect(box).toHaveAccessibleDescription('4.001 de 4.000 caracteres, acima do limite');
     await user.keyboard('{Enter}');
     expect(box).toHaveAccessibleDescription('A mensagem pode ter até 4.000 caracteres.');
-    expectComposerStable(tile, before);
+    expectComposerLine(tile, before, 'A mensagem pode ter até 4.000 caracteres.');
+    await user.clear(box);
+    expectComposerLine(tile, before, '');
   });
 
   it('shows a failed send under the box, keeping the text', async () => {
@@ -417,13 +436,13 @@ describe('the text box', () => {
     useScenarios({ writes: 'rate-limited' });
     const { tile } = await openNorthern();
     const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
-    const before = composerShape(tile);
+    const before = composerFrame(tile);
 
     await user.type(box, 'Oi{Enter}');
     await waitFor(() => {
       expect(box).toHaveAccessibleDescription('Muitas mensagens seguidas. Aguarde um minuto.');
     });
     expect(box).toHaveValue('Oi');
-    expectComposerStable(tile, before);
+    expectComposerLine(tile, before, 'Muitas mensagens seguidas. Aguarde um minuto.');
   });
 });

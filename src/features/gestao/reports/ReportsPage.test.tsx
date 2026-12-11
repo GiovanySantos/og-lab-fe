@@ -1,0 +1,268 @@
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import reportsDefault from '../../../../contracts/diaries/v1/reports.default.json';
+import {
+  type DiaryWriteScenario,
+  type ReportsScenario,
+  diariesHandlers,
+  mockMessageExists,
+  mockSuspensionOf,
+  resetMockDiaries,
+} from '../../../mocks/diariesHandlers';
+import { expectStableLayout, layoutShape } from '../../../test/layoutStability';
+import { renderRoute } from '../../../test/renderRoute';
+import { server } from '../../../test/server';
+import { reportPath } from '../gestaoPaths';
+import { reportPaths } from './reportsApi';
+
+const cobaloMessage = reportsDefault.body.reports[0]?.messageId ?? '';
+const cobaloAccount = reportsDefault.body.reports[0]?.author.accountId ?? '';
+/** @stoned's message in «Zion: solo vivo», the newest reported. */
+const stonedMessage = '00000000-0000-4000-8000-0000000000e6';
+/** @bruno's message, an admin's. */
+const brunoMessage = '00000000-0000-4000-8000-0000000000e7';
+
+function useScenarios(scenarios: { reports?: ReportsScenario; writes?: DiaryWriteScenario }) {
+  server.use(...diariesHandlers({ diaries: 'default', ...scenarios }));
+}
+
+function usePhone() {
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: false,
+    media: query,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+function listTile() {
+  return screen.getByRole('region', { name: 'Denúncias abertas' });
+}
+
+function detailTile() {
+  return screen.getByRole('region', { name: 'Mensagem denunciada' });
+}
+
+async function openQueue(path = '/gestao/denuncias') {
+  const view = renderRoute(path, { session: 'admin' });
+  await within(await screen.findByRole('list', { name: 'Mensagens denunciadas' })).findAllByRole('link');
+  return view;
+}
+
+describe('«Gestão» › «Denúncias»', () => {
+  it('lists the reported messages, the most recently reported first, and opens the first beside them', async () => {
+    const { router } = await openQueue();
+
+    const rows = within(screen.getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('link');
+    expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      reportPath(stonedMessage),
+      reportPath(cobaloMessage),
+      reportPath(brunoMessage),
+    ]);
+    expect(rows[0]).toHaveAccessibleName(
+      'Vendo sementes, chama no privado que eu passo o contato. @stoned · Zion: solo vivo · 06/12/2026 18:14, 3 denúncias',
+    );
+    expect(within(listTile()).getByText('3 abertas')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(reportPath(stonedMessage));
+    });
+    expect(rows[0]).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('navigation', { name: 'Gestão' })).toHaveTextContent('Denúncias');
+    expect(document.title).toBe('Denúncias · Gestão · OGLAB');
+  });
+
+  it('shows the message with its diary, author, dates and reporters', async () => {
+    await openQueue(reportPath(cobaloMessage));
+    const detail = detailTile();
+
+    expect(within(detail).getByText('Que vigor! Qual substrato você usou nesse ciclo?')).toBeInTheDocument();
+    const facts = within(detail).getAllByRole('definition').map((item) => item.textContent);
+    expect(facts).toEqual([
+      'Northern Lights no armário',
+      '@cobalo',
+      '07/12/2026 07:40',
+      '07/12/2026 09:00',
+      '2',
+      '@aninha, @zion',
+    ]);
+    expect(within(detail).getAllByRole('term').map((item) => item.textContent)).toEqual([
+      'Diário',
+      'Autor',
+      'Enviada em',
+      'Primeira denúncia',
+      'Denúncias',
+      'Denunciada por',
+    ]);
+    expect(within(detail).getByRole('button', { name: 'Suspender @cobalo' })).toBeInTheDocument();
+  });
+
+  it('offers no suspension for an admin’s message, with a note', async () => {
+    await openQueue(reportPath(brunoMessage));
+    const detail = detailTile();
+
+    expect(within(detail).queryByRole('button', { name: /Suspender/ })).not.toBeInTheDocument();
+    expect(within(detail).getByText('@bruno tem o cargo admin: a suspensão não se aplica.')).toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: 'Ignorar' })).toBeInTheDocument();
+  });
+
+  it('ignores the reports, keeps the message and opens the next', async () => {
+    const user = userEvent.setup();
+    const { router } = await openQueue(reportPath(stonedMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Ignorar' }));
+    expect(await screen.findByText('Denúncias ignoradas. A mensagem continua no diário.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(reportPath(cobaloMessage));
+    });
+    expect(within(listTile()).getByText('2 abertas')).toBeInTheDocument();
+    expect(mockMessageExists(stonedMessage)).toBe(true);
+    expect(listTile().querySelector('h2')).toHaveFocus();
+  });
+
+  it('deletes the message after a confirmation', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(cobaloMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Excluir mensagem' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir mensagem?' });
+    expect(dialog).toHaveTextContent(
+      'A mensagem de @cobalo sai do diário «Northern Lights no armário» para sempre, e as denúncias dela são fechadas.',
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(mockMessageExists(cobaloMessage)).toBe(true);
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Excluir mensagem' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Excluir mensagem?' })).getByRole('button', { name: 'Excluir mensagem' }));
+    expect(await screen.findByText('Mensagem excluída.')).toBeInTheDocument();
+    expect(mockMessageExists(cobaloMessage)).toBe(false);
+    expect(within(listTile()).queryByRole('link', { name: /Que vigor/ })).not.toBeInTheDocument();
+  });
+
+  it('suspends the author with a required reason, for the chosen time, deleting the message when asked', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(cobaloMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Suspender @cobalo' }));
+    const dialog = screen.getByRole('dialog', { name: 'Suspender @cobalo' });
+    const before = layoutShape(dialog);
+    expect(within(dialog).getByRole('radio', { name: '7 dias' })).toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: '30 dias' })).not.toBeChecked();
+    expect(within(dialog).getByRole('radio', { name: 'Sem prazo' })).not.toBeChecked();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Suspender' }));
+    const reason = within(dialog).getByRole('textbox', { name: 'Motivo' });
+    expect(reason).toHaveFocus();
+    expect(reason).toHaveAccessibleDescription(/Escreva o motivo\./);
+    expectStableLayout(dialog, before);
+    expect(mockSuspensionOf(cobaloAccount)).toBeUndefined();
+
+    await user.click(within(dialog).getByRole('radio', { name: 'Sem prazo' }));
+    await user.type(reason, 'Venda de sementes.');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Excluir a mensagem também' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Suspender' }));
+
+    expect(await screen.findByText('Conta de @cobalo suspensa sem prazo. Mensagem excluída.')).toBeInTheDocument();
+    expect(mockSuspensionOf(cobaloAccount)).toEqual({ duration: 'none', reason: 'Venda de sementes.', deleteMessage: true });
+    expect(mockMessageExists(cobaloMessage)).toBe(false);
+  });
+
+  it('suspends for 7 days and keeps the message', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(stonedMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Suspender @stoned' }));
+    const dialog = screen.getByRole('dialog', { name: 'Suspender @stoned' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo' }), 'Venda.');
+    await user.click(within(dialog).getByRole('button', { name: 'Suspender' }));
+
+    expect(await screen.findByText('Conta de @stoned suspensa por 7 dias.')).toBeInTheDocument();
+    expect(mockMessageExists(stonedMessage)).toBe(true);
+  });
+
+  it('shows a refused action in its dialog, keeping its shape', async () => {
+    const user = userEvent.setup();
+    useScenarios({ writes: 'rate-limited' });
+    await openQueue(reportPath(stonedMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Excluir mensagem' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir mensagem?' });
+    const before = layoutShape(dialog);
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir mensagem' }));
+    expect(await within(dialog).findByText('Muitas ações seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
+    expectStableLayout(dialog, before);
+    expect(mockMessageExists(stonedMessage)).toBe(true);
+  });
+
+  it('says when a report was resolved elsewhere, and reads the queue again', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(stonedMessage));
+    // Another admin ignores it meanwhile.
+    server.use(http.post(reportPaths.ignore(stonedMessage), () => HttpResponse.json({ error: 'Not found.' }, { status: 404 })));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Ignorar' }));
+    expect(
+      await screen.findByText('Esta denúncia já foi resolvida ou a mensagem foi apagada. A lista foi atualizada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows the empty queue', async () => {
+    resetMockDiaries('default', 'default', 'default', 'empty');
+    renderRoute('/gestao/denuncias', { session: 'admin' });
+
+    expect(await screen.findByText('Nenhuma denúncia aberta.')).toBeInTheDocument();
+    expect(within(detailTile()).getByText('Nada para revisar.')).toBeInTheDocument();
+    expect(within(listTile()).getByText('0 abertas')).toBeInTheDocument();
+  });
+
+  it('shows a queue that failed, and reads it again', async () => {
+    const user = userEvent.setup();
+    useScenarios({ reports: 'error' });
+    renderRoute('/gestao/denuncias', { session: 'admin' });
+
+    expect(await screen.findByText('Não foi possível carregar as denúncias.')).toBeInTheDocument();
+    server.resetHandlers();
+    await user.click(within(listTile()).getByRole('button', { name: 'Tentar novamente' }));
+    expect(await screen.findByRole('list', { name: 'Mensagens denunciadas' })).toBeInTheDocument();
+  });
+
+  it('says a report that is not in the queue is resolved', async () => {
+    renderRoute(reportPath('00000000-0000-4000-8000-00000000ffff'), { session: 'admin' });
+    expect(await screen.findByText('Esta denúncia já foi resolvida ou a mensagem foi apagada.')).toBeInTheDocument();
+  });
+
+  it('is the not-found page for a member who is not an admin, with no request', async () => {
+    const requests: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      requests.push(new URL(request.url).pathname);
+    });
+    renderRoute('/gestao/denuncias');
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeInTheDocument();
+    expect(requests.filter((path) => path.startsWith('/admin'))).toEqual([]);
+    server.events.removeAllListeners('request:start');
+  });
+
+  it('keeps the list and the message as separate screens on a phone', async () => {
+    usePhone();
+    const user = userEvent.setup();
+    renderRoute('/gestao/denuncias', { session: 'admin' });
+
+    await user.click(await screen.findByRole('link', { name: /Que vigor/ }));
+    expect(screen.queryByRole('region', { name: 'Denúncias abertas' })).not.toBeInTheDocument();
+    const detail = detailTile();
+    expect(within(detail).getByText('Que vigor! Qual substrato você usou nesse ciclo?')).toBeInTheDocument();
+
+    await user.click(within(detail).getByRole('button', { name: 'Ignorar' }));
+    expect(await screen.findByRole('region', { name: 'Denúncias abertas' })).toBeInTheDocument();
+    await user.click(screen.getByRole('link', { name: /Vendo sementes/ }));
+    await user.click(within(detailTile()).getByRole('link', { name: 'Denúncias' }));
+    expect(await screen.findByRole('region', { name: 'Denúncias abertas' })).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
 import diariesDefault from '../../contracts/diaries/v1/diaries.default.json';
+import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import forbidden from '../../contracts/diaries/v1/forbidden.json';
 import invalidInput from '../../contracts/diaries/v1/invalid-input.json';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
@@ -10,11 +11,14 @@ import notFound from '../../contracts/diaries/v1/not-found.json';
 import rateLimited from '../../contracts/diaries/v1/rate-limited.json';
 import stale from '../../contracts/diaries/v1/stale.json';
 import unavailable from '../../contracts/diaries/v1/unavailable.json';
+import accessSelf from '../../contracts/access/v1/self.json';
+import accessTargetIsAdmin from '../../contracts/access/v1/target-is-admin.json';
 import { diaryPaths } from '../features/diarios/api/diariesApi';
+import { reportPaths } from '../features/gestao/reports/reportsApi';
 import type { Diary, DiaryMessage, DiaryVisibility } from '../features/diarios/api/diariesContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
-import { type MockAccount, anaId, isMockAdmin } from './mockDirectory';
+import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
 import {
   type SessionScenario,
@@ -32,13 +36,19 @@ export type DiariesScenario = 'default' | 'empty' | 'many' | 'error';
 
 /**
  * The feed of every diary. `default`: the fixture's messages and a few more over three days;
- * `empty`: no messages; `many`: 75 messages in «Northern Lights no armário», read in three pages
- * as the reader scrolls up; `error`: the messages route answers 503.
+ * `empty`: no messages; `many`: 75 messages by eight authors, one with a 20-character nickname, in «Northern Lights no armário», read
+ * in three pages as the reader scrolls up; `error`: the messages route answers 503.
  */
 export type MessagesScenario = 'default' | 'empty' | 'many' | 'error';
 
 /** `default`: Ana has «Northern Lights no armário» pinned, as in the fixtures; `none`: nobody has a pin. */
 export type PinnedScenario = 'default' | 'none';
+
+/**
+ * The admins' report queue. `default`: three reported messages, the fixture's among them, one by
+ * an admin (Bruno); `empty`: none; `error`: `GET /admin/reports` answers 503.
+ */
+export type ReportsScenario = 'default' | 'empty' | 'error';
 
 /** Every write answers this: `default` lets them through; `stale` refuses only the settings' save. */
 export type DiaryWriteScenario = 'default' | 'stale' | 'forbidden' | 'rate-limited' | 'error';
@@ -46,6 +56,7 @@ export type DiaryWriteScenario = 'default' | 'stale' | 'forbidden' | 'rate-limit
 const diariesScenarios: readonly DiariesScenario[] = ['default', 'empty', 'many', 'error'];
 const messagesScenarios: readonly MessagesScenario[] = ['default', 'empty', 'many', 'error'];
 const pinnedScenarios: readonly PinnedScenario[] = ['default', 'none'];
+const reportsScenarios: readonly ReportsScenario[] = ['default', 'empty', 'error'];
 const writeScenarios: readonly DiaryWriteScenario[] = ['default', 'stale', 'forbidden', 'rate-limited', 'error'];
 
 export function readDiariesScenario(value: string | null): DiariesScenario {
@@ -58,6 +69,10 @@ export function readMessagesScenario(value: string | null): MessagesScenario {
 
 export function readPinnedScenario(value: string | null): PinnedScenario {
   return pinnedScenarios.find((scenario) => scenario === value) ?? 'default';
+}
+
+export function readReportsScenario(value: string | null): ReportsScenario {
+  return reportsScenarios.find((scenario) => scenario === value) ?? 'default';
 }
 
 export function readDiaryWriteScenario(value: string | null): DiaryWriteScenario {
@@ -83,6 +98,19 @@ interface StoredMessage {
   editedAt: string | null;
 }
 
+interface StoredReport {
+  readonly messageId: string;
+  readonly reporter: string;
+  readonly at: string;
+}
+
+/** What a suspension from «Denúncias» recorded, for the tests. */
+export interface MockSuspension {
+  readonly duration: '7d' | '30d' | 'none';
+  readonly reason: string;
+  readonly deleteMessage: boolean;
+}
+
 interface DiariesState {
   diaries: StoredDiary[];
   messages: StoredMessage[];
@@ -92,8 +120,13 @@ interface DiariesState {
   reads: Map<string, string>;
   /** Until read, a diary counts as read at this instant, so its newer messages are new. */
   seenBefore: Map<string, string>;
-  /** `${accountId}:${messageId}`: a reader reports a message at most once. */
-  reports: Set<string>;
+  /**
+   * The open reports, by `${reporterKey}:${messageId}`: a reader reports a message at most once.
+   * The key is the reporter's account id, or `seed:<nickname>` for the seeded ones.
+   */
+  reports: Map<string, StoredReport>;
+  /** The suspensions «Denúncias» set, by account id. */
+  suspensions: Map<string, MockSuspension>;
   nextId: number;
 }
 
@@ -155,6 +188,32 @@ const extraMessages: readonly Omit<StoredMessage, 'diaryId'>[] = [
   { id: uuid(0xe4), author: 'aninha', text: 'Responderam bem ao LST: copa mais plana, todas as pontas na mesma altura.', createdAt: '2026-12-09T10:55:00.000Z', editedAt: null },
 ];
 
+/** A nickname of the longest length (20 characters), for the layout audit at 320 px. */
+export const longNickname = 'umapelidobemcomprido';
+
+/** The `many` feed's authors, each with a tone of their own in the feed (decisions, 2026-12-11). */
+const manyAuthors = ['aninha', 'cobalo', 'zion', 'clorofilhas', 'stoned', 'ganjalf', 'bruno', longNickname] as const;
+
+/** Messages in two more diaries, reported in the `default` queue (as on the part 2 prototype). */
+const reportedMessages: readonly StoredMessage[] = [
+  { id: uuid(0xe6), diaryId: uuid(0xd3), author: 'stoned', text: 'Vendo sementes, chama no privado que eu passo o contato.', createdAt: '2026-12-06T21:14:00.000Z', editedAt: null },
+  { id: uuid(0xe7), diaryId: uuid(0xd1), author: 'bruno', text: 'Olha o link do meu canal pra mais dicas: www.exemplo.com/canal', createdAt: '2026-12-05T11:30:00.000Z', editedAt: null },
+];
+
+/** The fixture's report and two more: by nickname, with the instant of each report. */
+const seededReports: readonly { readonly messageId: string; readonly reporter: string; readonly at: string }[] = [
+  ...(reportsDefault.body.reports[0]?.reporters.map((reporter, index) => ({
+    messageId: reportsDefault.body.reports[0]?.messageId ?? '',
+    reporter,
+    at: index === 0 ? (reportsDefault.body.reports[0]?.firstReportedAt ?? '') : (reportsDefault.body.reports[0]?.lastReportedAt ?? ''),
+  })) ?? []),
+  { messageId: uuid(0xe6), reporter: 'aninha', at: '2026-12-06T21:40:00.000Z' },
+  { messageId: uuid(0xe6), reporter: 'zion', at: '2026-12-07T08:10:00.000Z' },
+  { messageId: uuid(0xe6), reporter: 'clorofilhas', at: '2026-12-08T09:30:00.000Z' },
+  { messageId: uuid(0xe7), reporter: 'clorofilhas', at: '2026-12-05T12:05:00.000Z' },
+  { messageId: uuid(0xe7), reporter: 'zion', at: '2026-12-05T13:00:00.000Z' },
+];
+
 function seededMessages(scenario: MessagesScenario): StoredMessage[] {
   if (scenario === 'empty') {
     return [];
@@ -163,7 +222,7 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
     return Array.from({ length: 75 }, (_, index) => ({
       id: uuid(0x2000 + index),
       diaryId: northernId,
-      author: index % 3 === 0 ? 'cobalo' : 'aninha',
+      author: manyAuthors[index % manyAuthors.length] ?? 'aninha',
       text: `Mensagem ${String(index + 1)} do diário.`,
       createdAt: new Date(Date.UTC(2026, 10, 20, 12) + index * 5 * 60 * 60 * 1000).toISOString(),
       editedAt: null,
@@ -187,10 +246,16 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
       createdAt: cobaloIndoor?.lastActivityAt ?? '2026-12-07T21:10:00.000Z',
       editedAt: null,
     },
+    ...reportedMessages,
   ];
 }
 
-function seed(diaries: DiariesScenario, messages: MessagesScenario, pinned: PinnedScenario): DiariesState {
+function seed(
+  diaries: DiariesScenario,
+  messages: MessagesScenario,
+  pinned: PinnedScenario,
+  reports: ReportsScenario,
+): DiariesState {
   const list =
     diaries === 'empty'
       ? []
@@ -198,28 +263,123 @@ function seed(diaries: DiariesScenario, messages: MessagesScenario, pinned: Pinn
         ? [...stored(asDiary(northernLights)), ...manyDiaries()]
         : [...stored(asDiary(northernLights)), ...stored(asDiary(cobaloIndoor)), ...moreDiaries.map((diary) => ({ ...diary, strains: [...diary.strains] }))];
   const ids = new Set(list.map((diary) => diary.id));
+  const seededFeed = seededMessages(messages).filter((message) => ids.has(message.diaryId));
+  const messageIds = new Set(seededFeed.map((message) => message.id));
 
   return {
     diaries: list,
-    messages: seededMessages(messages).filter((message) => ids.has(message.diaryId)),
+    messages: seededFeed,
     pins: new Map(pinned === 'default' && ids.has(northernId) ? [[anaId, northernId]] : []),
     reads: new Map(),
     // The fixture's `hasNew`: the reader has not seen Cobalo's last message.
     seenBefore: new Map([[cobaloIndoor?.id ?? '', '2026-12-01T00:00:00.000Z']]),
-    reports: new Set(),
+    reports: new Map(
+      (reports === 'empty' ? [] : seededReports)
+        .filter((item) => messageIds.has(item.messageId))
+        .map((item) => [`seed:${item.reporter}:${item.messageId}`, item]),
+    ),
+    suspensions: new Map(),
     nextId: 1,
   };
 }
 
-let state: DiariesState = seed('default', 'default', 'default');
+let state: DiariesState = seed('default', 'default', 'default', 'default');
 
 /** Back to the scenarios' state (after each test, and when the dev worker starts). */
 export function resetMockDiaries(
   diaries: DiariesScenario = 'default',
   messages: MessagesScenario = 'default',
   pinned: PinnedScenario = 'default',
+  reports: ReportsScenario = 'default',
 ): void {
-  state = seed(diaries, messages, pinned);
+  state = seed(diaries, messages, pinned, reports);
+}
+
+/** A message leaves its diary for good, and its open reports close (contract, readings chosen 5). */
+function removeMessage(messageId: string): void {
+  state.messages = state.messages.filter((message) => message.id !== messageId);
+  for (const [key, report] of state.reports) {
+    if (report.messageId === messageId) {
+      state.reports.delete(key);
+    }
+  }
+}
+
+/** The fixture's author account, for `@cobalo`, who has no account in the mock directory. */
+const fixtureAuthor = reportsDefault.body.reports[0]?.author;
+
+/** The account behind a nickname: a directory account that holds it, else a stable fictitious id. */
+function authorAccount(nickname: string): { readonly accountId: string; readonly isAdmin: boolean } {
+  const account = mockAccounts().find((candidate) => mockNicknameOf(candidate) === nickname);
+
+  if (account !== undefined) {
+    return { accountId: account.id, isAdmin: isMockAdmin(account) };
+  }
+  if (fixtureAuthor !== undefined && nickname === fixtureAuthor.nickname) {
+    return { accountId: fixtureAuthor.accountId, isAdmin: false };
+  }
+  const sum = Array.from(nickname).reduce((total, character) => total * 31 + (character.codePointAt(0) ?? 0), 7) % 0xffffff;
+  return { accountId: uuid(0xa000_0000 + sum), isAdmin: false };
+}
+
+/** The open queue, the most recently reported first (readings chosen 6). */
+function reportQueue() {
+  const byMessage = new Map<string, StoredReport[]>();
+
+  for (const report of state.reports.values()) {
+    byMessage.set(report.messageId, [...(byMessage.get(report.messageId) ?? []), report]);
+  }
+  return [...byMessage.entries()]
+    .flatMap(([messageId, reports]) => {
+      const message = state.messages.find((item) => item.id === messageId);
+      const diary = state.diaries.find((item) => item.id === message?.diaryId);
+
+      if (message === undefined || diary === undefined) {
+        return [];
+      }
+      const times = reports.map((report) => report.at).sort();
+      return [
+        {
+          messageId,
+          diary: { id: diary.id, title: diary.title },
+          author: { ...authorAccount(message.author), nickname: message.author },
+          text: message.text,
+          sentAt: message.createdAt,
+          firstReportedAt: times[0] ?? message.createdAt,
+          lastReportedAt: times.at(-1) ?? message.createdAt,
+          reporters: [...new Set(reports.map((report) => report.reporter))],
+        },
+      ];
+    })
+    .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || a.messageId.localeCompare(b.messageId));
+}
+
+/** The public diaries of the store, for the public routes (`publicDiariesHandlers.ts`). */
+export function mockPublicDiaries() {
+  return state.diaries
+    .filter((diary) => diary.visibility === 'public')
+    .map((diary) => ({
+      id: diary.id,
+      title: diary.title,
+      strains: [...diary.strains],
+      owner: { nickname: diary.owner },
+      createdAt: diary.createdAt,
+      lastActivityAt: lastActivity(diary),
+    }));
+}
+
+/** A diary's messages, oldest first, in their public shape. */
+export function mockPublicMessages(diaryId: string) {
+  return state.messages
+    .filter((message) => message.diaryId === diaryId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
+    .map((message) => ({
+      id: message.id,
+      author: { nickname: message.author },
+      text: message.text,
+      createdAt: message.createdAt,
+      editedAt: message.editedAt,
+    }));
 }
 
 function mockId(): string {
@@ -355,22 +515,28 @@ function offsetOf(cursor: string | null): number | null {
 }
 
 /**
- * The member routes of `contracts/diaries/v1/` over an in-memory store, for development and
- * tests. The public routes and the admins' report queue come with the second part of Diários.
+ * The member routes and the admins' report queue of `contracts/diaries/v1/` over an in-memory
+ * store, for development and tests; the public routes are `publicDiariesHandlers.ts`, over the
+ * same store.
  * No `delay()`, so tests can run them under fake timers.
  */
 export function diariesHandlers(scenarios: {
   readonly diaries: DiariesScenario;
   readonly messages?: MessagesScenario;
   readonly writes?: DiaryWriteScenario;
+  readonly reports?: ReportsScenario;
   readonly session?: SessionScenario;
 }) {
   const writes = scenarios.writes ?? 'default';
 
   const guard =
-    (route: Route, options: { readonly feed?: boolean; readonly settings?: boolean } = {}) =>
+    (route: Route, options: { readonly feed?: boolean; readonly settings?: boolean; readonly admin?: boolean } = {}) =>
     async ({ request, params }: { readonly request: Request; readonly params: Params }) => {
-      if (scenarios.diaries === 'error' || (options.feed === true && scenarios.messages === 'error')) {
+      if (
+        (options.admin !== true && scenarios.diaries === 'error') ||
+        (options.feed === true && scenarios.messages === 'error') ||
+        (options.admin === true && request.method === 'GET' && scenarios.reports === 'error')
+      ) {
         return fixtureResponse(unavailable);
       }
 
@@ -384,6 +550,10 @@ export function diariesHandlers(scenarios: {
 
       if (account === null) {
         return fixtureResponse(unavailable);
+      }
+      // The admins' queue reads the role on each request (contract, «Requests»).
+      if (options.admin === true && !isMockAdmin(account)) {
+        return fixtureResponse(forbidden);
       }
       if (request.method !== 'GET') {
         if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || writes === 'forbidden') {
@@ -425,6 +595,66 @@ export function diariesHandlers(scenarios: {
     HttpResponse.json({ diary: diaryBody(diary, reader) }, { status, headers: noStore });
 
   return [
+    http.get(
+      reportPaths.list,
+      guard(() => HttpResponse.json({ reports: reportQueue() }, { headers: noStore }), { admin: true }),
+    ),
+    http.post(
+      `${reportPaths.list}/:messageId/:action`,
+      guard(
+        async (request, reader, params) => {
+          const messageId = param(params, 'messageId');
+          const action = param(params, 'action');
+
+          if (!uuidPattern.test(messageId) || !['ignore', 'delete-message', 'suspend'].includes(action)) {
+            return fixtureResponse(invalidInput);
+          }
+
+          const entry = reportQueue().find((item) => item.messageId === messageId);
+          let suspension: MockSuspension | null = null;
+
+          if (action === 'suspend') {
+            const body = await readJson(request, ['duration', 'reason', 'deleteMessage']);
+            const duration = body?.['duration'];
+            const reason = cleanOne(body?.['reason'], 500, false);
+            const deleteMessage = body?.['deleteMessage'];
+
+            if (
+              (duration !== '7d' && duration !== '30d' && duration !== 'none') ||
+              reason === null ||
+              typeof deleteMessage !== 'boolean'
+            ) {
+              return fixtureResponse(invalidInput);
+            }
+            suspension = { duration, reason, deleteMessage };
+          } else if ((await request.text()) !== '') {
+            return fixtureResponse(invalidInput);
+          }
+          if (entry === undefined) {
+            return fixtureResponse(notFound);
+          }
+          if (suspension !== null) {
+            if (entry.author.accountId === reader.account.id) {
+              return fixtureResponse(accessSelf);
+            }
+            if (entry.author.isAdmin) {
+              return fixtureResponse(accessTargetIsAdmin);
+            }
+            state.suspensions.set(entry.author.accountId, suspension);
+          }
+          if (action === 'delete-message' || suspension?.deleteMessage === true) {
+            removeMessage(messageId);
+          }
+          for (const [key, report] of state.reports) {
+            if (report.messageId === messageId) {
+              state.reports.delete(key);
+            }
+          }
+          return noContentResponse(noContent);
+        },
+        { admin: true },
+      ),
+    ),
     http.get(
       diaryPaths.list,
       guard((request, reader) => {
@@ -540,7 +770,9 @@ export function diariesHandlers(scenarios: {
           return fixtureResponse(forbidden);
         }
         state.diaries = state.diaries.filter((item) => item.id !== diary.id);
-        state.messages = state.messages.filter((message) => message.diaryId !== diary.id);
+        for (const message of state.messages.filter((item) => item.diaryId === diary.id)) {
+          removeMessage(message.id);
+        }
         for (const [accountId, pinned] of state.pins) {
           if (pinned === diary.id) {
             state.pins.delete(accountId);
@@ -681,7 +913,7 @@ export function diariesHandlers(scenarios: {
         if (message.author !== reader.nickname && diary.owner !== reader.nickname) {
           return fixtureResponse(forbidden);
         }
-        state.messages = state.messages.filter((item) => item.id !== message.id);
+        removeMessage(message.id);
         return noContentResponse(noContent);
       }),
     ),
@@ -697,7 +929,10 @@ export function diariesHandlers(scenarios: {
         if (message.author === reader.nickname) {
           return fixtureResponse(forbidden);
         }
-        state.reports.add(`${reader.account.id}:${message.id}`);
+        if (reader.nickname !== null) {
+          const key = `${reader.account.id}:${message.id}`;
+          state.reports.set(key, state.reports.get(key) ?? { messageId: message.id, reporter: reader.nickname, at: new Date().toISOString() });
+        }
         return noContentResponse(noContent);
       }),
     ),
@@ -707,6 +942,16 @@ export function diariesHandlers(scenarios: {
 /** Tests: whether this account reported this message. */
 export function mockReported(accountId: string, messageId: string): boolean {
   return state.reports.has(`${accountId}:${messageId}`);
+}
+
+/** Tests: the suspension «Denúncias» set on this account, if any. */
+export function mockSuspensionOf(accountId: string): MockSuspension | undefined {
+  return state.suspensions.get(accountId);
+}
+
+/** Tests: whether a message is still in its diary. */
+export function mockMessageExists(messageId: string): boolean {
+  return state.messages.some((message) => message.id === messageId);
 }
 
 /** Tests: changes a diary's settings as another tab would, behind the page's back. */

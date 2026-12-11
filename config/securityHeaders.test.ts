@@ -150,6 +150,17 @@ describe('the hosting headers file (dist/_headers)', () => {
     expect(recoveryPagePaths).toEqual(['/esqueci-senha', '/esqueci-senha/*']);
   });
 
+  it('gives the public diary pages the crawler directive: the /* rule covers them and no later rule touches them', () => {
+    const file = hostingHeadersFile(room);
+    const rules = file.split('\n\n').map((block) => block.split('\n')[0] ?? '');
+
+    expect(rules[0]).toBe('/*');
+    expect(file.split('\n\n')[0]).toContain('X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex');
+    // Only /assets/*, the token page and the recovery page have rules of their own.
+    expect(rules.filter((path) => path.startsWith('/public') || path.startsWith('/diaries'))).toEqual([]);
+    expect(file).not.toMatch(/! X-Robots-Tag/);
+  });
+
   it('is written by a build-only plugin as the _headers asset', () => {
     const emitted: { fileName: string; source: string }[] = [];
     const plugin = hostingHeadersPlugin(null);

@@ -48,14 +48,14 @@ function expectSecurityHeaders(response: Response) {
 }
 
 describe('isApiPath', () => {
-  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned'])(
+  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/admin/reports'])(
     'counts %s as og-lab-be’s',
     (path) => {
       expect(isApiPath(path)).toBe(true);
     },
   );
 
-  it.each(['/', '/entrar', '/gestao', '/sessions', '/administracao', '/academia', '/assets/index.js', '/x/session'])(
+  it.each(['/', '/entrar', '/gestao', '/sessions', '/administracao', '/academia', '/assets/index.js', '/x/session', '/public/diaries', '/public/diaries/1', '/diarios'])(
     'leaves %s to the app',
     (path) => {
       expect(isApiPath(path)).toBe(false);
@@ -64,6 +64,15 @@ describe('isApiPath', () => {
 });
 
 describe('the hosting Worker', () => {
+  it('sends the public diaries’ API answers with the crawler directive and no cache, whatever og-lab-be set', async () => {
+    const { binding } = recordingBinding(() => new Response('{"diaries":[],"nextCursor":null}', { status: 200 }));
+    const response = await worker.fetch(new Request(`${origin}/diaries/public?q=a`), betaEnv(binding));
+
+    expectSecurityHeaders(response);
+    expect(response.headers.get('X-Robots-Tag')).toBe('noindex, nofollow, noarchive, nosnippet, noimageindex');
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+  });
+
   it('drops the browser’s x-env-id and sets the environment’s own', async () => {
     const { binding, received } = recordingBinding();
 
