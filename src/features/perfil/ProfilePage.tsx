@@ -632,9 +632,10 @@ function FooterPlaceholder({ fieldErrorMessages = [], errorMessages, statusMessa
 }
 
 function IdentityTilePlaceholder() {
+  const titleId = useId();
   return (
-    <Tile tone="green" label="Nome e apelido" className={identityPlacement}>
-      <TilePlaceholder className="h-7 w-40" />
+    <Tile tone="green" labelledBy={titleId} className={identityPlacement}>
+      <TileTitle id={titleId}>Nome e apelido</TileTitle>
       <div className={tileFormClasses}>
         <FieldPlaceholder label="Nome · só membros veem" errorMessages={displayNameErrorMessages} />
         <div className="flex flex-col gap-2 short:gap-1.5">
@@ -650,9 +651,10 @@ function IdentityTilePlaceholder() {
 }
 
 function PronounTilePlaceholder() {
+  const titleId = useId();
   return (
-    <Tile tone="deep-green" label="Pronome" className={pronounPlacement}>
-      <TilePlaceholder className="h-7 w-28" />
+    <Tile tone="deep-green" labelledBy={titleId} className={pronounPlacement}>
+      <TileTitle id={titleId}>Pronome</TileTitle>
       <div className="flex flex-col gap-0.5 text-sm">
         <p>Usado para falar com você no OG Lab.</p>
         <TilePlaceholder className="h-5 w-56" />
@@ -682,11 +684,12 @@ function PronounTilePlaceholder() {
 }
 
 function PasswordTilePlaceholder() {
+  const titleId = useId();
   return (
-    <Tile tone="dark" label="Senha" className={passwordPlacement}>
-      <TilePlaceholder className="h-7 w-28" />
+    <Tile tone="dark" labelledBy={titleId} className={passwordPlacement}>
+      <TileTitle id={titleId}>Senha</TileTitle>
       <div className={tileFormClasses}>
-        <FieldPlaceholder label="Senha atual" errorMessages={currentPasswordMessages} aside={<TilePlaceholder className="-my-2 h-7 w-36 self-center" />} />
+        <FieldPlaceholder label="Senha atual" errorMessages={currentPasswordMessages} aside={<TilePlaceholder className="h-7 w-36 self-center" />} />
         <div className="flex flex-col gap-2 short:gap-1.5">
           <div className="flex flex-col gap-2 short:gap-1.5">
             <span className="font-semibold">Nova senha</span>
