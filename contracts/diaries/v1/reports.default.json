@@ -14,7 +14,8 @@
         },
         "author": {
           "accountId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
-          "nickname": "cobalo"
+          "nickname": "cobalo",
+          "isAdmin": false
         },
         "text": "Que vigor! Qual substrato você usou nesse ciclo?",
         "sentAt": "2026-12-07T10:40:00.000Z",

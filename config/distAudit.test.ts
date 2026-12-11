@@ -8,6 +8,7 @@ import {
   auditCss,
   auditHostingHeaders,
   auditHtml,
+  auditPublicChunks,
   auditRoomHeaders,
 } from './distAudit';
 import { roomHeadersFile } from '../room/config/roomHeaders.ts';
@@ -223,5 +224,32 @@ describe('the room headers audit (room/dist/_headers)', () => {
       'room/dist/_headers: no Cross-Origin-Resource-Policy with "same-origin"',
       'room/dist/_headers: no Permissions-Policy',
     ]);
+  });
+});
+
+describe('the public pages audit (src/main.tsx)', () => {
+  const page = { fileName: 'assets/PublicDiariesPage-a.js', text: 'import{t}from"./shared-b.js";const n="Diário público, somente leitura.";' };
+  const shared = { fileName: 'assets/shared-b.js', text: 'import("./lazy-c.js");export const t=1;' };
+  const lazy = { fileName: 'assets/lazy-c.js', text: 'export const x=2;' };
+  const member = { fileName: 'assets/App-d.js', text: 'headers:{Authorization:`Bearer ${t}`},"/session/refresh"' };
+
+  it('passes public chunks that import nothing of the members’ area', () => {
+    expect(auditPublicChunks('dist', [page, shared, lazy, member])).toEqual([]);
+  });
+
+  it('finds members’ code in any chunk the public pages import, statically or not', () => {
+    const leaky = { ...lazy, text: 'const p="Pular para o conteúdo";' };
+    expect(auditPublicChunks('dist', [page, shared, leaky, member])).toEqual([
+      'dist/assets/lazy-c.js: the public pages load members\' code («Pular para o conteúdo»)',
+    ]);
+    const direct = { ...shared, text: 'import"./App-d.js";' };
+    expect(auditPublicChunks('dist', [page, direct, member])).toEqual([
+      'dist/assets/App-d.js: the public pages load members\' code («Bearer »)',
+      'dist/assets/App-d.js: the public pages load members\' code («/session/refresh»)',
+    ]);
+  });
+
+  it('finds a build without the public pages', () => {
+    expect(auditPublicChunks('dist', [member])).toEqual(['dist: no chunk holds the public pages']);
   });
 });

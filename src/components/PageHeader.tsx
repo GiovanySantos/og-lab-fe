@@ -17,9 +17,11 @@ interface PageHeaderProps {
   readonly back?: PageBackLink | undefined;
   /** The h1, for a page that sends focus back to it (`PageTitle`'s `titleRef`). */
   readonly titleRef?: RefObject<HTMLHeadingElement | null> | undefined;
+  /** Stands for the path in deciding when the h1 takes focus (`PageTitle`'s `focusPath`). */
+  readonly focusPath?: string | undefined;
 }
 
-export function PageHeader({ title, subtitle, back, titleRef }: PageHeaderProps) {
+export function PageHeader({ title, subtitle, back, titleRef, focusPath }: PageHeaderProps) {
   return (
     <div className="pt-8 md:pt-0">
       {/*
@@ -38,7 +40,7 @@ export function PageHeader({ title, subtitle, back, titleRef }: PageHeaderProps)
           </Link>
         )}
       </div>
-      <PageTitle className="mt-4 short:mt-1" titleRef={titleRef}>
+      <PageTitle className="mt-4 short:mt-1" titleRef={titleRef} focusPath={focusPath}>
         {title}
       </PageTitle>
       {/* An empty subtitle keeps its line (one line of text-lg), so nothing moves when it arrives. */}

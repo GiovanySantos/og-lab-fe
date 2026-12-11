@@ -1,5 +1,6 @@
-import { HttpError, isContractError } from '../../../lib/http';
+import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
+import { DiariesContractError, isCursor, isInstant, parseAuthor, parseStrains } from './diaryFields';
 import { invalidInputMessage } from '../../perfil/api/profileContract';
 
 /** Who may read a diary (`contracts/diaries/v1/`, «The model»). */
@@ -46,27 +47,7 @@ export interface MessagePage {
   readonly nextBefore: string | null;
 }
 
-export class DiariesContractError extends Error {
-  override readonly name = 'DiariesContractError';
-}
-
-function isInstant(value: unknown): value is string {
-  return typeof value === 'string' && !Number.isNaN(Date.parse(value));
-}
-
-function parseAuthor(value: unknown, what: string): { readonly nickname: string } {
-  if (!hasExactKeys(value, ['nickname']) || typeof value['nickname'] !== 'string') {
-    throw new DiariesContractError(`${what} without exactly a string «nickname»`);
-  }
-  return { nickname: value['nickname'] };
-}
-
-function parseStrains(value: unknown): readonly string[] {
-  if (!Array.isArray(value) || value.length === 0 || !value.every((strain) => typeof strain === 'string')) {
-    throw new DiariesContractError('A diary whose strains are not a non-empty list of strings');
-  }
-  return value.filter((strain): strain is string => typeof strain === 'string');
-}
+export { DiariesContractError } from './diaryFields';
 
 const diaryKeys = [
   'id',
@@ -151,10 +132,6 @@ export function parseMessage(value: unknown): DiaryMessage {
     canDelete,
     canReport,
   };
-}
-
-function isCursor(value: unknown): value is string | null {
-  return value === null || (typeof value === 'string' && value.length > 0 && value.length <= 200);
 }
 
 /** `diaries.default.json`, `diaries.empty.json`. */

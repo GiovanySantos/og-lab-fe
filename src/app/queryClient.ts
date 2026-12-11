@@ -1,6 +1,6 @@
 import { type DefaultOptions, QueryClient } from '@tanstack/react-query';
 
-import { HttpError, NetworkError } from '../lib/http';
+import { HttpError, NetworkError } from '../lib/httpErrors';
 
 const maxRetries = 1;
 

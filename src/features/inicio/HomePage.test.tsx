@@ -30,7 +30,7 @@ async function openNoticeDialog(user: ReturnType<typeof userEvent.setup>, title:
 }
 
 describe('Início in mosaic', () => {
-  it('greets by pronoun and shows the four tiles, the empty ones of the first delivery included', async () => {
+  it('greets by pronoun and shows the four tiles, the empty feeds of the first delivery included', async () => {
     renderRoute('/');
 
     expect(await screen.findByText('Seja bem-vinda, Ana!')).toBeInTheDocument();
@@ -38,9 +38,8 @@ describe('Início in mosaic', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toHaveFocus();
     expect(within(tile('Feeds fixados')).getByText('Nenhum feed fixado.')).toBeInTheDocument();
 
-    const diary = tile('Diário fixado');
-    expect(within(diary).getByText('Nenhum diário fixado.')).toBeInTheDocument();
-    expect(within(diary).queryByRole('link')).not.toBeInTheDocument();
+    // Ana has «Northern Lights no armário» pinned in the mock.
+    expect(await screen.findByRole('link', { name: 'Diário fixado Northern Lights no armário' })).toBeInTheDocument();
     expect(document.title).toBe('Início · OGLAB');
   });
 

@@ -1,7 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
-import { App } from './app/App';
+import { isPublicPagePath } from './features/diarios/public/publicPaths';
 import type { MeetingClientFactory } from './features/live/meetingClient';
 import { applyReadingFont, readReadingFont } from './lib/readingFont';
 import './styles/index.css';
@@ -30,8 +30,22 @@ if (rootElement === null) {
   throw new Error('Missing #root element in index.html');
 }
 
-createRoot(rootElement).render(
-  <StrictMode>
-    <App meetingClient={devMeetingClient} />
-  </StrictMode>,
-);
+// The public pages (`/public/…`) load their own app, in its own chunk, without the session or the
+// members' area; anything else loads the members' app (decisions, 2026-12-11).
+if (isPublicPagePath(window.location.pathname)) {
+  const { PublicApp } = await import('./app/PublicApp');
+
+  createRoot(rootElement).render(
+    <StrictMode>
+      <PublicApp />
+    </StrictMode>,
+  );
+} else {
+  const { App } = await import('./app/App');
+
+  createRoot(rootElement).render(
+    <StrictMode>
+      <App meetingClient={devMeetingClient} />
+    </StrictMode>,
+  );
+}

@@ -1,20 +1,14 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { useReachEdge } from '../../lib/useReachEdge';
-import { feedMessages, formatDiaryDay, formatDiaryTime, useDiaryMessages } from './api/diariesApi';
+import { feedMessages, formatDiaryDay, useDiaryMessages } from './api/diariesApi';
 import type { Diary, DiaryMessage } from './api/diariesContract';
-import { BodyState, NicknameAvatar } from './diaryParts';
+import { BodyState, DayDivider, MessageBubble } from './diaryParts';
 import { DiaryIcon } from './diaryIcons';
+import { useFeedScroll } from './useFeedScroll';
 import { DeleteMessageDialog, EditMessageDialog, ReportMessageDialog } from './MessageDialogs';
-
-/** What the feed last drew: its pages, its height and its newest message. */
-interface SeenFeed {
-  readonly pages: number;
-  readonly height: number;
-  readonly lastId: string | undefined;
-}
 
 type MessageAction = { readonly kind: 'edit' | 'delete' | 'report'; readonly message: DiaryMessage };
 
@@ -32,25 +26,8 @@ export function MessageFeed({ diary }: { readonly diary: Diary }) {
   const [action, setAction] = useState<MessageAction | null>(null);
   const pages = feed.data?.pages.length ?? 0;
   const lastId = messages.at(-1)?.id;
-  const seen = useRef<SeenFeed>({ pages: 0, height: 0, lastId: undefined });
 
-  // Where the scroll stands after each change: at the bottom when the feed first arrives and when
-  // a new message joins its end; in the same place when an older page is added above.
-  useLayoutEffect(() => {
-    const region = regionRef.current;
-
-    if (region === null) {
-      return;
-    }
-    const before = seen.current;
-
-    if (before.pages === 0 || (lastId !== before.lastId && pages === before.pages)) {
-      region.scrollTop = region.scrollHeight;
-    } else if (pages > before.pages) {
-      region.scrollTop += region.scrollHeight - before.height;
-    }
-    seen.current = { pages, height: region.scrollHeight, lastId };
-  }, [pages, lastId, messages.length]);
+  useFeedScroll(regionRef, pages, lastId, messages.length);
 
   useReachEdge(
     topRef,
@@ -138,20 +115,6 @@ export function MessageFeed({ diary }: { readonly diary: Diary }) {
   );
 }
 
-/** «08/12/2026» between two rules: the day of the messages under it. */
-function DayDivider({ day }: { readonly day: string }) {
-  return (
-    <p className="mt-2 flex items-center gap-2.5 text-[0.8125rem] text-green-gray before:flex-1 before:border-t before:border-off-white/14 after:flex-1 after:border-t after:border-off-white/14">
-      {day}
-    </p>
-  );
-}
-
-const bubbleTones = {
-  mine: 'bg-[color-mix(in_srgb,var(--color-tile-green)_70%,var(--color-plant-black))]',
-  others: 'bg-plant-black/35',
-} as const;
-
 /**
  * One message: the avatar, the bubble (the reader's own in green) with the nickname, the time
  * (HH:MM) and the text, and the actions the reader may use beside it. They show on hover and
@@ -169,21 +132,7 @@ function MessageRow({
 
   return (
     <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
-      <NicknameAvatar nickname={message.author.nickname} />
-      <div
-        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border border-transparent px-4 py-2.5 ${mine ? bubbleTones.mine : bubbleTones.others}`}
-      >
-        <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-[0.9375rem] font-semibold wrap-anywhere">@{message.author.nickname}</span>
-          <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
-            {formatDiaryTime(message.createdAt)}
-          </time>
-        </p>
-        <p className="whitespace-pre-wrap wrap-anywhere">
-          {message.text}
-          {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
-        </p>
-      </div>
+      <MessageBubble message={message} mine={mine} />
       {hasActions && (
         <div className="flex flex-none gap-1 rounded-[1.125rem] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:absolute max-md:top-0.5 max-md:right-1 max-md:bg-forest-green [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-focus-within:pointer-events-auto forced-colors:opacity-100">
           {message.canEdit && (

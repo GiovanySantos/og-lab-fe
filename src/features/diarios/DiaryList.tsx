@@ -1,13 +1,11 @@
 import { type RefObject, useId, useRef } from 'react';
-import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
-import { fieldFillClasses } from '../../components/fieldErrorClasses';
 import { Tile } from '../../components/Tile';
 import { useReachEdge } from '../../lib/useReachEdge';
-import { type DiaryScope, formatDiaryDay, listedDiaries, useDiaryList } from './api/diariesApi';
+import { type DiaryScope, listedDiaries, useDiaryList } from './api/diariesApi';
 import type { Diary } from './api/diariesContract';
-import { BodyState, Chip, DiaryChips, NewDot } from './diaryParts';
+import { BodyState, Chip, DiaryChips, DiaryRowLink, DiarySearchField, NewDot } from './diaryParts';
 import { DiaryIcon } from './diaryIcons';
 import { diaryPath } from './diaryPaths';
 
@@ -49,7 +47,6 @@ export function DiaryList({
   className = '',
 }: DiaryListProps) {
   const titleId = useId();
-  const searchId = useId();
   const list = useDiaryList(scope, query);
   const diaries = listedDiaries(list.data);
   const regionRef = useRef<HTMLDivElement>(null);
@@ -82,26 +79,7 @@ export function DiaryList({
         </button>
       </div>
       <div className="flex flex-wrap items-center gap-2.5" role="search">
-        <div className="relative min-w-0 flex-[1_1_13.75rem]">
-          <label htmlFor={searchId} className="sr-only">
-            Buscar diários
-          </label>
-          <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-plant-black">
-            <DiaryIcon name="search" />
-          </span>
-          <input
-            id={searchId}
-            type="search"
-            value={search}
-            placeholder="Buscar diários"
-            autoComplete="off"
-            enterKeyHint="search"
-            onChange={(event) => {
-              onSearch(event.currentTarget.value);
-            }}
-            className={`h-11 w-full min-w-0 rounded-[1.375rem] pr-4 pl-11 ${fieldFillClasses}`}
-          />
-        </div>
+        <DiarySearchField label="Buscar diários" placeholder="Buscar diários" value={search} onChange={onSearch} />
         <div role="group" aria-label="Filtro" className="inline-flex flex-none gap-0.5 rounded-[1.375rem] bg-plant-black/35 p-0.75">
           {scopes.map(({ value, label }) => (
             <button
@@ -215,31 +193,22 @@ function ListBody({ list, diaries, scope, query, selectedId, endRef, onClearSear
 
 function DiaryRow({ diary, selected }: { readonly diary: Diary; readonly selected: boolean }) {
   return (
-    <Link
+    <DiaryRowLink
       to={diaryPath(diary.id)}
-      aria-current={selected ? 'page' : undefined}
-      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-og-gold)_60%,transparent)] forced-colors:border-[Highlight] forced-colors:border-2' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
-    >
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="flex items-start justify-between gap-2">
-          <span className="min-w-0 text-sm wrap-break-word">
-            @{diary.owner.nickname} · <time dateTime={diary.lastActivityAt}>{formatDiaryDay(diary.lastActivityAt)}</time>
-          </span>
-          {diary.pinned && (
-            <Chip tone="gold" size="sm">
-              <DiaryIcon name="pin" size={16} />
-              <span className="max-lg:sr-only">Fixado</span>
-            </Chip>
-          )}
-        </span>
-        <span className="flex items-center gap-2">
-          <span className="min-w-0 text-[1.0625rem] font-semibold wrap-break-word">{diary.title}</span>
-          {diary.hasNew && <NewDot />}
-        </span>
-        <span className="mt-1.5 flex flex-wrap gap-1.5">
-          <DiaryChips strains={diary.strains} visibility={diary.visibility} />
-        </span>
-      </span>
-    </Link>
+      selected={selected}
+      title={diary.title}
+      nickname={diary.owner.nickname}
+      lastActivityAt={diary.lastActivityAt}
+      badge={
+        diary.pinned && (
+          <Chip tone="gold" size="sm">
+            <DiaryIcon name="pin" size={16} />
+            <span className="max-lg:sr-only">Fixado</span>
+          </Chip>
+        )
+      }
+      mark={diary.hasNew && <NewDot />}
+      chips={<DiaryChips strains={diary.strains} visibility={diary.visibility} />}
+    />
   );
 }

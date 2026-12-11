@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 
 import { fieldFillClasses } from '../../components/fieldErrorClasses';
-import { ReservedMessage } from '../../components/ReservedMessage';
 import { useLiveText } from '../../components/useLiveText';
 import { appendMessage, diariesApi, diaryKeys } from './api/diariesApi';
 import {
@@ -10,9 +9,7 @@ import {
   messageCountFrom,
   messageMax,
   messageTextError,
-  messageTextMessages,
   sendFailureMessage,
-  sendFailureMessages,
   textLength,
 } from './api/diariesContract';
 import { DiaryIcon } from './diaryIcons';
@@ -25,17 +22,11 @@ function countText(count: number): string {
   return `${count.toLocaleString('pt-BR')} de ${messageMax.toLocaleString('pt-BR')} caracteres${over ? ', acima do limite' : ''}`;
 }
 
-/** Every text the line under the box can show: the room it keeps from the first render. */
-const composerLineMessages: readonly string[] = [
-  ...messageTextMessages,
-  ...sendFailureMessages,
-  countText(messageMax + 1),
-];
-
 /**
  * The text box under the feed (docs/specs/diaries.md, «Messages»): 1 to 4000 characters, Enter
- * sends and Shift+Enter breaks the line. The line under it keeps its room from the start and
- * shows the count near the limit («3.600 de 4.000 caracteres») or why a message was not sent.
+ * sends and Shift+Enter breaks the line. The line under it takes no room until it has something
+ * to say: the count near the limit («3.600 de 4.000 caracteres») or why a message was not sent.
+ * Then the feed above gives way inside the tile, which keeps its size (owner, 2026-12-11).
  */
 export function Composer({ diaryId }: { readonly diaryId: string }) {
   const queryClient = useQueryClient();
@@ -137,12 +128,13 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
           </span>
         </button>
       </div>
-      <ReservedMessage
+      <p
         id={lineId}
-        messages={composerLineMessages}
-        message={line}
-        messageClassName={`pl-4.5 text-[0.8125rem] ${error === undefined ? 'text-green-gray' : 'font-semibold text-og-gold'}`}
-      />
+        data-composer-line=""
+        className={`pl-4.5 text-[0.8125rem] empty:hidden ${error === undefined ? 'text-green-gray' : 'font-semibold text-og-gold'}`}
+      >
+        {line}
+      </p>
       <p role="alert" className="sr-only">
         {alert.text}
       </p>

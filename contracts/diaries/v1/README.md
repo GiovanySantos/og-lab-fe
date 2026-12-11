@@ -1,6 +1,6 @@
 # Diaries contract v1
 
-> **Status: not yet implemented by og-lab-be.** Written ahead of either side's code, from [`docs/specs/diaries.md`](../../../docs/specs/diaries.md). The app calls the member routes, with a runtime validator (`src/features/diarios/api/diariesContract.ts`) and the MSW mock (`src/mocks/diariesHandlers.ts`); the public routes and `/admin/reports` have neither yet. Until og-lab-be copies this folder, `cmp` against its copy is not expected to pass.
+> **Status: not yet implemented by og-lab-be.** Written ahead of either side's code, from [`docs/specs/diaries.md`](../../../docs/specs/diaries.md). The app calls every route, with runtime validators (`src/features/diarios/api/diariesContract.ts`, `src/features/diarios/public/publicDiariesContract.ts`, `src/features/gestao/reports/reportsContract.ts`) and the MSW mocks (`src/mocks/diariesHandlers.ts`, `src/mocks/publicDiariesHandlers.ts`). Amended on 2026-12-11: the report entry's `author` gained `isAdmin`, and `suspend` takes `deleteMessage`. Until og-lab-be copies this folder, `cmp` against its copy is not expected to pass.
 
 The contract between the app and og-lab-be for grow diaries: the members' list, a diary and its feed, the one pinned diary, reports, the admins' report queue, and the public read-only API. The backend keeps a copy of this folder, and both copies must stay byte-identical (check with `cmp`): a change here is a contract change, made in both repositories together.
 
@@ -13,7 +13,7 @@ The admin v1 conventions apply: one fixture per response and scenario, camelCase
 - **Diary.** `{ "id", "title", "strains", "visibility", "owner", "createdAt", "lastActivityAt", "updatedAt", "isOwner", "canDelete", "pinned", "hasNew" }`. `updatedAt` is the last settings change. `visibility` is `members` or `public`. `owner` is `{ "nickname" }`. `lastActivityAt` is the newest message's `createdAt`, else `createdAt`. `isOwner`, `canDelete`, `pinned` and `hasNew` are about the signed-in reader; `canDelete` is true for the owner and for an admin; at most one diary is `pinned` for a reader; `hasNew` is true when the diary has a message by someone else newer than the reader's last `POST /diaries/{id}/read`.
 - **Message.** `{ "id", "author", "text", "createdAt", "editedAt", "canEdit", "canDelete", "canReport" }`. `author` is `{ "nickname" }`; `editedAt` is `null` until the first edit. The three flags are about the reader: `canEdit` for the author; `canDelete` for the author and the diary's owner; `canReport` for anyone else holding `participate`.
 - **Public diary.** The diary without `visibility`, `updatedAt`, `isOwner`, `canDelete`, `pinned` and `hasNew`: `{ "id", "title", "strains", "owner", "createdAt", "lastActivityAt" }`. **Public message.** `{ "id", "author", "text", "createdAt", "editedAt" }`. Nothing about an account other than its nickname is ever in a diaries body, except `author.accountId` in the admins' report queue.
-- **Report entry.** `{ "messageId", "diary", "author", "text", "sentAt", "firstReportedAt", "lastReportedAt", "reporters" }`. `diary` is `{ "id", "title" }`; `author` is `{ "accountId", "nickname" }`, the account id for the suspension; `reporters` lists nicknames.
+- **Report entry.** `{ "messageId", "diary", "author", "text", "sentAt", "firstReportedAt", "lastReportedAt", "reporters" }`. `diary` is `{ "id", "title" }`; `author` is `{ "accountId", "nickname", "isAdmin" }`, the account id for the suspension and whether the author holds the `admin` role now (read on each request), so the app offers no suspension it would refuse (readings chosen 7); `reporters` lists nicknames.
 
 ## Requests
 
@@ -37,7 +37,7 @@ Member routes need `Authorization: Bearer <access token>` of an active account i
 | `GET /admin/reports` | none | admin |
 | `POST /admin/reports/{messageId}/ignore` | none | admin |
 | `POST /admin/reports/{messageId}/delete-message` | none | admin |
-| `POST /admin/reports/{messageId}/suspend` | `{ "duration", "reason" }` | admin |
+| `POST /admin/reports/{messageId}/suspend` | `{ "duration", "reason", "deleteMessage" }` | admin |
 | `GET /diaries/public?q=&cursor=` | none | anyone |
 | `GET /diaries/public/{id}` | none | anyone |
 | `GET /diaries/public/{id}/messages?before=` | none | anyone |
@@ -47,7 +47,7 @@ Inputs, checked before any store call; anything else gets `invalid-input.json` (
 - `{id}`, `{messageId}`: a UUID. `scope`: `all` (the default when absent) or `mine`. `q`: 0 to 80 characters after NFC and trimming. `cursor`, `before`: an opaque string from a previous response, at most 200 characters. Each query key at most once; no other key.
 - `title`: NFC, trimmed, 1 to 80 characters. `strains`: 1 to 10 distinct (case-insensitively) strings, each NFC, trimmed, 1 to 60 characters. `visibility`: `members` or `public`. A diary has no free-text field.
 - `text`: NFC, 1 to 4000 characters after trimming, line breaks allowed. `pinned`: a boolean. `expectedUpdatedAt`: the instant the reader last saw, as `toISOString()` writes it.
-- `duration`: `7d`, `30d` or `none`. `reason`: NFC, trimmed, 1 to 500 characters.
+- `duration`: `7d`, `30d` or `none`. `reason`: NFC, trimmed, 1 to 500 characters. `deleteMessage`: a boolean.
 - No text may hold a character of the Unicode categories Cc (other than line feed where line breaks are allowed) or Cf. Bodies have exactly the keys above.
 
 ## Responses
@@ -90,7 +90,7 @@ Shared by the public routes: `public-not-found.json` (404) for an unknown, priva
 4. **Members only means members.** A `members` diary is in `GET /diaries` and its routes for readers holding `view`; it is never on a public route. A `public` diary is on both.
 5. **Deletes are final.** A deleted message or diary is gone: no placeholder, no restore. The owner or an admin deletes a diary, after a confirmation in the app; that deletes its messages, pins and reports and, for an admin, writes an audit row. A deleted message's open reports close.
 6. **Reports.** A reader reports a message at most once; a repeat succeeds and changes nothing. A message with at least one open report is in `GET /admin/reports`, ordered by `lastReportedAt`, newest first. `ignore`, `delete-message` and `suspend` each close all its open reports and write an audit row with the admin.
-7. **Suspension.** `suspend` sets the author's standing through the same database function as `PUT /admin/access/accounts/{id}/standing`: `7d` and `30d` set `suspended` until now plus 7 or 30 days, `none` sets `banned`, all with `reason`. It ends the author's sessions and leaves the message in place. Self and another admin are refused as in access v1 (reading 5).
+7. **Suspension.** `suspend` sets the author's standing through the same database function as `PUT /admin/access/accounts/{id}/standing`: `7d` and `30d` set `suspended` until now plus 7 or 30 days, `none` sets `banned`, all with `reason`. It ends the author's sessions and leaves the message in place, unless `deleteMessage` is true: then it also deletes the message as `delete-message` does, in the same transaction (one request, since the suspension closes the reports and `delete-message` would then answer `not-found.json`). Self and another admin are refused as in access v1 (reading 5).
 8. **One pin per reader.** `PUT /diaries/{id}/pin` with `pinned: true` pins that diary and unpins the reader's previous one in the same transaction; the app, which knows the previous one from `GET /diaries/pinned`, shows a short notice that it was replaced. `pinned: false` on the pinned diary leaves none; on any other diary it changes nothing. `GET /diaries/pinned` answers `{ "diary": diary }` or `{ "diary": null }`; a pinned diary that is deleted, or that the reader may no longer view, reads as none.
 9. **Stale settings.** `PUT /diaries/{id}` names the `updatedAt` it read as `expectedUpdatedAt`; a mismatch answers `stale.json`. A save that changes nothing succeeds and writes no audit row.
 10. **Public API, ready for keys.** The public routes are read-only, versioned by this folder, and carry only the public shapes. They send no CORS header in v1. A later allow-list of keyed sites (a key per site, each with its own limit) is a new contract version or an additive header; it does not change these bodies.

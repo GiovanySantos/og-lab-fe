@@ -315,3 +315,60 @@ export function auditBuild(label: string, files: readonly BuiltFile[], appChunks
 
   return [...perFile, ...auditCrawlers(label, files)];
 }
+
+/** Text only the public pages' chunks hold: where the walk of their imports starts. */
+export const publicPageMarkers = ['Diário público, somente leitura.', 'Ver diários públicos'] as const;
+
+/**
+ * Text of the members' area that must never load on the public pages (decisions, 2026-12-11):
+ * the token header and the session's routes (`src/lib/http.ts`, `authClient.ts`), the shell's
+ * skip link and side menu, the account menu and the diary's text box.
+ */
+export const memberAreaMarkers = [
+  'Bearer ',
+  '/session/refresh',
+  '/access/me',
+  'Pular para o conteúdo',
+  'Fonte de leitura',
+  'Escreva no diário',
+] as const;
+
+/** The relative chunks a chunk imports, statically or dynamically. */
+function importedChunks(fileName: string, code: string): string[] {
+  const folder = fileName.includes('/') ? fileName.slice(0, fileName.lastIndexOf('/') + 1) : '';
+  const specifiers = [...code.matchAll(/(?:from|import)\s*\(?\s*["'](\.\/[^"']+\.js)["']/g)].map((match) => match[1] ?? '');
+
+  return specifiers.map((specifier) => `${folder}${specifier.slice(2)}`);
+}
+
+/**
+ * The public pages load apart from the members' area (`src/main.tsx`): from the chunks that hold
+ * the public pages' own text, every chunk they import, statically or not, is free of the
+ * members' code. Fails, too, when no chunk holds the public pages' text.
+ */
+export function auditPublicChunks(label: string, files: readonly BuiltFile[]): string[] {
+  const chunks = new Map(files.filter(({ fileName }) => fileName.endsWith('.js')).map(({ fileName, text }) => [fileName, text]));
+  const start = [...chunks].filter(([, text]) => publicPageMarkers.some((marker) => text.includes(marker))).map(([name]) => name);
+
+  if (start.length === 0) {
+    return [`${label}: no chunk holds the public pages`];
+  }
+
+  const seen = new Set<string>();
+  const queue = [...start];
+
+  while (queue.length > 0) {
+    const name = queue.pop() ?? '';
+
+    if (seen.has(name) || !chunks.has(name)) {
+      continue;
+    }
+    seen.add(name);
+    queue.push(...importedChunks(name, chunks.get(name) ?? ''));
+  }
+  return [...seen].flatMap((name) =>
+    memberAreaMarkers
+      .filter((marker) => chunks.get(name)?.includes(marker))
+      .map((marker) => `${label}/${name}: the public pages load members' code («${marker}»)`),
+  );
+}

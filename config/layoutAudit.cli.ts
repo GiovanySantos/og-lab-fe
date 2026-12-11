@@ -19,6 +19,13 @@ const base = `http://127.0.0.1:${String(vitePort)}`;
 /** «Northern Lights no armário», the mocks' first diary (`contracts/diaries/v1/diaries.default.json`). */
 const diaryScreen = '/diarios/3b9e7c21-4a5f-4d8e-b6c0-1f2a3d4e5f60';
 
+/** A public diary, and a members-only one, which the public page shows as not found. */
+const publicDiaryScreen = '/public/diaries/3b9e7c21-4a5f-4d8e-b6c0-1f2a3d4e5f60';
+const privateDiaryScreen = '/public/diaries/8c1d2e3f-5a6b-4c7d-9e8f-0a1b2c3d4e5f';
+
+/** «Denúncias»: @bruno's message, an admin's, which offers no suspension. */
+const adminReportScreen = '/gestao/denuncias/00000000-0000-4000-8000-0000000000e7';
+
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
@@ -42,11 +49,27 @@ const screens: readonly string[] = [
   '/gestao/pessoas?session=admin',
   '/gestao/cargos?session=admin',
   '/gestao/aulas-ao-vivo?session=admin',
+  '/gestao/denuncias?session=admin',
+  `${adminReportScreen}?session=admin`,
+  '/gestao/denuncias?session=admin&reports=empty',
+  '/gestao/denuncias?session=admin&reports=error',
+  '/?session=remember&pinned=none',
+  '/public/diaries',
+  publicDiaryScreen,
+  `${publicDiaryScreen}?messages=many`,
+  privateDiaryScreen,
+  '/public/diaries?public=empty',
+  '/public/diaries?public=many',
+  '/public/diaries?public=error',
+  '/public/nao-existe',
   '/entrar',
   '/esqueci-senha',
   '/trocar-senha?session=must-change',
   '/nao-existe?session=remember',
 ];
+
+/** Every screen in the app's font and in OpenDyslexic, the reading option (decisions, 2026-12-11). */
+const fonts = ['default', 'dyslexic'] as const;
 
 /** Phone, tablet, laptops (short ones included) and desktops. */
 const sizes: readonly (readonly [number, number])[] = [
@@ -108,7 +131,11 @@ class Page {
   private nextId = 0;
   private readonly pending = new Map<number, (message: Record<string, unknown>) => void>();
 
-  private constructor(private readonly socket: WebSocket) {
+  // A plain field, not a parameter property, which Node's type stripping cannot run.
+  private readonly socket: WebSocket;
+
+  private constructor(socket: WebSocket) {
+    this.socket = socket;
     socket.addEventListener('message', (event) => {
       const message: unknown = JSON.parse(String(event.data));
       if (isRecord(message) && 'id' in message) {
@@ -262,7 +289,7 @@ function check(size: readonly [number, number], path: string, measure: Measure):
     problems.push(`${where}: the page scrolls (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
   }
   // On a phone a diary is exactly the window's height between the banner and the menu bar.
-  if (width < 768 && path.startsWith('/diarios/') && measure.pageHeight > measure.viewHeight) {
+  if (width < 768 && (path.startsWith('/diarios/') || path.startsWith('/public/diaries/')) && measure.pageHeight > measure.viewHeight) {
     problems.push(`${where}: the diary is taller than the window (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
   }
   if (width >= 768 && measure.mainOverflow > 0) {
@@ -300,28 +327,41 @@ async function run(): Promise<string[]> {
     await page.send('Runtime.enable');
 
     const problems: string[] = [];
-    for (const size of sizes) {
-      await page.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
-      for (const path of screens) {
-        await page.send('Page.navigate', { url: base + path });
-        const measure = await waitFor(`${path} to load`, async () => {
-          const value = asMeasure(await page.evaluate(probe));
-          return value?.ready === true ? value : undefined;
-        });
-        // A last frame for fonts and late readings.
-        await sleep(400);
-        problems.push(...check(size, path, asMeasure(await page.evaluate(probe)) ?? measure));
+    for (const font of fonts) {
+      // The reading font is read from this device's storage before the first render.
+      await page.send('Page.navigate', { url: `${base}/entrar` });
+      await waitFor('the sign-in page', async () => ((await page.evaluate('document.readyState')) === 'complete' ? true : undefined));
+      await page.evaluate(font === 'dyslexic' ? `localStorage.setItem('oglab.readingFont', 'dyslexic')` : `localStorage.removeItem('oglab.readingFont')`);
+      for (const size of sizes) {
+        await page.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+        for (const path of screens) {
+          await page.send('Page.navigate', { url: base + path });
+          const measure = await waitFor(`${path} to load`, async () => {
+            const value = asMeasure(await page.evaluate(probe));
+            return value?.ready === true ? value : undefined;
+          });
+          // A last frame for fonts and late readings.
+          await sleep(400);
+          problems.push(...check(size, `${path} (${font})`, asMeasure(await page.evaluate(probe)) ?? measure));
 
-        const actions =
-          path.startsWith('/perfil') && size[0] >= 768 ? profileActions : path.startsWith('/diarios/') ? diaryActions : [];
-        if (actions.length > 0) {
-          for (const action of actions) {
-            const before = await page.evaluate(tileSizes);
-            await page.evaluate(action.script);
-            await sleep(800);
-            const after = await page.evaluate(tileSizes);
-            if (before !== after) {
-              problems.push(`${String(size[0])}×${String(size[1])} ${path}: ${action.name} changed a tile's size (${String(before)} → ${String(after)}).`);
+          const actions =
+            path.startsWith('/perfil') && size[0] >= 768 ? profileActions : path.startsWith('/diarios/') ? diaryActions : [];
+          if (actions.length > 0) {
+            // The tiles, and a diary's text box, are drawn before the first action is measured.
+            await waitFor(`${path} tiles`, async () => {
+              const ready = await page.evaluate(
+                `document.querySelectorAll('main section').length > 0 && (!location.pathname.startsWith('/diarios/') || document.querySelector('main textarea') !== null)`,
+              );
+              return ready === true ? true : undefined;
+            });
+            for (const action of actions) {
+              const before = await page.evaluate(tileSizes);
+              await page.evaluate(action.script);
+              await sleep(800);
+              const after = await page.evaluate(tileSizes);
+              if (before !== after) {
+                problems.push(`${String(size[0])}×${String(size[1])} ${path} (${font}): ${action.name} changed a tile's size (${String(before)} → ${String(after)}).`);
+              }
             }
           }
         }
@@ -343,5 +383,7 @@ if (problems.length > 0) {
   console.error(`The layout audit found ${String(problems.length)} problem(s):\n- ${problems.join('\n- ')}`);
   process.exitCode = 1;
 } else {
-  console.log(`No page scroll from 768 px, no sideways scroll, stable tiles: ${String(screens.length)} screens × ${String(sizes.length)} sizes.`);
+  console.log(
+    `No page scroll from 768 px, no sideways scroll, stable tiles: ${String(screens.length)} screens × ${String(sizes.length)} sizes × ${String(fonts.length)} fonts.`,
+  );
 }

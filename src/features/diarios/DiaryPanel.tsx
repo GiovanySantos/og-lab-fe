@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
@@ -11,7 +10,7 @@ import { diariesApi, diaryKeys, storeDiary, useDiary, usePinnedDiary } from './a
 import { type Diary, diaryFailureMessage, isDiaryRefusal } from './api/diariesContract';
 import { Composer } from './Composer';
 import { DeleteDiaryDialog, SettingsDialog } from './DiaryDialogs';
-import { BodyState, DiaryChips } from './diaryParts';
+import { BodyState, DiaryChips, DiaryHeader } from './diaryParts';
 import { DiaryIcon } from './diaryIcons';
 import { diariesPath } from './diaryPaths';
 import { MessageFeed } from './MessageFeed';
@@ -88,41 +87,21 @@ export function DiaryPanel({ id, standalone, onDeleted, className = '' }: DiaryP
   );
 }
 
-interface PanelHeaderProps {
+/** Below `md`, the link back to the list. */
+const backToList = { to: diariesPath, label: 'Diários' } as const;
+
+function PanelHeader({
+  titleId,
+  title,
+  standalone,
+  actions,
+}: {
   readonly titleId: string;
   readonly title: string;
   readonly standalone: boolean;
   readonly actions?: ReactNode;
-}
-
-/** The back link (phone), the actions and the diary's name, the tile's h2. */
-function PanelHeader({ titleId, title, standalone, actions }: PanelHeaderProps) {
-  const heading = (
-    <h2 id={titleId} tabIndex={-1} className="min-w-0 flex-1 text-card-title font-bold wrap-anywhere max-md:text-lg">
-      {title}
-    </h2>
-  );
-
-  return standalone ? (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-center gap-2.5">
-        <Link
-          to={diariesPath}
-          className="inline-flex min-h-11 flex-1 items-center gap-1 text-back font-semibold text-success-green underline-offset-4 hover:underline"
-        >
-          <DiaryIcon name="back" />
-          Diários
-        </Link>
-        {actions}
-      </div>
-      {heading}
-    </div>
-  ) : (
-    <div className="flex min-h-11 items-center gap-2.5">
-      {heading}
-      {actions}
-    </div>
-  );
+}) {
+  return <DiaryHeader titleId={titleId} title={title} back={standalone ? backToList : undefined} actions={actions} />;
 }
 
 interface LoadedDiaryProps {
