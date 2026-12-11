@@ -55,8 +55,8 @@ Measured contrast (WCAG 2.x ratios):
 ## Type
 
 - Family: Roboto (`@fontsource-variable/roboto`, self-hosted) for text and headings alike, through the `font-body` and `font-heading` tokens (owner, 2026-12-11); `font-brand`, the logo's, stays Roboto whatever the reading font.
-- **Reading font.** The account menu (the avatar) offers «Padrão (Roboto)» or «OpenDyslexic» (`@fontsource/opendyslexic`, OFL-1.1, self-hosted). OpenDyslexic's faces load only when it is chosen (a dynamic import of `src/styles/openDyslexic.css` in `src/lib/readingFont.ts`), and `html[data-font='dyslexic']` swaps `font-body` and `font-heading` to `'OpenDyslexic OG', 'Roboto Variable'`. The choice is kept on the device, in `localStorage` behind `try`/`catch`; any failure, or OpenDyslexic failing to load, falls back to Roboto. It is applied before the first render. Switching fonts keeps text in nearly the same room, so no card changes size (owner, 2026-12-11; see "OpenDyslexic calibration"); layouts still never count on a font's width, and what does not fit scrolls inside its card. No font comes from Google Fonts or any CDN.
-- **OpenDyslexic calibration** (`src/styles/openDyslexic.css`, owner, 2026-12-11). At the same size OpenDyslexic draws text much wider than Roboto, so its own `@font-face` rules (not Fontsource's CSS) scale it to Roboto's room. Measured from the font files' tables (`unitsPerEm`, `OS/2`, `hhea`, `hmtx` advance widths, with fontTools) on nine pt-BR strings of the app, from «Salvar» to a two-sentence greeting:
+- **Reading font.** The account menu (the avatar) offers «Padrão (Roboto)» or «OpenDyslexic» (`@fontsource/opendyslexic`, OFL-1.1, self-hosted). OpenDyslexic's faces load only when it is chosen (a dynamic import of `src/styles/openDyslexic.css` in `src/lib/readingFont.ts`), and `html[data-font='dyslexic']` swaps `font-body` and `font-heading` to `'OpenDyslexic OG', 'Roboto Variable'`. The choice is kept on the device, in `localStorage` behind `try`/`catch`; any failure, or OpenDyslexic failing to load, falls back to Roboto. It is applied before the first render. Switching fonts keeps text close to Roboto's room, with the same line heights (owner, 2026-12-11; see "OpenDyslexic calibration"); layouts still never count on a font's width, and what does not fit scrolls inside its card. No font comes from Google Fonts or any CDN.
+- **OpenDyslexic calibration** (`src/styles/openDyslexic.css`, owner, 2026-12-11). At the same size OpenDyslexic draws text much wider than Roboto, so its own `@font-face` rules (not Fontsource's CSS) scale it down: to 80 %, the owner's choice of 2026-12-11 after comparing 70, 80, 87 and 94 % with the real fonts. Measured from the font files' tables (`unitsPerEm`, `OS/2`, `hhea`, `hmtx` advance widths, with fontTools) on nine pt-BR strings of the app, from «Salvar» to a two-sentence greeting:
 
   | | Roboto (400) | OpenDyslexic 400 | OpenDyslexic 700 |
   |---|---|---|---|
@@ -64,16 +64,17 @@ Measured contrast (WCAG 2.x ratios):
   | ascent, descent (`hhea`, em) | 0.928, 0.244 | 1.30, 0.52 | 1.30, 0.52 |
   | space (em) | 0.248 | 0.847 | 0.869 |
   | letters' width vs Roboto, same size | 1 | ×1.49 to ×1.77, ×1.54 typical | ×1.55 to ×1.85, ×1.62 typical |
-  | `size-adjust` | | 70 % | 67 % |
-  | `ascent-override`, `descent-override`, `line-gap-override` | | 132.5 %, 34.9 %, 0 % | 138.5 %, 36.4 %, 0 % |
-  | width of all nine strings vs Roboto, after | 1 | +7.8 % | +8.5 % |
-  | x-height vs Roboto, after | 1 | 74 % | 71 % |
+  | `size-adjust` | | 80 % | 76.6 % |
+  | `ascent-override`, `descent-override`, `line-gap-override` | | 116 %, 30.5 %, 0 % | 121.1 %, 31.9 %, 0 % |
+  | width of all nine strings vs Roboto, after | 1 | +22 % | +23 % |
+  | x-height, cap height vs Roboto, after | 1 | 85 %, 96 % | 81 %, 92 % |
 
-  - `size-adjust` is the largest scale that keeps a typical line within ~10 % of Roboto's width (a short word like «Salvar» runs up to +24 %, a few pixels). Matching Roboto's x-height too would need 94 %, which makes lines about 1.5× wider; the width wins, since it decides card sizes and «No page scroll».
+  - `size-adjust`: 80 % for the regular (owner, 2026-12-11). The bold keeps the same ratio, 80 × 67 / 70 = 76.6 %, which by measure gives it the same width gain as the regular (+23 % against +22 %). A typical line is 16 to 29 % wider than in Roboto (a short word like «Salvar» +42 %, a few pixels), the letters nearly as tall. 70 % kept lines within ~10 % but left the x-height at 74 %; 94 % would match the x-height and make lines about 1.5× wider.
+  - «No page scroll» holds by structure, whatever the font: tiles are `min-h-0` with `scroll-inside`, so wider text can only make a tile scroll inside. Line heights do not change, so only the extra wrapped lines add height. Worked out by line breaking the app's longest texts at each tile's width (not measured in a browser): at 1366 × 768 the nickname warning in «Nome e apelido» goes from 2 lines to 3 (+19 px); at 1024 × 768 it goes from 3 to 4 and the reserved request alert from 1 to 2 (about +40 px in «Nome e apelido»), the greeting and the feeds' empty-state hint on Início from 2 lines to 3. «Senha» keeps its line count at both widths (its checklist is already one column at 1024; the long new-password error stays at 3 lines). «Nome e apelido» at 1024 × 768 is the likeliest tile to scroll inside, and the notice board scrolls inside by design.
   - The overrides, which `size-adjust` scales too, give the face Roboto's ascent and descent, so a line sits in its box as Roboto's does. Line heights are the type scale's own and do not change.
   - The space comes from Roboto: the faces' `unicode-range` leaves out U+0020 and U+00A0, so the next family in the stack draws them. No `letter-spacing` or `word-spacing` is added for OpenDyslexic, and no `tracking-*` class applies to text in it (the only one, on `BrandMark`, sets Roboto, the logo's font).
   - Weights 500 and 600 use the 400 and 700 faces; there is no italic face.
-  - To recalibrate, measure again from the files and keep the two rules: a typical line within ~10 % of Roboto's width, Roboto's ascent and descent.
+  - To recalibrate, measure again from the files: keep the owner's 80 % for the regular, the bold in the same ratio, and Roboto's ascent and descent (override = Roboto's metric ÷ `size-adjust`).
 - Scale:
 
 | Token | Size | Use |

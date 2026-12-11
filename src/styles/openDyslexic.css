@@ -1,10 +1,11 @@
 /*
  * OpenDyslexic (`@fontsource/opendyslexic`, OFL-1.1), self-hosted and loaded only when a person
- * chooses it in the account menu (`src/lib/readingFont.ts`). These faces are scaled to Roboto so
- * that switching fonts keeps text in nearly the same room and never resizes a card
+ * chooses it in the account menu (`src/lib/readingFont.ts`). These faces are scaled toward Roboto
+ * so that switching fonts keeps text close to the same room, with Roboto's line height
  * (docs/design-system.md, "Type" › "OpenDyslexic calibration"):
  *
- * - `size-adjust` brings a typical pt-BR line to within ~8% of Roboto's width (OpenDyslexic's
+ * - `size-adjust` is the owner's 80 % (2026-12-11), 76.6 % for the bold, the same ratio to the
+ *   regular as measured: a typical pt-BR line runs ~22% wider than Roboto's (OpenDyslexic's
  *   glyphs are about 1.55× wider at the same size, its bold about 1.63×).
  * - `ascent-override` and `descent-override` give the scaled face Roboto's ascent (0.928 em) and
  *   descent (0.244 em), so a line sits in its box as Roboto's does; the line height is unchanged.
@@ -19,9 +20,9 @@
   font-display: swap;
   src: url('@fontsource/opendyslexic/files/opendyslexic-latin-400-normal.woff2') format('woff2');
   unicode-range: U+0000-001F, U+0021-009F, U+00A1-FFFF;
-  size-adjust: 70%;
-  ascent-override: 132.5%;
-  descent-override: 34.9%;
+  size-adjust: 80%;
+  ascent-override: 116%;
+  descent-override: 30.5%;
   line-gap-override: 0%;
 }
 
@@ -32,8 +33,8 @@
   font-display: swap;
   src: url('@fontsource/opendyslexic/files/opendyslexic-latin-700-normal.woff2') format('woff2');
   unicode-range: U+0000-001F, U+0021-009F, U+00A1-FFFF;
-  size-adjust: 67%;
-  ascent-override: 138.5%;
-  descent-override: 36.4%;
+  size-adjust: 76.6%;
+  ascent-override: 121.1%;
+  descent-override: 31.9%;
   line-gap-override: 0%;
 }
