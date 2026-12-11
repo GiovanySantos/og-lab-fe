@@ -1,8 +1,8 @@
-import { formatDiaryDay, formatDiaryTime } from '../../diarios/api/diaryDates';
+import { formatDiaryInstant } from '../../diarios/api/diaryDates';
 
 /** «07/12/2026 07:40», in Brasília time, as the diaries show dates (owner, 2026-12-11). */
 export function formatReportInstant(instant: string): string {
-  return `${formatDiaryDay(instant)} ${formatDiaryTime(instant)}`;
+  return formatDiaryInstant(instant);
 }
 
 /** «1 denúncia», «3 denúncias». */
