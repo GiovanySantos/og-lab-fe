@@ -100,7 +100,10 @@ describe('the public diaries', () => {
     renderPublic('/public/diaries');
 
     const list = await screen.findByRole('list', { name: 'Lista de diários públicos' });
-    expect(within(list).getByRole('link', { name: /Northern Lights no armário/ })).toHaveAttribute('aria-current', 'page');
+    // The list renders before the redirect to the first diary marks its row; a slow runner can read it in between.
+    await waitFor(() => {
+      expect(within(list).getByRole('link', { name: /Northern Lights no armário/ })).toHaveAttribute('aria-current', 'page');
+    });
     expect(within(list).queryByText('Primeiro indoor do Cobalo')).not.toBeInTheDocument();
     expect(within(list).getByRole('link', { name: /@aninha · 09\/12\/2026/ })).toBeInTheDocument();
 

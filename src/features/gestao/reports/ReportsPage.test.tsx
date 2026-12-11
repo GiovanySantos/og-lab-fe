@@ -73,7 +73,10 @@ describe('«Gestão» › «Denúncias»', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(reportPath(stonedMessage));
     });
-    expect(rows[0]).toHaveAttribute('aria-current', 'page');
+    // The row is marked once the route's render settles, which can follow the location by a tick on a slow runner.
+    await waitFor(() => {
+      expect(rows[0]).toHaveAttribute('aria-current', 'page');
+    });
     expect(screen.getByRole('navigation', { name: 'Gestão' })).toHaveTextContent('Denúncias');
     expect(document.title).toBe('Denúncias · Gestão · OGLAB');
   });
