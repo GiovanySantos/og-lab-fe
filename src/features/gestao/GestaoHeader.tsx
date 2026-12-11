@@ -25,7 +25,7 @@ export function GestaoHeader({ title, subtitle, titleRef }: GestaoHeaderProps) {
   return (
     <>
       <PageHeader title={title} subtitle={subtitle} titleRef={titleRef} />
-      <nav aria-label="Gestão" className="mt-6">
+      <nav aria-label="Gestão" className="mt-6 short:mt-3">
         <ul className="flex flex-wrap items-start gap-x-8 gap-y-2">
           {sections.map((section) => (
             <li key={section.to}>

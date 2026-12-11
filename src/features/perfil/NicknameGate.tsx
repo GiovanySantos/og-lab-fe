@@ -3,19 +3,22 @@ import { type SubmitEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
+import { RequestAlert } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
-import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import { profileApi, profileKeys, useProfile } from './api/profileApi';
 import {
   type Profile,
   displayNameError,
+  displayNameErrorMessages,
   isProfileRefusal,
   nicknameError,
+  nicknameErrorMessages,
   nicknameTakenMessage,
   normalizeNickname,
   profileFailureMessage,
+  profileFailureMessages,
 } from './api/profileContract';
 import { NicknameField } from './NicknameField';
 
@@ -121,13 +124,19 @@ function IdentityDialog({ profile }: { readonly profile: Profile }) {
       title={dialogTitle(asksName, asksNickname)}
       describedBy={introId}
       initialFocusRef={asksName ? nameRef : nicknameRef}
+      onSubmit={handleSubmit}
+      footer={
+        <Button ref={submitRef} type="submit" className="w-full">
+          {mutation.isPending ? 'Salvando…' : 'Salvar'}
+        </Button>
+      }
     >
       <p id={introId} className="mt-2">
         {asksNickname
           ? 'É como você aparece nos diários. Dá para trocar depois no Perfil.'
           : 'É como os membros e a equipe veem você. Dá para trocar depois no Perfil.'}
       </p>
-      <form method="post" noValidate onSubmit={handleSubmit} className="mt-4 flex flex-col gap-6">
+      <div className="mt-4 flex flex-col gap-6">
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
@@ -141,20 +150,12 @@ function IdentityDialog({ profile }: { readonly profile: Profile }) {
             name="displayName"
             autoComplete="name"
             error={errors.displayName}
+            errorMessages={displayNameErrorMessages}
           />
         )}
-        {asksNickname && <NicknameField ref={nicknameRef} error={errors.nickname} />}
-        <div role="alert" className="empty:sr-only">
-          {requestError !== undefined && (
-            <Panel tone="alert">
-              <p>{requestError}</p>
-            </Panel>
-          )}
-        </div>
-        <Button ref={submitRef} type="submit" className="w-full">
-          {mutation.isPending ? 'Salvando…' : 'Salvar'}
-        </Button>
-      </form>
+        {asksNickname && <NicknameField ref={nicknameRef} error={errors.nickname} errorMessages={nicknameErrorMessages} />}
+        <RequestAlert error={requestError} errorMessages={profileFailureMessages} />
+      </div>
     </Dialog>
   );
 }

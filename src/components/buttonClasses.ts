@@ -8,15 +8,17 @@ const baseClasses =
 const variantClasses: Readonly<Record<ButtonVariant, string>> = {
   primary:
     'cursor-pointer border-success-green bg-success-green text-plant-black hover:border-botanical-green hover:bg-botanical-green',
-  secondary: 'cursor-pointer border-action-green bg-plant-black text-off-white hover:bg-forest-green',
+  // Tonal: a filled off-white tint, no outline (owner, 2026-12-11), on the page and on cards.
+  secondary: 'cursor-pointer border-transparent bg-off-white/12 text-off-white hover:bg-off-white/20 active:bg-off-white/25',
   // On the oglab-green live class band, where the secondary fill and hover barely differ from it.
   bar: 'cursor-pointer border-off-white bg-transparent text-off-white hover:bg-plant-black',
   /*
-   * An action that ends sessions or deletes (owner, 2026-12-01). Hover and press invert to an
-   * alert-red fill: alert-red text on any other token fill falls under 4.5:1.
+   * An action that ends sessions or deletes (owner, 2026-12-01): tonal like the secondary, on
+   * the filled `alert-surface` with off-white text (owner, 2026-12-11). Hover and press turn to
+   * an alert-red fill with plant-black text.
    */
   danger:
-    'cursor-pointer border-alert-red bg-plant-black text-alert-red hover:bg-alert-red hover:text-plant-black active:bg-alert-red active:text-plant-black',
+    'cursor-pointer border-transparent bg-alert-surface text-off-white hover:bg-alert-red hover:text-plant-black active:bg-alert-red active:text-plant-black',
 };
 
 // Whatever the variant: no fill, a dashed outline, no hover or pointer cue, so it never looks available.

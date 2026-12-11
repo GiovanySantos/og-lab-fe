@@ -3,13 +3,14 @@ import type { ReactNode } from 'react';
 /** The mosaic's four fills (design-system.md, «Mosaic»). */
 export type TileTone = 'green' | 'deep-green' | 'gold' | 'dark';
 
-// Text is off-white on the greens and the dark tile, tile-dark on gold. The transparent border
-// of the others gives every tile an edge in forced colours, where fills are dropped.
+// Every tile is filled, with no border of another colour (owner, 2026-12-11): the dark one is
+// `forest-green`, a step above the page. Text is off-white on the greens, tile-dark on gold.
+// The transparent border gives every tile an edge in forced colours, where fills are dropped.
 const toneClasses: Readonly<Record<TileTone, string>> = {
   green: 'bg-tile-green text-off-white border-transparent',
   'deep-green': 'bg-tile-deep-green text-off-white border-transparent',
   gold: 'bg-tile-gold text-tile-dark border-transparent',
-  dark: 'bg-tile-dark text-off-white border-tile-dark-edge',
+  dark: 'bg-forest-green text-off-white border-transparent',
 };
 
 interface TileProps {
@@ -33,7 +34,7 @@ export function Tile({ tone, as: Container = 'section', labelledBy, label, class
     <Container
       aria-labelledby={labelledBy}
       aria-label={labelledBy === undefined ? label : undefined}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-[2rem] border p-5 ${toneClasses[tone]} ${className}`}
+      className={`flex min-w-0 flex-col gap-2.5 rounded-[2rem] border p-5 short:gap-1.5 short:p-4 ${toneClasses[tone]} ${className}`}
     >
       {children}
     </Container>
@@ -57,6 +58,31 @@ export function TileTitle({ id, children, icon }: { readonly id: string; readonl
       <h2 id={id} tabIndex={-1} className="text-card-title font-bold wrap-break-word">
         {children}
       </h2>
+    </div>
+  );
+}
+
+interface TileEmptyStateProps {
+  /** A decorative icon, hidden from assistive technology. */
+  readonly icon: ReactNode;
+  /** What is missing, such as «Nenhum feed fixado.». */
+  readonly title: string;
+  /** One line on how it gets filled. */
+  readonly hint: string;
+}
+
+/**
+ * A tile with nothing to show yet (owner, 2026-12-11): an icon, the sentence and a line of
+ * guidance, centred in the room the tile has, rather than a strip at the top and the rest empty.
+ */
+export function TileEmptyState({ icon, title, hint }: TileEmptyStateProps) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-2 py-4 text-center">
+      <span aria-hidden="true" className="flex size-11 items-center justify-center rounded-full bg-plant-black/25">
+        {icon}
+      </span>
+      <p className="font-semibold">{title}</p>
+      <p className="max-w-80 text-sm">{hint}</p>
     </div>
   );
 }

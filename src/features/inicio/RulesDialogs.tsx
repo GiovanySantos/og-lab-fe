@@ -3,6 +3,7 @@ import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
+import { RequestAlert } from '../../components/ConfirmDialog';
 import { Dialog } from '../../components/Dialog';
 import { FormDialog } from '../../components/FormDialog';
 import { LinkifiedText } from '../../components/LinkifiedText';
@@ -15,12 +16,15 @@ import {
   type RulesReading,
   cleanText,
   homeFailureMessage,
+  homeFailureMessages,
   isHomeRefusal,
+  longTextMessages,
   rulesTextError,
   rulesTextMax,
 } from './api/homeContract';
 
 export const rulesChangedMessage = 'As regras mudaram enquanto você lia. Leia de novo antes de aceitar.';
+const acceptFailedMessage = 'Não foi possível registrar o aceite agora. Tente de novo em instantes.';
 export const rulesEditStaleMessage = 'As regras mudaram enquanto você editava. Confira o texto atual e salve de novo.';
 
 interface RulesDialogProps {
@@ -109,18 +113,17 @@ export function RulesDialog({ isAdmin, onClose, onAccepted }: RulesDialogProps) 
           id={descriptionId}
           tabIndex={0}
           aria-label="Texto das regras"
-          className="mt-4 max-h-[50dvh] overflow-y-auto rounded-lg border border-action-green p-4"
+          className="mt-4 max-h-[50dvh] overflow-y-auto rounded-lg bg-plant-black/40 p-4"
         >
           <LinkifiedText text={reading.rules.text} />
         </section>
         {reading.accepted && <p className="mt-4 text-green-gray">Você aceitou esta versão.</p>}
-        <div role="alert" className="empty:sr-only">
-          {accept.isError && !staleAccept && (
-            <Panel tone="alert" className="mt-4">
-              <p>Não foi possível registrar o aceite agora. Tente de novo em instantes.</p>
-            </Panel>
-          )}
-        </div>
+        {/* While «Li e aceito» shows, its failure has its room kept, so the buttons never move. */}
+        <RequestAlert
+          className="mt-4"
+          error={accept.isError && !staleAccept ? acceptFailedMessage : undefined}
+          errorMessages={reading.accepted ? undefined : [acceptFailedMessage]}
+        />
       </>
     );
   };
@@ -134,45 +137,47 @@ export function RulesDialog({ isAdmin, onClose, onAccepted }: RulesDialogProps) 
       onDismiss={onClose}
       busy={accept.isPending}
       initialFocusRef={closeRef}
-    >
-      {body()}
-      <div className="mt-6 flex flex-wrap gap-3">
-        {rules !== null && reading?.accepted === false && (
+      footer={
+        <>
+          {rules !== null && reading?.accepted === false && (
+            <Button
+              onClick={() => {
+                if (!accept.isPending) {
+                  setSeenVersion(rules.version);
+                  accept.mutate(rules.version);
+                }
+              }}
+            >
+              {accept.isPending ? 'Aceitando…' : 'Li e aceito'}
+            </Button>
+          )}
+          {isAdmin && reading !== undefined && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                if (!accept.isPending) {
+                  setEditing(true);
+                }
+              }}
+            >
+              {rules === null ? 'Escrever regras' : 'Editar regras'}
+            </Button>
+          )}
           <Button
-            onClick={() => {
-              if (!accept.isPending) {
-                setSeenVersion(rules.version);
-                accept.mutate(rules.version);
-              }
-            }}
-          >
-            {accept.isPending ? 'Aceitando…' : 'Li e aceito'}
-          </Button>
-        )}
-        {isAdmin && reading !== undefined && (
-          <Button
+            ref={closeRef}
             variant="secondary"
             onClick={() => {
               if (!accept.isPending) {
-                setEditing(true);
+                onClose();
               }
             }}
           >
-            {rules === null ? 'Escrever regras' : 'Editar regras'}
+            Fechar
           </Button>
-        )}
-        <Button
-          ref={closeRef}
-          variant="secondary"
-          onClick={() => {
-            if (!accept.isPending) {
-              onClose();
-            }
-          }}
-        >
-          Fechar
-        </Button>
-      </div>
+        </>
+      }
+    >
+      {body()}
       {editing && reading !== undefined && (
         <RulesEditDialog
           reading={reading}
@@ -248,6 +253,7 @@ export function RulesEditDialog({ reading, onSaved, onCancel }: RulesEditDialogP
       pendingLabel="Salvando…"
       pending={mutation.isPending}
       error={requestError}
+      errorMessages={[...homeFailureMessages, rulesEditStaleMessage]}
       fieldAlert={fieldAlert.text}
       onSubmit={handleSubmit}
       onCancel={onCancel}
@@ -261,6 +267,7 @@ export function RulesEditDialog({ reading, onSaved, onCancel }: RulesEditDialogP
         maxLength={rulesTextMax}
         defaultValue={reading.rules?.text ?? ''}
         error={error}
+        errorMessages={longTextMessages(rulesTextMax)}
         sizeClassName="min-h-64"
       />
     </FormDialog>

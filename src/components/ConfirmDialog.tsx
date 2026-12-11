@@ -2,7 +2,8 @@ import { type ReactNode, type RefObject, useId, useRef } from 'react';
 
 import { Button } from './Button';
 import { Dialog } from './Dialog';
-import { Panel } from './Panel';
+import { panelClasses } from './panelClasses';
+import { ReservedMessage } from './ReservedMessage';
 
 export type ConfirmTone = 'primary' | 'danger';
 
@@ -23,6 +24,8 @@ interface ConfirmDialogProps {
   readonly pending?: boolean;
   /** A refusal or failure, in pt-BR; its alert region exists from the first render. */
   readonly error?: string | undefined;
+  /** Every refusal or failure `error` can be; with it, the alert's room is kept from the first render. */
+  readonly errorMessages?: readonly string[] | undefined;
   readonly onConfirm: () => void;
   readonly onCancel: () => void;
   readonly returnFocusRef?: RefObject<HTMLElement | null> | undefined;
@@ -45,6 +48,7 @@ export function ConfirmDialog({
   cancelLabel = 'Cancelar',
   pending = false,
   error,
+  errorMessages,
   onConfirm,
   onCancel,
   returnFocusRef,
@@ -61,41 +65,69 @@ export function ConfirmDialog({
       busy={pending}
       initialFocusRef={cancelRef}
       returnFocusRef={returnFocusRef}
+      footer={
+        <>
+          <Button
+            variant={tone}
+            onClick={() => {
+              if (!pending) {
+                onConfirm();
+              }
+            }}
+          >
+            {pending ? pendingLabel : confirmLabel}
+          </Button>
+          <Button
+            ref={cancelRef}
+            variant="secondary"
+            onClick={() => {
+              if (!pending) {
+                onCancel();
+              }
+            }}
+          >
+            {cancelLabel}
+          </Button>
+        </>
+      }
     >
       <p id={messageId} className="mt-4">
         {message}
       </p>
       {children}
-      <div role="alert">
-        {error !== undefined && (
-          <Panel tone="alert" className="mt-4">
-            <p>{error}</p>
-          </Panel>
-        )}
-      </div>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Button
-          variant={tone}
-          onClick={() => {
-            if (!pending) {
-              onConfirm();
-            }
-          }}
-        >
-          {pending ? pendingLabel : confirmLabel}
-        </Button>
-        <Button
-          ref={cancelRef}
-          variant="secondary"
-          onClick={() => {
-            if (!pending) {
-              onCancel();
-            }
-          }}
-        >
-          {cancelLabel}
-        </Button>
-      </div>
+      <RequestAlert error={error} errorMessages={errorMessages} className="mt-4" />
     </Dialog>
+  );
+}
+
+interface RequestAlertProps {
+  readonly error: string | undefined;
+  readonly errorMessages?: readonly string[] | undefined;
+  /** Placement only, such as the space above it. */
+  readonly className?: string;
+}
+
+/**
+ * A dialog's request alert, present from the first render. With `errorMessages` its room is kept
+ * (design-system.md, «Layout stability»); without it, empty, it takes no room.
+ */
+export function RequestAlert({ error, errorMessages, className = '' }: RequestAlertProps) {
+  const alertClasses = `${panelClasses('alert')} px-4 py-3`;
+
+  if (errorMessages !== undefined) {
+    return (
+      <ReservedMessage
+        role="alert"
+        messages={errorMessages}
+        message={error}
+        messageClassName={`${alertClasses} self-stretch justify-self-stretch`}
+        className={className}
+      />
+    );
+  }
+  return (
+    <div role="alert" className={`empty:sr-only ${className}`}>
+      {error !== undefined && <p className={alertClasses}>{error}</p>}
+    </div>
   );
 }

@@ -11,14 +11,19 @@ import { firstName, greeting, initialsOf, welcomeWord } from './profileApi';
 import {
   ProfileContractError,
   displayNameError,
+  displayNameErrorMessages,
   isProfileRefusal,
   nicknameError,
+  nicknameErrorMessages,
+  nicknameTakenMessage,
   normalizeNickname,
   parseNoContent,
   parseProfileBody,
   profileFailureMessage,
+  profileFailureMessages,
   profileRefusals,
 } from './profileContract';
+import { newPasswordError, newPasswordErrorMessages } from '../../auth/passwordRule';
 
 describe('the profile contract validator', () => {
   it('reads both profile fixtures', () => {
@@ -89,3 +94,28 @@ describe('the greeting and the avatar', () => {
     expect(initialsOf(null, 'daniel.rocha@example.com')).toBe('D');
   });
 });
+
+// The lists size the reserved rooms (design-system.md, «Layout stability»): a message missing
+// from its list would overflow the room kept for it.
+describe('the profile messages lists', () => {
+  it('hold every error the name, the nickname and the new password can show', () => {
+    for (const value of ['', ' ', 'a'.repeat(65), 'Ana\u200b']) {
+      expect(displayNameErrorMessages).toContain(displayNameError(value));
+    }
+    for (const value of ['', '@', 'a', 'Ana Souza', '_ana']) {
+      expect(nicknameErrorMessages).toContain(nicknameError(value));
+    }
+    expect(nicknameErrorMessages).toContain(nicknameTakenMessage);
+    for (const value of ['', 'abcdefgh', 'Abcdefgh', 'Abcdefg1', 'ABCDEFG1!', `Aa1!${'é'.repeat(40)}`]) {
+      expect(newPasswordErrorMessages).toContain(newPasswordError(value));
+    }
+  });
+
+  it('hold every failure a profile write can show', () => {
+    for (const status of [400, 429, 500, 503]) {
+      expect(profileFailureMessages).toContain(profileFailureMessage(new HttpError(status, 'x')));
+    }
+    expect(profileFailureMessages).toContain(profileFailureMessage(new Error('offline')));
+  });
+});
+

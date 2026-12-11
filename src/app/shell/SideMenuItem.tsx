@@ -67,10 +67,13 @@ interface MenuLinkProps {
   readonly icon: MenuIconName;
 }
 
-/** A built area: the router sets `aria-current="page"` for its path or any path under it. */
+/**
+ * A built area: the router sets `aria-current="page"` for its path or any path under it. The home
+ * page's link (`/`) matches its own path only (`end`), or it would be current on every page.
+ */
 export function MenuLink({ to, label, icon }: MenuLinkProps) {
   return (
-    <NavLink to={to} className={({ isActive }) => (isActive ? currentClasses : menuActionClasses)}>
+    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? currentClasses : menuActionClasses)}>
       <MenuIcon name={icon} />
       <MenuItemLabel name={label} />
     </NavLink>

@@ -1,0 +1,308 @@
+// `npm run test:layout`: the «No page scroll» rule (decisions, 2026-12-10) checked in a real
+// browser, with Node's own type stripping and no dependency. It starts the Vite dev server with
+// the mocks on its own port, drives the Chrome installed on the machine (or `CHROME_PATH`) over
+// the DevTools protocol, and opens every screen at every size below. It fails when, from 768 CSS
+// px, the page or `main` scrolls; when any page scrolls sideways; or when a save or an error
+// changes a tile's size on «Perfil» («Layout stability»). Long content scrolling inside its card
+// is allowed.
+import { type ChildProcess, spawn } from 'node:child_process';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const appDir = dirname(dirname(fileURLToPath(import.meta.url)));
+const vitePort = 5199;
+const debugPort = 9339;
+const base = `http://127.0.0.1:${String(vitePort)}`;
+
+/** Screens with the mocks' scenarios (README, «Cenários»). */
+const screens: readonly string[] = [
+  '/perfil?session=remember',
+  '/?session=remember',
+  '/?session=admin&rules=pending',
+  '/?session=remember&profile=unnamed',
+  '/?session=remember&profile=new',
+  '/?session=remember&notices=empty',
+  '/?session=remember&notices=error',
+  '/?session=remember&rules=none',
+  '/?session=remember&rules=error',
+  '/gestao/pessoas?session=admin',
+  '/gestao/cargos?session=admin',
+  '/gestao/aulas-ao-vivo?session=admin',
+  '/entrar',
+  '/esqueci-senha',
+  '/trocar-senha?session=must-change',
+  '/nao-existe?session=remember',
+];
+
+/** Phone, tablet, laptops (short ones included) and desktops. */
+const sizes: readonly (readonly [number, number])[] = [
+  [360, 740],
+  [768, 1024],
+  [1024, 700],
+  [1024, 768],
+  [1054, 775],
+  [1280, 720],
+  [1366, 768],
+  [1440, 900],
+  [1920, 1080],
+];
+
+function chromePath(): string {
+  const candidates = [
+    process.env['CHROME_PATH'],
+    '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+    '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
+    '/usr/bin/chromium',
+    '/usr/bin/chromium-browser',
+  ];
+  const found = candidates.find((path) => path !== undefined && path !== '' && existsSync(path));
+  if (found === undefined) {
+    throw new Error('No Chrome found: install Google Chrome or set CHROME_PATH.');
+  }
+  return found;
+}
+
+const sleep = (ms: number) =>
+  new Promise<void>((resolve) => {
+    setTimeout(resolve, ms);
+  });
+
+async function waitFor<T>(what: string, attempt: () => Promise<T | undefined>, timeoutMs = 30_000): Promise<T> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    try {
+      const value = await attempt();
+      if (value !== undefined) {
+        return value;
+      }
+    } catch {
+      // Not ready yet.
+    }
+    await sleep(250);
+  }
+  throw new Error(`Timed out waiting for ${what}.`);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null;
+}
+
+/** A DevTools protocol session on one page. */
+class Page {
+  private nextId = 0;
+  private readonly pending = new Map<number, (message: Record<string, unknown>) => void>();
+
+  private constructor(private readonly socket: WebSocket) {
+    socket.addEventListener('message', (event) => {
+      const message: unknown = JSON.parse(String(event.data));
+      if (isRecord(message) && 'id' in message) {
+        this.settle(message['id'], message);
+      }
+    });
+  }
+
+  static async open(url: string): Promise<Page> {
+    const socket = new WebSocket(url);
+    await new Promise<void>((resolve, reject) => {
+      socket.addEventListener('open', () => {
+        resolve();
+      });
+      socket.addEventListener('error', () => {
+        reject(new Error('Could not reach Chrome'));
+      });
+    });
+    return new Page(socket);
+  }
+
+  /**
+   * Hands a reply to the request that awaits it. The reply's `id` is only compared with the ids
+   * this page sent, never used to look a function up; an id it never sent fails the audit.
+   */
+  private settle(id: unknown, message: Record<string, unknown>): void {
+    for (const [sentId, resolve] of this.pending) {
+      if (sentId === id) {
+        this.pending.delete(sentId);
+        resolve(message);
+        return;
+      }
+    }
+    throw new Error(`Chrome replied to a request this audit never sent (id ${JSON.stringify(id)}).`);
+  }
+
+  send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
+    this.nextId += 1;
+    const id = this.nextId;
+    return new Promise((resolve) => {
+      this.pending.set(id, resolve);
+      this.socket.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  /** Runs `expression` in the page and returns its JSON value. */
+  async evaluate(expression: string): Promise<unknown> {
+    const reply = await this.send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    const result = reply['result'];
+    const inner = isRecord(result) ? result['result'] : undefined;
+    return isRecord(inner) ? inner['value'] : undefined;
+  }
+
+  close(): void {
+    this.socket.close();
+  }
+}
+
+/** What the page looks like now: its scroll, `main`'s, and the screen's readiness. */
+const probe = `(() => {
+  const root = document.documentElement;
+  const main = document.querySelector('main');
+  const busy = document.title === '' || document.title.startsWith('Verificando') ||
+    [...document.querySelectorAll('[role="status"]')].some((node) => /Carregando/.test(node.textContent ?? ''));
+  return {
+    ready: !busy,
+    title: document.title,
+    pageHeight: root.scrollHeight,
+    viewHeight: window.innerHeight,
+    pageWidth: root.scrollWidth,
+    viewWidth: root.clientWidth,
+    mainOverflow: main === null ? 0 : main.scrollHeight - main.clientHeight,
+  };
+})()`;
+
+interface Measure {
+  readonly ready: boolean;
+  readonly title: string;
+  readonly pageHeight: number;
+  readonly viewHeight: number;
+  readonly pageWidth: number;
+  readonly viewWidth: number;
+  readonly mainOverflow: number;
+}
+
+function asMeasure(value: unknown): Measure | undefined {
+  if (!isRecord(value)) {
+    return undefined;
+  }
+  const { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow } = value;
+  if (
+    typeof ready !== 'boolean' ||
+    typeof title !== 'string' ||
+    typeof pageHeight !== 'number' ||
+    typeof viewHeight !== 'number' ||
+    typeof pageWidth !== 'number' ||
+    typeof viewWidth !== 'number' ||
+    typeof mainOverflow !== 'number'
+  ) {
+    return undefined;
+  }
+  return { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow };
+}
+
+/** The sizes of «Perfil»'s tiles, to compare before and after an action. */
+const tileSizes = `JSON.stringify([...document.querySelectorAll('main section')].map((tile) => {
+  const box = tile.getBoundingClientRect();
+  return [Math.round(box.width), Math.round(box.height)];
+}))`;
+
+/** Actions on «Perfil» that show a status or errors: none may change a tile's size. */
+const profileActions: readonly { readonly name: string; readonly script: string }[] = [
+  {
+    name: 'saving the pronoun',
+    script: `[...document.querySelectorAll('main section')].find((tile) => tile.textContent.startsWith('Pronome'))?.querySelector('button[type="submit"]')?.click()`,
+  },
+  {
+    name: 'submitting an empty password form',
+    script: `[...document.querySelectorAll('main section')].find((tile) => tile.textContent.startsWith('Senha'))?.querySelector('button[type="submit"]')?.click()`,
+  },
+];
+
+function check(size: readonly [number, number], path: string, measure: Measure): string[] {
+  const [width] = size;
+  const where = `${String(size[0])}×${String(size[1])} ${path}`;
+  const problems: string[] = [];
+  if (measure.pageWidth > measure.viewWidth) {
+    problems.push(`${where}: scrolls sideways (${String(measure.pageWidth)} > ${String(measure.viewWidth)} px).`);
+  }
+  if (width >= 768 && measure.pageHeight > measure.viewHeight) {
+    problems.push(`${where}: the page scrolls (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
+  }
+  if (width >= 768 && measure.mainOverflow > 0) {
+    problems.push(`${where}: main scrolls by ${String(measure.mainOverflow)} px; scroll inside a card instead.`);
+  }
+  return problems;
+}
+
+async function run(): Promise<string[]> {
+  const profileDir = mkdtempSync(join(tmpdir(), 'oglab-layout-'));
+  const children: ChildProcess[] = [];
+  try {
+    children.push(
+      spawn(join(appDir, 'node_modules', '.bin', 'vite'), ['--port', String(vitePort), '--strictPort', '--host', '127.0.0.1'], {
+        cwd: appDir,
+        stdio: 'ignore',
+      }),
+    );
+    children.push(
+      spawn(
+        chromePath(),
+        ['--headless=new', `--remote-debugging-port=${String(debugPort)}`, `--user-data-dir=${profileDir}`, '--no-first-run', 'about:blank'],
+        { stdio: 'ignore' },
+      ),
+    );
+    await waitFor('the dev server', async () => ((await fetch(base)).ok ? true : undefined));
+    const socketUrl = await waitFor('Chrome', async () => {
+      const targets: unknown = await (await fetch(`http://127.0.0.1:${String(debugPort)}/json`)).json();
+      const list: readonly unknown[] = Array.isArray(targets) ? targets : [];
+      const page = list.find((target) => isRecord(target) && target['type'] === 'page');
+      return isRecord(page) && typeof page['webSocketDebuggerUrl'] === 'string' ? page['webSocketDebuggerUrl'] : undefined;
+    });
+    const page = await Page.open(socketUrl);
+    await page.send('Page.enable');
+    await page.send('Runtime.enable');
+
+    const problems: string[] = [];
+    for (const size of sizes) {
+      await page.send('Emulation.setDeviceMetricsOverride', { width: size[0], height: size[1], deviceScaleFactor: 1, mobile: false });
+      for (const path of screens) {
+        await page.send('Page.navigate', { url: base + path });
+        const measure = await waitFor(`${path} to load`, async () => {
+          const value = asMeasure(await page.evaluate(probe));
+          return value?.ready === true ? value : undefined;
+        });
+        // A last frame for fonts and late readings.
+        await sleep(400);
+        problems.push(...check(size, path, asMeasure(await page.evaluate(probe)) ?? measure));
+
+        if (path.startsWith('/perfil') && size[0] >= 768) {
+          for (const action of profileActions) {
+            const before = await page.evaluate(tileSizes);
+            await page.evaluate(action.script);
+            await sleep(800);
+            const after = await page.evaluate(tileSizes);
+            if (before !== after) {
+              problems.push(`${String(size[0])}×${String(size[1])} ${path}: ${action.name} changed a tile's size (${String(before)} → ${String(after)}).`);
+            }
+          }
+        }
+      }
+    }
+    page.close();
+    return problems;
+  } finally {
+    for (const child of children) {
+      child.kill();
+    }
+    rmSync(profileDir, { recursive: true, force: true });
+  }
+}
+
+const problems = await run();
+
+if (problems.length > 0) {
+  console.error(`The layout audit found ${String(problems.length)} problem(s):\n- ${problems.join('\n- ')}`);
+  process.exitCode = 1;
+} else {
+  console.log(`No page scroll from 768 px, no sideways scroll, stable tiles: ${String(screens.length)} screens × ${String(sizes.length)} sizes.`);
+}

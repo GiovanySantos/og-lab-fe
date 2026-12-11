@@ -2,6 +2,7 @@ import {
   type KeyboardEvent,
   type ReactNode,
   type RefObject,
+  type SubmitEvent,
   type SyntheticEvent,
   useEffect,
   useEffectEvent,
@@ -31,6 +32,14 @@ interface DialogProps {
    * control that is about to go away (a deleted row's button).
    */
   readonly returnFocusRef?: RefObject<HTMLElement | null> | undefined;
+  /**
+   * The row of buttons, pinned under the body: when the dialog is taller than the window only
+   * the body scrolls, so the title and the buttons stay in view.
+   */
+  readonly footer?: ReactNode;
+  /** Makes the body and the footer one `<form>` (`method="post"`, `noValidate`), for a form whose buttons are in the footer. */
+  readonly onSubmit?: ((event: SubmitEvent<HTMLFormElement>) => void) | undefined;
+  /** The body, which scrolls inside the dialog when it does not fit the window. */
   readonly children: ReactNode;
 }
 
@@ -47,6 +56,8 @@ export function Dialog({
   busy = false,
   initialFocusRef,
   returnFocusRef,
+  footer,
+  onSubmit,
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -125,6 +136,21 @@ export function Dialog({
     }
   };
 
+  const content = (
+    <>
+      <div data-dialog-body="" className="min-h-0 flex-1 overflow-y-auto px-6 pb-1">
+        {children}
+      </div>
+      {footer !== undefined && (
+        <div data-dialog-footer="" className="flex flex-none flex-wrap items-center gap-3 px-6 pt-5">
+          {footer}
+        </div>
+      )}
+    </>
+  );
+
+  // The dialog is a column: the title and the footer keep their height and only the body
+  // scrolls, so a long dialog on a short window still shows its name and its buttons.
   return (
     <dialog
       ref={dialogRef}
@@ -132,12 +158,23 @@ export function Dialog({
       aria-describedby={describedBy}
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
-      className={`${panelClasses('action')} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto p-6 text-off-white backdrop:bg-plant-black/85`}
+      className={`${panelClasses('action')} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden pb-6 text-off-white backdrop:bg-plant-black/85 open:flex`}
     >
-      <h2 ref={titleRef} id={titleId} tabIndex={-1} className="text-card-title font-semibold wrap-break-word">
+      <h2
+        ref={titleRef}
+        id={titleId}
+        tabIndex={-1}
+        className="flex-none px-6 pt-6 text-card-title font-semibold wrap-break-word"
+      >
         {title}
       </h2>
-      {children}
+      {onSubmit === undefined ? (
+        content
+      ) : (
+        <form method="post" noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+          {content}
+        </form>
+      )}
     </dialog>
   );
 }

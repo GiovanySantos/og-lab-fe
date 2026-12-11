@@ -3,6 +3,7 @@ import { type SubmitEvent, useCallback, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
+import { fieldErrorClasses } from '../../components/fieldErrorClasses';
 import { PageTitle } from '../../components/PageTitle';
 import { Panel } from '../../components/Panel';
 import { TextField } from '../../components/TextField';
@@ -185,7 +186,7 @@ export function ForgotPasswordPage() {
                 errorId={captchaError === undefined ? undefined : captchaErrorId}
               />
               {captchaError !== undefined && (
-                <p id={captchaErrorId} className="text-sm text-alert-red">
+                <p id={captchaErrorId} className={fieldErrorClasses()}>
                   {captchaError}
                 </p>
               )}

@@ -12,12 +12,14 @@ interface AuthLayoutProps {
 /**
  * The screens without the top bar (owner, 2026-11-28): the login page, `/trocar-senha`, and
  * the guard of every private page while the session is being restored or could not be. One
- * `main` holding a centred panel that starts with the logo.
+ * `main` holding a centred panel that starts with the logo. From `md` the page never scrolls
+ * (decisions, 2026-12-10, «No page scroll»): the panel is at most the window's height, less a
+ * margin, and on a window too short for it its content scrolls inside it.
  */
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10">
-      <Panel className="w-full max-w-md">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10 md:h-dvh md:min-h-0 md:py-6 short:py-4">
+      <Panel className="w-full max-w-md md:max-h-full md:scroll-inside">
         <BrandMark />
         {children}
       </Panel>

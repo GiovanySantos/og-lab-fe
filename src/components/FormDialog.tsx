@@ -1,8 +1,8 @@
 import { type ReactNode, type RefObject, type SubmitEvent, useRef, useState } from 'react';
 
 import { Button } from './Button';
+import { RequestAlert } from './ConfirmDialog';
 import { Dialog } from './Dialog';
-import { Panel } from './Panel';
 
 interface FormDialogProps {
   readonly title: string;
@@ -14,6 +14,8 @@ interface FormDialogProps {
   readonly pending?: boolean;
   /** A refusal or failure of the request, in pt-BR. */
   readonly error?: string | undefined;
+  /** Every refusal or failure `error` can be; with it, the alert's room is kept from the first render. */
+  readonly errorMessages?: readonly string[] | undefined;
   /** `useFieldAlert`'s text: a field's error when that field already has focus. */
   readonly fieldAlert?: string;
   readonly onSubmit: (form: FormData) => void;
@@ -42,6 +44,7 @@ export function FormDialog({
   cancelLabel = 'Cancelar',
   pending = false,
   error,
+  errorMessages,
   fieldAlert = '',
   onSubmit,
   onCancel,
@@ -68,24 +71,9 @@ export function FormDialog({
       busy={pending}
       initialFocusRef={initialFocusRef}
       returnFocusRef={returnFocusRef}
-    >
-      <form method="post" noValidate onSubmit={handleSubmit} className="mt-4 flex flex-col gap-6">
-        <p role="alert" className="sr-only">
-          {fieldAlert}
-        </p>
-        <p role="status" className="sr-only">
-          {pending && sentFromField ? pendingLabel : ''}
-        </p>
-        {children}
-        {/* Present from the first render, so writing into it is announced; empty, it takes no room. */}
-        <div role="alert" className="empty:sr-only">
-          {error !== undefined && (
-            <Panel tone="alert">
-              <p>{error}</p>
-            </Panel>
-          )}
-        </div>
-        <div className="flex flex-wrap gap-3">
+      onSubmit={handleSubmit}
+      footer={
+        <>
           <Button ref={submitRef} type="submit">
             {pending ? pendingLabel : submitLabel}
           </Button>
@@ -99,8 +87,19 @@ export function FormDialog({
           >
             {cancelLabel}
           </Button>
-        </div>
-      </form>
+        </>
+      }
+    >
+      <div className="mt-4 flex flex-col gap-6">
+        <p role="alert" className="sr-only">
+          {fieldAlert}
+        </p>
+        <p role="status" className="sr-only">
+          {pending && sentFromField ? pendingLabel : ''}
+        </p>
+        {children}
+        <RequestAlert error={error} errorMessages={errorMessages} />
+      </div>
     </Dialog>
   );
 }

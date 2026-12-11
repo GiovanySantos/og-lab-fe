@@ -693,3 +693,73 @@ Decided by: owner.
 
 - Later, the notices of Início's board become notifications that admins write in a «Gestão» menu, built together with the notification system. Until then, admins keep creating, editing and deleting notices on the board's own tile ([specs/home.md](specs/home.md#notice-board)).
 
+## 2026-12-10: Layout stability
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#layout-stability).
+
+- Nothing changes size or jumps while a page is used. The owner saw «Pronome salvo.» appear inside the profile's pronoun tile on a wide desktop and make it taller, pushing the password tile beside it.
+- **Messages have room from the start**: status lines, request alerts and field errors take reserved room, as tall as the longest message each can show, from the first render (`ReservedMessage`). Saving, failing or typing never changes a tile's or a dialog's height. This amends «Section states» only for the mosaic screens and dialogs; the older screens (Academia OG, «Gestão»'s pages) follow it when they are next reworked.
+- **Placeholders have the content's height**: a mosaic tile that loads is drawn with its loaded layout and still placeholders; a body whose height depends on the reading (the notice board) keeps the room of its fullest state in every state, empty and failed included.
+- **Dialogs scroll inside**: title and buttons pinned, only the body scrolls, for every `Dialog`, `ConfirmDialog` and `FormDialog` of the app. A dialog's refusal shows in a compact alert box instead of a padded `Panel`.
+- **No horizontal scroll and no sideways shift**: `scrollbar-gutter: stable` on the page.
+- **Tested widths**: 360, 768, 1024, 1440 and 1920 CSS px, and short windows (1366 × 768; 360 × 640 for dialogs), with component tests (`expectStableLayout`) that fail when a tile or dialog changes shape on a status or an error.
+
+## 2026-12-10: «Início» in the side menu is a link
+
+Decided by: owner.
+
+- The home page exists (the mosaic Início), so the side menu's «Início» is a link to `/` in every variant of the menu, the published one included, current (`aria-current="page"`) only on the home page itself. Every other area without a page stays "Em breve".
+
+This amends «The v0 is published on Cloudflare, in production and beta» (2026-12-07), whose menu had every area "Em breve", Início included.
+
+
+## 2026-12-10: No page scroll from 768 px
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#layout-stability), «No page scroll from `md`».
+
+- The owner refused «Perfil» scrolling on a desktop (about 1054 × 775): reserved room under the fields pushed «Pronome» below the fold.
+- From 768 CSS px (tablet and desktop) the whole screen fits the current window at any common height, 1366 × 768 and 1024 × 768 included: the app's shell is `100dvh` and the page never scrolls. Sizes, spacing and proportions adapt to the room (grid rows that share the height, tighter spacing on short windows).
+- Content that grows (the notice board, the rules' text, lists, later the diaries) scrolls inside its own card, never the page.
+- Below 768 px (phones) the page scrolls as before, never sideways.
+- «Layout stability» still holds: saving or an error never changes a card's size. Reserved rooms shrink to what messages need: `text-sm` messages, one message line per tile form, the new password's long errors in that line.
+- This amends «Layout stability» (2026-12-10) as to `scrollbar-gutter: stable`, now kept only below 768 px, and the Mosaic's desktop height of 531 and 581 px (decisions, 2026-12-09), replaced by the window's own height.
+
+## 2026-12-11: The side menu is level with the cards
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#sidemenu-srcappshellsidemenutsx).
+
+- From 768 px the side menu's top is level with the top of the first row of cards and its bottom with the bottom of the last row, on every screen, at any window height. It is no longer centred in the window: it is taller, its icons spread over its height, «Sair» at its foot.
+- Done by structure, not numbers: the shell is a grid (the menu's column and the content's column), and the banner a subgrid of it, so the menu sits in the content's row.
+
+## 2026-12-11: Filled cards, fields and buttons, with no coloured borders
+
+Decided by: owner. Specified in [design-system.md](design-system.md#colour-tokens).
+
+- No card has a dark fill with a coloured border (the notice board and «Senha» had). Every card, panel and dialog is a filled token surface (`forest-green`, the tile greens, gold, `alert-surface` for errors) with no border of another colour; so are the elements inside cards (notice rows, chips, empty states).
+- Outlined buttons turn tonal: the secondary is a filled 12 % `off-white` tint, the `danger` the filled `alert-surface`.
+- Fields are filled (`off-white`, `plant-black` text) with no coloured border: at least 3:1 against every card (WCAG 1.4.11), focus shown by the `og-gold` ring, and an error shown by its message with an alert mark, never by colour alone.
+- Tile rows follow their content instead of splitting the height equally; small cards stay compact and the room left goes to the card with a list or stays empty in its column. Empty states are centred with an icon and a line of guidance; each card's action sits at its foot on the right.
+
+## 2026-12-11: Roboto, with OpenDyslexic as a reading option
+
+Decided by: owner.
+
+- Roboto replaces Space Grotesk and Inter across the app, text and headings, self-hosted (`@fontsource-variable/roboto`); the old font packages are removed. The text logo «OG LAB» is set in Roboto too (it was Space Grotesk), until its SVG arrives.
+- The account menu (the avatar) offers OpenDyslexic (`@fontsource/opendyslexic`, OFL-1.1, self-hosted) as the reading font. It loads only when chosen.
+- The choice is kept per device, in `localStorage`; there is no profile field for it, so **syncing it between devices is left for later**, when og-lab-be has a place for it.
+- No font from Google Fonts or a CDN: the rule of no third-party script or resource stands.
+
+## 2026-12-11: OpenDyslexic takes Roboto's room, and Perfil's cards reach the menu's foot
+
+Decided by: owner (the rules), Tech Lead (how). Specified in [design-system.md](design-system.md) ("OpenDyslexic calibration" and "Distribution inside tiles").
+
+- Switching to OpenDyslexic keeps text close to Roboto's room, with Roboto's line height and «No page scroll» unbroken. OpenDyslexic gets its own `@font-face` rules, scaled with `size-adjust` and Roboto's ascent and descent; its very wide space is left to Roboto. No extra letter or word spacing.
+- **The scale is 80 %** (owner, 2026-12-11, chosen against 70, 87 and 94 % in a prototype with the real fonts), 76.6 % for the bold, the same ratio. A typical line runs about 22 % wider than in Roboto, the letters nearly as tall (x-height 85 %). The first calibration, 70 %, held lines within ~10 % but made the letters too small. Where the wider text needs more lines, a tile scrolls inside rather than the page (likeliest: «Nome e apelido» at 1024 × 768).
+- The side menu's foot and the cards' foot meet on every screen, Perfil included. Of the two ways offered, the cards fill the height, not a menu as short as the content: the menu then keeps its height on every screen, and Início's rows and Gestão's lists, which already fill it, are unchanged. On Perfil the left column's two rows share what is left equally, «Senha» spans both, and each footer sits at its card's base. This amends the entry «Filled cards, fields and buttons» of 2026-12-11 as to «the room left … stays empty in its column». On a very tall window the stretched cards hold more empty room than the third that «Distribution inside tiles» aims for; the alignment rule wins there.
+
+## 2026-12-11: The brand files live in the repository; the logo on screen is deferred
+
+Decided by: owner. Specified in [design-system.md](design-system.md) ("Brand files").
+
+- The four logo files the owner sent are kept in `src/assets/brand/`: colour, white and black one-colour (transparent), and colour on black, each as a 1024 px master, with the colour logo's 1x/2x/3x sizes for the menu, the phone's banner and the auth panel. Like every image the project keeps, they hold no metadata.
+- **Deferred**: where the logo goes on screen and in which form were put off by the owner on 2026-12-11, for a later proposal (a first one, at the top of the side menu, read poorly at that size). The app keeps the text «OG LAB» (`BrandMark`); the brand files stay in the repository for that proposal.

@@ -85,15 +85,21 @@ export function normalizeNickname(value: string): string {
 
 export const nicknameTakenMessage = 'Esse @apelido já está em uso.';
 
+const nicknameMissingMessage = 'Escolha um @apelido.';
+const nicknameShapeMessage = 'Use de 3 a 20 letras sem acento, números, _ ou ponto, começando por letra ou número.';
+
+/** Every error the nickname field can show, the server's «já está em uso» included: the room it keeps. */
+export const nicknameErrorMessages: readonly string[] = [nicknameMissingMessage, nicknameShapeMessage, nicknameTakenMessage];
+
 /** The client's check of a nickname before any request; the server's is the rule. */
 export function nicknameError(value: string): string | undefined {
   const nickname = normalizeNickname(value);
 
   if (nickname === '') {
-    return 'Escolha um @apelido.';
+    return nicknameMissingMessage;
   }
   if (!nicknamePattern.test(nickname)) {
-    return 'Use de 3 a 20 letras sem acento, números, _ ou ponto, começando por letra ou número.';
+    return nicknameShapeMessage;
   }
   return undefined;
 }
@@ -103,16 +109,25 @@ export function displayNameError(value: string): string | undefined {
   const name = value.normalize('NFC').trim();
 
   if (name === '') {
-    return 'Escreva seu nome.';
+    return displayNameMessages.missing;
   }
   if (name.length > 64) {
-    return 'O nome pode ter até 64 caracteres.';
+    return displayNameMessages.tooLong;
   }
   if (/[\p{Cc}\p{Cf}]/u.test(name)) {
-    return 'O nome tem um caractere que não pode ser usado.';
+    return displayNameMessages.character;
   }
   return undefined;
 }
+
+const displayNameMessages = {
+  missing: 'Escreva seu nome.',
+  tooLong: 'O nome pode ter até 64 caracteres.',
+  character: 'O nome tem um caractere que não pode ser usado.',
+} as const;
+
+/** Every error `displayNameError` can return: the room the «Nome» field keeps. */
+export const displayNameErrorMessages: readonly string[] = Object.values(displayNameMessages);
 
 /**
  * A 400 `invalid-input.json` names no field (contract, readings chosen 9): the app checked every
@@ -126,7 +141,13 @@ export function profileFailureMessage(error: unknown): string {
     return invalidInputMessage;
   }
   if (error instanceof HttpError && error.status === 429) {
-    return 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.';
+    return profileRateLimitedMessage;
   }
-  return 'Não foi possível salvar agora. Tente de novo em instantes.';
+  return profileUnavailableMessage;
 }
+
+const profileRateLimitedMessage = 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.';
+export const profileUnavailableMessage = 'Não foi possível salvar agora. Tente de novo em instantes.';
+
+/** Every text `profileFailureMessage` can return: the room a profile form's request alert keeps. */
+export const profileFailureMessages: readonly string[] = [invalidInputMessage, profileRateLimitedMessage, profileUnavailableMessage];

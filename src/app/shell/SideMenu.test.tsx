@@ -58,11 +58,12 @@ async function tap(user: ReturnType<typeof userEvent.setup>, target: Element) {
 }
 
 describe('SideMenu', () => {
-  it('is a bar at the bottom on phones and, from md, a pill fixed at the left edge, vertically centred, collapsed at first', () => {
+  it('is a bar at the bottom on phones and, from md, a pill in the content row of the shell grid, collapsed at first', () => {
     const { menu } = renderMenu();
 
     expect(menu).toHaveClass('glass-menu', 'fixed', 'inset-x-3', 'bottom-[calc(1rem+env(safe-area-inset-bottom))]');
-    expect(menu).toHaveClass('md:top-1/2', 'md:-translate-y-1/2', 'md:left-5', 'md:flex-col');
+    // As tall as the content's row: its top and bottom are the first and last cards' (2026-12-11).
+    expect(menu).toHaveClass('md:relative', 'md:col-start-1', 'md:row-start-2', 'md:self-stretch', 'md:ml-5', 'md:flex-col');
     expectOpen(menu, false);
   });
 
@@ -94,6 +95,10 @@ describe('SideMenu', () => {
     await user.tab();
     expectOpen(menu, false);
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
+    expectOpen(menu, true);
+
+    await user.tab();
     expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
     expectOpen(menu, true);
 
@@ -108,7 +113,7 @@ describe('SideMenu', () => {
 
   it('closes on Escape with focus kept where it was, and opens again when focus moves on', async () => {
     const { menu, user } = renderMenu();
-    const academia = within(menu).getByRole('link', { name: 'Academia OG' });
+    const home = within(menu).getByRole('link', { name: 'Início' });
     screen.getByRole('heading', { level: 1 }).blur();
     await user.tab();
     await user.tab();
@@ -116,7 +121,7 @@ describe('SideMenu', () => {
 
     await user.keyboard('{Escape}');
     expectOpen(menu, false);
-    expect(academia).toHaveFocus();
+    expect(home).toHaveFocus();
 
     await user.tab();
     expectOpen(menu, true);
@@ -200,7 +205,7 @@ describe('SideMenu', () => {
     screen.getByRole('heading', { level: 1 }).blur();
     await user.tab();
     await user.tab();
-    expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
+    expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
     expectOpen(menu, false);
 
     await tap(user, within(menu).getByText('Canais'));

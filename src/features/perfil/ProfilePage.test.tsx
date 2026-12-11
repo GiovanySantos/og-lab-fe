@@ -3,11 +3,13 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import profileDefault from '../../../contracts/profile/v1/profile.default.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
 import { mockWrongCurrentPassword } from '../../mocks/profileHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { recordRequests } from '../../test/authMocks';
+import { expectStableLayout, layoutShape, reservedTexts } from '../../test/layoutStability';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { profilePaths } from './api/profileApi';
@@ -34,16 +36,19 @@ async function fillPassword(user: User, current: string, next: string, confirmat
 }
 
 describe('the profile page', () => {
-  it('opens from the avatar, marked current, with the profile filled in', async () => {
+  it('opens from the account menu, with the profile filled in', async () => {
     const user = userEvent.setup();
     renderRoute('/');
 
-    const avatar = await screen.findByRole('link', { name: 'Perfil' });
+    const avatar = await screen.findByRole('button', { name: 'Conta' });
     expect(avatar).toHaveTextContent('AS');
     await user.click(avatar);
+    expect(avatar).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('link', { name: 'Perfil' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Perfil' })).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
+    expect(avatar).toHaveAttribute('aria-expanded', 'false');
     expect(within(tile('Nome e apelido')).getByLabelText('Nome · só membros veem')).toHaveValue('Ana Souza');
     expect(within(tile('Nome e apelido')).getByLabelText('Apelido')).toHaveValue('aninha');
     expect(within(tile('Pronome')).getByRole('radio', { name: 'Ela' })).toBeChecked();
@@ -73,7 +78,7 @@ describe('the profile page', () => {
 
     expect(await within(identity).findByText('Nome e apelido salvos.')).toBeInTheDocument();
     // The avatar follows the saved name.
-    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveTextContent('AL');
+    expect(screen.getByRole('button', { name: 'Conta' })).toHaveTextContent('AL');
   });
 
   it('checks the name and nickname before any request', async () => {
@@ -207,3 +212,129 @@ describe('the profile page', () => {
     expect(await screen.findByLabelText('Apelido')).toBeInTheDocument();
   });
 });
+
+// design-system.md, «Layout stability»: a save, a refusal, a failure or typing never changes a
+// tile's height. jsdom has no layout, so `expectStableLayout` checks what decides the height.
+describe('the profile page keeps every tile the same size', () => {
+  it('when the pronoun is saved, refused or fails', async () => {
+    const user = userEvent.setup();
+    server.use(http.put(profilePaths.pronoun, () => fixtureResponse(rateLimited), { once: true }));
+    await openProfile();
+    const pronoun = tile('Pronome');
+    const shape = layoutShape(pronoun);
+
+    await user.click(within(pronoun).getByRole('radio', { name: 'Ele' }));
+    await user.click(within(pronoun).getByRole('button', { name: 'Salvar' }));
+    await within(pronoun).findByText('Muitas tentativas seguidas. Aguarde um minuto e tente de novo.');
+    expectStableLayout(pronoun, shape);
+
+    await user.click(within(pronoun).getByRole('button', { name: 'Salvar' }));
+    await within(pronoun).findByText('Pronome salvo.');
+    expectStableLayout(pronoun, shape);
+  });
+
+  it('when the pronoun is missing', async () => {
+    const user = userEvent.setup();
+    const withoutPronoun = { ...profileDefault.body, profile: { ...profileDefault.body.profile, pronoun: null } };
+    server.use(http.get(profilePaths.profile, () => fixtureResponse({ ...profileDefault, body: withoutPronoun })));
+    await openProfile();
+    const pronoun = tile('Pronome');
+    const shape = layoutShape(pronoun);
+
+    await user.click(within(pronoun).getByRole('button', { name: 'Salvar' }));
+
+    expect(within(pronoun).getByRole('group', { name: 'Pronome' })).toHaveAccessibleDescription(/Escolha um pronome\.$/);
+    expectStableLayout(pronoun, shape);
+  });
+
+  it('when the name and nickname are refused, fail or are saved', async () => {
+    const user = userEvent.setup();
+    server.use(http.put(profilePaths.identity, () => fixtureResponse(unavailable), { once: true }));
+    await openProfile();
+    const identity = tile('Nome e apelido');
+    const shape = layoutShape(identity);
+    const name = within(identity).getByLabelText('Nome · só membros veem');
+    const nickname = within(identity).getByLabelText('Apelido');
+
+    await user.clear(name);
+    await user.clear(nickname);
+    await user.type(nickname, 'a');
+    await user.click(within(identity).getByRole('button', { name: 'Salvar' }));
+    expect(nickname).toHaveAccessibleDescription(/Use de 3 a 20 letras/);
+    expectStableLayout(identity, shape);
+
+    await user.type(name, 'Ana');
+    await user.clear(nickname);
+    await user.type(nickname, 'bruno');
+    await user.click(within(identity).getByRole('button', { name: 'Salvar' }));
+    await within(identity).findByText('Não foi possível salvar agora. Tente de novo em instantes.');
+    expectStableLayout(identity, shape);
+
+    await user.click(within(identity).getByRole('button', { name: 'Salvar' }));
+    await within(identity).findByText('Esse @apelido já está em uso.');
+    expectStableLayout(identity, shape);
+
+    await user.clear(nickname);
+    await user.type(nickname, 'ana.cultiva');
+    await user.click(within(identity).getByRole('button', { name: 'Salvar' }));
+    await within(identity).findByText('Nome e apelido salvos.');
+    expectStableLayout(identity, shape);
+  });
+
+  it('when the password is typed, refused, fails or is changed', async () => {
+    const user = userEvent.setup();
+    server.use(http.post(profilePaths.password, () => fixtureResponse(rateLimited), { once: true }));
+    await openProfile();
+    const senha = tile('Senha');
+    const shape = layoutShape(senha);
+
+    await user.type(within(senha).getByLabelText('Nova senha'), 'Ab1');
+    expectStableLayout(senha, shape);
+
+    await user.click(within(senha).getByRole('button', { name: 'Trocar senha' }));
+    expect(within(senha).getByLabelText('Senha atual')).toHaveAccessibleDescription('Digite sua senha atual.');
+    expectStableLayout(senha, shape);
+
+    await user.clear(within(senha).getByLabelText('Nova senha'));
+    await fillPassword(user, 'Atual#123', 'Nova#Senha1');
+    await within(senha).findByText('Muitas tentativas seguidas. Aguarde um minuto e tente de novo.');
+    expectStableLayout(senha, shape);
+
+    await user.click(within(senha).getByRole('button', { name: 'Trocar senha' }));
+    await within(senha).findByText('Senha trocada.');
+    expectStableLayout(senha, shape);
+
+    await fillPassword(user, mockWrongCurrentPassword, 'Nova#Senha1', 'Outra#Senha1');
+    expectStableLayout(senha, shape);
+    for (const label of ['Senha atual', 'Nova senha', 'Repita a nova senha']) {
+      await user.clear(within(senha).getByLabelText(label));
+    }
+    await fillPassword(user, 'Atual#123', 'Oglab#2026');
+    await waitFor(() => {
+      expect(within(senha).getByLabelText('Nova senha')).toHaveAccessibleDescription(/Escolha outra senha/);
+    });
+    expectStableLayout(senha, shape);
+  });
+
+  it('while it loads: each placeholder keeps the room of its tile’s messages', async () => {
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.get(profilePaths.profile, async () => {
+        await held;
+      }, { once: true }),
+    );
+    renderRoute('/perfil');
+
+    expect(await screen.findByText('Carregando seu perfil…')).toBeInTheDocument();
+    const loading = ['Nome e apelido', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)));
+    release();
+    await screen.findByLabelText('Apelido');
+
+    expect(['Nome e apelido', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)))).toEqual(loading);
+    expect(loading.every((texts) => texts.length > 0)).toBe(true);
+  });
+});
+

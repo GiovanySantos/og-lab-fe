@@ -23,23 +23,33 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'Entrar na aula' }).className).toContain('cursor-pointer');
   });
 
-  it('draws danger in alert red, outline and label, inverting to an alert-red fill on hover and press', () => {
+  it('draws danger filled in alert-surface with no coloured outline, turning to an alert-red fill on hover and press', () => {
     render(<Button variant="danger">Excluir</Button>);
 
     const classes = screen.getByRole('button', { name: 'Excluir' }).classList;
 
-    // An outline, not a fill alone, so forced colours keep the edge; the label carries the meaning.
+    // Tonal, like every filled surface (owner, 2026-12-11): the transparent border still draws an
+    // edge in forced colours, and the label carries the meaning.
     expect([...classes]).toEqual(
       expect.arrayContaining([
         'border',
-        'border-alert-red',
-        'bg-plant-black',
-        'text-alert-red',
+        'border-transparent',
+        'bg-alert-surface',
+        'text-off-white',
         'hover:bg-alert-red',
         'hover:text-plant-black',
         'active:bg-alert-red',
         'active:text-plant-black',
       ]),
+    );
+    expect([...classes]).not.toContain('border-alert-red');
+  });
+
+  it('draws secondary as a tonal off-white tint with no outline', () => {
+    render(<Button variant="secondary">Cancelar</Button>);
+
+    expect([...screen.getByRole('button', { name: 'Cancelar' }).classList]).toEqual(
+      expect.arrayContaining(['border-transparent', 'bg-off-white/12', 'text-off-white', 'hover:bg-off-white/20']),
     );
   });
 

@@ -72,7 +72,8 @@ describe('Panel', () => {
 
     const panel = screen.getByText('Mensagem').parentElement;
 
-    expect(panelClasses('alert')).toBe('rounded-xl border bg-plant-black border-alert-red');
+    // Filled, with no border of another colour (2026-12-11).
+    expect(panelClasses('alert')).toBe('rounded-xl border border-transparent text-off-white bg-alert-surface');
     expect(panel?.className).toContain(panelClasses('alert'));
     expect(panel?.className).toContain('p-6');
     expect(panelClasses()).not.toContain('p-6');

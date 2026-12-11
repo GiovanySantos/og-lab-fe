@@ -5,7 +5,7 @@
  */
 export function BrandMark() {
   return (
-    <span className="flex min-h-14 items-center font-heading text-2xl leading-none font-bold tracking-tight text-og-gold">
+    <span className="flex min-h-14 items-center font-brand text-2xl leading-none font-bold tracking-tight text-og-gold">
       OG LAB
     </span>
   );

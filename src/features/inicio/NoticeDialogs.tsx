@@ -15,11 +15,14 @@ import {
   type Notice,
   cleanText,
   homeFailureMessage,
+  homeFailureMessages,
+  longTextMessages,
   noticeGoneMessage,
   noticeTextError,
   noticeTextMax,
   noticeTitleError,
   noticeTitleMax,
+  noticeTitleMessages,
   textLength,
 } from './api/homeContract';
 
@@ -40,41 +43,53 @@ export function NoticeDialog({ notice, isAdmin, onEdit, onDelete, onClose, retur
 
   if (notice === undefined) {
     return (
-      <Dialog title="Aviso" describedBy={textId} onDismiss={onClose} returnFocusRef={returnFocusRef}>
-        <p id={textId} className="mt-4">
-          {noticeGoneMessage}
-        </p>
-        <div className="mt-6 flex flex-wrap gap-3">
+      <Dialog
+        title="Aviso"
+        describedBy={textId}
+        onDismiss={onClose}
+        returnFocusRef={returnFocusRef}
+        footer={
           <Button variant="secondary" onClick={onClose}>
             Fechar
           </Button>
-        </div>
+        }
+      >
+        <p id={textId} className="mt-4">
+          {noticeGoneMessage}
+        </p>
       </Dialog>
     );
   }
 
   return (
-    <Dialog title={notice.title} describedBy={`${dateId} ${textId}`} onDismiss={onClose} returnFocusRef={returnFocusRef}>
+    <Dialog
+      title={notice.title}
+      describedBy={`${dateId} ${textId}`}
+      onDismiss={onClose}
+      returnFocusRef={returnFocusRef}
+      footer={
+        <>
+          {isAdmin && (
+            <>
+              <Button variant="secondary" onClick={onEdit}>
+                Editar
+              </Button>
+              <Button variant="danger" onClick={onDelete}>
+                Excluir
+              </Button>
+            </>
+          )}
+          <Button variant="secondary" onClick={onClose}>
+            Fechar
+          </Button>
+        </>
+      }
+    >
       <p id={dateId} className="mt-1 text-sm text-green-gray">
         Publicado em {formatNoticeDate(notice.publishedAt)}
       </p>
       <div id={textId} className="mt-4">
         <LinkifiedText text={notice.text} />
-      </div>
-      <div className="mt-6 flex flex-wrap gap-3">
-        {isAdmin && (
-          <>
-            <Button variant="secondary" onClick={onEdit}>
-              Editar
-            </Button>
-            <Button variant="danger" onClick={onDelete}>
-              Excluir
-            </Button>
-          </>
-        )}
-        <Button variant="secondary" onClick={onClose}>
-          Fechar
-        </Button>
       </div>
     </Dialog>
   );
@@ -93,7 +108,16 @@ export function AllNoticesDialog({ notices, onOpen, onClose, countRef }: AllNoti
   const countId = useId();
 
   return (
-    <Dialog title="Mural de avisos" describedBy={countId} onDismiss={onClose}>
+    <Dialog
+      title="Mural de avisos"
+      describedBy={countId}
+      onDismiss={onClose}
+      footer={
+        <Button variant="secondary" onClick={onClose}>
+          Fechar
+        </Button>
+      }
+    >
       <p id={countId} ref={countRef} tabIndex={-1} className="mt-1 text-sm text-green-gray">
         {notices.length === 0 ? 'Nenhum aviso por enquanto.' : notices.length === 1 ? '1 aviso.' : `${String(notices.length)} avisos.`}
       </p>
@@ -106,18 +130,14 @@ export function AllNoticesDialog({ notices, onOpen, onClose, countRef }: AllNoti
           ))}
         </ul>
       )}
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Button variant="secondary" onClick={onClose}>
-          Fechar
-        </Button>
-      </div>
     </Dialog>
   );
 }
 
 /**
  * A notice on the tile or in «Ver todos»: a button named by the title and described by the date
- * and a two-line summary, where links stay plain text.
+ * and a two-line summary, where links stay plain text. It is at least as tall as a one-line title
+ * over a two-line summary (92 px, the board's placeholder row), so a short notice keeps the room.
  */
 export function NoticeSummaryButton({ notice, onOpen }: { readonly notice: Notice; readonly onOpen: (id: string) => void }) {
   const titleId = useId();
@@ -132,7 +152,7 @@ export function NoticeSummaryButton({ notice, onOpen }: { readonly notice: Notic
       onClick={() => {
         onOpen(notice.id);
       }}
-      className="flex min-h-11 w-full cursor-pointer flex-col gap-1 rounded-[1.375rem] border border-transparent bg-plant-black/45 px-4 py-3 text-left hover:bg-plant-black/70"
+      className="flex min-h-23 w-full cursor-pointer flex-col gap-1 rounded-[1.375rem] border border-transparent bg-plant-black/45 px-4 py-3 text-left hover:bg-plant-black/70"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span id={titleId} className="min-w-0 font-semibold wrap-break-word">
@@ -218,6 +238,7 @@ export function NoticeFormDialog({ notice, onSaved, onCancel }: NoticeFormDialog
       pendingLabel={notice === undefined ? 'Publicando…' : 'Salvando…'}
       pending={mutation.isPending}
       error={mutation.isError ? homeFailureMessage(mutation.error) : undefined}
+      errorMessages={homeFailureMessages}
       fieldAlert={fieldAlert.text}
       onSubmit={handleSubmit}
       onCancel={onCancel}
@@ -231,6 +252,7 @@ export function NoticeFormDialog({ notice, onSaved, onCancel }: NoticeFormDialog
         autoComplete="off"
         hint={`${String(titleCount)} de ${String(noticeTitleMax)} caracteres${titleCount > noticeTitleMax ? ', acima do limite' : ''}`}
         error={errors.title}
+        errorMessages={noticeTitleMessages}
         onChange={(event) => {
           setTitleCount(textLength(event.currentTarget.value));
         }}
@@ -242,6 +264,7 @@ export function NoticeFormDialog({ notice, onSaved, onCancel }: NoticeFormDialog
         maxLength={noticeTextMax}
         defaultValue={notice?.text ?? ''}
         error={errors.text}
+        errorMessages={longTextMessages(noticeTextMax)}
       />
       <p className="text-sm text-green-gray">
         Links que começam com http:// ou https:// viram links. O aviso some do mural 24 horas depois de publicado.
@@ -283,6 +306,7 @@ export function DeleteNoticeDialog({ notice, onDeleted, onCancel, returnFocusRef
       tone="danger"
       pending={mutation.isPending}
       error={mutation.isError ? homeFailureMessage(mutation.error) : undefined}
+      errorMessages={homeFailureMessages}
       onConfirm={() => {
         mutation.mutate();
       }}

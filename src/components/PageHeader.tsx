@@ -21,7 +21,7 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, subtitle, back, titleRef }: PageHeaderProps) {
   return (
-    <div className="pt-8">
+    <div className="pt-8 md:pt-0">
       {/*
         Back link slot: empty on the entrance, kept so titles never move between screens (§8).
         At least one line, so a link that wraps (320 px with text spacing) pushes the title down
@@ -38,7 +38,7 @@ export function PageHeader({ title, subtitle, back, titleRef }: PageHeaderProps)
           </Link>
         )}
       </div>
-      <PageTitle className="mt-4" titleRef={titleRef}>
+      <PageTitle className="mt-4 short:mt-1" titleRef={titleRef}>
         {title}
       </PageTitle>
       {/* An empty subtitle keeps its line (one line of text-lg), so nothing moves when it arrives. */}

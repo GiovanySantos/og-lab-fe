@@ -30,12 +30,16 @@ export const lastDataCell = 'border-b border-forest-green py-3 pr-1 align-top';
  * A real table (`caption`, `th scope="col"`) inside a focusable region named by the caption,
  * which scrolls sideways when the window is narrower than the table: a data table may scroll
  * at 320 px (WCAG 1.4.10). The headers sit on an `action-green` rule.
+ *
+ * From `md` the page never scrolls (decisions, 2026-12-10, «No page scroll»): the region takes
+ * the height left on the page (it is a flex item of the shell's column) and the rows scroll
+ * inside it, under headers that stay in view. It keeps at least about two rows.
  */
 export function DataTable({ caption, columns, minWidth, className = '', children }: DataTableProps) {
   const captionId = useId();
 
   return (
-    <div role="region" aria-labelledby={captionId} tabIndex={0} className={`overflow-x-auto rounded-sm ${className}`}>
+    <div role="region" aria-labelledby={captionId} tabIndex={0} className={`overflow-x-auto rounded-sm md:min-h-28 md:flex-1 md:scroll-inside ${className}`}>
       <table className={`w-full ${minWidth} border-collapse text-left`}>
         <caption id={captionId} className="sr-only">
           {caption}
@@ -43,7 +47,11 @@ export function DataTable({ caption, columns, minWidth, className = '', children
         <thead>
           <tr className="border-b border-action-green">
             {columns.map((column, index) => (
-              <th key={column} scope="col" className={`py-2 font-semibold ${index < columns.length - 1 ? 'pr-4' : ''}`}>
+              <th
+                key={column}
+                scope="col"
+                className={`py-2 font-semibold md:sticky md:top-0 md:z-[1] md:bg-plant-black md:shadow-[inset_0_-1px_0_var(--color-action-green)] ${index < columns.length - 1 ? 'pr-4' : ''}`}
+              >
                 {column}
               </th>
             ))}

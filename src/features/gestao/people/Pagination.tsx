@@ -29,7 +29,7 @@ function pageHref(search: string | null, page: number): string {
  */
 export function Pagination({ search, page, pageCount, lineId }: PaginationProps) {
   return (
-    <nav aria-label="Páginas de contas" className="mt-6 flex flex-wrap items-center gap-4">
+    <nav aria-label="Páginas de contas" className="mt-6 short:mt-3 flex flex-wrap items-center gap-4">
       <p id={lineId}>
         Página {page} de {pageCount}
       </p>

@@ -15,7 +15,7 @@ import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
-import { ProfileAvatar } from './shell/ProfileAvatar';
+import { AccountMenu } from './shell/AccountMenu';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
@@ -86,7 +86,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<ProfileAvatar />} overlay={<NicknameGate />} />
+          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<NicknameGate />} />
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,
@@ -102,8 +102,9 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 }
 
 /**
- * The app as published (decisions, 2026-12-08): sign-in, the home page, «Gestão» for admins and
- * every menu area "Em breve". No Academia OG and no live class route.
+ * The app as published (decisions, 2026-12-08 and 2026-12-10): sign-in, the home page, «Perfil»,
+ * «Gestão» for admins, and in the menu «Início» as a link and every other area "Em breve". No
+ * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);
 

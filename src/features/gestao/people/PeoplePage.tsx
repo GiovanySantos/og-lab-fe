@@ -82,7 +82,7 @@ export function PeoplePage() {
         One row from lg, where «Nova pessoa» sits level with the search field (its label takes
         2rem); below lg the button always takes its own line, so no offset is left over.
       */}
-      <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 lg:flex-nowrap">
+      <div className="mt-8 flex flex-wrap items-start justify-between gap-x-8 gap-y-4 lg:flex-nowrap short:mt-4">
         <div className="min-w-0 grow basis-full lg:basis-96">
           <AccountSearch search={search} />
         </div>
@@ -103,7 +103,7 @@ export function PeoplePage() {
         ref={headingRef}
         tabIndex={-1}
         aria-describedby={paged ? pageLineId : undefined}
-        className="mt-10 text-section font-semibold"
+        className="mt-10 text-section font-semibold short:mt-5"
       >
         Contas
       </h2>

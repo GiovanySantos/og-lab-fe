@@ -3,7 +3,11 @@ import { createRoot } from 'react-dom/client';
 
 import { App } from './app/App';
 import type { MeetingClientFactory } from './features/live/meetingClient';
+import { applyReadingFont, readReadingFont } from './lib/readingFont';
 import './styles/index.css';
+
+// The reading font chosen on this device, before the first render, so the page never redraws in another font.
+void applyReadingFont(readReadingFont());
 
 let devMeetingClient: MeetingClientFactory | undefined;
 

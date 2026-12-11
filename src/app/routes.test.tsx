@@ -58,15 +58,34 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('shows every area of the menu as "Em breve", in order, with no link in the navigation', async () => {
+  it('links «Início», current on the home page, and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
+    const home = within(navigation).getByRole('link', { name: 'Início' });
 
-    expect(items.map((item) => item.textContent)).toEqual(menuAreas.map((area) => `${area}Em breve`));
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length);
-    expect(within(navigation).queryAllByRole('link')).toEqual([]);
+    expect(items.map((item) => item.textContent)).toEqual(
+      menuAreas.map((area) => (area === 'Início' ? area : `${area}Em breve`)),
+    );
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 1);
+    expect(within(navigation).getAllByRole('link')).toEqual([home]);
+    expect(home).toHaveAttribute('href', '/');
+    expect(home).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('leads back to the home page from «Início», which is current only there', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/perfil');
+    await screen.findByLabelText('Apelido');
+    const home = within(screen.getByRole('banner')).getByRole('link', { name: 'Início' });
+
+    expect(home).not.toHaveAttribute('aria-current');
+    await user.click(home);
+
+    await expectFocusedPageTitle(greeting);
+    expect(router.state.location.pathname).toBe('/');
+    expect(home).toHaveAttribute('aria-current', 'page');
   });
 
   it('shows who is signed in and «Sair», and no «Gestão» to a student', async () => {
