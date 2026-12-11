@@ -102,7 +102,7 @@ describe('the published app, signed in', () => {
     expect(within(banner).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
   });
 
-  it('shows «Gestão» to an admin, leading to «Pessoas»', async () => {
+  it('shows «Gestão» to an admin, leading to its panel', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/', { session: 'admin' });
     await expectFocusedPageTitle(greeting);
@@ -111,8 +111,8 @@ describe('the published app, signed in', () => {
     expect(gestao).toHaveAttribute('href', '/gestao');
     await user.click(gestao);
 
-    await expectFocusedPageTitle('Pessoas');
-    expect(router.state.location.pathname).toBe('/gestao/pessoas');
+    await expectFocusedPageTitle('Gestão');
+    expect(router.state.location.pathname).toBe('/gestao');
   });
 
   it('offers a skip link to the main content', async () => {
@@ -149,7 +149,7 @@ describe('the published app, signed in', () => {
     ['/entrar', '/', ''],
     ['/entrar?voltar=https%3A%2F%2Fevil.example', '/', ''],
     ['/Entrar/?voltar=%2Fentrar', '/', ''],
-    ['/entrar?voltar=%2Fgestao%2Fcargos%3Fx%3D1', '/gestao/cargos', '?x=1'],
+    ['/entrar?voltar=%2Fgestao%2Fpessoas%3Fx%3D1', '/gestao/pessoas', '?x=1'],
   ])('sends a signed-in person who opens %s on to %s%s', async (path, pathname, search) => {
     const { router } = renderRoute(path, { session: 'admin' });
 

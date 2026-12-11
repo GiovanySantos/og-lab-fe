@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 /** The mosaic's four fills (design-system.md, «Mosaic»). */
 export type TileTone = 'green' | 'deep-green' | 'gold' | 'dark';
@@ -46,8 +46,16 @@ export function TilePlaceholder({ className = '' }: { readonly className?: strin
   return <div aria-hidden="true" className={`rounded-[1.375rem] bg-off-white/8 ${className}`} />;
 }
 
+interface TileTitleProps {
+  readonly id: string;
+  readonly children: string;
+  readonly icon?: ReactNode;
+  /** For a tile that sends focus to its heading, such as after a page change. */
+  readonly titleRef?: Ref<HTMLHeadingElement> | undefined;
+}
+
 /** A tile's h2, in the canvas's 20 px bold. */
-export function TileTitle({ id, children, icon }: { readonly id: string; readonly children: string; readonly icon?: ReactNode }) {
+export function TileTitle({ id, children, icon, titleRef }: TileTitleProps) {
   return (
     <div className="flex items-center gap-2.5">
       {icon !== undefined && (
@@ -55,7 +63,7 @@ export function TileTitle({ id, children, icon }: { readonly id: string; readonl
           {icon}
         </span>
       )}
-      <h2 id={id} tabIndex={-1} className="text-card-title font-bold wrap-break-word">
+      <h2 ref={titleRef} id={id} tabIndex={-1} className="text-card-title font-bold wrap-break-word">
         {children}
       </h2>
     </div>

@@ -368,6 +368,8 @@ Decided by: owner (the owner's choice, against the recommendation).
 - In «Gestão»'s people table each row has one «Gerenciar» button, which leads to «Editar nome», «Editar cargos», «Desativar» or «Reativar», and «Redefinir senha». The recommendation was to keep the four buttons on the row. «Cargos» keeps «Renomear» and «Excluir» on each row.
 - This replaces the four actions on each row that the auth layer built. Built after the round, on its own branch, with the design system.
 
+Later: a person's row opens the person's record in a dialog, and «Cargos» moves to the panel (««Gestão» becomes a panel, every action in a dialog», 2026-12-11).
+
 ## 2026-12-03: The red actions and «Gerenciar» validated
 
 Decided by: owner (validation).
@@ -819,3 +821,24 @@ Decided by: owner (2026-12-11, testing Diários on Windows), Tech Lead (how). Re
 - **Selection is a subtle change of background**, never a coloured border, ring or inset shadow. Diários' open row loses its `og-gold` inset ring and keeps its lighter fill (`off-white` at 14 %). The rest of the app (the «Denúncias» rows, the side menu's current item, the account menu's ring on `/perfil`, the pressed `IconButton`, the menu bar's indicator) moves to the rule in a follow-up pull request; the focus ring is not a selection and stays.
 - **Início's «Diário fixado» uses proposal A («Duas colunas»)** of the canvas: the diary on the left, the last message in a dark bubble on the right, cut at three lines, with the date and the time (`formatDiaryInstant`, «dd/mm/aaaa HH:MM», the format «Denúncias» already used; the comma drawn on the canvas is only illustration).
 - **The diary's text box shows no scrollbar before it needs one.** Its height now adds its border to `scrollHeight`; the 2 px it lacked made Windows draw a scrollbar on the empty box.
+
+## 2026-12-11: «Gestão» becomes a panel, every action in a dialog
+
+Decided by: owner (proposal P1 «Painel com resumo» of the canvas, and «Só a lista, sem filtros»), Tech Lead (how). Recorded in [design-system.md](design-system.md#gestão).
+
+- **`/gestao` is a panel in the mosaic look**, with no visible title (the h1 is for screen readers) and its tiles level with the menu's pill: «Pessoas» (seven columns: search, the list and the pages), and on the right «Denúncias» (gold while any report is open), «Cargos» (chips with how many hold each role) and «Aulas ao vivo». No page scroll from 768 CSS px; a tile that runs out of room scrolls inside.
+- **Every action opens a dialog over the panel**: «Nova pessoa»; the person's record (720 px: name, roles, the live classes the person sees, and the account's actions); a role (rename, delete, «Novo cargo»; a deletion that would leave a class with no role is refused, with «Editar acesso das aulas»); the access of all live classes (640 px) with one «Salvar»; a reported message (600 px); and the suspension. A toast says each result.
+- **No status filters or counts in «Pessoas»** (owner's choice): the list stays the order og-lab-be answers, so neither og-lab-be nor `contracts/admin/v1/` changes.
+- **`/gestao/pessoas` and `/gestao/denuncias` stay** as full screens the panel leads to, with «← Gestão». `/gestao/cargos` and `/gestao/aulas-ao-vivo` lead back to the panel; the «Gestão» navigation bar is gone.
+- **The temporary password section leaves the design system**: invites and resets go by e-mail since «Invites and password recovery by e-mail» (2026-12-08).
+- Dates in «Gestão» use «dd/mm/aaaa HH:MM», as «Denúncias» and «Diário fixado».
+- The open row of «Denúncias» loses its `og-gold` inset ring and keeps its lighter fill, as «Selection by fill, not by a coloured border» (2026-12-11) asks; the side menu, the account menu, the menu bar and `IconButton` stay for their own pull request.
+
+This replaces «One «Gerenciar» per person» (2026-12-01): a person's row now opens the record, and roles are managed from the panel.
+
+## 2026-12-11: OpenDyslexic is ready before the first render
+
+Decided by: owner (the request: find the real cause of Perfil's shift when saving the pronoun), Tech Lead (the cause and the fix). Recorded in [design-system.md](design-system.md) ("Type" › "Reading font").
+
+- **The cause.** The pronoun's «Salvar» changes no tile: measured at 1366 × 768 with OpenDyslexic, the tiles keep their size through the save. What moved them was the reading font. `main.tsx` started `applyReadingFont` without awaiting it, so the first render was laid out with Roboto's metrics and, a frame later, again with OpenDyslexic's once its stylesheet and faces arrived: «Nome e apelido» grew 10 px and «Pronome» lost 10 px. `test:layout` blamed the save whenever the swap landed between its two measures, which is why it came and went (og-lab-fe #38 and #43).
+- **The fix.** `main.tsx` awaits the reading font before the first render, and `applyReadingFont` settles once OpenDyslexic's regular and bold faces have loaded, for at most 1.5 s. Roboto readers wait for nothing. This affects every page read in OpenDyslexic, not only Perfil.

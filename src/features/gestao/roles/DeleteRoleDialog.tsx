@@ -4,12 +4,10 @@ import { type RefObject, useId, useRef } from 'react';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { Dialog } from '../../../components/Dialog';
-import { TextLink } from '../../../components/TextLink';
-import { formatLiveDate } from '../../academia/formatLiveDate';
 import { adminApi, adminKeys } from '../api/adminApi';
 import type { AdminLiveClass, AdminRole } from '../api/adminContract';
 import { adminFailureMessage, adminRefusal } from '../api/adminErrors';
-import { gestaoPaths } from '../gestaoPaths';
+import { formatReportInstant } from '../reports/reportFormat';
 import { classesGuardedBy } from '../roleSets';
 
 interface DeleteRoleDialogProps {
@@ -26,6 +24,8 @@ interface DeleteRoleDialogProps {
   readonly afterDeleteFocusRef: RefObject<HTMLElement | null>;
   readonly onDone: (status: string) => void;
   readonly onCancel: () => void;
+  /** «Editar acesso das aulas» when the deletion is refused: opens «Acesso às aulas ao vivo» in place of this dialog. */
+  readonly onEditAccess: () => void;
 }
 
 function peopleImpact(count: number): string {
@@ -48,7 +48,14 @@ function classesImpact(count: number): string {
  * refusal from the server (409 `role-guards-live.json`, a class changed meanwhile) shows the
  * same, from the list read again.
  */
-export function DeleteRoleDialog({ role, liveClasses, afterDeleteFocusRef, onDone, onCancel }: DeleteRoleDialogProps) {
+export function DeleteRoleDialog({
+  role,
+  liveClasses,
+  afterDeleteFocusRef,
+  onDone,
+  onCancel,
+  onEditAccess,
+}: DeleteRoleDialogProps) {
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: () => adminApi.deleteRole(role.id),
@@ -63,7 +70,7 @@ export function DeleteRoleDialog({ role, liveClasses, afterDeleteFocusRef, onDon
   const guarded = classesGuardedBy(role.id, liveClasses ?? []);
 
   if (guarded.length > 0 || adminRefusal(mutation.error) === 'roleGuardsLive') {
-    return <GuardedClassesDialog role={role} classes={guarded} onClose={onCancel} />;
+    return <GuardedClassesDialog role={role} classes={guarded} onClose={onCancel} onEditAccess={onEditAccess} />;
   }
 
   return (
@@ -100,24 +107,26 @@ interface GuardedClassesDialogProps {
   readonly role: AdminRole;
   readonly classes: readonly AdminLiveClass[];
   readonly onClose: () => void;
+  readonly onEditAccess: () => void;
 }
 
-function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogProps) {
+/** M6: the refusal before any request, with «Editar acesso das aulas» and «Fechar», on which focus starts. */
+function GuardedClassesDialog({ role, classes, onClose, onEditAccess }: GuardedClassesDialogProps) {
   const messageId = useId();
   const closeRef = useRef<HTMLButtonElement>(null);
 
   return (
     <Dialog
-      title={`Não é possível excluir o cargo ${role.name}`}
+      title={`Não dá para excluir «${role.name}» agora`}
       describedBy={messageId}
       onDismiss={onClose}
       initialFocusRef={closeRef}
       footer={
         <>
+          <Button onClick={onEditAccess}>Editar acesso das aulas</Button>
           <Button ref={closeRef} variant="secondary" onClick={onClose}>
             Fechar
           </Button>
-          <TextLink to={gestaoPaths.liveClasses}>Ir para Acesso às aulas ao vivo</TextLink>
         </>
       }
     >
@@ -125,10 +134,11 @@ function GuardedClassesDialog({ role, classes, onClose }: GuardedClassesDialogPr
         {guardMessage(classes.length)}
       </p>
       {classes.length > 0 && (
-        <ul className="mt-4 list-disc pl-6">
+        <ul className="mt-4 flex flex-col gap-1.5">
           {classes.map((liveClass) => (
-            <li key={liveClass.id}>
-              {liveClass.title} · <time dateTime={liveClass.startsAt}>{formatLiveDate(liveClass.startsAt)}</time>
+            <li key={liveClass.id} className="rounded-[1.375rem] bg-plant-black/32 px-4 py-2.5 wrap-break-word">
+              <strong className="font-semibold">{liveClass.title}</strong> ·{' '}
+              <time dateTime={liveClass.startsAt}>{formatReportInstant(liveClass.startsAt)}</time>
             </li>
           ))}
         </ul>

@@ -1,6 +1,5 @@
 import type { RefObject } from 'react';
 
-import { NavItemLink } from '../../components/NavItemLink';
 import { PageHeader } from '../../components/PageHeader';
 import { gestaoPaths } from './gestaoPaths';
 
@@ -13,30 +12,18 @@ interface GestaoHeaderProps {
   readonly focusPath?: string | undefined;
 }
 
-const sections = [
-  { to: gestaoPaths.people, label: 'Pessoas' },
-  { to: gestaoPaths.roles, label: 'Cargos' },
-  { to: gestaoPaths.liveClasses, label: 'Acesso às aulas ao vivo' },
-  { to: gestaoPaths.reports, label: 'Denúncias' },
-] as const;
-
 /**
- * The header of every «Gestão» screen: its h1 and subtitle, then the area's own navigation,
- * whose current item carries `aria-current="page"`.
+ * The header of «Gestão»'s full screens («Pessoas», «Denúncias»): «← Gestão» back to the panel,
+ * then the h1 and the subtitle. The panel itself has no visible header.
  */
 export function GestaoHeader({ title, subtitle, titleRef, focusPath }: GestaoHeaderProps) {
   return (
-    <>
-      <PageHeader title={title} subtitle={subtitle} titleRef={titleRef} focusPath={focusPath} />
-      <nav aria-label="Gestão" className="mt-6 short:mt-3">
-        <ul className="flex flex-wrap items-start gap-x-8 gap-y-2">
-          {sections.map((section) => (
-            <li key={section.to}>
-              <NavItemLink to={section.to} label={section.label} />
-            </li>
-          ))}
-        </ul>
-      </nav>
-    </>
+    <PageHeader
+      title={title}
+      subtitle={subtitle}
+      back={{ to: gestaoPaths.home, label: 'Gestão' }}
+      titleRef={titleRef}
+      focusPath={focusPath}
+    />
   );
 }

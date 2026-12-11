@@ -77,7 +77,7 @@ describe('«Gestão» › «Denúncias»', () => {
     await waitFor(() => {
       expect(rows[0]).toHaveAttribute('aria-current', 'page');
     });
-    expect(screen.getByRole('navigation', { name: 'Gestão' })).toHaveTextContent('Denúncias');
+    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Gestão' })).toHaveAttribute('href', '/gestao');
     expect(document.title).toBe('Denúncias · Gestão · OGLAB');
   });
 

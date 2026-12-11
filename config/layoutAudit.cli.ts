@@ -46,9 +46,10 @@ const screens: readonly string[] = [
   '/diarios?session=remember&diaries=many&messages=many',
   '/diarios?session=remember&messages=empty',
   '/diarios?session=remember&messages=error',
+  '/gestao?session=admin',
+  '/gestao?session=admin&reports=empty',
+  '/gestao?session=admin&admin=error',
   '/gestao/pessoas?session=admin',
-  '/gestao/cargos?session=admin',
-  '/gestao/aulas-ao-vivo?session=admin',
   '/gestao/denuncias?session=admin',
   `${adminReportScreen}?session=admin`,
   '/gestao/denuncias?session=admin&reports=empty',
@@ -299,6 +300,48 @@ const diaryActions: readonly { readonly name: string; readonly script: string }[
   { name: 'sending a message', script: `${typeInComposer('Mensagem do teste de layout.')}, ${sendFromComposer}` },
 ];
 
+/**
+ * The panel's dialogs (M1 to M9), each opened by the button that opens it, then, for the
+ * confirmations, by the button in that dialog; none may scroll its body on a laptop
+ * (1366 × 768, 1280 × 720) or wider. Each is closed again with «Cancelar» or «Fechar».
+ */
+const gestaoDialogs: readonly { readonly name: string; readonly clicks: readonly string[] }[] = [
+  { name: 'Nova pessoa', clicks: ['Nova pessoa'] },
+  { name: 'Pessoa', clicks: ['^Ana Souza'] },
+  { name: 'Redefinir senha', clicks: ['^Ana Souza', '^Redefinir senha$'] },
+  { name: 'Desativar', clicks: ['^Ana Souza', '^Desativar$'] },
+  { name: 'Cargo', clicks: ['^Turma 2026'] },
+  { name: 'Cargo recusado', clicks: ['^Turma 2026', '^Excluir cargo$'] },
+  { name: 'Acesso às aulas ao vivo', clicks: ['^Editar acesso'] },
+  { name: 'Mensagem denunciada', clicks: ['^Vendo sementes'] },
+  { name: 'Suspender', clicks: ['^Vendo sementes', '^Suspender @'] },
+];
+
+/** Whether the panel shows a button for each dialog's first click. */
+const panelReady = `(() => {
+  const texts = [...document.querySelectorAll('main button')].map((node) => node.textContent.trim());
+  return ${JSON.stringify([...new Set(gestaoDialogs.flatMap((dialog) => dialog.clicks.slice(0, 1)))])}.every((pattern) => texts.some((text) => new RegExp(pattern).test(text)));
+})()`;
+
+/** Clicks the last open dialog's button, or the page's, whose text matches `pattern`. */
+const clickButton = (pattern: string) => `(() => {
+  const dialogs = [...document.querySelectorAll('dialog[open]')];
+  const scope = dialogs.at(-1) ?? document.querySelector('main');
+  const button = [...(scope?.querySelectorAll('button') ?? [])].find((node) => new RegExp(${JSON.stringify(pattern)}).test(node.textContent.trim()));
+  button?.click();
+  return button !== undefined;
+})()`;
+
+/** How far the open dialogs' bodies scroll; an empty list when none opened. */
+const dialogOverflow = `[...document.querySelectorAll('dialog[open] [data-dialog-body]')].map((body) => body.scrollHeight - body.clientHeight)`;
+
+/** Closes every open dialog with its «Cancelar» or «Fechar», the topmost first. */
+const closeDialogs = `(() => {
+  for (const dialog of [...document.querySelectorAll('dialog[open]')].reverse()) {
+    [...dialog.querySelectorAll('button')].find((node) => /^(Cancelar|Fechar)$/.test(node.textContent.trim()))?.click();
+  }
+})()`;
+
 function check(size: readonly [number, number], path: string, measure: Measure): string[] {
   const [width] = size;
   const where = `${String(size[0])}×${String(size[1])} ${path}`;
@@ -375,6 +418,32 @@ async function run(): Promise<string[]> {
           await sleep(400);
           problems.push(...check(size, `${path} (${font})`, asMeasure(await page.evaluate(probe)) ?? measure));
 
+          if (path === '/gestao?session=admin' && size[0] >= 1280) {
+            // Every tile's list has arrived, so each dialog's first button is there to click.
+            await waitFor('the panel lists', async () => {
+              const found = await page.evaluate(panelReady);
+              return found === true ? true : undefined;
+            });
+            for (const dialog of gestaoDialogs) {
+              let opened = true;
+              for (const pattern of dialog.clicks) {
+                opened = opened && (await page.evaluate(clickButton(pattern))) === true;
+                await sleep(300);
+              }
+              const overflow = await page.evaluate(dialogOverflow);
+              const bodies = Array.isArray(overflow) ? overflow.filter((value): value is number => typeof value === 'number') : [];
+              if (!opened || bodies.length === 0) {
+                problems.push(`${String(size[0])}×${String(size[1])} ${path} (${font}): the dialog «${dialog.name}» did not open.`);
+              } else if (bodies.some((value) => value > 0)) {
+                problems.push(`${String(size[0])}×${String(size[1])} ${path} (${font}): the dialog «${dialog.name}» scrolls (${bodies.join(', ')} px).`);
+              }
+              await page.evaluate(closeDialogs);
+              await sleep(200);
+              await page.evaluate(closeDialogs);
+              await sleep(200);
+            }
+          }
+
           const actions =
             path.startsWith('/perfil') && size[0] >= 768 ? profileActions : path.startsWith('/diarios/') ? diaryActions : [];
           if (actions.length > 0) {
@@ -415,6 +484,6 @@ if (problems.length > 0) {
   process.exitCode = 1;
 } else {
   console.log(
-    `No page scroll from 768 px, no sideways scroll, stable tiles: ${String(screens.length)} screens × ${String(sizes.length)} sizes × ${String(fonts.length)} fonts.`,
+    `No page scroll from 768 px, no sideways scroll, stable tiles, «Gestão»'s dialogs unscrolled from 1280 px: ${String(screens.length)} screens × ${String(sizes.length)} sizes × ${String(fonts.length)} fonts.`,
   );
 }

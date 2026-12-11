@@ -35,6 +35,11 @@ interface TextFieldProps
    * «Senha atual»: before the input in the reading and Tab order, as it is drawn.
    */
   readonly labelAside?: ReactNode;
+  /**
+   * The label for screen readers only, for a field whose purpose its place already shows, such
+   * as the search of «Gestão»'s «Pessoas» tile; give it a `placeholder` that says what to type.
+   */
+  readonly labelHidden?: boolean;
 }
 
 
@@ -54,6 +59,7 @@ export function TextField({
   errorMessages,
   errorShownIn,
   labelAside,
+  labelHidden = false,
   ...inputProps
 }: TextFieldProps) {
   const inputId = useId();
@@ -67,7 +73,7 @@ export function TextField({
   return (
     <div className={`flex flex-col gap-2 short:gap-1.5 ${className}`}>
       {labelAside === undefined ? (
-        <label htmlFor={inputId} className="font-semibold">
+        <label htmlFor={inputId} className={labelHidden ? 'sr-only' : 'font-semibold'}>
           {label}
         </label>
       ) : (

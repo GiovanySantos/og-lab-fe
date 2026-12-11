@@ -12,6 +12,15 @@ import {
 
 import { panelClasses } from './panelClasses';
 
+/** How wide a dialog may grow: 512 px by default, 640 px or 720 px for a dialog with more to show. */
+export type DialogSize = 'default' | 'md' | 'lg';
+
+const sizeClasses: Readonly<Record<DialogSize, string>> = {
+  default: 'max-w-lg',
+  md: 'max-w-[40rem]',
+  lg: 'max-w-[45rem]',
+};
+
 interface DialogProps {
   /** The dialog's h2 and its accessible name. */
   readonly title: string;
@@ -39,6 +48,11 @@ interface DialogProps {
   readonly footer?: ReactNode;
   /** Makes the body and the footer one `<form>` (`method="post"`, `noValidate`), for a form whose buttons are in the footer. */
   readonly onSubmit?: ((event: SubmitEvent<HTMLFormElement>) => void) | undefined;
+  /**
+   * The widest it grows (`max-w-lg` by default): `md` (640 px) for a list of choices or a
+   * reported message, `lg` (720 px) for a person's record, in two columns from `md`.
+   */
+  readonly size?: DialogSize | undefined;
   /** The body, which scrolls inside the dialog when it does not fit the window. */
   readonly children: ReactNode;
 }
@@ -58,6 +72,7 @@ export function Dialog({
   returnFocusRef,
   footer,
   onSubmit,
+  size = 'default',
   children,
 }: DialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -129,8 +144,10 @@ export function Dialog({
   };
 
   // Escape fires `cancel`; the dialog stays open here and closes only by unmounting.
+  // React passes `cancel` up its own tree: a dialog opened from inside another must not close that one too.
   const handleCancel = (event: SyntheticEvent<HTMLDialogElement>) => {
     event.preventDefault();
+    event.stopPropagation();
     if (!locked) {
       onDismiss();
     }
@@ -158,7 +175,7 @@ export function Dialog({
       aria-describedby={describedBy}
       onKeyDown={handleKeyDown}
       onCancel={handleCancel}
-      className={`${panelClasses('action')} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg flex-col overflow-hidden pb-6 text-off-white backdrop:bg-plant-black/85 open:flex`}
+      className={`${panelClasses('action')} m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] ${sizeClasses[size]} flex-col overflow-hidden pb-6 text-off-white backdrop:bg-plant-black/85 open:flex`}
     >
       <h2
         ref={titleRef}
@@ -171,7 +188,16 @@ export function Dialog({
       {onSubmit === undefined ? (
         content
       ) : (
-        <form method="post" noValidate onSubmit={onSubmit} className="flex min-h-0 flex-1 flex-col">
+        <form
+          method="post"
+          noValidate
+          onSubmit={(event) => {
+            // Nor may a form inside it submit this one's, through React's tree.
+            event.stopPropagation();
+            onSubmit(event);
+          }}
+          className="flex min-h-0 flex-1 flex-col"
+        >
           {content}
         </form>
       )}

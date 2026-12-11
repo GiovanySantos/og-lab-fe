@@ -1,4 +1,4 @@
-export type ButtonVariant = 'primary' | 'secondary' | 'bar' | 'danger';
+export type ButtonVariant = 'primary' | 'secondary' | 'bar' | 'danger' | 'on-gold';
 
 // §8: 46 px tall, 17 px text; every variant shares the geometry.
 const baseClasses =
@@ -12,6 +12,8 @@ const variantClasses: Readonly<Record<ButtonVariant, string>> = {
   secondary: 'cursor-pointer border-transparent bg-off-white/12 text-off-white hover:bg-off-white/20 active:bg-off-white/25',
   // On the oglab-green live class band, where the secondary fill and hover barely differ from it.
   bar: 'cursor-pointer border-off-white bg-transparent text-off-white hover:bg-plant-black',
+  // On a gold tile («Gestão»'s «Denúncias»): the secondary's tonal fill in tile-dark, with tile-dark text.
+  'on-gold': 'cursor-pointer border-transparent bg-tile-dark/14 text-tile-dark hover:bg-tile-dark/24 active:bg-tile-dark/30',
   /*
    * An action that ends sessions or deletes (owner, 2026-12-01): tonal like the secondary, on
    * the filled `alert-surface` with off-white text (owner, 2026-12-11). Hover and press turn to

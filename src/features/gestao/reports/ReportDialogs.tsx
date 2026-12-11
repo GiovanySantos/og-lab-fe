@@ -130,18 +130,21 @@ export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogP
       </p>
       <fieldset className="flex min-w-0 flex-col">
         <legend className="mb-1 font-semibold">Por quanto tempo</legend>
-        {durations.map(({ value, label }) => (
-          <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3">
-            <input
-              type="radio"
-              name="duration"
-              value={value}
-              defaultChecked={value === '7d'}
-              className="size-5 shrink-0 cursor-pointer accent-success-green"
-            />
-            <span className="py-2">{label}</span>
-          </label>
-        ))}
+        {/* The durations share a row when it fits (canvas M9), so the dialog fits a 720 px window. */}
+        <div className="flex flex-wrap gap-x-5">
+          {durations.map(({ value, label }) => (
+            <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3">
+              <input
+                type="radio"
+                name="duration"
+                value={value}
+                defaultChecked={value === '7d'}
+                className="size-5 shrink-0 cursor-pointer accent-success-green"
+              />
+              <span className="py-2">{label}</span>
+            </label>
+          ))}
+        </div>
       </fieldset>
       <TextAreaField
         ref={reasonRef}
@@ -150,7 +153,7 @@ export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogP
         maxLength={reasonMax}
         error={reasonFieldError}
         errorMessages={reasonMessages}
-        sizeClassName="min-h-28"
+        sizeClassName="min-h-24"
       />
       <CheckboxField label="Excluir a mensagem também" name="deleteMessage" />
     </FormDialog>

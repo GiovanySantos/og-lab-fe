@@ -6,12 +6,19 @@ import { Button } from '../../../components/Button';
 import { TextField } from '../../../components/TextField';
 import { TextLink } from '../../../components/TextLink';
 import { reportFirstInvalid, useFieldAlert } from '../../../components/useFieldAlert';
-import { gestaoPaths } from '../gestaoPaths';
+import { accountsHref } from '../gestaoPaths';
 import { readText, searchError } from '../inputRules';
 
 interface AccountSearchProps {
   /** The term in the address, which the field starts from. */
   readonly search: string | null;
+  /** The screen the term goes to: the panel (`/gestao`) or «Pessoas». */
+  readonly base: string;
+  /**
+   * The panel's tile: the label for screen readers only («Buscar pessoas»), the rule as the
+   * field's placeholder, and «Buscar» always on the field's line.
+   */
+  readonly compact?: boolean;
 }
 
 /**
@@ -19,7 +26,7 @@ interface AccountSearchProps {
  * Forward keep it (spec M7: hosting strips query strings from its logs); an empty term shows
  * every account again. The field stays the same element throughout, so Enter keeps focus in it.
  */
-export function AccountSearch({ search }: AccountSearchProps) {
+export function AccountSearch({ search, base, compact = false }: AccountSearchProps) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | undefined>(undefined);
@@ -48,7 +55,7 @@ export function AccountSearch({ search }: AccountSearchProps) {
     if (reportFirstInvalid([{ input: inputRef.current, error: problem }], fieldAlert.announceLater)) {
       return;
     }
-    void navigate(term === '' ? gestaoPaths.people : `${gestaoPaths.people}?${new URLSearchParams({ busca: term }).toString()}`);
+    void navigate(accountsHref(base, term === '' ? null : term));
   };
 
   // The link goes away with the term, so focus moves to the emptied field.
@@ -69,31 +76,33 @@ export function AccountSearch({ search }: AccountSearchProps) {
     */
     <form
       role="search"
-      aria-label="Pessoas"
+      aria-label={compact ? 'Buscar pessoas' : 'Pessoas'}
       noValidate
       onSubmit={handleSubmit}
-      className="flex flex-wrap items-start gap-3 sm:flex-nowrap"
+      className={`flex items-start gap-3 ${compact ? 'flex-nowrap' : 'flex-wrap sm:flex-nowrap'}`}
     >
       <p role="alert" className="sr-only">
         {fieldAlert.text}
       </p>
       <TextField
         ref={inputRef}
-        label="Buscar"
+        label={compact ? 'Buscar pessoas' : 'Buscar'}
+        labelHidden={compact}
+        placeholder={compact ? 'Nome ou e-mail' : undefined}
         name="busca"
         type="search"
         defaultValue={search ?? ''}
         autoComplete="off"
         spellCheck={false}
-        hint="Nome ou e-mail, com pelo menos 2 caracteres."
+        hint={compact ? undefined : 'Nome ou e-mail, com pelo menos 2 caracteres.'}
         error={error}
-        className="min-w-0 grow basis-full sm:basis-64"
+        className={`min-w-0 grow ${compact ? 'basis-0' : 'basis-full sm:basis-64'}`}
       />
-      <Button type="submit" variant="secondary" className="shrink-0 sm:mt-8">
+      <Button type="submit" variant="secondary" className={`shrink-0 ${compact ? '' : 'sm:mt-8'}`}>
         Buscar
       </Button>
       {search !== null && (
-        <TextLink to={gestaoPaths.people} onClick={clearSearch} className="shrink-0 sm:mt-8">
+        <TextLink to={base} onClick={clearSearch} className={`shrink-0 ${compact ? 'self-center' : 'sm:mt-8'}`}>
           Limpar busca
         </TextLink>
       )}

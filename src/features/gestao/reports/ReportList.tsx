@@ -88,7 +88,7 @@ function ReportRow({ entry, selected }: { readonly entry: ReportEntry; readonly 
     <Link
       to={reportPath(entry.messageId)}
       aria-current={selected ? 'page' : undefined}
-      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-og-gold)_60%,transparent)] forced-colors:border-2 forced-colors:border-[Highlight]' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
+      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 forced-colors:border-2 forced-colors:border-[Highlight]' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="line-clamp-2 wrap-anywhere">{entry.text}</span>{' '}
