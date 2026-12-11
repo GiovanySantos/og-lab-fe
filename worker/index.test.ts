@@ -50,14 +50,14 @@ function expectSecurityHeaders(response: Response) {
 }
 
 describe('isApiPath', () => {
-  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/admin/reports'])(
+  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/admin/reports', '/access/me'])(
     'counts %s as og-lab-be’s',
     (path) => {
       expect(isApiPath(path)).toBe(true);
     },
   );
 
-  it.each(['/', '/entrar', '/gestao', '/sessions', '/administracao', '/academia', '/assets/index.js', '/x/session', '/public/diaries', '/public/diaries/1', '/diarios'])(
+  it.each(['/', '/entrar', '/gestao', '/sessions', '/administracao', '/academia', '/assets/index.js', '/x/session', '/public/diaries', '/public/diaries/1', '/diarios', '/acesso', '/accessories'])(
     'leaves %s to the app',
     (path) => {
       expect(isApiPath(path)).toBe(false);
