@@ -1,0 +1,169 @@
+import { describe, expect, it } from 'vitest';
+
+import diariesDefault from '../../../../contracts/diaries/v1/diaries.default.json';
+import diariesEmpty from '../../../../contracts/diaries/v1/diaries.empty.json';
+import diaryCreated from '../../../../contracts/diaries/v1/diary.created.json';
+import diaryDefault from '../../../../contracts/diaries/v1/diary.default.json';
+import forbidden from '../../../../contracts/diaries/v1/forbidden.json';
+import invalidInput from '../../../../contracts/diaries/v1/invalid-input.json';
+import messageCreated from '../../../../contracts/diaries/v1/message.created.json';
+import messageDefault from '../../../../contracts/diaries/v1/message.default.json';
+import messagesDefault from '../../../../contracts/diaries/v1/messages.default.json';
+import nicknameRequired from '../../../../contracts/diaries/v1/nickname-required.json';
+import notFound from '../../../../contracts/diaries/v1/not-found.json';
+import pinnedDefault from '../../../../contracts/diaries/v1/pinned.default.json';
+import pinnedNone from '../../../../contracts/diaries/v1/pinned.none.json';
+import rateLimited from '../../../../contracts/diaries/v1/rate-limited.json';
+import stale from '../../../../contracts/diaries/v1/stale.json';
+import unavailable from '../../../../contracts/diaries/v1/unavailable.json';
+import { HttpError } from '../../../lib/http';
+import {
+  DiariesContractError,
+  cleanText,
+  diaryFailureMessage,
+  diaryFailureMessages,
+  diaryGoneMessage,
+  diaryRefusals,
+  diaryTitleError,
+  diaryTitleMessages,
+  isDiaryRefusal,
+  messageGoneMessage,
+  messageTextError,
+  messageTextMessages,
+  newStrainError,
+  nicknameRequiredMessage,
+  parseDiary,
+  parseDiaryBody,
+  parseDiaryPage,
+  parseMessage,
+  parseMessageBody,
+  parseMessagePage,
+  parseNoContent,
+  parsePinnedBody,
+  sendFailureMessage,
+  sendFailureMessages,
+  staleDiaryMessage,
+  strainMessages,
+  strainsError,
+  textLength,
+} from './diariesContract';
+
+const httpError = (fixture: { status: number; body: { error: string } }) => new HttpError(fixture.status, fixture.body.error);
+
+describe('the diaries contract validator', () => {
+  it('reads every member fixture', () => {
+    const page = parseDiaryPage(diariesDefault.body);
+    expect(page.diaries.length).toBeGreaterThan(1);
+    expect(page.diaries[0]).toMatchObject({ title: 'Northern Lights no armário', visibility: 'public', pinned: true });
+    expect(parseDiaryPage(diariesEmpty.body)).toEqual({ diaries: [], nextCursor: null });
+    expect(parseDiaryBody(diaryDefault.body).owner).toEqual({ nickname: 'aninha' });
+    expect(parseDiaryBody(diaryCreated.body).isOwner).toBe(true);
+    expect(parsePinnedBody(pinnedDefault.body)?.pinned).toBe(true);
+    expect(parsePinnedBody(pinnedNone.body)).toBeNull();
+    expect(parseMessagePage(messagesDefault.body).messages[0]?.author).toEqual({ nickname: 'aninha' });
+    expect(parseMessageBody(messageCreated.body).text).toBe('Hoje fiz a primeira poda apical.');
+    expect(parseMessageBody(messageDefault.body).editedAt).not.toBeNull();
+    expect(parseNoContent(null)).toBeNull();
+  });
+
+  const diary = diaryDefault.body.diary;
+  const message = messageCreated.body.message;
+
+  it.each([
+    ['an extra key', { ...diary, cover: null }],
+    ['a numeric id', { ...diary, id: 1 }],
+    ['an unknown visibility', { ...diary, visibility: 'link' }],
+    ['a date that is not an instant', { ...diary, createdAt: 'ontem' }],
+    ['a string flag', { ...diary, pinned: 'yes' }],
+    ['no strains', { ...diary, strains: [] }],
+    ['a numeric strain', { ...diary, strains: [7] }],
+    ['an owner with a name', { ...diary, owner: { nickname: 'aninha', displayName: 'Ana' } }],
+  ])('refuses a diary with %s', (_case, value) => {
+    expect(() => parseDiary(value)).toThrow(DiariesContractError);
+  });
+
+  it.each([
+    ['an extra key', { ...message, media: [] }],
+    ['a numeric text', { ...message, text: 3 }],
+    ['an edit date that is not an instant', { ...message, editedAt: 'agora' }],
+    ['a string flag', { ...message, canReport: 'no' }],
+    ['a numeric author', { ...message, author: { nickname: 1 } }],
+  ])('refuses a message with %s', (_case, value) => {
+    expect(() => parseMessage(value)).toThrow(DiariesContractError);
+  });
+
+  it.each([
+    ['a list without its cursor', () => parseDiaryPage({ diaries: [] })],
+    ['a list with an empty cursor', () => parseDiaryPage({ diaries: [], nextCursor: '' })],
+    ['a feed without its cursor', () => parseMessagePage({ messages: [] })],
+    ['a feed with a long cursor', () => parseMessagePage({ messages: [], nextBefore: 'x'.repeat(201) })],
+    ['a diary body with more keys', () => parseDiaryBody({ diary, extra: 1 })],
+    ['a pinned body without its key', () => parsePinnedBody({})],
+    ['a message body without its key', () => parseMessageBody({})],
+    ['a 204 with a body', () => parseNoContent({})],
+  ])('refuses %s', (_case, read) => {
+    expect(read).toThrow(DiariesContractError);
+  });
+
+  it('tells the refusals apart by the fixtures’ exact strings', () => {
+    expect(diaryRefusals.notFound).toEqual({ status: notFound.status, error: notFound.body.error });
+    expect(diaryRefusals.stale).toEqual({ status: stale.status, error: stale.body.error });
+    expect(diaryRefusals.nicknameRequired).toEqual({ status: nicknameRequired.status, error: nicknameRequired.body.error });
+    expect(diaryRefusals.forbidden).toEqual({ status: forbidden.status, error: forbidden.body.error });
+    expect(isDiaryRefusal(httpError(stale), 'stale')).toBe(true);
+    expect(isDiaryRefusal(httpError(nicknameRequired), 'stale')).toBe(false);
+  });
+
+  it('turns every failure into its pt-BR text, never the server’s', () => {
+    expect(diaryFailureMessage(httpError(notFound))).toBe(diaryGoneMessage);
+    expect(diaryFailureMessage(httpError(notFound), 'message')).toBe(messageGoneMessage);
+    expect(diaryFailureMessage(httpError(stale))).toBe(staleDiaryMessage);
+    expect(diaryFailureMessage(httpError(nicknameRequired))).toBe(nicknameRequiredMessage);
+    const others = [forbidden, invalidInput, rateLimited, unavailable].map((fixture) => diaryFailureMessage(httpError(fixture)));
+    others.push(diaryFailureMessage(new Error('offline')));
+    for (const text of others) {
+      expect(diaryFailureMessages).toContain(text);
+    }
+    expect(new Set(others).size).toBe(4);
+
+    const sends = [notFound, nicknameRequired, forbidden, invalidInput, rateLimited, unavailable].map((fixture) =>
+      sendFailureMessage(httpError(fixture)),
+    );
+    expect(sends).toEqual([...sendFailureMessages]);
+  });
+});
+
+describe('the diary fields', () => {
+  it('counts and cleans text as og-lab-be does', () => {
+    expect(textLength('  é  ')).toBe(1);
+    expect(textLength('🌱🌱')).toBe(2);
+    expect(cleanText(' linha 1\r\nlinha 2 ')).toBe('linha 1\nlinha 2');
+  });
+
+  it('checks the diary name', () => {
+    expect(diaryTitleError(' ')).toBe(diaryTitleMessages[0]);
+    expect(diaryTitleError('a'.repeat(80))).toBeUndefined();
+    expect(diaryTitleError('a'.repeat(81))).toBe(diaryTitleMessages[1]);
+    expect(diaryTitleError('Diário​')).toBe(diaryTitleMessages[2]);
+    expect(diaryTitleError('linha\nquebrada')).toBe(diaryTitleMessages[2]);
+  });
+
+  it('checks a strain before it joins the list, and the list before a save', () => {
+    expect(newStrainError(' ', [])).toBe(strainMessages[5]);
+    expect(newStrainError('a'.repeat(61), [])).toBe(strainMessages[1]);
+    expect(newStrainError('Blue\u0007', [])).toBe(strainMessages[4]);
+    expect(newStrainError(' blue dream ', ['Blue Dream'])).toBe(strainMessages[2]);
+    expect(newStrainError('Haze', Array.from({ length: 10 }, (_, index) => `G${String(index)}`))).toBe(strainMessages[3]);
+    expect(newStrainError('Haze', ['Blue Dream'])).toBeUndefined();
+    expect(strainsError([])).toBe(strainMessages[0]);
+    expect(strainsError(['Haze'])).toBeUndefined();
+  });
+
+  it('checks a message, line breaks allowed', () => {
+    expect(messageTextError('\n ')).toBe(messageTextMessages[0]);
+    expect(messageTextError('a'.repeat(4000))).toBeUndefined();
+    expect(messageTextError('a'.repeat(4001))).toBe('A mensagem pode ter até 4.000 caracteres.');
+    expect(messageTextError('linha 1\nlinha 2')).toBeUndefined();
+    expect(messageTextError('tab\there')).toBe(messageTextMessages[2]);
+  });
+});

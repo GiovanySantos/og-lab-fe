@@ -1,3 +1,4 @@
+import { diariesPath } from '../../features/diarios/diaryPaths';
 import type { MenuIconName } from './MenuIcon';
 
 export interface NavigationArea {
@@ -16,7 +17,7 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
   { label: 'Discussões', to: null, icon: 'discussions' },
-  { label: 'Diários', to: null, icon: 'diaries' },
+  { label: 'Diários', to: diariesPath, icon: 'diaries' },
   { label: 'Comunidade', to: null, icon: 'community' },
   { label: 'Canais', to: null, icon: 'channels' },
   { label: 'Política', to: null, icon: 'politics' },
@@ -24,12 +25,15 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Parceiros', to: null, icon: 'partners' },
 ];
 
+/** The areas the published app links to: the home page and Diários. */
+const publishedPaths: readonly string[] = [homePath, diariesPath];
+
 /**
- * The published menu (decisions, 2026-12-07, 2026-12-08 and 2026-12-10): the same areas in the
- * same order, every one "Em breve" except «Início», which links to the home page, the index route
- * built with the mosaic Início.
+ * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10 and 2026-12-11): the same
+ * areas in the same order, every one "Em breve" except «Início», which links to the home page,
+ * and «Diários».
  */
 export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
   ...area,
-  to: area.to === homePath ? homePath : null,
+  to: area.to !== null && publishedPaths.includes(area.to) ? area.to : null,
 }));

@@ -16,6 +16,9 @@ const vitePort = 5199;
 const debugPort = 9339;
 const base = `http://127.0.0.1:${String(vitePort)}`;
 
+/** «Northern Lights no armário», the mocks' first diary (`contracts/diaries/v1/diaries.default.json`). */
+const diaryScreen = '/diarios/3b9e7c21-4a5f-4d8e-b6c0-1f2a3d4e5f60';
+
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
@@ -27,6 +30,15 @@ const screens: readonly string[] = [
   '/?session=remember&notices=error',
   '/?session=remember&rules=none',
   '/?session=remember&rules=error',
+  '/diarios?session=remember',
+  `${diaryScreen}?session=remember`,
+  `${diaryScreen}?session=remember&diaryWrites=error`,
+  `${diaryScreen}?session=admin`,
+  '/diarios?session=remember&diaries=empty',
+  '/diarios?session=remember&diaries=error',
+  '/diarios?session=remember&diaries=many&messages=many',
+  '/diarios?session=remember&messages=empty',
+  '/diarios?session=remember&messages=error',
   '/gestao/pessoas?session=admin',
   '/gestao/cargos?session=admin',
   '/gestao/aulas-ao-vivo?session=admin',
@@ -38,6 +50,7 @@ const screens: readonly string[] = [
 
 /** Phone, tablet, laptops (short ones included) and desktops. */
 const sizes: readonly (readonly [number, number])[] = [
+  [320, 640],
   [360, 740],
   [768, 1024],
   [1024, 700],
@@ -200,7 +213,7 @@ function asMeasure(value: unknown): Measure | undefined {
   return { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow };
 }
 
-/** The sizes of «Perfil»'s tiles, to compare before and after an action. */
+/** The sizes of the tiles of «Perfil» and Diários, to compare before and after an action. */
 const tileSizes = `JSON.stringify([...document.querySelectorAll('main section')].map((tile) => {
   const box = tile.getBoundingClientRect();
   return [Math.round(box.width), Math.round(box.height)];
@@ -218,6 +231,26 @@ const profileActions: readonly { readonly name: string; readonly script: string 
   },
 ];
 
+/** The text box's value as typing would set it, so React sees it. */
+const typeInComposer = (text: string) => `(() => {
+  const box = document.querySelector('main textarea');
+  const setValue = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')?.set;
+  if (box !== null && setValue !== undefined) {
+    setValue.call(box, ${JSON.stringify(text)});
+    box.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+})()`;
+
+const sendFromComposer = `document.querySelector('main form button[type="submit"]')?.click()`;
+
+/** Actions on a diary that show a count or an error: none may change a tile's size. */
+const diaryActions: readonly { readonly name: string; readonly script: string }[] = [
+  { name: 'sending an empty message', script: sendFromComposer },
+  { name: 'typing near the limit', script: typeInComposer('a'.repeat(3600)) },
+  { name: 'typing over the limit', script: typeInComposer('a'.repeat(4001)) },
+  { name: 'sending a message', script: `${typeInComposer('Mensagem do teste de layout.')}, ${sendFromComposer}` },
+];
+
 function check(size: readonly [number, number], path: string, measure: Measure): string[] {
   const [width] = size;
   const where = `${String(size[0])}×${String(size[1])} ${path}`;
@@ -227,6 +260,10 @@ function check(size: readonly [number, number], path: string, measure: Measure):
   }
   if (width >= 768 && measure.pageHeight > measure.viewHeight) {
     problems.push(`${where}: the page scrolls (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
+  }
+  // On a phone a diary is exactly the window's height between the banner and the menu bar.
+  if (width < 768 && path.startsWith('/diarios/') && measure.pageHeight > measure.viewHeight) {
+    problems.push(`${where}: the diary is taller than the window (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
   }
   if (width >= 768 && measure.mainOverflow > 0) {
     problems.push(`${where}: main scrolls by ${String(measure.mainOverflow)} px; scroll inside a card instead.`);
@@ -275,8 +312,10 @@ async function run(): Promise<string[]> {
         await sleep(400);
         problems.push(...check(size, path, asMeasure(await page.evaluate(probe)) ?? measure));
 
-        if (path.startsWith('/perfil') && size[0] >= 768) {
-          for (const action of profileActions) {
+        const actions =
+          path.startsWith('/perfil') && size[0] >= 768 ? profileActions : path.startsWith('/diarios/') ? diaryActions : [];
+        if (actions.length > 0) {
+          for (const action of actions) {
             const before = await page.evaluate(tileSizes);
             await page.evaluate(action.script);
             await sleep(800);

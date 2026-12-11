@@ -58,18 +58,22 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, and «Diários», and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
     const home = within(navigation).getByRole('link', { name: 'Início' });
 
+    const diaries = within(navigation).getByRole('link', { name: 'Diários' });
+
     expect(items.map((item) => item.textContent)).toEqual(
-      menuAreas.map((area) => (area === 'Início' ? area : `${area}Em breve`)),
+      menuAreas.map((area) => (area === 'Início' || area === 'Diários' ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 1);
-    expect(within(navigation).getAllByRole('link')).toEqual([home]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 2);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, diaries]);
+    expect(diaries).toHaveAttribute('href', '/diarios');
+    expect(diaries).not.toHaveAttribute('aria-current');
     expect(home).toHaveAttribute('href', '/');
     expect(home).toHaveAttribute('aria-current', 'page');
   });

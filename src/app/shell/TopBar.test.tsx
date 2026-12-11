@@ -19,7 +19,7 @@ const menuAreas = [
   'Biblioteca',
   'Parceiros',
 ];
-const unbuiltAreas = menuAreas.filter((area) => area !== 'Academia OG' && area !== 'Início');
+const unbuiltAreas = menuAreas.filter((area) => area !== 'Academia OG' && area !== 'Início' && area !== 'Diários');
 
 function renderTopBar() {
   const rendered = renderAcademiaRoute('/academia');
@@ -81,7 +81,7 @@ describe('TopBar', () => {
       expect(item).toHaveTextContent(`${area}Em breve`);
       expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
     }
-    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia']);
+    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/diarios']);
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
   });
 
@@ -107,7 +107,7 @@ describe('TopBar', () => {
     expect(signOut.closest('ul')?.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('lets the keyboard stop on Início and Academia OG, then on «Sair»', async () => {
+  it('lets the keyboard stop on Início, Academia OG and Diários, then on «Sair»', async () => {
     const user = userEvent.setup();
     const { menu } = renderTopBar();
     const pageTitle = screen.getByRole('heading', { level: 1, name: 'Academia OG' });
@@ -123,6 +123,9 @@ describe('TopBar', () => {
 
     await user.tab();
     expect(within(menu).getByRole('link', { name: 'Academia OG' })).toHaveFocus();
+
+    await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Diários' })).toHaveFocus();
 
     await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
@@ -141,6 +144,7 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current');
 
     screen.getByRole('heading', { level: 1 }).blur();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

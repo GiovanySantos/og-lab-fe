@@ -1,6 +1,7 @@
 # Grow diaries (v1)
 
-- Date: 2026-12-09. Status: specified, not built. Neither og-lab-be nor this app implements it yet.
+- Date: 2026-12-09, amended 2026-12-11. Status: the members' part (list, diary, feed, pin, settings, reports sent) is built in the app against the mocks (`src/features/diarios/`, route `/diarios`); the public page and «Gestão› Denúncias» are the second part, not built. og-lab-be does not implement the contract yet.
+- Layout: the prototype approved by the owner on 2026-12-11 ([«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), list B and messages C) wins over the canvas boards below for the layout; the canvas keeps the states and structure ([decisions.md](../decisions.md), 2026-12-11).
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)), the final screens plan approved by the owner on 2026-12-09 ([canvas «OG Lab — Telas: plano final de implementação»](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Lista*`, `V2Diario*`, `V2NovoDiario*`, `V2NovaEntradaCelular`, `V2Publica*` and `V2Denuncias`), which wins over the earlier [«OG Lab — Diários»](https://claude.ai/artifact/4jTfpqeJfq3pHims2C72BM) canvas wherever the two differ.
 - Contract: [`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md). The nickname lives in the profile ([profile.md](profile.md), [`contracts/profile/v1/`](../../contracts/profile/v1/README.md)).
 - Look: the mosaic ([design-system.md](../design-system.md#mosaic)). This spec states behaviour; the canvas holds the layout of every screen and state.

@@ -37,6 +37,8 @@
       "/profile/*",
       "/home",
       "/home/*",
+      "/diaries",
+      "/diaries/*",
       "/assets/*",
       "/app-config/captcha"
     ]
