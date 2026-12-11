@@ -763,3 +763,16 @@ Decided by: owner. Specified in [design-system.md](design-system.md) ("Brand fil
 
 - The four logo files the owner sent are kept in `src/assets/brand/`: colour, white and black one-colour (transparent), and colour on black, each as a 1024 px master, with the colour logo's 1x/2x/3x sizes for the menu, the phone's banner and the auth panel. Like every image the project keeps, they hold no metadata.
 - **Deferred**: where the logo goes on screen and in which form were put off by the owner on 2026-12-11, for a later proposal (a first one, at the top of the side menu, read poorly at that size). The app keeps the text «OG LAB» (`BrandMark`); the brand files stay in the repository for that proposal.
+
+## 2026-12-11: Diários side by side, messages in bubbles, the toothed gear
+
+Decided by: owner (the layout, on the [«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), options B for the list and C for the messages), Tech Lead (how). Specified in [specs/diaries.md](specs/diaries.md) and [design-system.md](design-system.md#diários).
+
+- **Side by side from `md`.** `/diarios` and `/diarios/:id` show the list (five columns) and the open diary (seven) in two tiles as tall as the window, with no page scroll; the list's item of the open diary is marked. `/diarios` opens the list's first diary there. Below `md` the list and the diary are separate screens, and the diary has «Diários» to go back.
+- **On a phone the diary takes the window's height** between the banner and the menu bar; the feed scrolls inside the tile and the text box stays in view under it.
+- **Messages are bubbles** with the author's avatar, the reader's own in green, the newest at the bottom, older ones loading as the reader scrolls up. A divider names each day, **always as dd/mm/aaaa**: never «hoje», «ontem» or a weekday. A bubble shows only the time (HH:MM), and the list's last activity is dd/mm/aaaa too. Dates are São Paulo's.
+- **A message's actions** («Editar», «Apagar», «Denunciar»), only those the reader may use, sit beside the bubble and show on hover and focus; on touch, a tap on the message shows them.
+- **The gear is a toothed gear**, as on the prototype: it replaces the sun-like «settings» icon everywhere (the «Gestão» item of the side menu included).
+- **The phone's menu bar** fades the edge that has more items while it scrolls, and opens with the current tab centred (amends «Scroll» under SideMenu in design-system.md).
+- Short notices after an action («Diário criado.», «Denúncia enviada») are a toast at the window's foot, over the page, so nothing moves.
+- Divergences left for later: Início's «Diário fixado» tile does not read `GET /diaries/pinned` yet; the public page and «Gestão› Denúncias» are the second part of Diários.

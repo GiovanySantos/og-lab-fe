@@ -81,6 +81,11 @@ function profileOf(account: MockAccount): MockProfile {
   return profile;
 }
 
+/** The account's nickname in the mock profiles, for the diaries mock; `null` while it has none. */
+export function mockNicknameOf(account: MockAccount): string | null {
+  return profileOf(account).nickname;
+}
+
 function profileBody(account: MockAccount) {
   const { unnamed, nickname, pronoun } = profileOf(account);
 

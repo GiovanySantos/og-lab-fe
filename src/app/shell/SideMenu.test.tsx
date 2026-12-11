@@ -103,6 +103,9 @@ describe('SideMenu', () => {
     expectOpen(menu, true);
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Diários' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
     expectOpen(menu, true);
 
@@ -163,7 +166,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Diários'));
+    await tap(user, within(menu).getByText('Discussões'));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);

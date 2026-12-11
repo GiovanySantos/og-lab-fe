@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react';
 
+import { gearHub, gearOutline } from '../../components/gearIcon';
+
 /** The side menu's icons, drawn on the design canvas (decisions, 2026-12-09). */
 const paths = {
   home: (
@@ -66,10 +68,11 @@ const paths = {
       <path d="M10 21v-4h4v4" />
     </>
   ),
+  // A toothed gear (owner, 2026-12-11): the circle with rays it replaced read as a sun.
   settings: (
     <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" />
+      <path d={gearOutline} />
+      <circle {...gearHub} />
     </>
   ),
   signOut: (

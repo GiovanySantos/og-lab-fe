@@ -48,7 +48,7 @@ function expectSecurityHeaders(response: Response) {
 }
 
 describe('isApiPath', () => {
-  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices'])(
+  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned'])(
     'counts %s as og-lab-be’s',
     (path) => {
       expect(isApiPath(path)).toBe(true);

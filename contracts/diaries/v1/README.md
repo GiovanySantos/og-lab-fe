@@ -1,6 +1,6 @@
 # Diaries contract v1
 
-> **Status: not yet implemented by og-lab-be.** Written ahead of either side's code, from [`docs/specs/diaries.md`](../../../docs/specs/diaries.md). Nothing in og-lab-be or in this app answers or calls these routes yet, and no runtime validator or mock exists for them; the pull requests that build the feature add those. Until og-lab-be copies this folder, `cmp` against its copy is not expected to pass.
+> **Status: not yet implemented by og-lab-be.** Written ahead of either side's code, from [`docs/specs/diaries.md`](../../../docs/specs/diaries.md). The app calls the member routes, with a runtime validator (`src/features/diarios/api/diariesContract.ts`) and the MSW mock (`src/mocks/diariesHandlers.ts`); the public routes and `/admin/reports` have neither yet. Until og-lab-be copies this folder, `cmp` against its copy is not expected to pass.
 
 The contract between the app and og-lab-be for grow diaries: the members' list, a diary and its feed, the one pinned diary, reports, the admins' report queue, and the public read-only API. The backend keeps a copy of this folder, and both copies must stay byte-identical (check with `cmp`): a change here is a contract change, made in both repositories together.
 

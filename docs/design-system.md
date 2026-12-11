@@ -236,6 +236,14 @@ The main navigation (decisions, 2026-12-09): one list of liquid glass in two lay
 - **Opening and closing the pill**: a mouse hover opens it and leaving closes it; focus entering it opens it and focus leaving closes it (except while the mouse still hovers it, as after a click on a link); Escape closes it wherever focus is, and focus stays put (the next focus move inside opens it again). On touch (the last pointer down was a finger or a pen, as on a tablet from `md`) a tap on the pill toggles it, a tap on a link closes it as the page changes, a tap on «Sair» leaves it as it is, and a tap outside closes it; the focus a tapped link takes on some browsers does not open it.
 - **Above and below**: `z-20`, below the skip link (`z-30`) and Client View (`z-50`, which also makes the banner inert).
 
+### IconButton (`src/components/IconButton.tsx`)
+
+A round icon-only button: 44 px (`md`) or 36 px (`sm`, beside a message bubble, where the row's 44 px target holds it), a 12 % `off-white` fill, `off-white` icon. Its name is `label` (`aria-label`), shown on hover and focus as a tooltip under it or above it (`tooltip`), hidden from assistive technology. With `pressed` it is a toggle (`aria-pressed`) and, pressed, `og-gold` with `plant-black` icon: «Fixar no início». The gear (`gearOutline`, `src/components/gearIcon.ts`) is the toothed gear of the Diários prototype, shared with `MenuIcon`'s «settings».
+
+### Toast (`src/components/Toast.tsx`)
+
+A short notice after an action that leaves nothing on screen to carry it («Diário criado.», «Mensagem apagada.», «Denúncia enviada»). A filled `off-white` pill with `plant-black` text, centred at the window's foot (above the phone's menu bar, 24 px from the bottom from `md`), fixed over the page, so it never moves anything. Its `role="status"` region exists from the first render; `useToast()` writes it (with `useLiveText`, so a repeated notice is read again) and it clears after 4 s. It takes no pointer and holds no control. A page that uses it wraps itself in `ToastProvider`.
+
 ### SessionUser (`src/app/shell/SessionUser.tsx`)
 
 The side menu's last group, after the rule, while signed in: «Gestão» for an admin only (a `MenuLink`, current on every `/gestao` page), then «Sair». «Sair» is a button named by its label alone (`aria-labelledby`) and described by its note, the e-mail, read as «Conectado como …» (the prefix is screen-reader only). The «Gestão» link only serves the UI: `/admin` checks the admin role on every request.
@@ -404,6 +412,17 @@ The look of Início, Diários, Denúncias and Perfil, approved by the owner on 2
 - **The rules button**: an icon button 44 px round, named «Regras da comunidade», with a visual tooltip hidden from assistive technology; while acceptance is pending, an `og-gold` dot (CanvasText in forced colours) and the description «, aceite pendente».
 
 Measured contrast (WCAG 2.x ratios): `off-white` on `#1F6B35` 5.94, on `#2F5D46` 6.87, on `#16201A` 15.19; `green-gray` on `#16201A` 9.11; `#16201A` on `#C9A24A` 6.97; the gold tile against `plant-black` 7.70.
+
+## Diários
+
+The members' screens of [specs/diaries.md](specs/diaries.md), as the owner approved them on 2026-12-11 ([decisions.md](decisions.md)); `src/features/diarios/`.
+
+- **Layout.** From `md` a 12-column grid of one row as tall as the content row: the list tile (`tile-deep-green`, five columns) and the diary tile (dark, seven columns); each scrolls inside (`scroll-inside`), never the page. Below `md` one tile per screen: the list (the page scrolls; its body keeps at least 320 px, so its states never change its height) or the diary, exactly the window's height less the banner and the menu bar (`100dvh` minus `--diary-chrome`).
+- **The list.** «Diários» and «Novo diário» (pill, `success-green`), the search (a filled field, `role="search"`) and the segmented «Todos» / «Meus diários» (`aria-pressed`, an invisible semibold copy keeping each width). A row is a link (`aria-current="page"` when open, an `og-gold` inset ring) with «@apelido · dd/mm/aaaa», the gold pin chip («Fixado», shown from `lg`), the name with the new-content dot, and the strain and visibility chips. The next page loads as the end comes into view; a status line counts the rows for screen readers.
+- **The diary.** The header: the name (h2), the pin toggle and, for the owner, the gear; for an admin who is not the owner, «Apagar diário» instead. Under it «por @apelido» and the chips, one line that scrolls sideways on a phone. Then the feed, a focusable region «Mensagens», and the text box.
+- **The feed.** A day divider (dd/mm/aaaa between two rules) above each day's first message; a message is the avatar (36 px, initials of the nickname, a tone from it), the bubble (22 px radius, the reader's own in a green mix, others `plant-black` 35 %) with «@apelido», the time and the text, «(editada)» after an edit. The actions are `sm` `IconButton`s beside the bubble (over its top right corner on a phone), `opacity-0` until the row is hovered or holds focus; a tap focuses the row. Opening, it is at the bottom; older pages load above without moving what the reader sees.
+- **The text box.** A filled pill that grows from 44 to 132 px with its text, then scrolls; Enter sends, Shift+Enter breaks the line. One reserved line under it holds the count from 3,500 characters («3.600 de 4.000 caracteres») or the error, short enough for one line at 320 px.
+- **Dialogs.** «Novo diário» and «Configurações do diário» are `FormDialog`s: the name, «Genéticas» as removable chips with «Adicionar» (Enter adds), «Público por link»; the settings add the public link with «Copiar link», its room kept while the diary is for members only, and «Apagar diário». A stale save reloads the fields in the same open dialog with the message.
 
 ## Layout stability
 

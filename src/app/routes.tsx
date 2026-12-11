@@ -63,7 +63,7 @@ const academiaAreaRoutes: RouteObject[] = [
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, «Perfil», the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile` or `/home`, which the dev proxy and the hosting Worker send to og-lab-be
+ * `/admin`, `/academy`, `/profile`, `/home` or `/diaries`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
@@ -93,6 +93,11 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
       children: [
         { index: true, element: <SignedInHomePage /> },
         { path: 'perfil', element: <ProfilePage /> },
+        {
+          path: 'diarios/:id?',
+          // Its own chunk: only a member who opens Diários loads it.
+          lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
+        },
         ...areaRoutes,
         gestaoRoute,
         { path: '*', element: <NotFoundPage /> },
@@ -103,7 +108,8 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 
 /**
  * The app as published (decisions, 2026-12-08 and 2026-12-10): sign-in, the home page, «Perfil»,
- * «Gestão» for admins, and in the menu «Início» as a link and every other area "Em breve". No
+ * Diários, «Gestão» for admins, and in the menu «Início» and «Diários» as links and every other
+ * area "Em breve". No
  * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);

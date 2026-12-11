@@ -57,21 +57,21 @@ describe('the app Vite config', () => {
     );
   });
 
-  it('sends /session, /admin, /academy, /profile and /home to og-lab-be by one key, as sent, with no X-Forwarded-*', () => {
+  it('sends /session, /admin, /academy, /profile, /home and /diaries to og-lab-be by one key, as sent, with no X-Forwarded-*', () => {
     expect(appViteConfig({ command: 'serve', mode: 'be' }).server?.proxy).toEqual({
       [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false },
     });
     expect(devApiTarget).toBe('http://127.0.0.1:3000');
   });
 
-  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1'])(
+  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1', '/diaries', '/diaries/pinned', '/diaries?scope=mine'])(
     'proxies %s',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(true);
     },
   );
 
-  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/'])(
+  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/diarios', '/diarios/1', '/diariesx', '/'])(
     'leaves %s to the app',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(false);
