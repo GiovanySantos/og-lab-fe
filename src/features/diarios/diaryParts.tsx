@@ -147,8 +147,17 @@ export function MessageBubble({ message }: { readonly message: BubbleMessage }) 
       <div
         className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border border-transparent px-4 py-2.5 ${authorTone(message.author.nickname)}`}
       >
+        {/* The nickname never breaks inside itself: when the line has no room the time moves under
+            it, and a nickname wider than the bubble ends in an ellipsis (its whole text is still
+            read, and shown on hover). */}
         <p className="flex flex-wrap items-baseline gap-x-1.5">
-          <span className="text-[0.9375rem] font-semibold wrap-anywhere">@{message.author.nickname}</span>
+          <span
+            data-nickname=""
+            title={`@${message.author.nickname}`}
+            className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold"
+          >
+            @{message.author.nickname}
+          </span>
           <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
             {formatDiaryTime(message.createdAt)}
           </time>

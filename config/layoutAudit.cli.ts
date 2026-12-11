@@ -56,7 +56,9 @@ const screens: readonly string[] = [
   '/?session=remember&pinned=none',
   '/public/diaries',
   publicDiaryScreen,
+  // Eight authors, one with a 20-character nickname: no nickname may break, at 320 px included.
   `${publicDiaryScreen}?messages=many`,
+  `${diaryScreen}?session=remember&messages=many`,
   privateDiaryScreen,
   '/public/diaries?public=empty',
   '/public/diaries?public=many',
@@ -208,6 +210,10 @@ const probe = `(() => {
     pageWidth: root.scrollWidth,
     viewWidth: root.clientWidth,
     mainOverflow: main === null ? 0 : main.scrollHeight - main.clientHeight,
+    wrappedNicknames: [...document.querySelectorAll('[data-nickname]')].filter((node) => {
+      const lineHeight = Number.parseFloat(getComputedStyle(node).lineHeight);
+      return node.getClientRects().length > 1 || node.getBoundingClientRect().height > lineHeight * 1.5;
+    }).map((node) => node.textContent ?? ''),
   };
 })()`;
 
@@ -219,13 +225,15 @@ interface Measure {
   readonly pageWidth: number;
   readonly viewWidth: number;
   readonly mainOverflow: number;
+  /** Nicknames drawn over more than one line: a nickname never breaks inside itself. */
+  readonly wrappedNicknames: readonly string[];
 }
 
 function asMeasure(value: unknown): Measure | undefined {
   if (!isRecord(value)) {
     return undefined;
   }
-  const { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow } = value;
+  const { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow, wrappedNicknames } = value;
   if (
     typeof ready !== 'boolean' ||
     typeof title !== 'string' ||
@@ -233,11 +241,21 @@ function asMeasure(value: unknown): Measure | undefined {
     typeof viewHeight !== 'number' ||
     typeof pageWidth !== 'number' ||
     typeof viewWidth !== 'number' ||
-    typeof mainOverflow !== 'number'
+    typeof mainOverflow !== 'number' ||
+    !Array.isArray(wrappedNicknames)
   ) {
     return undefined;
   }
-  return { ready, title, pageHeight, viewHeight, pageWidth, viewWidth, mainOverflow };
+  return {
+    ready,
+    title,
+    pageHeight,
+    viewHeight,
+    pageWidth,
+    viewWidth,
+    mainOverflow,
+    wrappedNicknames: wrappedNicknames.filter((text): text is string => typeof text === 'string'),
+  };
 }
 
 /** The sizes of the tiles of «Perfil» and Diários, to compare before and after an action. */
@@ -291,6 +309,9 @@ function check(size: readonly [number, number], path: string, measure: Measure):
   // On a phone a diary is exactly the window's height between the banner and the menu bar.
   if (width < 768 && (path.startsWith('/diarios/') || path.startsWith('/public/diaries/')) && measure.pageHeight > measure.viewHeight) {
     problems.push(`${where}: the diary is taller than the window (${String(measure.pageHeight)} > ${String(measure.viewHeight)} px).`);
+  }
+  if (measure.wrappedNicknames.length > 0) {
+    problems.push(`${where}: a nickname breaks over lines (${measure.wrappedNicknames.join(', ')}).`);
   }
   if (width >= 768 && measure.mainOverflow > 0) {
     problems.push(`${where}: main scrolls by ${String(measure.mainOverflow)} px; scroll inside a card instead.`);

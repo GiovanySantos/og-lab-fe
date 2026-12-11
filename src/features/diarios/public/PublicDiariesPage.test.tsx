@@ -9,6 +9,7 @@ import diariesDefault from '../../../../contracts/diaries/v1/diaries.default.jso
 import publicDiariesDefault from '../../../../contracts/diaries/v1/public-diaries.default.json';
 import { publicRoutes } from '../../../app/publicRoutes';
 import { mutationDefaults, queryDefaults } from '../../../app/queryClient';
+import { resetMockDiaries } from '../../../mocks/diariesHandlers';
 import { type PublicDiariesScenario, publicDiariesHandlers } from '../../../mocks/publicDiariesHandlers';
 import { server } from '../../../test/server';
 import { publicDiaryPaths } from './publicDiariesApi';
@@ -188,6 +189,17 @@ describe('the public diaries', () => {
     ).toBeInTheDocument();
     expect(feed.querySelector('b, img, a')).toBeNull();
     expectOnlyPublicLinks();
+  });
+
+  it('keeps a 20-character nickname on one line, cut with an ellipsis rather than broken', async () => {
+    resetMockDiaries('default', 'many');
+    renderPublic(publicDiaryPath(northern));
+
+    const feed = await screen.findByRole('region', { name: 'Mensagens' });
+    const nickname = (await within(feed).findAllByText('@umapelidobemcomprido'))[0];
+    expect(nickname).toHaveClass('truncate');
+    expect(nickname).not.toHaveClass('wrap-anywhere');
+    expect(nickname).toHaveAttribute('title', '@umapelidobemcomprido');
   });
 
   it('searches the list as the visitor types', async () => {
