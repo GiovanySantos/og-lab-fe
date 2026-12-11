@@ -117,7 +117,7 @@ The OG LAB logo, alone in the banner above every signed-in page and at the top o
 
 ### Brand files (`src/assets/brand/`)
 
-The OG Lab logo the owner sent (2026-12-11): the ring with «AUTHENTIC», «OG LAB» and «BY FPUNK», the flask and the leaves. The files are kept in the repository to be imported by the code, so the build fingerprints them; the app does not use them yet (the text `BrandMark` stays until the owner approves where the logo goes). Every master is cropped to the ring with a 1 % margin, 1024 × 1024 px:
+The OG Lab logo the owner sent (2026-12-11): the ring with «AUTHENTIC», «OG LAB» and «BY FPUNK», the flask and the leaves. The files are kept in the repository to be imported by the code, so the build fingerprints them; the app does not use them yet: where the logo goes on screen is deferred (owner, 2026-12-11), and the text `BrandMark` stays. Every master is cropped to the ring with a 1 % margin, 1024 × 1024 px:
 
 | File | What | Use it |
 |---|---|---|

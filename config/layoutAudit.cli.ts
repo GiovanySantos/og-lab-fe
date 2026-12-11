@@ -98,9 +98,8 @@ class Page {
   private constructor(private readonly socket: WebSocket) {
     socket.addEventListener('message', (event) => {
       const message: unknown = JSON.parse(String(event.data));
-      if (isRecord(message) && typeof message['id'] === 'number') {
-        this.pending.get(message['id'])?.(message);
-        this.pending.delete(message['id']);
+      if (isRecord(message) && 'id' in message) {
+        this.settle(message['id'], message);
       }
     });
   }
@@ -116,6 +115,21 @@ class Page {
       });
     });
     return new Page(socket);
+  }
+
+  /**
+   * Hands a reply to the request that awaits it. The reply's `id` is only compared with the ids
+   * this page sent, never used to look a function up; an id it never sent fails the audit.
+   */
+  private settle(id: unknown, message: Record<string, unknown>): void {
+    for (const [sentId, resolve] of this.pending) {
+      if (sentId === id) {
+        this.pending.delete(sentId);
+        resolve(message);
+        return;
+      }
+    }
+    throw new Error(`Chrome replied to a request this audit never sent (id ${JSON.stringify(id)}).`);
   }
 
   send(method: string, params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
