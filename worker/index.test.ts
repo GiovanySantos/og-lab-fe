@@ -7,8 +7,10 @@ import worker, {
   type FetchBinding,
   apiResponseCsp,
   droppedAddressHeaders,
+  droppedPublicRequestHeaders,
   handleRequest,
   isApiPath,
+  isPublicDiariesPath,
 } from './index.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
@@ -63,7 +65,89 @@ describe('isApiPath', () => {
   );
 });
 
+describe('isPublicDiariesPath', () => {
+  it.each(['/diaries/public', '/diaries/public/', '/diaries/public/1', '/diaries/public/1/messages'])(
+    'counts %s as the public diaries API',
+    (path) => {
+      expect(isPublicDiariesPath(path)).toBe(true);
+    },
+  );
+
+  it.each(['/diaries', '/diaries/1', '/diaries/publicity', '/diaries/1/public', '/public/diaries', '/admin/reports'])(
+    'leaves %s to the member routes',
+    (path) => {
+      expect(isPublicDiariesPath(path)).toBe(false);
+    },
+  );
+});
+
 describe('the hosting Worker', () => {
+  it('forwards the public diaries API without the reader’s cookies or token', async () => {
+    const { binding, received } = recordingBinding();
+
+    await handleRequest(
+      new Request(`${origin}/diaries/public/1/messages?before=x`, {
+        headers: { Cookie: 'oglab_refresh=secret', Authorization: 'Bearer token', 'CF-Connecting-IP': '203.0.113.9' },
+      }),
+      betaEnv(binding),
+    );
+
+    const forwarded = onlyRequest(received);
+    for (const name of droppedPublicRequestHeaders) {
+      expect(forwarded.headers.has(name)).toBe(false);
+    }
+    expect(forwarded.url).toBe(`${origin}/diaries/public/1/messages?before=x`);
+    expect(forwarded.headers.get('x-env-id')).toBe('beta');
+    expect(forwarded.headers.get('X-Forwarded-For')).toBe('203.0.113.9');
+  });
+
+  it('keeps the cookies and token on the member diary routes', async () => {
+    const { binding, received } = recordingBinding();
+
+    await handleRequest(
+      new Request(`${origin}/diaries/1`, { headers: { Cookie: 'a=b', Authorization: 'Bearer token' } }),
+      betaEnv(binding),
+    );
+
+    const forwarded = onlyRequest(received);
+    expect(forwarded.headers.get('Cookie')).toBe('a=b');
+    expect(forwarded.headers.get('Authorization')).toBe('Bearer token');
+  });
+
+  it('strips any cookie, CORS grant and cache directive og-lab-be sets on a public diaries answer', async () => {
+    const { binding } = recordingBinding(() => {
+      const headers = new Headers({
+        'Content-Type': 'application/json',
+        'Cache-Control': 'public, max-age=600',
+        'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Credentials': 'true',
+        'Access-Control-Expose-Headers': 'Retry-After',
+      });
+      headers.append('Set-Cookie', 'a=1; Path=/');
+      headers.append('Set-Cookie', 'b=2; Path=/');
+      return new Response('{"diaries":[],"nextCursor":null}', { status: 200, headers });
+    });
+    const response = await handleRequest(new Request(`${origin}/diaries/public`), betaEnv(binding));
+
+    expectSecurityHeaders(response);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expect(response.headers.getSetCookie()).toEqual([]);
+    expect([...response.headers.keys()].filter((name) => name.startsWith('access-control-'))).toEqual([]);
+    expect(response.headers.get('Content-Type')).toBe('application/json');
+    await expect(response.text()).resolves.toBe('{"diaries":[],"nextCursor":null}');
+  });
+
+  it('keeps og-lab-be’s Set-Cookie and Cache-Control on the member diary routes', async () => {
+    const { binding } = recordingBinding(
+      () => new Response('{}', { status: 200, headers: { 'Set-Cookie': 'a=1', 'Cache-Control': 'private, max-age=5' } }),
+    );
+    const response = await handleRequest(new Request(`${origin}/diaries`), betaEnv(binding));
+
+    expect(response.headers.getSetCookie()).toEqual(['a=1']);
+    expect(response.headers.get('Cache-Control')).toBe('private, max-age=5');
+  });
+
   it('sends the public diaries’ API answers with the crawler directive and no cache, whatever og-lab-be set', async () => {
     const { binding } = recordingBinding(() => new Response('{"diaries":[],"nextCursor":null}', { status: 200 }));
     const response = await worker.fetch(new Request(`${origin}/diaries/public?q=a`), betaEnv(binding));
