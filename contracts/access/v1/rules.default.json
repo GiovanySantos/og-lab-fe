@@ -49,6 +49,39 @@
         }
       },
       {
+        "targetId": "diarios",
+        "action": "view",
+        "rule": {
+          "levelAndPlan": {
+            "minLevelId": "novato",
+            "minPlanId": "basic"
+          },
+          "roleIds": []
+        }
+      },
+      {
+        "targetId": "diarios",
+        "action": "participate",
+        "rule": {
+          "levelAndPlan": {
+            "minLevelId": "novato",
+            "minPlanId": "basic"
+          },
+          "roleIds": []
+        }
+      },
+      {
+        "targetId": "diarios",
+        "action": "create-space",
+        "rule": {
+          "levelAndPlan": {
+            "minLevelId": "novato",
+            "minPlanId": "basic"
+          },
+          "roleIds": []
+        }
+      },
+      {
         "targetId": "parceiros.empreendedores",
         "action": "create-space",
         "rule": {

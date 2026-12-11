@@ -28,7 +28,7 @@
 
 ## Creating a diary
 
-- «Novo diário» asks for the name, one or more strains and the checkbox «Público por link». Every field can be changed later in the settings.
+- «Novo diário» shows only to whom `GET /access/me` allows `create-space` on `diarios` (see "Access"). It asks for the name, one or more strains and the checkbox «Público por link». Every field can be changed later in the settings.
 - Unchecked means **members only**: any signed-in member who may view Diários reads it. Checked means **public**: also readable without signing in, by its link and in the public list (see "Public diaries").
 - **The form does not ask for an `@apelido`.** Every member already has one before creating a diary: it is asked on Início at the first sign-in ([home.md](home.md#first-sign-in-the-nickname)) and edited in the profile ([profile.md](profile.md)).
 

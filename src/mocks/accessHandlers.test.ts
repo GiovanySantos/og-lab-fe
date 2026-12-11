@@ -103,12 +103,23 @@ describe('the access mocks', () => {
     const token = adminToken();
     const rule = { levelAndPlan: { minLevelId: 'aluno', minPlanId: 'intermediate' }, roleIds: [seededFunctionIds.moderador] };
     const path = `${accessPaths.rules}/diarios/participate`;
+    // Diários opens to the basic plan by default (docs/specs/diaries.md, «Access»).
+    const seeded = { levelAndPlan: { minLevelId: 'novato', minPlanId: 'basic' }, roleIds: [] };
 
-    expect(parseRuleBody(await json(request('PUT', path, token, { rule, expectedRule: null })))).toEqual({ targetId: 'diarios', action: 'participate', rule });
-    await expectFixture(request('PUT', path, token, { rule: null, expectedRule: null }), stale);
+    expect(parseRuleBody(await json(request('PUT', path, token, { rule, expectedRule: seeded })))).toEqual({ targetId: 'diarios', action: 'participate', rule });
+    await expectFixture(request('PUT', path, token, { rule: null, expectedRule: seeded }), stale);
 
     const rules = parseRules(await json(request('GET', accessPaths.rules, token)));
-    expect(rules.map((entry) => entry.targetId)).toEqual(['inicio', 'academia', 'academia', 'academia', 'diarios', 'parceiros.empreendedores']);
+    expect(rules.map((entry) => `${entry.targetId}.${entry.action}`)).toEqual([
+      'inicio.view',
+      'academia.view',
+      'academia.create-content',
+      'academia.moderate',
+      'diarios.view',
+      'diarios.participate',
+      'diarios.create-space',
+      'parceiros.empreendedores.create-space',
+    ]);
 
     expect(parseRuleBody(await json(request('PUT', path, token, { rule: null, expectedRule: rule })))).toEqual({ targetId: 'diarios', action: 'participate', rule: null });
   });
@@ -120,6 +131,22 @@ describe('the access mocks', () => {
     ['a missing key', { rule: null }],
   ])('refuses %s', async (_case, sent) => {
     await expectFixture(request('PUT', `${accessPaths.rules}/diarios/view`, adminToken(), sent), invalidInput);
+  });
+
+  it('saves a «create-space» rule for Diários, which has no «moderate» rule by default', async () => {
+    const token = adminToken();
+    const seeded = { levelAndPlan: { minLevelId: 'novato', minPlanId: 'basic' }, roleIds: [] };
+    const raised = { levelAndPlan: { minLevelId: 'aluno', minPlanId: 'basic' }, roleIds: [] };
+    const rules = parseRules(await json(request('GET', accessPaths.rules, token)));
+
+    expect(rules.filter((entry) => entry.targetId === 'diarios')).toEqual([
+      { targetId: 'diarios', action: 'view', rule: seeded },
+      { targetId: 'diarios', action: 'participate', rule: seeded },
+      { targetId: 'diarios', action: 'create-space', rule: seeded },
+    ]);
+    expect(
+      parseRuleBody(await json(request('PUT', `${accessPaths.rules}/diarios/create-space`, token, { rule: raised, expectedRule: seeded }))),
+    ).toEqual({ targetId: 'diarios', action: 'create-space', rule: raised });
   });
 
   it('answers 404 for a target or action the catalogue does not have', async () => {

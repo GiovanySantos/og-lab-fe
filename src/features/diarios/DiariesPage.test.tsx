@@ -1,8 +1,11 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import meDefault from '../../../contracts/access/v1/me.default.json';
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
+import { myAccessPath } from '../access/accessApi';
 import { type DiariesScenario, type DiaryWriteScenario, type MessagesScenario, diariesHandlers, resetMockDiaries } from '../../mocks/diariesHandlers';
 import { expectMessagesReserved, layoutShape } from '../../test/layoutStability';
 import { renderRoute } from '../../test/renderRoute';
@@ -444,5 +447,75 @@ describe('the text box', () => {
     });
     expect(box).toHaveValue('Oi');
     expectComposerLine(tile, before, 'Muitas mensagens seguidas. Aguarde um minuto.');
+  });
+});
+
+describe('«Novo diário» and `create-space`', () => {
+  /** `GET /access/me` for a member whose Diários actions are `actions`. */
+  function useMyActions(actions: readonly string[]) {
+    server.use(
+      http.get(myAccessPath, () =>
+        HttpResponse.json({
+          access: {
+            ...meDefault.body.access,
+            pages: meDefault.body.access.pages.map((page) => (page.id === 'diarios' ? { ...page, actions } : page)),
+          },
+        }),
+      ),
+    );
+  }
+
+  it('offers «Novo diário» to a member whose access allows `create-space`', async () => {
+    renderRoute('/diarios');
+    expect(await within(await screen.findByRole('region', { name: 'Diários' })).findByRole('button', { name: 'Novo diário' })).toBeVisible();
+  });
+
+  it('offers it to an admin', async () => {
+    renderRoute('/diarios', { session: 'admin' });
+    expect(await within(await screen.findByRole('region', { name: 'Diários' })).findByRole('button', { name: 'Novo diário' })).toBeInTheDocument();
+  });
+
+  it('shows no «Novo diário» to a member without `create-space`, nor invites to it', async () => {
+    useMyActions(['view', 'participate']);
+    resetMockDiaries('empty');
+    renderRoute('/diarios');
+
+    const tile = await screen.findByRole('region', { name: 'Diários' });
+    expect(await within(tile).findByText('Os diários dos membros vão aparecer aqui.')).toBeInTheDocument();
+    expect(within(tile).queryByText('Novo diário')).not.toBeInTheDocument();
+  });
+
+  it('keeps the button’s room, hidden, while the access is read, and shows none when it fails', async () => {
+    const waiting: (() => void)[] = [];
+    let held = true;
+    server.use(
+      http.get(myAccessPath, () =>
+        held
+          ? new Promise<Response>((resolve) => {
+              waiting.push(() => {
+                resolve(HttpResponse.json({ error: 'Service unavailable.' }, { status: 503 }));
+              });
+            })
+          : HttpResponse.json({ error: 'Service unavailable.' }, { status: 503 }),
+      ),
+    );
+    const answer = () => {
+      held = false;
+      for (const release of waiting.splice(0)) {
+        release();
+      }
+    };
+    renderRoute('/diarios');
+
+    const tile = await screen.findByRole('region', { name: 'Diários' });
+    const pending = within(tile).getByText('Novo diário').closest('button');
+    expect(pending).toHaveAttribute('aria-hidden', 'true');
+    expect(pending).toHaveAttribute('tabindex', '-1');
+    expect(pending).toHaveClass('invisible');
+
+    answer();
+    await waitFor(() => {
+      expect(within(tile).queryByText('Novo diário')).not.toBeInTheDocument();
+    });
   });
 });
