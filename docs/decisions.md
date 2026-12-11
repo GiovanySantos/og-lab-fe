@@ -777,7 +777,7 @@ Decided by: owner (the layout, on the [«Diários» prototype](https://claude.ai
 - Short notices after an action («Diário criado.», «Denúncia enviada») are a toast at the window's foot, over the page, so nothing moves.
 - Divergences left for later: Início's «Diário fixado» tile does not read `GET /diaries/pinned` yet; the public page and «Gestão› Denúncias» are the second part of Diários.
 
-## 2026-12-11: Diários part 2: the public pages read-only with no way out, «Denúncias», the pinned tile, «@» from Roboto, the text box's line
+## 2026-12-11: Diários part 2: the public pages read-only with no way out, «Denúncias», the pinned tile, authors' colours, «@» from Roboto, the text box's line
 
 Decided by: owner (the public page's version, the «@» and the text box's line; the layout, on the [part 2 prototype](https://claude.ai/artifact/Q4aHVxYT81mxgQdXoRyzCA)), Tech Lead (how). Specified in [specs/diaries.md](specs/diaries.md), [specs/home.md](specs/home.md) and [design-system.md](design-system.md#diários).
 
@@ -788,6 +788,7 @@ Decided by: owner (the public page's version, the «@» and the text box's line;
 - **Two additions to `contracts/diaries/v1/`** (not implemented by og-lab-be yet, so cheap to change): the report entry's `author` gains `isAdmin`, so the app offers no suspension og-lab-be would refuse; and `suspend` takes `deleteMessage`, since a suspension closes the reports and a separate `delete-message` would then answer `not-found.json`.
 - **Início's «Diário fixado»** reads `GET /diaries/pinned` and, for its last message, the newest page of `GET /diaries/{id}/messages`; the whole tile links to the diary. With no pin: «Nenhum diário fixado.» and «Ver diários». This ends the first delivery's empty tile (2026-12-10).
 - **«@» comes from Roboto in OpenDyslexic** (option A of the prototype): the faces' `unicode-range` also leaves out U+0040, as it does the space. OpenDyslexic's «@» is drawn small, and at 80 % it shrank below the letters of every `@apelido`. Option B (OpenDyslexic's own «@», scaled up) was not chosen.
+- **Each author has a bubble colour** (owner, 2026-12-11, relayed after the prototype): a stable hash of the `@apelido` picks one of eight dark tones made from the tokens, the same in every diary and on every reload, the avatar in the same tone, each keeping the bubble's text at WCAG AA (measured in a test). The reader's own bubble loses its green tint and takes its tone like anyone's; part 1 needs no other mark, since only the reader's own messages offer «Editar». This amends «Diários side by side, messages in bubbles» (2026-12-11) as to «the reader's own in green».
 - **The text box's line takes no room until it speaks.** The line under a diary's text box no longer reserves the height of its longest message (about three lines at 320 px in OpenDyslexic): it shows only for an error or the count near the limit, and the feed gives way to it inside the tile, which keeps its size. This amends «Layout stability» (2026-12-10) for that line only.
 
 This amends «Public diaries are listed and readable without a session» (2026-12-09) as to the visitor's «Entrar» on the public page.

@@ -36,8 +36,8 @@ export type DiariesScenario = 'default' | 'empty' | 'many' | 'error';
 
 /**
  * The feed of every diary. `default`: the fixture's messages and a few more over three days;
- * `empty`: no messages; `many`: 75 messages in «Northern Lights no armário», read in three pages
- * as the reader scrolls up; `error`: the messages route answers 503.
+ * `empty`: no messages; `many`: 75 messages by seven authors in «Northern Lights no armário», read
+ * in three pages as the reader scrolls up; `error`: the messages route answers 503.
  */
 export type MessagesScenario = 'default' | 'empty' | 'many' | 'error';
 
@@ -188,6 +188,9 @@ const extraMessages: readonly Omit<StoredMessage, 'diaryId'>[] = [
   { id: uuid(0xe4), author: 'aninha', text: 'Responderam bem ao LST: copa mais plana, todas as pontas na mesma altura.', createdAt: '2026-12-09T10:55:00.000Z', editedAt: null },
 ];
 
+/** The `many` feed's authors, each with a tone of their own in the feed (decisions, 2026-12-11). */
+const manyAuthors = ['aninha', 'cobalo', 'zion', 'clorofilhas', 'stoned', 'ganjalf', 'bruno'] as const;
+
 /** Messages in two more diaries, reported in the `default` queue (as on the part 2 prototype). */
 const reportedMessages: readonly StoredMessage[] = [
   { id: uuid(0xe6), diaryId: uuid(0xd3), author: 'stoned', text: 'Vendo sementes, chama no privado que eu passo o contato.', createdAt: '2026-12-06T21:14:00.000Z', editedAt: null },
@@ -216,7 +219,7 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
     return Array.from({ length: 75 }, (_, index) => ({
       id: uuid(0x2000 + index),
       diaryId: northernId,
-      author: index % 3 === 0 ? 'cobalo' : 'aninha',
+      author: manyAuthors[index % manyAuthors.length] ?? 'aninha',
       text: `Mensagem ${String(index + 1)} do diário.`,
       createdAt: new Date(Date.UTC(2026, 10, 20, 12) + index * 5 * 60 * 60 * 1000).toISOString(),
       editedAt: null,

@@ -5,6 +5,7 @@ import { fieldFillClasses } from '../../components/fieldErrorClasses';
 
 import type { DiaryVisibility } from './api/diariesContract';
 import { formatDiaryDay, formatDiaryTime } from './api/diaryDates';
+import { authorTone } from './authorTones';
 import { DiaryIcon } from './diaryIcons';
 
 /** A static chip of the mosaic: 32 px, `plant-black` at 32 % (or `og-gold` for «Fixado»), never outlined. */
@@ -59,25 +60,12 @@ export function DiaryChips({
   );
 }
 
-const avatarTones = [
-  'bg-tile-green text-off-white',
-  'bg-tile-deep-green text-off-white',
-  'bg-tile-gold text-tile-dark',
-  'bg-action-green text-off-white',
-] as const;
-
-/** The same tone for a nickname every time, from its characters. */
-function avatarTone(nickname: string): string {
-  const sum = Array.from(nickname).reduce((total, character) => total + (character.codePointAt(0) ?? 0), 0);
-  return avatarTones[sum % avatarTones.length] ?? avatarTones[0];
-}
-
-/** A message's 36 px round avatar: the nickname's first two characters, decorative. */
+/** A message's 36 px round avatar: the nickname's first two characters, decorative, in its author's tone. */
 export function NicknameAvatar({ nickname }: { readonly nickname: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex size-9 flex-none items-center justify-center rounded-full border border-transparent text-[0.8125rem] font-semibold ${avatarTone(nickname)}`}
+      className={`flex size-9 flex-none items-center justify-center rounded-full border border-transparent text-[0.8125rem] font-semibold text-off-white ${authorTone(nickname)}`}
     >
       {Array.from(nickname).slice(0, 2).join('').toLocaleUpperCase('pt-BR')}
     </span>
@@ -139,11 +127,6 @@ export function DayDivider({ day }: { readonly day: string }) {
   );
 }
 
-const bubbleTones = {
-  mine: 'bg-[color-mix(in_srgb,var(--color-tile-green)_70%,var(--color-plant-black))]',
-  others: 'bg-plant-black/35',
-} as const;
-
 /** What a bubble shows of a message, members' or public. */
 export interface BubbleMessage {
   readonly author: { readonly nickname: string };
@@ -154,15 +137,15 @@ export interface BubbleMessage {
 
 /**
  * A message's avatar and bubble: «@apelido», the time (HH:MM) and the text, as plain text with
- * its line breaks (never HTML, never a link), and «(editada)» after an edit. The reader's own
- * bubble is green.
+ * its line breaks (never HTML, never a link), and «(editada)» after an edit. Each author has a
+ * tone of their own, the reader included, the same as their avatar's (owner, 2026-12-11).
  */
-export function MessageBubble({ message, mine = false }: { readonly message: BubbleMessage; readonly mine?: boolean }) {
+export function MessageBubble({ message }: { readonly message: BubbleMessage }) {
   return (
     <>
       <NicknameAvatar nickname={message.author.nickname} />
       <div
-        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border border-transparent px-4 py-2.5 ${mine ? bubbleTones.mine : bubbleTones.others}`}
+        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border border-transparent px-4 py-2.5 ${authorTone(message.author.nickname)}`}
       >
         <p className="flex flex-wrap items-baseline gap-x-1.5">
           <span className="text-[0.9375rem] font-semibold wrap-anywhere">@{message.author.nickname}</span>
