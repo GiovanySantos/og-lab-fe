@@ -55,7 +55,25 @@ Measured contrast (WCAG 2.x ratios):
 ## Type
 
 - Family: Roboto (`@fontsource-variable/roboto`, self-hosted) for text and headings alike, through the `font-body` and `font-heading` tokens (owner, 2026-12-11); `font-brand`, the logo's, stays Roboto whatever the reading font.
-- **Reading font.** The account menu (the avatar) offers «Padrão (Roboto)» or «OpenDyslexic» (`@fontsource/opendyslexic`, OFL-1.1, self-hosted). OpenDyslexic's CSS loads only when it is chosen (a dynamic import in `src/lib/readingFont.ts`), and `html[data-font='dyslexic']` swaps `font-body` and `font-heading`. The choice is kept on the device, in `localStorage` behind `try`/`catch`; any failure, or OpenDyslexic failing to load, falls back to Roboto. It is applied before the first render. Layouts never count on a font's width: «No page scroll» holds with OpenDyslexic, which is wider, because what does not fit scrolls inside its card. No font comes from Google Fonts or any CDN.
+- **Reading font.** The account menu (the avatar) offers «Padrão (Roboto)» or «OpenDyslexic» (`@fontsource/opendyslexic`, OFL-1.1, self-hosted). OpenDyslexic's faces load only when it is chosen (a dynamic import of `src/styles/openDyslexic.css` in `src/lib/readingFont.ts`), and `html[data-font='dyslexic']` swaps `font-body` and `font-heading` to `'OpenDyslexic OG', 'Roboto Variable'`. The choice is kept on the device, in `localStorage` behind `try`/`catch`; any failure, or OpenDyslexic failing to load, falls back to Roboto. It is applied before the first render. Switching fonts keeps text in nearly the same room, so no card changes size (owner, 2026-12-11; see "OpenDyslexic calibration"); layouts still never count on a font's width, and what does not fit scrolls inside its card. No font comes from Google Fonts or any CDN.
+- **OpenDyslexic calibration** (`src/styles/openDyslexic.css`, owner, 2026-12-11). At the same size OpenDyslexic draws text much wider than Roboto, so its own `@font-face` rules (not Fontsource's CSS) scale it to Roboto's room. Measured from the font files' tables (`unitsPerEm`, `OS/2`, `hhea`, `hmtx` advance widths, with fontTools) on nine pt-BR strings of the app, from «Salvar» to a two-sentence greeting:
+
+  | | Roboto (400) | OpenDyslexic 400 | OpenDyslexic 700 |
+  |---|---|---|---|
+  | x-height, cap height (em) | 0.528, 0.711 | 0.56, 0.85 | 0.56, 0.85 |
+  | ascent, descent (`hhea`, em) | 0.928, 0.244 | 1.30, 0.52 | 1.30, 0.52 |
+  | space (em) | 0.248 | 0.847 | 0.869 |
+  | letters' width vs Roboto, same size | 1 | ×1.49 to ×1.77, ×1.54 typical | ×1.55 to ×1.85, ×1.62 typical |
+  | `size-adjust` | | 70 % | 67 % |
+  | `ascent-override`, `descent-override`, `line-gap-override` | | 132.5 %, 34.9 %, 0 % | 138.5 %, 36.4 %, 0 % |
+  | width of all nine strings vs Roboto, after | 1 | +7.8 % | +8.5 % |
+  | x-height vs Roboto, after | 1 | 74 % | 71 % |
+
+  - `size-adjust` is the largest scale that keeps a typical line within ~10 % of Roboto's width (a short word like «Salvar» runs up to +24 %, a few pixels). Matching Roboto's x-height too would need 94 %, which makes lines about 1.5× wider; the width wins, since it decides card sizes and «No page scroll».
+  - The overrides, which `size-adjust` scales too, give the face Roboto's ascent and descent, so a line sits in its box as Roboto's does. Line heights are the type scale's own and do not change.
+  - The space comes from Roboto: the faces' `unicode-range` leaves out U+0020 and U+00A0, so the next family in the stack draws them. No `letter-spacing` or `word-spacing` is added for OpenDyslexic, and no `tracking-*` class applies to text in it (the only one, on `BrandMark`, sets Roboto, the logo's font).
+  - Weights 500 and 600 use the 400 and 700 faces; there is no italic face.
+  - To recalibrate, measure again from the files and keep the two rules: a typical line within ~10 % of Roboto's width, Roboto's ascent and descent.
 - Scale:
 
 | Token | Size | Use |
@@ -357,7 +375,7 @@ The look of Início, Diários, Denúncias and Perfil, approved by the owner on 2
 - **Tile fills.** Green `#1F6B35`, deep green `#2F5D46`, gold `#C9A24A` and, for the dark tile, `forest-green` (owner, 2026-12-11: filled, with no border; it was `#16201A` with a `#2D4D3A` border). Text is `off-white` on the greens and `#16201A` (`tile-dark`) on gold. Inner elements are filled too (`plant-black` at 25 to 60 %: notice rows, chips, the nickname warning, empty states' icons), never outlined.
 - **Inner elements are pills**: corner radius 22 px and 44 px tall (the target size), for buttons, fields, list rows, chips that act, and message bubbles. Static chips may be 32 px.
 - **Desktop height.** From `md` the grid is exactly the height left under the banner and the page never scrolls (see "Layout stability", «No page scroll»); on phones the tiles stack and the page scrolls.
-- **Distribution inside tiles** (owner, 2026-12-11). A row's height follows its content (`minmax(0, auto)`), never an equal split: a small tile stays compact, and the room left goes to the tile with a list (the notice board) or stays empty in its column, without stretching a tile («Perfil»'s left column; «Senha» is as tall as it needs, `self-start`). «Pronome» puts its options and «Salvar» on one row when they fit. Each tile's action sits at its foot, on the right («Ver todos», «Salvar», «Trocar senha»), and every tile has the same inner spacing (20 px, 16 px on a short window). No tile should be more than about a third empty at 1024 px and wider.
+- **Distribution inside tiles** (owner, 2026-12-11). Each row starts at its content's height (`minmax(0, auto)`), never an equal split. The grid always fills the content row, so the tiles' top and bottom are level with the side menu: the room left goes to the tile with a list (the notice board), or, where no tile has a list («Perfil»), is shared equally by the rows (auto rows stretch), and a column's last tile reaches the bottom («Senha» spans both rows). No room stays empty under a column. Inside a stretched tile the fields stay at the top and the footer («Salvar», the message line; «Pronome»'s options with «Salvar») sits at its base (`mt-auto`). «Pronome» puts its options and «Salvar» on one row when they fit. Each tile's action sits at its foot, on the right («Ver todos», «Salvar», «Trocar senha»), and every tile has the same inner spacing (20 px, 16 px on a short window). No tile should be more than about a third empty at 1024 px and wider.
 - **Empty states** (`TileEmptyState`, `src/components/Tile.tsx`): an icon in a 44 px round fill, the sentence («Nenhum feed fixado.») and one line of guidance, centred in the tile's room, never a strip at the top with the rest empty.
 - **No obvious tiles.** No tile exists only to say what the page already says: no tile for a section title, a counter or a tip. A page's h1 may be visually hidden when the tiles name themselves.
 - **The new-content dot** is gold (`#E6C36A`, drawn with `og-gold`), 10 px, always with hidden text for screen readers («, tem novidade»).

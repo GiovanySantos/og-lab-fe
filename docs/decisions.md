@@ -748,3 +748,10 @@ Decided by: owner.
 - The account menu (the avatar) offers OpenDyslexic (`@fontsource/opendyslexic`, OFL-1.1, self-hosted) as the reading font. It loads only when chosen.
 - The choice is kept per device, in `localStorage`; there is no profile field for it, so **syncing it between devices is left for later**, when og-lab-be has a place for it.
 - No font from Google Fonts or a CDN: the rule of no third-party script or resource stands.
+
+## 2026-12-11: OpenDyslexic takes Roboto's room, and Perfil's cards reach the menu's foot
+
+Decided by: owner (the rules), Tech Lead (how). Specified in [design-system.md](design-system.md) ("OpenDyslexic calibration" and "Distribution inside tiles").
+
+- Switching to OpenDyslexic keeps text in nearly the same room as Roboto: a typical line at most ~10 % wider, Roboto's line height, no card changing size and «No page scroll» unbroken. OpenDyslexic gets its own `@font-face` rules, scaled with `size-adjust` (70 % regular, 67 % bold) and Roboto's ascent and descent; its very wide space is left to Roboto. No extra letter or word spacing. The letters stay smaller than Roboto's (x-height about 74 %): matching the height as well would make lines about 1.5× wider.
+- The side menu's foot and the cards' foot meet on every screen, Perfil included. Of the two ways offered, the cards fill the height, not a menu as short as the content: the menu then keeps its height on every screen, and Início's rows and Gestão's lists, which already fill it, are unchanged. On Perfil the left column's two rows share what is left equally, «Senha» spans both, and each footer sits at its card's base. This amends the entry «Filled cards, fields and buttons» of 2026-12-11 as to «the room left … stays empty in its column». On a very tall window the stretched cards hold more empty room than the third that «Distribution inside tiles» aims for; the alignment rule wins there.

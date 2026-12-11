@@ -48,11 +48,12 @@ export function saveReadingFont(font: ReadingFont, storage: FontStorage | null =
 let dyslexicFontLoad: Promise<unknown> | null = null;
 
 /**
- * OpenDyslexic's self-hosted faces (`@fontsource/opendyslexic`, OFL-1.1), loaded the first time
- * it is chosen and never before, so a person who keeps Roboto never downloads it.
+ * OpenDyslexic's self-hosted faces (`@fontsource/opendyslexic`, OFL-1.1), scaled to Roboto in
+ * `src/styles/openDyslexic.css`, loaded the first time it is chosen and never before, so a
+ * person who keeps Roboto never downloads it.
  */
 function loadDyslexicFont(): Promise<unknown> {
-  dyslexicFontLoad ??= Promise.all([import('@fontsource/opendyslexic/400.css'), import('@fontsource/opendyslexic/700.css')]);
+  dyslexicFontLoad ??= import('../styles/openDyslexic.css');
   return dyslexicFontLoad;
 }
 

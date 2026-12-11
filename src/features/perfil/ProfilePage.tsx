@@ -59,7 +59,7 @@ export function ProfilePage() {
       ) : (
         // While the profile loads, each tile is drawn with its loaded layout and still
         // placeholders where the values go, so nothing moves when they arrive.
-        <div className="mt-6 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:mt-0 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_1fr]">
+        <div className="mt-6 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:mt-0 md:grid-rows-[minmax(0,auto)_minmax(0,auto)]">
           {profile.data === undefined ? (
             <>
               <p role="status" className="sr-only">
@@ -82,14 +82,16 @@ export function ProfilePage() {
   );
 }
 
-// Each tile's place in the grid, shared by the tile and its placeholder. From `md` each tile is
-// as tall as its content (owner, 2026-12-11): the left column's rows follow «Nome e apelido» and
-// «Pronome», what is left stays empty under them, and «Senha» spans the column, as tall as it
-// needs. A tile is never taller than its share of the window: what does not fit scrolls inside.
+// Each tile's place in the grid, shared by the tile and its placeholder. From `md` the grid fills
+// the content row, so the tiles start and end level with the side menu (owner, 2026-12-11): the
+// left column's two rows start at their content's height and share what is left equally (auto
+// rows stretch), and «Senha» spans both. Inside a tile the fields stay at the top and the
+// footer sits at the base. A tile is never taller than its share of the window: what does not
+// fit scrolls inside.
 const tileFit = 'md:min-h-0 md:scroll-inside';
 const identityPlacement = `md:col-span-7 md:col-start-1 md:row-start-1 ${tileFit}`;
 const pronounPlacement = `md:col-span-7 md:col-start-1 md:row-start-2 ${tileFit}`;
-const passwordPlacement = `md:col-span-5 md:col-start-8 md:row-span-3 md:row-start-1 md:max-h-full md:self-start ${tileFit}`;
+const passwordPlacement = `md:col-span-5 md:col-start-8 md:row-span-2 md:row-start-1 ${tileFit}`;
 
 const identitySavedMessage = 'Nome e apelido salvos.';
 const pronounSavedMessage = 'Pronome salvo.';
@@ -168,7 +170,7 @@ function IdentityTile({ profile }: { readonly profile: Profile }) {
   return (
     <Tile tone="green" labelledBy={titleId} className={identityPlacement}>
       <TileTitle id={titleId}>Nome e apelido</TileTitle>
-      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
+      <form method="post" noValidate onSubmit={handleSubmit} className={tileFormClasses}>
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
@@ -245,9 +247,9 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
         <p>Usado para falar com você no OG Lab.</p>
         <p id={previewId}>No início: «{greeting(profile.displayName, selected)}»</p>
       </div>
-      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
-        {/* The options and «Salvar» share a row when it fits (owner, 2026-12-11); the message line follows. */}
-        <div className={footerRowClasses}>
+      <form method="post" noValidate onSubmit={handleSubmit} className={tileFormClasses}>
+        {/* The options and «Salvar» share a row when it fits (owner, 2026-12-11), at the tile's base; the message line follows. */}
+        <div className={footerEndClasses}>
           <fieldset aria-describedby={error === undefined ? previewId : `${previewId} ${errorId}`} className="flex flex-wrap gap-2">
             <legend className="sr-only">Pronome</legend>
             {(['ela', 'ele', 'elu'] as const).map((pronoun, index) => (
@@ -400,7 +402,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
   return (
     <Tile tone="dark" labelledBy={titleId} className={passwordPlacement}>
       <TileTitle id={titleId}>Senha</TileTitle>
-      <form ref={formRef} method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
+      <form ref={formRef} method="post" noValidate onSubmit={handleSubmit} className={tileFormClasses}>
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
@@ -492,6 +494,9 @@ const footerStatusClasses = 'self-start text-sm';
 // line first; on a narrow tile the buttons wrap under it.
 const footerRowClasses = 'flex flex-wrap items-center gap-3';
 const footerCellClasses = 'grid min-w-0 flex-1 basis-56';
+// From `md` a tile form fills its tile and its footer sits at the base (owner, 2026-12-11).
+const tileFormClasses = 'flex flex-col gap-3 short:gap-2.5 md:flex-1';
+const footerEndClasses = `${footerRowClasses} md:mt-auto`;
 const footerButtonsClasses = 'ml-auto flex flex-wrap items-center justify-end gap-3';
 
 /**
@@ -502,7 +507,7 @@ const footerButtonsClasses = 'ml-auto flex flex-wrap items-center justify-end ga
  */
 function FormFooter({ button, extra, ...messages }: FormFooterProps) {
   return (
-    <div className={footerRowClasses}>
+    <div className={footerEndClasses}>
       <FormMessages {...messages} className={footerCellClasses} />
       <div className={footerButtonsClasses}>
         {extra}
@@ -612,7 +617,7 @@ interface FooterPlaceholderProps {
 /** A form footer's room while the profile loads: its message line and a still bar for the button. */
 function FooterPlaceholder({ fieldErrorMessages = [], errorMessages, statusMessages, extra }: FooterPlaceholderProps) {
   return (
-    <div className={footerRowClasses}>
+    <div className={footerEndClasses}>
       <div className={footerCellClasses}>
         <ReservedCopies messages={fieldErrorMessages} className={fieldErrorClasses()} />
         <ReservedCopies messages={errorMessages} className={footerAlertClasses} />
@@ -630,7 +635,7 @@ function IdentityTilePlaceholder() {
   return (
     <Tile tone="green" label="Nome e apelido" className={identityPlacement}>
       <TilePlaceholder className="h-7 w-40" />
-      <div className="flex flex-col gap-3 short:gap-2.5">
+      <div className={tileFormClasses}>
         <FieldPlaceholder label="Nome · só membros veem" errorMessages={displayNameErrorMessages} />
         <div className="flex flex-col gap-2 short:gap-1.5">
           <span className="font-semibold">Apelido</span>
@@ -652,8 +657,8 @@ function PronounTilePlaceholder() {
         <p>Usado para falar com você no OG Lab.</p>
         <TilePlaceholder className="h-5 w-56" />
       </div>
-      <div className="flex flex-col gap-3 short:gap-2.5">
-        <div className={footerRowClasses}>
+      <div className={tileFormClasses}>
+        <div className={footerEndClasses}>
           <div className="flex flex-wrap gap-2">
             {(['ela', 'ele', 'elu'] as const).map((pronoun) => (
               <span key={pronoun} aria-hidden="true" className={`${pronounChipClasses} text-transparent`}>
@@ -680,7 +685,7 @@ function PasswordTilePlaceholder() {
   return (
     <Tile tone="dark" label="Senha" className={passwordPlacement}>
       <TilePlaceholder className="h-7 w-28" />
-      <div className="flex flex-col gap-3 short:gap-2.5">
+      <div className={tileFormClasses}>
         <FieldPlaceholder label="Senha atual" errorMessages={currentPasswordMessages} aside={<TilePlaceholder className="-my-2 h-7 w-36 self-center" />} />
         <div className="flex flex-col gap-2 short:gap-1.5">
           <div className="flex flex-col gap-2 short:gap-1.5">

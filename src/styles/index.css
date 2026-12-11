@@ -107,10 +107,12 @@
     color-scheme: dark;
   }
 
-  /* The reading font a person chose in the account menu (decisions, 2026-12-11). */
+  /* The reading font a person chose in the account menu (decisions, 2026-12-11), scaled to
+     Roboto's room in `openDyslexic.css`. Roboto follows it in the stack: it draws the spaces,
+     which that face leaves out. */
   html[data-font='dyslexic'] {
-    --font-heading: 'OpenDyslexic', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'OpenDyslexic', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'OpenDyslexic OG', 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'OpenDyslexic OG', 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
   }
 
   /* On a phone the page scrolls: its scrollbar keeps its room even while the page fits the
