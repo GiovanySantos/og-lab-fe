@@ -82,13 +82,13 @@ function RulesControl({ isAdmin }: { readonly isAdmin: boolean }) {
           status.clear();
           setOpen(true);
         }}
-        className="group absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border border-off-white/30 bg-plant-black/25 hover:bg-plant-black/45 active:bg-plant-black/60"
+        className="group absolute top-4 right-4 flex size-11 cursor-pointer items-center justify-center rounded-full border border-transparent bg-plant-black/25 hover:bg-plant-black/45 active:bg-plant-black/60"
       >
         <HomeIcon name="alert" />
         {/* The tooltip repeats the name, so it is hidden from assistive technology. */}
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute top-full right-0 z-10 mt-2 hidden rounded-lg border border-off-white/30 bg-plant-black px-3 py-1 text-sm whitespace-nowrap text-off-white group-hover:block group-focus-visible:block"
+          className="pointer-events-none absolute top-full right-0 z-10 mt-2 hidden rounded-lg border border-transparent bg-plant-black px-3 py-1 text-sm whitespace-nowrap text-off-white group-hover:block group-focus-visible:block"
         >
           Regras da comunidade
         </span>

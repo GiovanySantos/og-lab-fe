@@ -1,12 +1,12 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/inter';
-@import '@fontsource-variable/space-grotesk';
+@import '@fontsource-variable/roboto';
 
 /*
  * Design tokens. Colours are the 11 of requirements §8 and the mosaic's five; the default
  * palette is removed so a utility class cannot use any other colour.
- * Fonts follow the reference (Space Grotesk, Inter) until decision 20 closes:
- * a swap changes the import above and the family token below.
+ * One family, Roboto, for text and headings (owner, 2026-12-11), self-hosted like every font.
+ * OpenDyslexic replaces it when the person chooses it in the account menu: its CSS loads only
+ * then (`src/lib/readingFont.ts`), and `html[data-font='dyslexic']` swaps the tokens below.
  */
 @theme {
   --color-*: initial;
@@ -25,11 +25,15 @@
   --color-tile-green: #1f6b35;
   --color-tile-deep-green: #2f5d46;
   --color-tile-gold: #c9a24a;
+  /* Text on the gold tile. */
   --color-tile-dark: #16201a;
-  --color-tile-dark-edge: #2d4d3a;
+  /* The filled surface of an alert: off-white text on it, no coloured border (owner, 2026-12-11). */
+  --color-alert-surface: #4b2a2a;
 
-  --font-heading: 'Space Grotesk Variable', ui-sans-serif, system-ui, sans-serif;
-  --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-heading: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-body: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
+  /* The OG LAB logo keeps Roboto whatever reading font is chosen. */
+  --font-brand: 'Roboto Variable', ui-sans-serif, system-ui, sans-serif;
 
   /* Mockup measurements on the 1536 px reference grid (§8), not a responsive spec. */
   --text-display: 2.625rem;
@@ -47,6 +51,48 @@
   --container-shell: 91.25rem;
 }
 
+/*
+ * From `md`, a window shorter than 896 px (a 1366 × 768 or 1280 × 800 laptop, a 1024 × 700 window): the
+ * screen must still fit it without a page scroll (decisions, 2026-12-10, «No page scroll»), so
+ * spacing tightens there.
+ */
+@custom-variant short (@media (width >= 48rem) and (height < 56rem));
+
+/*
+ * A card or region whose content may grow past its share of the screen (the notice board, a
+ * list, a long form on a short window) scrolls inside itself, never the page; the scroll never
+ * hands over to the page, and its scrollbar is thin and faint, as the side menu's.
+ */
+@utility scroll-inside {
+  /* The containing block of what is positioned inside, such as screen-reader-only text: without
+     it, that text is placed against the page and makes the page scroll. */
+  position: relative;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: --alpha(var(--color-off-white) / 35%) transparent;
+}
+
+/*
+ * The mark before a field's error: an alert triangle in `alert-red`, so the error reads by its
+ * text and a shape, never by colour alone (fields have no border to turn red; owner,
+ * 2026-12-11). A background image, so it never takes the `::before` that a reserved copy's
+ * text uses (`ReservedMessage`). `--mark-x` is the inline padding before it.
+ */
+@utility error-mark {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23e07171' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z'/%3E%3Cpath d='M12 9v4M12 17h.01'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 1rem;
+  background-position: var(--mark-x, 0px) calc(var(--mark-y, 0px) + 0.125rem);
+  padding-left: calc(var(--mark-x, 0px) + 1.375rem);
+
+  @media (forced-colors: active) {
+    forced-color-adjust: none;
+    background-image: none;
+    padding-left: var(--mark-x, 0px);
+  }
+}
+
 /* Horizontal inset shared by the logo and the page content (§8 common container). */
 @utility shell-inset {
   padding-inline: --spacing(5);
@@ -59,9 +105,22 @@
 @layer base {
   html {
     color-scheme: dark;
-    /* The page's scrollbar keeps its room even while the page fits the window, so content that
-       grows past the fold never narrows the page and shifts it sideways («Layout stability»). */
-    scrollbar-gutter: stable;
+  }
+
+  /* The reading font a person chose in the account menu (decisions, 2026-12-11). */
+  html[data-font='dyslexic'] {
+    --font-heading: 'OpenDyslexic', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'OpenDyslexic', ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* On a phone the page scrolls: its scrollbar keeps its room even while the page fits the
+     window, so content that grows past the fold never narrows the page and shifts it sideways
+     («Layout stability»). From `md` the page never scrolls (decisions, 2026-12-10), so no room
+     is kept for a scrollbar that never comes. */
+  @media (width < 48rem) {
+    html {
+      scrollbar-gutter: stable;
+    }
   }
 
   body {

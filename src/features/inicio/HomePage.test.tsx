@@ -429,14 +429,15 @@ describe('the nickname dialog of the first sign-in', () => {
 // design-system.md, «Layout stability»: a status, an error, or a reading that arrives, is empty
 // or fails never changes a tile's or a dialog's height.
 describe('Início keeps every tile and dialog the same size', () => {
-  it('when the board loads, is empty or fails: its body keeps the room of three notices', async () => {
+  it('when the board loads, is empty or fails: its body keeps the room of three notices on a phone and fills the board from md', async () => {
     resetMockHome('empty');
     renderRoute('/');
     const board = tile('Mural de avisos');
     const loading = board.querySelector('[data-reserved]')?.nextElementSibling;
 
     expect(within(board).getByText('Carregando avisos…')).toBeInTheDocument();
-    expect(loading?.className).toMatch(/min-h-\[var\(--notices-body\)\]/);
+    expect(loading?.className).toMatch(/max-md:min-h-\[var\(--notices-body\)\]/);
+    expect(loading).toHaveClass('md:flex-1');
     expect(await within(board).findByText('Nenhum aviso por enquanto.')).toBeInTheDocument();
     expect(board.querySelector('[data-reserved]')?.nextElementSibling).toBe(loading);
   });

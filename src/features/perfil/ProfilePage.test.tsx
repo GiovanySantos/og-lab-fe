@@ -36,16 +36,19 @@ async function fillPassword(user: User, current: string, next: string, confirmat
 }
 
 describe('the profile page', () => {
-  it('opens from the avatar, marked current, with the profile filled in', async () => {
+  it('opens from the account menu, with the profile filled in', async () => {
     const user = userEvent.setup();
     renderRoute('/');
 
-    const avatar = await screen.findByRole('link', { name: 'Perfil' });
+    const avatar = await screen.findByRole('button', { name: 'Conta' });
     expect(avatar).toHaveTextContent('AS');
     await user.click(avatar);
+    expect(avatar).toHaveAttribute('aria-expanded', 'true');
+    await user.click(screen.getByRole('link', { name: 'Perfil' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Perfil' })).toHaveFocus();
-    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument();
+    expect(avatar).toHaveAttribute('aria-expanded', 'false');
     expect(within(tile('Nome e apelido')).getByLabelText('Nome · só membros veem')).toHaveValue('Ana Souza');
     expect(within(tile('Nome e apelido')).getByLabelText('Apelido')).toHaveValue('aninha');
     expect(within(tile('Pronome')).getByRole('radio', { name: 'Ela' })).toBeChecked();
@@ -75,7 +78,7 @@ describe('the profile page', () => {
 
     expect(await within(identity).findByText('Nome e apelido salvos.')).toBeInTheDocument();
     // The avatar follows the saved name.
-    expect(screen.getByRole('link', { name: 'Perfil' })).toHaveTextContent('AL');
+    expect(screen.getByRole('button', { name: 'Conta' })).toHaveTextContent('AL');
   });
 
   it('checks the name and nickname before any request', async () => {

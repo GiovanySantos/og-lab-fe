@@ -18,10 +18,19 @@ interface AppShellProps {
 
 export function AppShell({ areas, sessionSlot, accountSlot, overlay }: AppShellProps) {
   return (
-    // The shell keeps the menu off the logo and the content (decisions, 2026-12-09): below `md`,
-    // room under the content for the phone's bottom bar (about 96 px, plus the safe area); from
-    // `md`, a left padding that puts the content 112 px from the window's edge, past the pill.
-    <div className="flex min-h-dvh flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-0 md:pl-13">
+    // The shell keeps the menu off the logo and the content (decisions, 2026-12-09). Below `md`,
+    // a column with room under the content for the phone's bottom bar (about 96 px, plus the
+    // safe area).
+    //
+    // From `md` a grid exactly the window's height, so the page never scrolls (decisions,
+    // 2026-12-10, «No page scroll»): a 52 px column for the menu and the content's column; a row
+    // for the logo and the avatar, then the content's row. The banner is a subgrid over both
+    // rows, which puts the menu in the content's row: its top is the top of the first cards and
+    // its bottom the bottom of the last, at any window height (decisions, 2026-12-11). Each page
+    // shares the row's height between its parts, and what grows scrolls inside its own card.
+    // `main` scrolls only as a last resort, so a page not yet built for this is never cut off;
+    // `npm run test:layout` fails any page that needs it.
+    <div className="flex min-h-dvh flex-col pb-[calc(6rem+env(safe-area-inset-bottom))] md:grid md:h-dvh md:min-h-0 md:grid-cols-[3.25rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-y-6 md:pb-6 short:gap-y-3 short:pb-3">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-30 focus:rounded-lg focus:bg-off-white focus:px-4 focus:py-2 focus:font-semibold focus:text-plant-black"
@@ -29,9 +38,13 @@ export function AppShell({ areas, sessionSlot, accountSlot, overlay }: AppShellP
         Pular para o conteúdo
       </a>
       <TopBar areas={areas} sessionSlot={sessionSlot} accountSlot={accountSlot} />
-      <main id="conteudo" tabIndex={-1} className="flex-1 pb-16 focus:outline-none">
-        <ShellContainer>
-          <div className="shell-inset">
+      <main
+        id="conteudo"
+        tabIndex={-1}
+        className="flex-1 pb-16 focus:outline-none md:col-start-2 md:row-start-2 md:min-h-0 md:overflow-y-auto md:pb-0"
+      >
+        <ShellContainer fill>
+          <div className="shell-inset md:flex md:min-h-0 md:flex-1 md:flex-col">
             <Outlet />
           </div>
         </ShellContainer>

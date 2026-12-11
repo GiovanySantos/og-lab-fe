@@ -50,7 +50,7 @@ export function RolesPage() {
     <>
       <title>Cargos · Gestão · OGLAB</title>
       <GestaoHeader title="Cargos" subtitle="Os cargos decidem quem vê e entra em cada aula ao vivo." />
-      <div className="mt-8">
+      <div className="mt-8 short:mt-4">
         <Button
           ref={newRoleRef}
           onClick={() => {
@@ -60,7 +60,7 @@ export function RolesPage() {
           Novo cargo
         </Button>
       </div>
-      <h2 ref={headingRef} tabIndex={-1} className="mt-10 text-section font-semibold">
+      <h2 ref={headingRef} tabIndex={-1} className="mt-10 text-section font-semibold short:mt-5">
         Cargos cadastrados
       </h2>
       {/* Present from the first render, so a confirmed action is announced. */}

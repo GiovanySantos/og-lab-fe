@@ -47,8 +47,9 @@ interface Overflow {
 /**
  * The main menu (decisions, 2026-12-09), one list in two layouts:
  *
- * - From `md`, a floating pill of liquid glass at the left edge, fixed to the viewport and
- *   vertically centred, icons only while collapsed and each icon followed by its name once
+ * - From `md`, a pill of liquid glass at the left edge, in the shell's grid: its top is level with
+ *   the top of the first cards and its bottom with the bottom of the last (decisions,
+ *   2026-12-11), the areas spread over its height and the session group at its foot; icons only while collapsed and each icon followed by its name once
  *   expanded, over the content, which never reflows. It opens on a mouse hover and when focus
  *   enters it, and closes when the mouse leaves, when focus leaves and on Escape (focus stays
  *   put). On touch a tap on the pill toggles it, a tap on a link closes it as the page changes,
@@ -208,14 +209,14 @@ export function SideMenu({ areas, sessionSlot }: SideMenuProps) {
         onFocus={handleFocus}
         onBlur={handleBlur}
         onClick={handleClick}
-        className={`group glass-menu menu-fades fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex rounded-[1.875rem] px-2 py-1.5 md:inset-x-auto md:top-1/2 md:bottom-auto md:left-5 md:-translate-y-1/2 md:flex-col md:rounded-[2rem] md:p-2.5 md:transition-[width,background-color] md:duration-250 md:ease-out ${open ? 'md:w-[calc(14.75rem+var(--menu-scrollbar,0px))]' : 'md:w-[calc(4.125rem+var(--menu-scrollbar,0px))]'}`}
+        className={`group glass-menu menu-fades fixed inset-x-3 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-20 flex rounded-[1.875rem] px-2 py-1.5 md:pointer-events-auto md:relative md:inset-auto md:col-start-1 md:row-start-2 md:ml-5 md:flex-col md:self-stretch md:rounded-[2rem] md:p-2.5 md:transition-[width,background-color] md:duration-250 md:ease-out ${open ? 'md:w-[calc(14.75rem+var(--menu-scrollbar,0px))]' : 'md:w-[calc(4.125rem+var(--menu-scrollbar,0px))]'}`}
       >
         <div
           ref={scrollerRef}
           onScroll={measure}
           className="menu-scroller flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overflow-y-hidden md:min-h-0 md:flex-col md:items-stretch md:gap-1.5 md:overflow-x-hidden md:overflow-y-auto"
         >
-          <ul className="flex flex-none gap-0.5 md:flex-col md:gap-1.5">
+          <ul className="flex flex-none gap-0.5 md:flex-1 md:flex-col md:justify-between md:gap-1.5">
             {areas.map((area) => (
               <li key={area.label} className="flex-none">
                 {area.to === null ? (

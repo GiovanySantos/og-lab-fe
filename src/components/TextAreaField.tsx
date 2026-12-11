@@ -1,5 +1,6 @@
 import { type Ref, type TextareaHTMLAttributes, useId, useState } from 'react';
 
+import { fieldErrorClasses, fieldFillClasses } from './fieldErrorClasses';
 import { ReservedMessage } from './ReservedMessage';
 
 interface TextAreaFieldProps
@@ -28,7 +29,7 @@ function countOf(value: string): number {
 /**
  * A labelled multi-line field with `TextField`'s look and rules, and a live count of its limit
  * under it, which describes it. The limit is a message, never a `maxlength` that cuts what a
- * person pastes; going over it turns the count `alert-red` and adds «, acima do limite».
+ * person pastes; going over it turns the count semibold `og-gold` (`alert-red` falls under 4.5:1 on a filled dialog) and adds «, acima do limite».
  */
 export function TextAreaField({
   label,
@@ -62,17 +63,17 @@ export function TextAreaField({
         }}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={invalid ? `${countId} ${errorId}` : countId}
-        className={`${sizeClassName} w-full min-w-0 resize-y rounded-lg border bg-plant-black px-4 py-3 text-base text-off-white ${invalid ? 'border-alert-red' : 'border-action-green'}`}
+        className={`${sizeClassName} w-full min-w-0 resize-y rounded-lg px-4 py-3 ${fieldFillClasses}`}
       />
-      <p id={countId} className={`text-sm ${over ? 'text-alert-red' : 'text-green-gray'}`}>
+      <p id={countId} className={`text-sm ${over ? 'font-semibold text-og-gold' : 'text-green-gray'}`}>
         {count.toLocaleString('pt-BR')} de {maxLength.toLocaleString('pt-BR')} caracteres
         {over ? ', acima do limite' : ''}
       </p>
       {errorMessages !== undefined ? (
-        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName="text-alert-red" />
+        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName={fieldErrorClasses()} />
       ) : (
         invalid && (
-          <p id={errorId} className="text-alert-red">
+          <p id={errorId} className={fieldErrorClasses()}>
             {error}
           </p>
         )

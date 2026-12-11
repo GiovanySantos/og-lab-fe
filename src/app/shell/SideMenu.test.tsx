@@ -58,11 +58,12 @@ async function tap(user: ReturnType<typeof userEvent.setup>, target: Element) {
 }
 
 describe('SideMenu', () => {
-  it('is a bar at the bottom on phones and, from md, a pill fixed at the left edge, vertically centred, collapsed at first', () => {
+  it('is a bar at the bottom on phones and, from md, a pill in the content row of the shell grid, collapsed at first', () => {
     const { menu } = renderMenu();
 
     expect(menu).toHaveClass('glass-menu', 'fixed', 'inset-x-3', 'bottom-[calc(1rem+env(safe-area-inset-bottom))]');
-    expect(menu).toHaveClass('md:top-1/2', 'md:-translate-y-1/2', 'md:left-5', 'md:flex-col');
+    // As tall as the content's row: its top and bottom are the first and last cards' (2026-12-11).
+    expect(menu).toHaveClass('md:relative', 'md:col-start-1', 'md:row-start-2', 'md:self-stretch', 'md:ml-5', 'md:flex-col');
     expectOpen(menu, false);
   });
 

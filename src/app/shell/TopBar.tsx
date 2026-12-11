@@ -14,23 +14,27 @@ interface TopBarProps {
 }
 
 /**
- * The page's banner: the OG LAB logo, aligned with the content, and the floating side menu,
- * which holds the areas, «Gestão» and «Sair» (decisions, 2026-12-09). The menu is fixed to the
- * viewport, so its place in the banner only sets its Tab order: after the skip link, before the
- * content.
+ * The page's banner: the OG LAB logo, aligned with the content, and the side menu, which holds
+ * the areas, «Gestão» and «Sair» (decisions, 2026-12-09). Its place in the banner sets the
+ * menu's Tab order: after the skip link, before the content. Below `md` the menu is the bar fixed
+ * to the window's bottom. From `md` the banner is a subgrid of the shell over its two rows: the
+ * logo and the avatar in the first, the menu in the content's row, as tall as the cards
+ * (decisions, 2026-12-11). It lets the pointer through to the content it lies over.
  */
 export function TopBar({ areas, sessionSlot, accountSlot }: TopBarProps) {
   return (
-    <header className="relative pt-4 sm:pt-6">
-      <ShellContainer>
-        <div className="shell-inset flex">
-          <BrandMark />
-        </div>
-      </ShellContainer>
+    <header className="relative pt-4 sm:pt-6 md:pointer-events-none md:col-span-2 md:col-start-1 md:row-span-2 md:row-start-1 md:grid md:grid-cols-subgrid md:grid-rows-subgrid short:pt-3">
+      <div className="md:col-start-2 md:row-start-1">
+        <ShellContainer>
+          <div className="shell-inset flex">
+            <BrandMark />
+          </div>
+        </ShellContainer>
+      </div>
       <SideMenu areas={areas} sessionSlot={sessionSlot} />
       {/* After the menu in the DOM, so Tab keeps the menu first; drawn level with the logo. */}
       {accountSlot !== undefined && (
-        <div className="pointer-events-none absolute inset-x-0 top-[1.375rem] sm:top-[1.875rem]">
+        <div className="pointer-events-none absolute inset-x-0 top-[1.375rem] sm:top-[1.875rem] md:static md:col-start-2 md:row-start-1 md:self-center">
           <ShellContainer>
             <div className="shell-inset flex justify-end">
               <div className="pointer-events-auto">{accountSlot}</div>

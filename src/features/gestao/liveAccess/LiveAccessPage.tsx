@@ -36,7 +36,7 @@ export function LiveAccessPage() {
         subtitle="Quem pode ver e entrar em cada aula. Sem cargos marcados, a aula fica aberta a todas as contas ativas."
         titleRef={titleRef}
       />
-      <p role="status" className="mt-8 text-green-gray empty:sr-only">
+      <p role="status" className="mt-8 text-green-gray empty:sr-only short:mt-4">
         {loading
           ? 'Carregando aulas ao vivo…'
           : liveClasses.data?.length === 0
@@ -55,7 +55,8 @@ export function LiveAccessPage() {
         </div>
       )}
       {liveClasses.data !== undefined && roles.data !== undefined && liveClasses.data.length > 0 && (
-        <ul className="mt-8 flex flex-col gap-6">
+        // From `md` the classes scroll inside the list, never the page (decisions, 2026-12-10).
+        <ul aria-label="Aulas ao vivo" className="mt-8 flex flex-col gap-6 md:min-h-28 md:flex-1 md:scroll-inside short:mt-4">
           {liveClasses.data.map((liveClass) => (
             <li key={liveClass.id}>
               <LiveClassAccessForm

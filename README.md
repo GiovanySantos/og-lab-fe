@@ -207,6 +207,7 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | `npm run test:watch` | Vitest em modo watch |
 | `npm run test:coverage` | Vitest uma vez, com cobertura; falha abaixo dos pisos. A sala tem o dela (`npm --prefix room run test:coverage`) |
 | `npm run test:dist` | A auditoria estática de `dist/` e `room/dist/`: nenhum script ou estilo inline, atributo de evento ou URL `javascript:` no HTML, todo script e folha de estilo da mesma origem, nenhuma fonte `data:`, nenhum `eval(` ou `new Function(` no app, nenhuma chave do Supabase ou texto com cara de JWT, e o `dist/_headers` com a CSP, o `X-Robots-Tag`, o HSTS, o `no-store` de `/definir-senha` e a CSP de `/esqueci-senha`. Rode depois dos dois builds |
+| `npm run test:layout` | A checagem de layout num navegador de verdade, sem dependência nova: sobe o servidor de desenvolvimento com os mocks na porta 5199, abre o Chrome instalado (ou o de `CHROME_PATH`) e passa por todas as telas e cenários em larguras de 360 a 1920 px. Falha se a página rolar a partir de 768 px, se alguma tela rolar para o lado ou se um card do Perfil mudar de tamanho ao salvar ou mostrar erro. Ainda fora do `check` e do CI |
 | `npm run check` | Tudo acima, na ordem descrita |
 
 ## Fluxo de branches

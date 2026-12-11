@@ -4,7 +4,7 @@ import { Button } from '../../components/Button';
 import { buttonClasses } from '../../components/buttonClasses';
 import { ErrorMessage } from '../../components/QueryStates';
 import { ReservedMessage } from '../../components/ReservedMessage';
-import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
+import { Tile, TileEmptyState, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { useLiveText } from '../../components/useLiveText';
 import { nextExpiry, useNotices, validNotices } from './api/homeApi';
 import type { Notice } from './api/homeContract';
@@ -111,34 +111,41 @@ export function NoticesTile({ isAdmin, className = '' }: NoticesTileProps) {
         messageClassName="text-sm text-green-gray"
       />
       {/*
-        The board's body keeps the room of three notices and «Ver todos» in every state, loading,
-        empty and failed included, so its arrival never moves the tiles around or under it.
+        On a phone the board's body keeps the room of three notices and «Ver todos» in every
+        state, loading, empty and failed included, so its arrival never moves the tiles under it.
+        From `md` the grid sets the board's height whatever it holds, and the notices scroll
+        inside the body, «Ver todos» staying under them (decisions, 2026-12-10, «No page scroll»).
       */}
-      <div className="flex min-h-[var(--notices-body)] flex-col gap-2.5 [--notices-body:calc(3*var(--notice-row)+2*0.5rem+0.625rem+2.875rem)] [--notice-row:5.75rem]">
+      <div className="flex flex-col gap-2.5 [--notice-row:5.75rem] [--notices-body:calc(3*var(--notice-row)+2*0.5rem+0.625rem+2.875rem)] max-md:min-h-[var(--notices-body)] md:min-h-[var(--notice-row)] md:flex-1">
         {notices === undefined ? (
           read.isError && !read.isFetching ? (
             <ErrorMessage onRetry={retry}>Não foi possível carregar os avisos.</ErrorMessage>
           ) : (
-            <div aria-hidden="true" className="flex flex-col gap-2">
+            <div aria-hidden="true" className="flex flex-col gap-2 md:min-h-0 md:overflow-hidden">
               <TilePlaceholder className="h-[var(--notice-row)]" />
               <TilePlaceholder className="h-[var(--notice-row)]" />
               <TilePlaceholder className="h-[var(--notice-row)]" />
             </div>
           )
         ) : notices.length === 0 ? (
-          <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-3">Nenhum aviso por enquanto.</p>
+          <TileEmptyState
+            icon={<span className="text-og-gold"><HomeIcon name="megaphone" /></span>}
+            title="Nenhum aviso por enquanto."
+            hint="Os avisos da equipe do OG Lab aparecem aqui."
+          />
         ) : (
           <>
-            <ul className="flex flex-col gap-2">
+            <ul className="flex flex-col gap-2 md:min-h-[var(--notice-row)] md:flex-1 md:scroll-inside">
               {notices.slice(0, noticesOnTile).map((notice) => (
                 <li key={notice.id}>
                   <NoticeSummaryButton notice={notice} onOpen={setOpenId} />
                 </li>
               ))}
             </ul>
+            {/* At the board's foot, on the right, where every tile's action sits (owner, 2026-12-11). */}
             <Button
               variant="secondary"
-              className="self-start"
+              className="mt-auto self-end"
               onClick={() => {
                 setListOpen(true);
               }}

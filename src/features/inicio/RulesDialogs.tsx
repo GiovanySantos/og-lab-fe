@@ -113,7 +113,7 @@ export function RulesDialog({ isAdmin, onClose, onAccepted }: RulesDialogProps) 
           id={descriptionId}
           tabIndex={0}
           aria-label="Texto das regras"
-          className="mt-4 max-h-[50dvh] overflow-y-auto rounded-lg border border-action-green p-4"
+          className="mt-4 max-h-[50dvh] overflow-y-auto rounded-lg bg-plant-black/40 p-4"
         >
           <LinkifiedText text={reading.rules.text} />
         </section>

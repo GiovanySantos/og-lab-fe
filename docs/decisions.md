@@ -712,3 +712,39 @@ Decided by: owner.
 
 This amends «The v0 is published on Cloudflare, in production and beta» (2026-12-07), whose menu had every area "Em breve", Início included.
 
+
+## 2026-12-10: No page scroll from 768 px
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#layout-stability), «No page scroll from `md`».
+
+- The owner refused «Perfil» scrolling on a desktop (about 1054 × 775): reserved room under the fields pushed «Pronome» below the fold.
+- From 768 CSS px (tablet and desktop) the whole screen fits the current window at any common height, 1366 × 768 and 1024 × 768 included: the app's shell is `100dvh` and the page never scrolls. Sizes, spacing and proportions adapt to the room (grid rows that share the height, tighter spacing on short windows).
+- Content that grows (the notice board, the rules' text, lists, later the diaries) scrolls inside its own card, never the page.
+- Below 768 px (phones) the page scrolls as before, never sideways.
+- «Layout stability» still holds: saving or an error never changes a card's size. Reserved rooms shrink to what messages need: `text-sm` messages, one message line per tile form, the new password's long errors in that line.
+- This amends «Layout stability» (2026-12-10) as to `scrollbar-gutter: stable`, now kept only below 768 px, and the Mosaic's desktop height of 531 and 581 px (decisions, 2026-12-09), replaced by the window's own height.
+
+## 2026-12-11: The side menu is level with the cards
+
+Decided by: owner (the rule), Tech Lead (how). Specified in [design-system.md](design-system.md#sidemenu-srcappshellsidemenutsx).
+
+- From 768 px the side menu's top is level with the top of the first row of cards and its bottom with the bottom of the last row, on every screen, at any window height. It is no longer centred in the window: it is taller, its icons spread over its height, «Sair» at its foot.
+- Done by structure, not numbers: the shell is a grid (the menu's column and the content's column), and the banner a subgrid of it, so the menu sits in the content's row.
+
+## 2026-12-11: Filled cards, fields and buttons, with no coloured borders
+
+Decided by: owner. Specified in [design-system.md](design-system.md#colour-tokens).
+
+- No card has a dark fill with a coloured border (the notice board and «Senha» had). Every card, panel and dialog is a filled token surface (`forest-green`, the tile greens, gold, `alert-surface` for errors) with no border of another colour; so are the elements inside cards (notice rows, chips, empty states).
+- Outlined buttons turn tonal: the secondary is a filled 12 % `off-white` tint, the `danger` the filled `alert-surface`.
+- Fields are filled (`off-white`, `plant-black` text) with no coloured border: at least 3:1 against every card (WCAG 1.4.11), focus shown by the `og-gold` ring, and an error shown by its message with an alert mark, never by colour alone.
+- Tile rows follow their content instead of splitting the height equally; small cards stay compact and the room left goes to the card with a list or stays empty in its column. Empty states are centred with an icon and a line of guidance; each card's action sits at its foot on the right.
+
+## 2026-12-11: Roboto, with OpenDyslexic as a reading option
+
+Decided by: owner.
+
+- Roboto replaces Space Grotesk and Inter across the app, text and headings, self-hosted (`@fontsource-variable/roboto`); the old font packages are removed. The text logo «OG LAB» is set in Roboto too (it was Space Grotesk), until its SVG arrives.
+- The account menu (the avatar) offers OpenDyslexic (`@fontsource/opendyslexic`, OFL-1.1, self-hosted) as the reading font. It loads only when chosen.
+- The choice is kept per device, in `localStorage`; there is no profile field for it, so **syncing it between devices is left for later**, when og-lab-be has a place for it.
+- No font from Google Fonts or a CDN: the rule of no third-party script or resource stands.

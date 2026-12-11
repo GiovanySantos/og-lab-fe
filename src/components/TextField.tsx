@@ -1,6 +1,6 @@
-import { type InputHTMLAttributes, type Ref, useId } from 'react';
+import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react';
 
-import { fieldErrorClasses } from './fieldErrorClasses';
+import { fieldErrorClasses, fieldFillClasses } from './fieldErrorClasses';
 import { ReservedMessage } from './ReservedMessage';
 
 interface TextFieldProps
@@ -18,28 +18,32 @@ interface TextFieldProps
   readonly ref?: Ref<HTMLInputElement>;
   readonly className?: string;
   /**
-   * `pill` draws the error on a `plant-black` pill, for a field on a mosaic tile whose fill
-   * would leave `alert-red` under 4.5:1 (the green tiles).
-   */
-  readonly errorTone?: 'plain' | 'pill';
-  /**
    * Every error the field can show. With it the error's room is kept from the first render, as
    * tall as the longest message, so an error appearing never moves what lies under the field
    * (design-system.md, «Layout stability»).
    */
   readonly errorMessages?: readonly string[] | undefined;
+  /**
+   * The id of the element, elsewhere in the form, that shows this field's error: the field then
+   * draws no error of its own, and `error` only marks it invalid and describes it by that
+   * element. For a field whose errors are long and whose rule is already drawn under it (the
+   * new password's checklist), shown in the form's one message line instead.
+   */
+  readonly errorShownIn?: string | undefined;
+  /**
+   * A control on the label's row, after the label, such as «Esqueci minha senha» beside
+   * «Senha atual»: before the input in the reading and Tab order, as it is drawn.
+   */
+  readonly labelAside?: ReactNode;
 }
 
 
-// Browsers paint autofilled fields in their own colours; an inset shadow and the text fill
-// colour, both §8 tokens, keep the field plant black with off-white text.
-const inputClasses =
-  'min-h-11.5 w-full min-w-0 rounded-lg border bg-plant-black px-4 text-base text-off-white autofill:[box-shadow:inset_0_0_0_1000px_var(--color-plant-black)] autofill:[-webkit-text-fill-color:var(--color-off-white)]';
+const inputClasses = `min-h-11.5 w-full min-w-0 rounded-lg px-4 ${fieldFillClasses}`;
 
 /**
- * A labelled single-line input of the §8 kit: action-green border (4.17:1 on plant black),
- * 46 px tall like the buttons. An error is text plus `aria-invalid`, with an alert-red border
- * on top, never colour alone.
+ * A labelled single-line input of the kit: a filled field with no border (`fieldFillClasses`),
+ * 46 px tall like the buttons. An error is its message, opened by the alert mark, plus
+ * `aria-invalid`, never colour alone.
  */
 export function TextField({
   label,
@@ -47,41 +51,51 @@ export function TextField({
   error,
   ref,
   className = '',
-  errorTone = 'plain',
   errorMessages,
+  errorShownIn,
+  labelAside,
   ...inputProps
 }: TextFieldProps) {
   const inputId = useId();
   const hintId = `${inputId}-dica`;
-  const errorId = `${inputId}-erro`;
+  const errorId = errorShownIn ?? `${inputId}-erro`;
   const invalid = error !== undefined;
   const describedBy = [hint === undefined ? null : hintId, invalid ? errorId : null]
     .filter((id) => id !== null)
     .join(' ');
 
   return (
-    <div className={`flex flex-col gap-2 ${className}`}>
-      <label htmlFor={inputId} className="font-semibold">
-        {label}
-      </label>
+    <div className={`flex flex-col gap-2 short:gap-1.5 ${className}`}>
+      {labelAside === undefined ? (
+        <label htmlFor={inputId} className="font-semibold">
+          {label}
+        </label>
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <label htmlFor={inputId} className="font-semibold">
+            {label}
+          </label>
+          {labelAside}
+        </div>
+      )}
       <input
         {...inputProps}
         ref={ref}
         id={inputId}
         aria-invalid={invalid ? true : undefined}
         aria-describedby={describedBy === '' ? undefined : describedBy}
-        className={`${inputClasses} ${invalid ? 'border-alert-red' : 'border-action-green'}`}
+        className={inputClasses}
       />
       {hint !== undefined && (
         <p id={hintId} className="text-sm text-green-gray">
           {hint}
         </p>
       )}
-      {errorMessages !== undefined ? (
-        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName={fieldErrorClasses(errorTone)} />
+      {errorShownIn !== undefined ? null : errorMessages !== undefined ? (
+        <ReservedMessage id={errorId} messages={errorMessages} message={error} messageClassName={fieldErrorClasses()} />
       ) : (
         invalid && (
-          <p id={errorId} className={fieldErrorClasses(errorTone)}>
+          <p id={errorId} className={fieldErrorClasses()}>
             {error}
           </p>
         )

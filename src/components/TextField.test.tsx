@@ -22,8 +22,9 @@ describe('TextField', () => {
 
     expect(input).toHaveAttribute('aria-invalid', 'true');
     expect(input).toHaveAccessibleDescription('Informe seu e-mail.');
-    expect(input).toHaveClass('border-alert-red');
-    expect(input).not.toHaveClass('border-action-green');
+    // A filled field with no coloured border (2026-12-11): the error reads by its marked message.
+    expect(input).toHaveClass('bg-off-white', 'border-transparent');
+    expect(screen.getByText('Informe seu e-mail.')).toHaveClass('error-mark');
   });
 
   it('takes focus through its ref', () => {

@@ -32,7 +32,9 @@ import { NicknameField, NicknameWarning } from './NicknameField';
 
 /**
  * «Perfil» in mosaic (docs/specs/profile.md): «Nome e apelido», «Pronome» and «Senha», each
- * with its own «Salvar». From `lg` the canvas's grid, the password tile on the right.
+ * with its own «Salvar». From `md` two columns, the password tile on the right, sharing the
+ * window's height: the page never scrolls there, and a tile that does not fit its share scrolls
+ * inside itself (decisions, 2026-12-10, «No page scroll»).
  */
 export function ProfilePage() {
   const profile = useProfile();
@@ -57,7 +59,7 @@ export function ProfilePage() {
       ) : (
         // While the profile loads, each tile is drawn with its loaded layout and still
         // placeholders where the values go, so nothing moves when they arrive.
-        <div className="mt-6 flex flex-col gap-2.5 lg:grid lg:grid-cols-12 lg:grid-rows-[auto_auto]">
+        <div className="mt-6 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:mt-0 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_1fr]">
           {profile.data === undefined ? (
             <>
               <p role="status" className="sr-only">
@@ -80,10 +82,14 @@ export function ProfilePage() {
   );
 }
 
-// Each tile's place in the grid, shared by the tile and its placeholder.
-const identityPlacement = 'lg:col-span-6 lg:col-start-1 lg:row-start-1';
-const pronounPlacement = 'lg:col-span-6 lg:col-start-1 lg:row-start-2';
-const passwordPlacement = 'lg:col-span-6 lg:col-start-7 lg:row-span-2 lg:row-start-1';
+// Each tile's place in the grid, shared by the tile and its placeholder. From `md` each tile is
+// as tall as its content (owner, 2026-12-11): the left column's rows follow «Nome e apelido» and
+// «Pronome», what is left stays empty under them, and «Senha» spans the column, as tall as it
+// needs. A tile is never taller than its share of the window: what does not fit scrolls inside.
+const tileFit = 'md:min-h-0 md:scroll-inside';
+const identityPlacement = `md:col-span-7 md:col-start-1 md:row-start-1 ${tileFit}`;
+const pronounPlacement = `md:col-span-7 md:col-start-1 md:row-start-2 ${tileFit}`;
+const passwordPlacement = `md:col-span-5 md:col-start-8 md:row-span-3 md:row-start-1 md:max-h-full md:self-start ${tileFit}`;
 
 const identitySavedMessage = 'Nome e apelido salvos.';
 const pronounSavedMessage = 'Pronome salvo.';
@@ -162,7 +168,7 @@ function IdentityTile({ profile }: { readonly profile: Profile }) {
   return (
     <Tile tone="green" labelledBy={titleId} className={identityPlacement}>
       <TileTitle id={titleId}>Nome e apelido</TileTitle>
-      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
@@ -173,14 +179,14 @@ function IdentityTile({ profile }: { readonly profile: Profile }) {
           autoComplete="name"
           defaultValue={profile.displayName}
           error={errors.displayName}
-          errorTone="pill"
+         
           errorMessages={displayNameErrorMessages}
         />
         <NicknameField
           ref={nicknameRef}
           defaultValue={profile.nickname ?? ''}
           error={errors.nickname}
-          errorTone="pill"
+         
           errorMessages={nicknameErrorMessages}
         />
         <FormFooter
@@ -235,41 +241,47 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
   return (
     <Tile tone="deep-green" labelledBy={titleId} className={pronounPlacement}>
       <TileTitle id={titleId}>Pronome</TileTitle>
-      <p>Usado para falar com você no OG Lab.</p>
-      <p id={previewId} className="text-sm">
-        No início: «{greeting(profile.displayName, selected)}»
-      </p>
-      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <fieldset aria-describedby={error === undefined ? previewId : `${previewId} ${errorId}`} className="flex flex-wrap gap-2">
-          <legend className="sr-only">Pronome</legend>
-          {(['ela', 'ele', 'elu'] as const).map((pronoun, index) => (
-            <label
-              key={pronoun}
-              className={`${pronounChipClasses} cursor-pointer has-checked:border-og-gold has-checked:font-semibold`}
-            >
-              <input
-                ref={index === 0 ? firstRadioRef : undefined}
-                type="radio"
-                name="pronoun"
-                value={pronoun}
-                checked={selected === pronoun}
-                onChange={() => {
-                  setSelected(pronoun);
-                  setError(undefined);
-                }}
-                className="size-5 accent-success-green"
-              />
-              <ChipLabel text={pronounLabels[pronoun]} />
-            </label>
-          ))}
-        </fieldset>
-        <FormFooter
+      <div className="flex flex-col gap-0.5 text-sm">
+        <p>Usado para falar com você no OG Lab.</p>
+        <p id={previewId}>No início: «{greeting(profile.displayName, selected)}»</p>
+      </div>
+      <form method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
+        {/* The options and «Salvar» share a row when it fits (owner, 2026-12-11); the message line follows. */}
+        <div className={footerRowClasses}>
+          <fieldset aria-describedby={error === undefined ? previewId : `${previewId} ${errorId}`} className="flex flex-wrap gap-2">
+            <legend className="sr-only">Pronome</legend>
+            {(['ela', 'ele', 'elu'] as const).map((pronoun, index) => (
+              <label
+                key={pronoun}
+                className={`${pronounChipClasses} cursor-pointer has-checked:bg-plant-black/60 has-checked:font-semibold`}
+              >
+                <input
+                  ref={index === 0 ? firstRadioRef : undefined}
+                  type="radio"
+                  name="pronoun"
+                  value={pronoun}
+                  checked={selected === pronoun}
+                  onChange={() => {
+                    setSelected(pronoun);
+                    setError(undefined);
+                  }}
+                  className="size-5 accent-success-green"
+                />
+                <ChipLabel text={pronounLabels[pronoun]} />
+              </label>
+            ))}
+          </fieldset>
+          <div className={footerButtonsClasses}>
+            <Button type="submit">{mutation.isPending ? 'Salvando…' : 'Salvar'}</Button>
+          </div>
+        </div>
+        <FormMessages
           fieldError={{ id: errorId, message: error, messages: [pronounMissingMessage] }}
           error={mutation.isError ? profileFailureMessage(mutation.error) : undefined}
           errorMessages={profileFailureMessages}
           status={status.text}
           statusMessages={[pronounSavedMessage]}
-          button={mutation.isPending ? 'Salvando…' : 'Salvar'}
+          className="grid min-w-0"
         />
       </form>
     </Tile>
@@ -289,15 +301,19 @@ const currentPasswordMissingMessage = 'Digite sua senha atual.';
 const currentPasswordMessages = [currentPasswordMissingMessage, currentPasswordWrongMessage];
 const weakPasswordMessage = 'Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.';
 const confirmationMismatchMessage = 'As senhas não são iguais.';
+// The new password's errors: long, and its rule is drawn under it as the checklist, so they
+// show in the form's one message line rather than in a room of their own under the field.
+const newPasswordMessages = [...newPasswordErrorMessages, weakPasswordMessage];
 
 /**
- * «Senha»: the current password, the new one with the rule as a live checklist, its repetition,
- * «Trocar senha» and «Esqueci minha senha». The passwords never reach the query client: they
+ * «Senha»: the current password with «Esqueci minha senha» on its label's row, the new one with
+ * the rule as a live checklist, its repetition and «Trocar senha». The passwords never reach the query client: they
  * travel through a ref, like the forced change's.
  */
 function PasswordTile({ profile }: { readonly profile: Profile }) {
   const titleId = useId();
   const checklistId = useId();
+  const passwordErrorId = useId();
   const currentRef = useRef<HTMLInputElement>(null);
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
@@ -384,7 +400,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
   return (
     <Tile tone="dark" labelledBy={titleId} className={passwordPlacement}>
       <TileTitle id={titleId}>Senha</TileTitle>
-      <form ref={formRef} method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+      <form ref={formRef} method="post" noValidate onSubmit={handleSubmit} className="flex flex-col gap-3 short:gap-2.5">
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
@@ -398,8 +414,14 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           autoComplete="current-password"
           error={errors.current}
           errorMessages={currentPasswordMessages}
+          labelAside={
+            // A new document: the recovery page carries its own CSP (decisions, 2026-12-09).
+            <TextLink to={forgotPasswordPath} reloadDocument className="-my-2 text-sm">
+              Esqueci minha senha
+            </TextLink>
+          }
         />
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 short:gap-1.5">
           <TextField
             ref={passwordRef}
             label="Nova senha"
@@ -408,7 +430,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
             autoComplete="new-password"
             hint="A senha precisa ter:"
             error={errors.password}
-            errorMessages={[...newPasswordErrorMessages, weakPasswordMessage]}
+            errorShownIn={passwordErrorId}
             onChange={(event) => {
               setTyped(event.currentTarget.value);
             }}
@@ -425,17 +447,12 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           errorMessages={[confirmationMismatchMessage]}
         />
         <FormFooter
+          fieldError={{ id: passwordErrorId, message: errors.password, messages: newPasswordMessages }}
           error={requestError}
           errorMessages={passwordFailureMessages}
           status={status.text}
           statusMessages={[passwordChangedMessage]}
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
-          extra={
-            // A new document: the recovery page carries its own CSP (decisions, 2026-12-09).
-            <TextLink to={forgotPasswordPath} reloadDocument>
-              Esqueci minha senha
-            </TextLink>
-          }
         />
       </form>
     </Tile>
@@ -453,8 +470,8 @@ const passwordFailureMessages = [...profileFailureMessages, passwordUnavailableM
 
 interface FormFooterProps {
   /**
-   * A field's error drawn in the footer's cell, for a form whose one field leaves no room of its
-   * own (the pronoun's chips); its `id` describes the field.
+   * A field's error drawn in the footer's cell, for a field that leaves no room of its own (the
+   * pronoun's chips, the new password with its checklist); its `id` describes the field.
    */
   readonly fieldError?: { readonly id: string; readonly message: string | undefined; readonly messages: readonly string[] } | undefined;
   readonly error: string | undefined;
@@ -467,49 +484,64 @@ interface FormFooterProps {
   readonly extra?: ReactNode;
 }
 
-// The request alert, a pill like the tile's other inner elements; and the status line.
-const footerAlertClasses = 'self-start rounded-[1.375rem] border border-alert-red bg-plant-black px-4 py-2 text-off-white';
+// The request alert, a filled pill like the tile's other inner elements (no border, owner,
+// 2026-12-11); and the status line. Both `text-sm`, so the line's room stays small.
+const footerAlertClasses = 'self-start rounded-[1.375rem] bg-alert-surface px-3 py-1 text-sm text-off-white';
 const footerStatusClasses = 'self-start text-sm';
+// The footer: the message line and the buttons share a row when the tile is wide enough, the
+// line first; on a narrow tile the buttons wrap under it.
+const footerRowClasses = 'flex flex-wrap items-center gap-3';
+const footerCellClasses = 'grid min-w-0 flex-1 basis-56';
+const footerButtonsClasses = 'ml-auto flex flex-wrap items-center justify-end gap-3';
 
 /**
- * A tile form's end: one message line, then the buttons. The request alert and the status line
+ * A tile form's end: one message line and the buttons. The request alert and the status line
  * are both live regions present from the first render, and they share one grid cell whose room
  * fits the longest text either can show, so a save, a failure or a retry never changes the tile's
  * height (design-system.md, «Layout stability»).
  */
-function FormFooter({ fieldError, error, errorMessages, status, statusMessages, button, extra }: FormFooterProps) {
+function FormFooter({ button, extra, ...messages }: FormFooterProps) {
   return (
-    <>
-      <div data-reserved="" className="grid">
-        {fieldError !== undefined && (
-          <>
-            <ReservedCopies messages={fieldError.messages} className={fieldErrorClasses('pill')} />
-            <div id={fieldError.id} data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
-              {fieldError.message !== undefined && <p className={fieldErrorClasses('pill')}>{fieldError.message}</p>}
-            </div>
-          </>
-        )}
-        <ReservedCopies messages={errorMessages} className={footerAlertClasses} />
-        <ReservedCopies messages={statusMessages} className={footerStatusClasses} />
-        <div role="alert" data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
-          {error !== undefined && <p className={footerAlertClasses}>{error}</p>}
-        </div>
-        <div role="status" data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
-          {status !== '' && <p className={footerStatusClasses}>{status}</p>}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+    <div className={footerRowClasses}>
+      <FormMessages {...messages} className={footerCellClasses} />
+      <div className={footerButtonsClasses}>
         {extra}
         <Button type="submit">{button}</Button>
       </div>
-    </>
+    </div>
+  );
+}
+
+type FormMessagesProps = Omit<FormFooterProps, 'button' | 'extra'> & { readonly className: string };
+
+/** A tile form's one message line: the field error it carries, the request alert and the status, in one reserved cell. */
+function FormMessages({ fieldError, error, errorMessages, status, statusMessages, className }: FormMessagesProps) {
+  return (
+    <div data-reserved="" className={className}>
+      {fieldError !== undefined && (
+        <>
+          <ReservedCopies messages={fieldError.messages} className={fieldErrorClasses()} />
+          <div id={fieldError.id} data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
+            {fieldError.message !== undefined && <p className={fieldErrorClasses()}>{fieldError.message}</p>}
+          </div>
+        </>
+      )}
+      <ReservedCopies messages={errorMessages} className={footerAlertClasses} />
+      <ReservedCopies messages={statusMessages} className={footerStatusClasses} />
+      <div role="alert" data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
+        {error !== undefined && <p className={footerAlertClasses}>{error}</p>}
+      </div>
+      <div role="status" data-reserved-current="" className="col-start-1 row-start-1 flex min-w-0 flex-col">
+        {status !== '' && <p className={footerStatusClasses}>{status}</p>}
+      </div>
+    </div>
   );
 }
 
 /** The password rule as a live checklist: five lines whose marks change, never their size. */
 function PasswordChecklist({ id, password }: { readonly id?: string; readonly password: string }) {
   return (
-    <ul id={id} aria-label="A senha precisa ter" className="flex flex-col gap-1.5">
+    <ul id={id} aria-label="A senha precisa ter" className="grid grid-cols-[repeat(auto-fill,minmax(10.5rem,1fr))] gap-x-3 gap-y-1.5">
       {passwordChecks(password).map((check) => (
         <li key={check.id} className={`flex items-center gap-2 text-sm ${check.met ? '' : 'text-green-gray'}`}>
           <span aria-hidden="true" className={`w-4 text-center ${check.met ? 'text-success-green' : ''}`}>
@@ -538,16 +570,34 @@ function ChipLabel({ text }: { readonly text: string }) {
   );
 }
 
+// Filled, no border (owner, 2026-12-11): the checked chip is darker and semibold, and its radio
+// shows the choice, so it never rests on colour alone.
 const pronounChipClasses =
-  'flex min-h-11 items-center gap-2 rounded-[1.375rem] border border-off-white/30 bg-plant-black/25 px-4';
+  'flex min-h-11 items-center gap-2 rounded-[1.375rem] border border-transparent bg-plant-black/25 px-4';
 
 /** A field's room while the profile loads: its label, a still bar for the input and its error's room. */
-function FieldPlaceholder({ label, errorMessages, pill = false }: { readonly label: string; readonly errorMessages: readonly string[]; readonly pill?: boolean }) {
+function FieldPlaceholder({
+  label,
+  errorMessages,
+  aside,
+}: {
+  readonly label: string;
+  readonly errorMessages: readonly string[];
+  /** A still bar for the control on the label's row, as `TextField`'s `labelAside`. */
+  readonly aside?: ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-2">
-      <span className="font-semibold">{label}</span>
+    <div className="flex flex-col gap-2 short:gap-1.5">
+      {aside === undefined ? (
+        <span className="font-semibold">{label}</span>
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <span className="font-semibold">{label}</span>
+          {aside}
+        </div>
+      )}
       <TilePlaceholder className="h-11.5" />
-      <ReservedMessage messages={errorMessages} messageClassName={fieldErrorClasses(pill ? 'pill' : 'plain')} />
+      <ReservedMessage messages={errorMessages} messageClassName={fieldErrorClasses()} />
     </div>
   );
 }
@@ -562,17 +612,17 @@ interface FooterPlaceholderProps {
 /** A form footer's room while the profile loads: its message line and a still bar for the button. */
 function FooterPlaceholder({ fieldErrorMessages = [], errorMessages, statusMessages, extra }: FooterPlaceholderProps) {
   return (
-    <>
-      <div className="grid">
-        <ReservedCopies messages={fieldErrorMessages} className={fieldErrorClasses('pill')} />
+    <div className={footerRowClasses}>
+      <div className={footerCellClasses}>
+        <ReservedCopies messages={fieldErrorMessages} className={fieldErrorClasses()} />
         <ReservedCopies messages={errorMessages} className={footerAlertClasses} />
         <ReservedCopies messages={statusMessages} className={footerStatusClasses} />
       </div>
-      <div className="flex flex-wrap items-center justify-end gap-3">
+      <div className={footerButtonsClasses}>
         {extra}
         <TilePlaceholder className="h-11.5 w-28" />
       </div>
-    </>
+    </div>
   );
 }
 
@@ -580,12 +630,12 @@ function IdentityTilePlaceholder() {
   return (
     <Tile tone="green" label="Nome e apelido" className={identityPlacement}>
       <TilePlaceholder className="h-7 w-40" />
-      <div className="flex flex-col gap-4">
-        <FieldPlaceholder label="Nome · só membros veem" errorMessages={displayNameErrorMessages} pill />
-        <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 short:gap-2.5">
+        <FieldPlaceholder label="Nome · só membros veem" errorMessages={displayNameErrorMessages} />
+        <div className="flex flex-col gap-2 short:gap-1.5">
           <span className="font-semibold">Apelido</span>
           <TilePlaceholder className="h-11.5" />
-          <ReservedMessage messages={nicknameErrorMessages} messageClassName={fieldErrorClasses('pill')} />
+          <ReservedMessage messages={nicknameErrorMessages} messageClassName={fieldErrorClasses()} />
           <NicknameWarning />
         </div>
         <FooterPlaceholder errorMessages={profileFailureMessages} statusMessages={[identitySavedMessage]} />
@@ -598,22 +648,29 @@ function PronounTilePlaceholder() {
   return (
     <Tile tone="deep-green" label="Pronome" className={pronounPlacement}>
       <TilePlaceholder className="h-7 w-28" />
-      <p>Usado para falar com você no OG Lab.</p>
-      <TilePlaceholder className="h-5 w-56" />
-      <div className="flex flex-col gap-4">
-        <div className="flex flex-wrap gap-2">
-          {(['ela', 'ele', 'elu'] as const).map((pronoun) => (
-            <span key={pronoun} aria-hidden="true" className={`${pronounChipClasses} text-transparent`}>
-              <span className="size-5" />
-              <ChipLabel text={pronounLabels[pronoun]} />
-            </span>
-          ))}
+      <div className="flex flex-col gap-0.5 text-sm">
+        <p>Usado para falar com você no OG Lab.</p>
+        <TilePlaceholder className="h-5 w-56" />
+      </div>
+      <div className="flex flex-col gap-3 short:gap-2.5">
+        <div className={footerRowClasses}>
+          <div className="flex flex-wrap gap-2">
+            {(['ela', 'ele', 'elu'] as const).map((pronoun) => (
+              <span key={pronoun} aria-hidden="true" className={`${pronounChipClasses} text-transparent`}>
+                <span className="size-5" />
+                <ChipLabel text={pronounLabels[pronoun]} />
+              </span>
+            ))}
+          </div>
+          <div className={footerButtonsClasses}>
+            <TilePlaceholder className="h-11.5 w-28" />
+          </div>
         </div>
-        <FooterPlaceholder
-          fieldErrorMessages={[pronounMissingMessage]}
-          errorMessages={profileFailureMessages}
-          statusMessages={[pronounSavedMessage]}
-        />
+        <div className="grid min-w-0">
+          <ReservedCopies messages={[pronounMissingMessage]} className={fieldErrorClasses()} />
+          <ReservedCopies messages={profileFailureMessages} className={footerAlertClasses} />
+          <ReservedCopies messages={[pronounSavedMessage]} className={footerStatusClasses} />
+        </div>
       </div>
     </Tile>
   );
@@ -623,22 +680,21 @@ function PasswordTilePlaceholder() {
   return (
     <Tile tone="dark" label="Senha" className={passwordPlacement}>
       <TilePlaceholder className="h-7 w-28" />
-      <div className="flex flex-col gap-4">
-        <FieldPlaceholder label="Senha atual" errorMessages={currentPasswordMessages} />
-        <div className="flex flex-col gap-2">
-          <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-3 short:gap-2.5">
+        <FieldPlaceholder label="Senha atual" errorMessages={currentPasswordMessages} aside={<TilePlaceholder className="-my-2 h-7 w-36 self-center" />} />
+        <div className="flex flex-col gap-2 short:gap-1.5">
+          <div className="flex flex-col gap-2 short:gap-1.5">
             <span className="font-semibold">Nova senha</span>
             <TilePlaceholder className="h-11.5" />
             <p className="text-sm text-green-gray">A senha precisa ter:</p>
-            <ReservedMessage messages={[...newPasswordErrorMessages, weakPasswordMessage]} messageClassName={fieldErrorClasses('plain')} />
           </div>
           <PasswordChecklist password="" />
         </div>
         <FieldPlaceholder label="Repita a nova senha" errorMessages={[confirmationMismatchMessage]} />
         <FooterPlaceholder
+          fieldErrorMessages={newPasswordMessages}
           errorMessages={passwordFailureMessages}
           statusMessages={[passwordChangedMessage]}
-          extra={<TilePlaceholder className="h-6 w-44" />}
         />
       </div>
     </Tile>

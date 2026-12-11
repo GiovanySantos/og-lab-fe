@@ -15,7 +15,7 @@ import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
-import { ProfileAvatar } from './shell/ProfileAvatar';
+import { AccountMenu } from './shell/AccountMenu';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
@@ -86,7 +86,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<ProfileAvatar />} overlay={<NicknameGate />} />
+          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<NicknameGate />} />
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,
