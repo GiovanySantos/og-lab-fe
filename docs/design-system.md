@@ -115,6 +115,23 @@ The subtitle is `text-lg` and at least one line tall (`min-h-7`), so a subtitle 
 
 The OG LAB logo, alone in the banner above every signed-in page and at the top of the login panel. Until its SVG arrives it is a text placeholder: «OG LAB» in `og-gold`, Roboto (`font-brand`, which no reading font changes; it was Space Grotesk until 2026-12-11), 24 px bold, in a box at least 56 px tall (`min-h-14`). It is never cropped from a mockup PNG, and no separate "OG Lab" title goes next to it (§3 item 12).
 
+### Brand files (`src/assets/brand/`)
+
+The OG Lab logo the owner sent (2026-12-11): the ring with «AUTHENTIC», «OG LAB» and «BY FPUNK», the flask and the leaves. The files are kept in the repository to be imported by the code, so the build fingerprints them; the app does not use them yet (the text `BrandMark` stays until the owner approves where the logo goes). Every master is cropped to the ring with a 1 % margin, 1024 × 1024 px:
+
+| File | What | Use it |
+|---|---|---|
+| `og-lab-logo-color.webp` | colour, transparent | the logo, on the app's dark surfaces (`plant-black`, the greens); the master the sizes below come from |
+| `og-lab-logo-white.webp` | white, one colour, transparent | one-colour use on dark surfaces |
+| `og-lab-logo-black.webp` | black, one colour, transparent | one-colour use on light surfaces (print, documents) |
+| `og-lab-logo-color-on-black.jpg` | colour on a black square, no transparency | only where the background is black (a social avatar, a black slide) |
+| `og-lab-logo-color-{46,92,138}.webp` | colour, 1x/2x/3x | the side menu (46 px, the rail's 66 px less its padding) |
+| `og-lab-logo-color-{40,80,120}.webp` | colour, 1x/2x/3x | the phone's banner (40 px) |
+| `og-lab-logo-color-{144,288,432}.webp` | colour, 1x/2x/3x | the auth panel (144 px) |
+
+- **No metadata.** Every file holds only the image (privacy, AGENTS.md): no EXIF, XMP, C2PA, ICC profile or comment. The WebP files hold only their `VP8X`, `ALPH` and `VP8 ` chunks; the JPEG only its JFIF header, tables and image data. They were made from the owner's files by converting their colours to sRGB, rebuilding each image from its pixels alone and encoding it again (Pillow, a local tool, not a project dependency). A new brand file is made and checked the same way, by listing its chunks or markers.
+- When the logo is drawn, it gets its `width` and `height` (no layout shift) and a `srcset` of its 1x, 2x and 3x files.
+
 ### Panel (`src/components/Panel.tsx`)
 
 A filled surface (owner, 2026-12-11): `forest-green`, `off-white` text, no coloured border (a transparent one for forced colours), `rounded-xl`, 24 px padding.

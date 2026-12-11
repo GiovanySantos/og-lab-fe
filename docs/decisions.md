@@ -756,3 +756,10 @@ Decided by: owner (the rules), Tech Lead (how). Specified in [design-system.md](
 - Switching to OpenDyslexic keeps text close to Roboto's room, with Roboto's line height and «No page scroll» unbroken. OpenDyslexic gets its own `@font-face` rules, scaled with `size-adjust` and Roboto's ascent and descent; its very wide space is left to Roboto. No extra letter or word spacing.
 - **The scale is 80 %** (owner, 2026-12-11, chosen against 70, 87 and 94 % in a prototype with the real fonts), 76.6 % for the bold, the same ratio. A typical line runs about 22 % wider than in Roboto, the letters nearly as tall (x-height 85 %). The first calibration, 70 %, held lines within ~10 % but made the letters too small. Where the wider text needs more lines, a tile scrolls inside rather than the page (likeliest: «Nome e apelido» at 1024 × 768).
 - The side menu's foot and the cards' foot meet on every screen, Perfil included. Of the two ways offered, the cards fill the height, not a menu as short as the content: the menu then keeps its height on every screen, and Início's rows and Gestão's lists, which already fill it, are unchanged. On Perfil the left column's two rows share what is left equally, «Senha» spans both, and each footer sits at its card's base. This amends the entry «Filled cards, fields and buttons» of 2026-12-11 as to «the room left … stays empty in its column». On a very tall window the stretched cards hold more empty room than the third that «Distribution inside tiles» aims for; the alignment rule wins there.
+
+## 2026-12-11: The brand files live in the repository
+
+Decided by: owner. Specified in [design-system.md](design-system.md) ("Brand files").
+
+- The four logo files the owner sent are kept in `src/assets/brand/`: colour, white and black one-colour (transparent), and colour on black, each as a 1024 px master, with the colour logo's 1x/2x/3x sizes for the menu, the phone's banner and the auth panel. Like every image the project keeps, they hold no metadata.
+- Where the logo replaces the text «OG LAB» is not decided yet: the text stays until the owner approves a placement.
