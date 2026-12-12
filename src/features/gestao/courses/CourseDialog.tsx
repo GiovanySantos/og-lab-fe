@@ -45,6 +45,10 @@ export function CourseDialog({ course, onDone, onCancel }: CourseDialogProps) {
   const [errors, setErrors] = useState<{ readonly title?: string | undefined; readonly description?: string | undefined }>({});
   /** `undefined` while the course keeps the cover it has. */
   const [cover, setCover] = useState<string | null | undefined>(undefined);
+  const [coverError, setCoverError] = useState<string | undefined>(undefined);
+  const [preparing, setPreparing] = useState(false);
+  /** Grows with every photo chosen and with «Remover foto»: only the last choice counts. */
+  const choice = useRef(0);
   const fieldAlert = useFieldAlert();
   const mutation = useMutation({
     mutationFn: (draft: CourseDraft) => (course === undefined ? coursesApi.create(draft) : coursesApi.update(course.id, draft)),
@@ -57,6 +61,42 @@ export function CourseDialog({ course, onDone, onCancel }: CourseDialogProps) {
     },
     gcTime: 0,
   });
+
+  const chooseCover = async (file: File) => {
+    const refused = photoError(file);
+
+    setCoverError(refused);
+    if (refused !== undefined) {
+      return;
+    }
+    choice.current += 1;
+    const chosen = choice.current;
+    const settle = (error?: string) => {
+      setPreparing(false);
+      setCoverError(error);
+    };
+
+    setPreparing(true);
+    try {
+      const prepared = await prepareCover(file);
+
+      if (chosen === choice.current) {
+        setCover(prepared);
+        settle();
+      }
+    } catch {
+      if (chosen === choice.current) {
+        settle(photoMessages.unreadable);
+      }
+    }
+  };
+
+  const removeCover = () => {
+    choice.current += 1;
+    setPreparing(false);
+    setCoverError(undefined);
+    setCover(null);
+  };
 
   const submit = (form: FormData) => {
     const title = readText(form, 'title');
@@ -77,6 +117,11 @@ export function CourseDialog({ course, onDone, onCancel }: CourseDialogProps) {
         fieldAlert.announceLater,
       )
     ) {
+      return;
+    }
+    if (preparing) {
+      // Saved now, the course would go without the photo the person just chose.
+      setCoverError(photoMessages.preparing);
       return;
     }
     mutation.mutate({
@@ -120,7 +165,16 @@ export function CourseDialog({ course, onDone, onCancel }: CourseDialogProps) {
         error={errors.description}
         errorMessages={courseDescriptionMessages}
       />
-      <CoverField course={course} cover={cover} onCover={setCover} />
+      <CoverField
+        course={course}
+        cover={cover}
+        preparing={preparing}
+        error={coverError}
+        onChoose={(file) => {
+          void chooseCover(file);
+        }}
+        onRemove={removeCover}
+      />
       {course === undefined && (
         <p className="text-sm text-green-gray">O curso começa como rascunho: só admins veem até você publicar.</p>
       )}
@@ -131,35 +185,21 @@ export function CourseDialog({ course, onDone, onCancel }: CourseDialogProps) {
 interface CoverFieldProps {
   readonly course: AdminCourse | undefined;
   readonly cover: string | null | undefined;
-  readonly onCover: (cover: string | null) => void;
+  /** The photo chosen is being made into what the server takes. */
+  readonly preparing: boolean;
+  readonly error: string | undefined;
+  readonly onChoose: (file: File) => void;
+  readonly onRemove: () => void;
 }
 
-function CoverField({ course, cover, onCover }: CoverFieldProps) {
+function CoverField({ course, cover, preparing, error, onChoose, onRemove }: CoverFieldProps) {
   const labelId = useId();
   const inputRef = useRef<HTMLInputElement>(null);
   const chooseRef = useRef<HTMLButtonElement>(null);
-  const [error, setError] = useState<string | undefined>(undefined);
-  const [preparing, setPreparing] = useState(false);
   const saved = useAdminCover(course?.id ?? '', course?.coverVersion ?? null);
   const hasCover = cover === undefined ? (course?.coverVersion ?? null) !== null : cover !== null;
   const address = cover === undefined ? saved.data : cover === null ? undefined : coverAddress(cover);
-
-  const choose = async (file: File) => {
-    const refused = photoError(file);
-
-    setError(refused);
-    if (refused !== undefined) {
-      return;
-    }
-    setPreparing(true);
-    try {
-      onCover(await prepareCover(file));
-    } catch {
-      setError(photoMessages.unreadable);
-    } finally {
-      setPreparing(false);
-    }
-  };
+  const notLoaded = cover === undefined && saved.isError && !saved.isFetching;
 
   return (
     <div role="group" aria-labelledby={labelId} className="flex flex-col gap-2">
@@ -167,11 +207,13 @@ function CoverField({ course, cover, onCover }: CoverFieldProps) {
         Foto de capa (opcional)
       </p>
       <div className="flex items-start gap-4 max-sm:flex-col">
-        <div className="flex h-37.5 w-30 flex-none items-center justify-center overflow-hidden rounded-pill border border-transparent bg-tile-green text-sm">
+        <div className="flex h-37.5 w-30 flex-none items-center justify-center overflow-hidden rounded-pill border border-transparent bg-tile-green text-center text-sm">
           {hasCover && address !== undefined ? (
             <img src={address} alt="Capa escolhida" className="size-full object-cover" />
           ) : (
-            <span>{hasCover ? 'Carregando…' : 'Sem foto'}</span>
+            <span role="status" className="px-2">
+              {!hasCover ? 'Sem foto' : notLoaded ? 'A foto não carregou.' : 'Carregando…'}
+            </span>
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-2">
@@ -189,13 +231,24 @@ function CoverField({ course, cover, onCover }: CoverFieldProps) {
               <Button
                 variant="secondary"
                 onClick={() => {
-                  setError(undefined);
-                  onCover(null);
+                  onRemove();
                   // This button goes away with the photo.
                   chooseRef.current?.focus();
                 }}
               >
                 Remover foto
+              </Button>
+            )}
+            {notLoaded && (
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  // This button goes away while the photo loads.
+                  chooseRef.current?.focus();
+                  void saved.refetch();
+                }}
+              >
+                Carregar de novo
               </Button>
             )}
           </div>
@@ -223,8 +276,8 @@ function CoverField({ course, cover, onCover }: CoverFieldProps) {
 
           // Emptied, so choosing the same file again is a change.
           event.currentTarget.value = '';
-          if (file !== undefined && !preparing) {
-            void choose(file);
+          if (file !== undefined) {
+            onChoose(file);
           }
         }}
       />

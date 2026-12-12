@@ -22,7 +22,8 @@ interface CourseUnavailableProps {
 export function CourseUnavailable({ query, lessonGone = false }: CourseUnavailableProps) {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const failed = lessonGone || (query.isError && !query.isFetching);
-  const gone = lessonGone || (query.error instanceof HttpError && query.error.status === 404);
+  // 400: the address holds no course's id, so there is nothing to try again.
+  const gone = lessonGone || (query.error instanceof HttpError && [400, 404].includes(query.error.status));
 
   return (
     <>

@@ -18,12 +18,14 @@ import {
   dropAdminCourse,
   storeAdminCourse,
 } from './coursesApi';
-import type { AdminCourse, AdminLesson, CourseStatus } from './coursesContract';
+import { type AdminCourse, type AdminLesson, type CourseStatus, courseLessonsMax } from './coursesContract';
 
 interface AdminCoursePanelProps {
   readonly course: AdminCourse;
   /** `null` while the videos are not set up: no lesson can be added or changed. */
   readonly driveAccount: string | null;
+  /** «Novo curso», where focus goes once this course is deleted. */
+  readonly afterDeleteRef: React.RefObject<HTMLElement | null>;
   readonly onStatus: (status: string) => void;
   readonly onDeleted: (status: string) => void;
 }
@@ -37,7 +39,7 @@ type PanelDialog =
 type Direction = 'up' | 'down';
 
 /** The chosen course: its data and state, its actions, and its lessons in their order. */
-export function AdminCoursePanel({ course, driveAccount, onStatus, onDeleted }: AdminCoursePanelProps) {
+export function AdminCoursePanel({ course, driveAccount, afterDeleteRef, onStatus, onDeleted }: AdminCoursePanelProps) {
   const queryClient = useQueryClient();
   const lessonsId = useId();
   const addLessonRef = useRef<HTMLButtonElement>(null);
@@ -64,6 +66,7 @@ export function AdminCoursePanel({ course, driveAccount, onStatus, onDeleted }: 
   });
   const published = course.status === 'published';
   const canPublish = published || course.lessons.length > 0;
+  const full = course.lessons.length >= courseLessonsMax;
 
   return (
     <>
@@ -113,7 +116,7 @@ export function AdminCoursePanel({ course, driveAccount, onStatus, onDeleted }: 
         <Button
           ref={addLessonRef}
           variant="secondary"
-          unavailable={driveAccount === null}
+          unavailable={driveAccount === null || full}
           onClick={() => {
             setDialog({ kind: 'lesson', lesson: undefined });
           }}
@@ -121,6 +124,7 @@ export function AdminCoursePanel({ course, driveAccount, onStatus, onDeleted }: 
           Adicionar aula
         </Button>
       </div>
+      {full && <p className="text-sm text-green-gray">Um curso tem no máximo {courseLessonsMax} aulas.</p>}
       {course.lessons.length === 0 ? (
         <TileMessage
           role="status"
@@ -145,7 +149,9 @@ export function AdminCoursePanel({ course, driveAccount, onStatus, onDeleted }: 
       {dialog?.kind === 'lesson' && driveAccount !== null && (
         <LessonDialog course={course} lesson={dialog.lesson} driveAccount={driveAccount} onDone={done} onCancel={close} />
       )}
-      {dialog?.kind === 'delete' && <DeleteCourse course={course} onDeleted={onDeleted} onCancel={close} />}
+      {dialog?.kind === 'delete' && (
+        <DeleteCourse course={course} afterFocusRef={afterDeleteRef} onDeleted={onDeleted} onCancel={close} />
+      )}
       {dialog?.kind === 'deleteLesson' && (
         <DeleteLesson lesson={dialog.lesson} afterFocusRef={addLessonRef} onDone={done} onCancel={close} />
       )}
@@ -284,15 +290,19 @@ function LessonRows({ course, labelledBy, canEdit, onStatus, onEdit, onDelete }:
 
 interface DeleteCourseProps {
   readonly course: AdminCourse;
+  /** «Novo curso», since the button that opened this goes away. */
+  readonly afterFocusRef: React.RefObject<HTMLElement | null>;
   readonly onDeleted: (status: string) => void;
   readonly onCancel: () => void;
 }
 
-function DeleteCourse({ course, onDeleted, onCancel }: DeleteCourseProps) {
+function DeleteCourse({ course, afterFocusRef, onDeleted, onCancel }: DeleteCourseProps) {
   const queryClient = useQueryClient();
+  const returnFocusRef = useRef<HTMLElement | null>(null);
   const mutation = useMutation({
     mutationFn: () => coursesApi.remove(course.id),
     onSuccess: () => {
+      returnFocusRef.current = afterFocusRef.current;
       onDeleted(`Curso ${course.title} excluído.`);
       dropAdminCourse(queryClient, course.id);
     },
@@ -313,6 +323,7 @@ function DeleteCourse({ course, onDeleted, onCancel }: DeleteCourseProps) {
         mutation.mutate();
       }}
       onCancel={onCancel}
+      returnFocusRef={returnFocusRef}
     />
   );
 }

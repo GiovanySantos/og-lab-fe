@@ -904,5 +904,7 @@ Decided by: owner (what a course is, who manages it, the Drive pilot, what compl
 - **A lesson is completed at 90 % of it watched, or with «Concluir aula»**, and lessons open in any order. The app only reports the stretches played; og-lab-be decides.
 - **A course may have a cover photo.** The browser makes it small; og-lab-be strips every piece of metadata, whatever the browser did, and refuses a file it cannot clean.
 - **The player is the browser's own `<video>` under our controls**, with no library: one MP4 file asks for nothing a library adds.
+- **A lesson's progress is reported one request at a time**, with `keepalive`, so the last report survives the tab that closes. The answer of a report sent before «Concluir aula» (or its undoing) was saved is ignored: it tells an older state.
+- **A course holds at most 200 lessons.** «Adicionar aula» turns off there, and og-lab-be refuses one more.
 - **The Academia OG is routed and in the menu**, the live class page included. There is one route table again: `academiaRoutes`, `comingSoonNavigationAreas` and the tests' `renderAcademiaRoute` are gone. This ends "The Academia OG and the live class are not routed" (2026-12-08).
 - **`npm run dev:be` mocks no course**: og-lab-be answers every academy route.

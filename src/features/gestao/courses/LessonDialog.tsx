@@ -99,6 +99,8 @@ export function LessonDialog({ course, lesson, driveAccount, onDone, onCancel }:
     save.reset();
     check.reset();
     if (!showErrors({ link: videoLinkError(current) })) {
+      // The file may have changed since the last check: only the new answer counts.
+      setChecked(null);
       check.mutate(current);
     }
   };

@@ -8,7 +8,7 @@ import { Tile, TileTitle } from '../../components/Tile';
 import { TileBackLink } from '../../components/TileBackLink';
 import { academiaPath, lessonPagePath } from './academiaPaths';
 import type { CoursePage } from './api/academyContract';
-import { useCourse, useCover } from './api/academyQueries';
+import { useCourse, useCourses, useCover } from './api/academyQueries';
 import { CourseUnavailable } from './CourseUnavailable';
 import { courseActionText, courseProgressText, nextLesson } from './courseText';
 import { LessonList } from './LessonList';
@@ -51,7 +51,11 @@ function CourseDetail({ course }: { readonly course: CoursePage }) {
 function CourseTile({ course }: { readonly course: CoursePage }) {
   const cover = useCover(course.id, course.coverVersion);
   const hasCover = course.coverVersion !== null && !cover.isError;
-  const next = nextLesson(course);
+  const courses = useCourses();
+  const next = nextLesson(
+    course,
+    course.progress.status === 'inProgress' ? (courses.data?.continueLesson ?? null) : null,
+  );
 
   return (
     <Tile
@@ -62,12 +66,15 @@ function CourseTile({ course }: { readonly course: CoursePage }) {
       {cover.data !== undefined && (
         <img src={cover.data} alt="" className="absolute inset-0 -z-10 size-full object-cover" />
       )}
-      <div className={`flex min-h-0 flex-col gap-2.5 ${hasCover ? 'cover-scrim-top' : ''}`}>
+      {/* In a low window the text scrolls here, never over the progress below it. */}
+      <div
+        className={`flex min-h-0 flex-col gap-2.5 md:scroll-inside ${hasCover ? 'cover-scrim-top' : 'md:-m-1 md:p-1'}`}
+      >
         <TileBackLink to={academiaPath}>Voltar à Academia OG</TileBackLink>
         <PageTitle className="text-[2rem]! leading-tight!">{course.title}</PageTitle>
         {course.description !== '' && <p className="wrap-anywhere">{course.description}</p>}
       </div>
-      <div className={`flex flex-col gap-2.5 ${hasCover ? 'cover-scrim-bottom' : 'mt-auto'}`}>
+      <div className={`flex flex-none flex-col gap-2.5 ${hasCover ? 'cover-scrim-bottom' : 'mt-auto'}`}>
         <p className="text-item font-semibold">{courseProgressText(course)}</p>
         <ProgressBar label={`Progresso de ${course.title}`} percent={course.progress.percent} surface="tile" />
         {next !== undefined && (

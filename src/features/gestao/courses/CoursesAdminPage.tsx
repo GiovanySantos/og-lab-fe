@@ -80,11 +80,11 @@ function CoursesAdmin() {
                 key={open.id}
                 course={open}
                 driveAccount={courses.data?.driveAccount ?? null}
+                afterDeleteRef={newCourseRef}
                 onStatus={showToast}
                 onDeleted={(status) => {
                   showToast(status);
                   void navigate(gestaoPaths.courses, { replace: true });
-                  newCourseRef.current?.focus();
                 }}
               />
             ) : (

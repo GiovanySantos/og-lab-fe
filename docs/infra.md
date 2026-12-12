@@ -13,7 +13,7 @@ Where the app is published and how a commit gets there. The decisions are in [de
 - `not_found_handling: "single-page-application"` serves `index.html`, with a 200, for every path that is not a file, so the browser router handles it; the app's own not-found page answers unknown paths.
 - `workers_dev` and `preview_urls` are off: the app answers only on its two custom domains, never on a `*.workers.dev` address.
 - **og-lab-be is reached only through the Worker.** The browser calls `/session`, `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/access` and `/telemetry` on the app's own origin (`src/lib/apiPaths.ts`); the Worker forwards them to og-lab-be's `oglab-api` Worker, which has no public route ([API proxy](#api-proxy)).
-- **The room is not published.** The app routes no live class yet and frames nothing: a build without `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'`.
+- **The room is not published.** The app routes the live class page since the recorded courses came (2026-12-12), but frames nothing: a build without `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'`, and joining a class ends in the page's own error.
 
 ### API proxy
 

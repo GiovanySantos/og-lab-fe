@@ -1,4 +1,4 @@
-import type { Course, CoursePage, CourseProgressStatus, Lesson, LessonProgress } from './api/academyContract';
+import type { ContinueLesson, Course, CoursePage, CourseProgressStatus, Lesson, LessonProgress } from './api/academyContract';
 import { formatVideoTime } from './player/videoTime';
 
 /** «1 aula», «8 aulas». */
@@ -31,9 +31,14 @@ export function courseProgressText({ completedLessonCount, lessonCount, progress
   return `${String(completedLessonCount)} de ${lessonsText(lessonCount)} · ${String(progress.percent)}%`;
 }
 
-/** Where the course goes on: a lesson left halfway, else the first not completed, else the first. */
-export function nextLesson({ lessons }: CoursePage): Lesson | undefined {
+/**
+ * Where the course goes on: the lesson the Academia OG continues (`continueLesson`, the last one
+ * played) when it is of this course; else a lesson left halfway, the first not completed or the
+ * first.
+ */
+export function nextLesson({ lessons }: CoursePage, continueLesson: ContinueLesson | null): Lesson | undefined {
   return (
+    lessons.find((lesson) => !lesson.completed && lesson.id === continueLesson?.lessonId) ??
     lessons.find((lesson) => !lesson.completed && lesson.positionSeconds > 0) ??
     lessons.find((lesson) => !lesson.completed) ??
     lessons[0]

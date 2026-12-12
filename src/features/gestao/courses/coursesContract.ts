@@ -9,6 +9,9 @@ import {
   readText,
 } from '../../academia/api/contractReaders';
 
+/** The most lessons a course holds; the server refuses one more. */
+export const courseLessonsMax = 200;
+
 /** The management of the recorded courses (`contracts/academy/v1/`, the `/admin` routes). */
 export type CourseStatus = 'draft' | 'published';
 

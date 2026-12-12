@@ -12,6 +12,7 @@ export const photoMessages = {
   type: 'Escolha uma foto em JPG, PNG ou WebP.',
   size: 'A foto passa de 5 MB. Escolha uma menor.',
   unreadable: 'Não foi possível abrir esta foto. Escolha outra.',
+  preparing: 'A foto ainda está sendo preparada. Salve de novo em instantes.',
 } as const;
 
 /** Why this file cannot be a cover, before opening it. */
@@ -31,6 +32,9 @@ function drawn(image: ImageBitmap, scale: number): HTMLCanvasElement {
   if (context === null) {
     throw new Error('No canvas to draw the cover on');
   }
+  // A JPEG has no transparency: what a PNG or a WebP leaves empty would turn black.
+  context.fillStyle = 'white';
+  context.fillRect(0, 0, canvas.width, canvas.height);
   context.drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas;
 }
