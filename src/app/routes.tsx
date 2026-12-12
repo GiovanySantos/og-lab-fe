@@ -44,6 +44,10 @@ const gestaoRoute: RouteObject = {
       path: 'denuncias/:messageId?',
       lazy: async () => ({ Component: (await import('../features/gestao/reports/ReportsPage')).ReportsPage }),
     },
+    {
+      path: 'cursos/:courseId?',
+      lazy: async () => ({ Component: (await import('../features/gestao/courses/CoursesAdminPage')).CoursesAdminPage }),
+    },
     { path: '*', element: <NotFoundPage /> },
   ],
 };

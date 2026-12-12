@@ -54,7 +54,7 @@ function addAccounts(count: number) {
 }
 
 describe('/gestao: the panel', () => {
-  it('has the h1 «Gestão» for screen readers only, and the four tiles', async () => {
+  it('has the h1 «Gestão» for screen readers only, and the five tiles', async () => {
     await openPanel();
 
     const title = screen.getByRole('heading', { level: 1, name: 'Gestão' });
@@ -67,6 +67,7 @@ describe('/gestao: the panel', () => {
       'Pessoas',
       'Denúncias',
       'Cargos',
+      'Cursos',
       'Aulas ao vivo',
     ]);
     expect(screen.queryByRole('navigation', { name: 'Gestão' })).not.toBeInTheDocument();
@@ -90,7 +91,7 @@ describe('/gestao: the panel', () => {
     });
   });
 
-  it('reads the four lists, and nothing else of /admin', async () => {
+  it('reads the five lists, and nothing else of /admin', async () => {
     const seen: string[] = [];
     server.use(
       http.all('/admin/*', ({ request }) => {
@@ -101,6 +102,7 @@ describe('/gestao: the panel', () => {
 
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
+      'GET /admin/courses',
       'GET /admin/live-classes',
       'GET /admin/reports',
       'GET /admin/roles',

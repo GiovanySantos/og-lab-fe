@@ -8,6 +8,7 @@ import { useToast } from '../../components/toastContext';
 import { useSession } from '../auth/useSession';
 import { useAccountsPage, useAdminLiveClasses, useRoles } from './api/adminApi';
 import type { AdminRole } from './api/adminContract';
+import { CoursesTile } from './home/CoursesTile';
 import { LiveClassesTile } from './home/LiveClassesTile';
 import { PeopleTile } from './home/PeopleTile';
 import { ReportsTile } from './home/ReportsTile';
@@ -30,8 +31,8 @@ type PanelDialog =
 /**
  * `/gestao`, the panel (owner, 2026-12-11, proposal P1 «Painel com resumo»): a 12-column mosaic
  * with no visible title (the h1 «Gestão» is for screen readers). On the left «Pessoas» (seven
- * columns, the whole height); on the right, top to bottom, «Denúncias», «Cargos» and «Aulas ao
- * vivo». From `md` the grid is exactly the height left under the banner, level with the side
+ * columns, the whole height); on the right, top to bottom, «Denúncias», «Cargos», «Cursos» and
+ * «Aulas ao vivo». From `md` the grid is exactly the height left under the banner, level with the side
  * menu, and the page never scrolls: the people's rows and the classes scroll inside their
  * tiles. On a phone the tiles stack, «Denúncias» first. Every action opens a dialog over the
  * panel, and its result is a toast, which covers nothing and moves nothing.
@@ -79,7 +80,7 @@ function GestaoHome() {
     <>
       <title>Gestão · OGLAB</title>
       <PageTitle className="sr-only">Gestão</PageTitle>
-      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)]">
+      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)]">
         <PeopleTile
           accounts={accounts}
           roles={roles}
@@ -93,7 +94,7 @@ function GestaoHome() {
           onOpen={(account) => {
             setDialog({ kind: 'person', account });
           }}
-          className={`md:col-span-7 md:col-start-1 md:row-span-3 md:row-start-1 ${tileFit}`}
+          className={`md:col-span-7 md:col-start-1 md:row-span-4 md:row-start-1 ${tileFit}`}
         />
         <ReportsTile
           reports={reports}
@@ -113,13 +114,14 @@ function GestaoHome() {
           }}
           className={`md:col-span-5 md:col-start-8 md:row-start-2 ${tileFit}`}
         />
+        <CoursesTile className={`md:col-span-5 md:col-start-8 md:row-start-3 ${tileFit}`} />
         <LiveClassesTile
           liveClasses={liveClasses}
           roles={roles}
           onEdit={() => {
             setDialog({ kind: 'liveAccess' });
           }}
-          className={`md:col-span-5 md:col-start-8 md:row-start-3 ${tileFit}`}
+          className={`md:col-span-5 md:col-start-8 md:row-start-4 ${tileFit}`}
         />
       </div>
       {(dialog?.kind === 'create' || dialog?.kind === 'person') && roles.data !== undefined && (
