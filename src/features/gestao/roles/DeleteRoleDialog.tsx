@@ -136,7 +136,7 @@ function GuardedClassesDialog({ role, classes, onClose, onEditAccess }: GuardedC
       {classes.length > 0 && (
         <ul className="mt-4 flex flex-col gap-1.5">
           {classes.map((liveClass) => (
-            <li key={liveClass.id} className="rounded-[1.375rem] bg-plant-black/32 px-4 py-2.5 wrap-break-word">
+            <li key={liveClass.id} className="rounded-pill bg-plant-black/32 px-4 py-2.5 wrap-break-word">
               <strong className="font-semibold">{liveClass.title}</strong> ·{' '}
               <time dateTime={liveClass.startsAt}>{formatReportInstant(liveClass.startsAt)}</time>
             </li>

@@ -38,7 +38,7 @@ export function ToastProvider({ children }: { readonly children: ReactNode }) {
         className="pointer-events-none fixed inset-x-4 bottom-[calc(6.5rem+env(safe-area-inset-bottom))] z-40 flex justify-center md:bottom-6"
       >
         {text !== '' && (
-          <p className="max-w-full rounded-[1.375rem] border border-transparent bg-off-white px-4 py-2.5 text-center text-[0.9375rem] text-plant-black">
+          <p className="max-w-full rounded-pill border border-transparent bg-off-white px-4 py-2.5 text-center text-item text-plant-black">
             {text}
           </p>
         )}

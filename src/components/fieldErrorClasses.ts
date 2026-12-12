@@ -7,7 +7,7 @@
  * 2026-12-10, «No page scroll»).
  */
 export function fieldErrorClasses(): string {
-  return 'error-mark self-start rounded-[1.375rem] bg-plant-black py-0.5 pr-3 text-sm text-alert-red [--mark-x:0.75rem] [--mark-y:0.125rem]';
+  return 'error-mark self-start rounded-pill bg-plant-black py-0.5 pr-3 text-sm text-alert-red [--mark-x:0.75rem] [--mark-y:0.125rem]';
 }
 
 /**

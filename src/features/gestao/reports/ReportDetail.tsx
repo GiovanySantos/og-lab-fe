@@ -100,7 +100,7 @@ export function ReportFacts({ entry }: { readonly entry: ReportEntry }) {
       <div className="flex items-start gap-2.5">
         <MessageBubble message={{ author: entry.author, text: entry.text, createdAt: entry.sentAt, editedAt: null }} />
       </div>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[0.9375rem]">
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-item">
         {facts.map(([term, value]) => (
           <div key={term} className="contents">
             <dt className="text-green-gray">{term}</dt>

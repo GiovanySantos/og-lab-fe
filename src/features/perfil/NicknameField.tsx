@@ -45,7 +45,7 @@ export function NicknameField({ defaultValue = '', error, ref, errorMessages }: 
           defaultValue={defaultValue}
           aria-invalid={invalid ? true : undefined}
           aria-describedby={invalid ? `${warningId} ${errorId}` : warningId}
-          className={`min-h-11.5 w-full min-w-0 rounded-[1.375rem] py-2 pr-4 pl-8 ${fieldFillClasses}`}
+          className={`min-h-11.5 w-full min-w-0 rounded-pill py-2 pr-4 pl-8 ${fieldFillClasses}`}
         />
       </div>
       {errorMessages !== undefined ? (
@@ -65,7 +65,7 @@ export function NicknameField({ defaultValue = '', error, ref, errorMessages }: 
 /** The warning, always visible, that the nickname is public; also drawn while the profile loads. */
 export function NicknameWarning({ id }: { readonly id?: string }) {
   return (
-    <div id={id} className="flex items-start gap-2.5 rounded-[1.375rem] bg-plant-black/40 px-4 py-3 text-sm leading-snug short:py-2">
+    <div id={id} className="flex items-start gap-2.5 rounded-pill bg-plant-black/40 px-4 py-3 text-sm leading-snug short:py-2">
       <span className="mt-0.5 text-og-gold">
         <HomeIcon name="alert" size={18} />
       </span>

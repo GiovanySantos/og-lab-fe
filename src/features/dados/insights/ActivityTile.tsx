@@ -50,7 +50,7 @@ export function ActivityTile({ activity, className = '' }: ActivityTileProps) {
                 <Stat name="Em risco" value={formatGroup(data.atRisk)} note="vinham antes e sumiram há 14 dias" />
               </dl>
               <BarChart caption="Membros ativos por dia" unit="membros" bars={bars} barClass="bg-off-white" className="h-36" />
-              <div className="flex flex-col gap-1 rounded-[1.375rem] bg-plant-black/25 px-4 py-2.5 text-sm">
+              <div className="flex flex-col gap-1 rounded-pill bg-plant-black/25 px-4 py-2.5 text-sm">
                 <h3 className="font-semibold">Conteúdo visto no período</h3>
                 <ul aria-label="Conteúdo visto no período" className="grid gap-x-6 gap-y-0.5 sm:grid-cols-2">
                   {views.map((item) => (

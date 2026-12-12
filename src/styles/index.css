@@ -47,6 +47,12 @@
   --text-back--line-height: 1.75rem;
   --text-button: 1.0625rem;
   --text-button--line-height: 1.5rem;
+  /* The mosaic's two small sizes; no line height of their own, so the text keeps its parent's. */
+  --text-item: 0.9375rem;
+  --text-note: 0.8125rem;
+
+  /* The mosaic's inner elements: buttons, fields, rows, bubbles (design-system.md, «Mosaic»). */
+  --radius-pill: 1.375rem;
 
   --container-shell: 91.25rem;
 }

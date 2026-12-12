@@ -67,7 +67,7 @@ export function NicknameAvatar({ nickname }: { readonly nickname: string }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex size-9 flex-none items-center justify-center rounded-full border border-transparent text-[0.8125rem] font-semibold text-off-white ${authorTone(nickname)}`}
+      className={`flex size-9 flex-none items-center justify-center rounded-full border border-transparent text-note font-semibold text-off-white ${authorTone(nickname)}`}
     >
       {Array.from(nickname).slice(0, 2).join('').toLocaleUpperCase('pt-BR')}
     </span>
@@ -123,7 +123,7 @@ export function BodyState({
 /** «08/12/2026» between two rules: the day of the messages under it, always dd/mm/aaaa. */
 export function DayDivider({ day }: { readonly day: string }) {
   return (
-    <p className="mt-2 flex items-center gap-2.5 text-[0.8125rem] text-green-gray before:flex-1 before:border-t before:border-off-white/14 after:flex-1 after:border-t after:border-off-white/14">
+    <p className="mt-2 flex items-center gap-2.5 text-note text-green-gray before:flex-1 before:border-t before:border-off-white/14 after:flex-1 after:border-t after:border-off-white/14">
       {day}
     </p>
   );
@@ -147,7 +147,7 @@ export function MessageBubble({ message }: { readonly message: BubbleMessage }) 
     <>
       <NicknameAvatar nickname={message.author.nickname} />
       <div
-        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border border-transparent px-4 py-2.5 ${authorTone(message.author.nickname)}`}
+        className={`min-w-0 max-w-[min(40rem,100%)] rounded-pill border border-transparent px-4 py-2.5 ${authorTone(message.author.nickname)}`}
       >
         {/* The nickname never breaks inside itself: when the line has no room the time moves under
             it, and a nickname wider than the bubble ends in an ellipsis (its whole text is still
@@ -156,17 +156,17 @@ export function MessageBubble({ message }: { readonly message: BubbleMessage }) 
           <span
             data-nickname=""
             title={`@${message.author.nickname}`}
-            className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold"
+            className="max-w-full min-w-0 truncate text-item font-semibold"
           >
             @{message.author.nickname}
           </span>
-          <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
+          <time dateTime={message.createdAt} className="text-note text-green-gray">
             {formatDiaryTime(message.createdAt)}
           </time>
         </p>
         <p className="whitespace-pre-wrap wrap-anywhere">
           {message.text}
-          {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
+          {message.editedAt !== null && <span className="text-note text-green-gray"> (editada)</span>}
         </p>
       </div>
     </>
@@ -205,7 +205,7 @@ export function DiarySearchField({
         onChange={(event) => {
           onChange(event.currentTarget.value);
         }}
-        className={`h-11 w-full min-w-0 rounded-[1.375rem] pr-4 pl-11 ${fieldFillClasses}`}
+        className={`h-11 w-full min-w-0 rounded-pill pr-4 pl-11 ${fieldFillClasses}`}
       />
     </div>
   );
@@ -232,7 +232,7 @@ export function DiaryRowLink({ to, selected, title, nickname, lastActivityAt, ba
     <Link
       to={to}
       aria-current={selected ? 'page' : undefined}
-      className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 forced-colors:border-[Highlight] forced-colors:border-2' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
+      className={`flex min-h-18 items-center gap-3 rounded-pill border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 forced-colors:border-[Highlight] forced-colors:border-2' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
     >
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex items-start justify-between gap-2">

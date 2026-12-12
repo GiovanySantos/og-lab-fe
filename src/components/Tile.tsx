@@ -43,7 +43,7 @@ export function Tile({ tone, as: Container = 'section', labelledBy, label, class
 
 /** A still placeholder line while a tile loads: no shimmer, nothing moves, hidden from screen readers. */
 export function TilePlaceholder({ className = '' }: { readonly className?: string }) {
-  return <div aria-hidden="true" className={`rounded-[1.375rem] bg-off-white/8 ${className}`} />;
+  return <div aria-hidden="true" className={`rounded-pill bg-off-white/8 ${className}`} />;
 }
 
 interface TileTitleProps {

@@ -81,8 +81,8 @@ export function LiveClassesTile({ liveClasses, roles, onEdit, className = '' }: 
       {ready && classes.length > 0 && (
         <ul aria-label="Aulas ao vivo" className="flex min-h-0 flex-col gap-1.5 md:flex-1 md:scroll-inside">
           {byStart(classes).map((liveClass) => (
-            <li key={liveClass.id} className="flex flex-col gap-0.5 rounded-[1.375rem] bg-plant-black/32 px-4 py-2">
-              <span className="text-[0.9375rem] font-semibold wrap-break-word">
+            <li key={liveClass.id} className="flex flex-col gap-0.5 rounded-pill bg-plant-black/32 px-4 py-2">
+              <span className="text-item font-semibold wrap-break-word">
                 {liveClass.title}{' '}
                 <span className="font-normal whitespace-nowrap">
                   · <time dateTime={liveClass.startsAt}>{formatReportInstant(liveClass.startsAt)}</time>

@@ -30,7 +30,7 @@ export function GreetingTile({ isAdmin, className = '' }: GreetingTileProps) {
           <p className="font-heading text-[1.625rem] leading-[1.08] sm:text-[2rem] font-bold wrap-break-word">
             {greeting(profile.data.displayName, profile.data.pronoun)}
           </p>
-          <p className="text-[0.9375rem]">Bom te ver de novo por aqui.</p>
+          <p className="text-item">Bom te ver de novo por aqui.</p>
         </div>
       ) : profile.isError && !profile.isFetching ? (
         <ErrorMessage
