@@ -11,6 +11,7 @@ export type DiaryIconName =
   | 'pen'
   | 'send'
   | 'back'
+  | 'down'
   | 'lock'
   | 'link'
   | 'leaf'
@@ -26,6 +27,7 @@ const paths: Readonly<Record<Exclude<DiaryIconName, 'gear'>, readonly string[]>>
   pen: ['M4 20h4L19 9l-4-4L4 16z'],
   send: ['M4 12 20 4l-6 16-3-7z'],
   back: ['m14 6-6 6 6 6'],
+  down: ['M12 5v14', 'm6 13 6 6 6-6'],
   lock: ['M7 11h10a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2z', 'M8 11V8a4 4 0 0 1 8 0v3'],
   link: ['M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1', 'M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1'],
   leaf: ['M12 21v-9', 'M12 12C12 7 8.5 4 3 4c0 5 3.5 8 9 8z', 'M12 14.5c0-4 3-7 8.5-7 0 4.2-3 7-8.5 7z'],

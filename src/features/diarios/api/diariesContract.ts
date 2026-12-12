@@ -1,6 +1,14 @@
 import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
-import { DiariesContractError, isCursor, isInstant, parseAuthor, parseStrains } from './diaryFields';
+import {
+  DiariesContractError,
+  type FeedChanges,
+  isCursor,
+  isInstant,
+  parseAuthor,
+  parseFeedChanges,
+  parseStrains,
+} from './diaryFields';
 import { invalidInputMessage } from '../../perfil/api/profileContract';
 
 /** Who may read a diary (`contracts/diaries/v1/`, «The model»). */
@@ -47,7 +55,7 @@ export interface MessagePage {
   readonly nextBefore: string | null;
 }
 
-export { DiariesContractError } from './diaryFields';
+export { DiariesContractError, type FeedChanges } from './diaryFields';
 
 const diaryKeys = [
   'id',
@@ -176,6 +184,11 @@ export function parseMessagePage(data: unknown): MessagePage {
     throw new DiariesContractError('A feed whose cursor is off-contract');
   }
   return { messages: data['messages'].map(parseMessage), nextBefore };
+}
+
+/** `changes.default.json`, `changes.none.json`, `changes.reset.json`. */
+export function parseMessageChanges(data: unknown): FeedChanges<DiaryMessage> {
+  return parseFeedChanges(data, parseMessage);
 }
 
 /** `message.created.json`, `message.default.json`: `{ "message": … }`. */

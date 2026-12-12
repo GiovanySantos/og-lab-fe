@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import publicChangesDefault from '../../../../contracts/diaries/v1/public-changes.default.json';
 import publicDiariesDefault from '../../../../contracts/diaries/v1/public-diaries.default.json';
 import publicDiaryDefault from '../../../../contracts/diaries/v1/public-diary.default.json';
 import publicMessagesDefault from '../../../../contracts/diaries/v1/public-messages.default.json';
@@ -14,6 +15,7 @@ import {
   parsePublicDiaryBody,
   parsePublicDiaryPage,
   parsePublicMessage,
+  parsePublicMessageChanges,
   parsePublicMessagePage,
 } from './publicDiariesContract';
 
@@ -24,6 +26,15 @@ describe('the public shapes of contracts/diaries/v1', () => {
     const page = parsePublicMessagePage(publicMessagesDefault.body);
     expect(page.messages).toHaveLength(3);
     expect(page.nextBefore).toBeNull();
+    const changes = parsePublicMessageChanges(publicChangesDefault.body);
+    expect(changes.messages.map((item) => item.author.nickname)).toEqual(['zion']);
+    expect(changes.deletedIds).toHaveLength(1);
+  });
+
+  it('refuses public changes that carry a member message', () => {
+    const member = { ...publicChangesDefault.body.messages[0], canEdit: false, canDelete: false, canReport: true };
+
+    expect(() => parsePublicMessageChanges({ ...publicChangesDefault.body, messages: [member] })).toThrow(DiariesContractError);
   });
 
   it('refuses a public body that says more or less than the contract', () => {

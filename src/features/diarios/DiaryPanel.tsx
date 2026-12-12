@@ -194,7 +194,13 @@ function LoadedDiary({ diary, titleId, standalone, onDeleted }: LoadedDiaryProps
         <span className="flex-none text-sm whitespace-nowrap text-green-gray">por @{diary.owner.nickname}</span>
         <DiaryChips strains={diary.strains} visibility={diary.visibility} />
       </div>
-      <MessageFeed diary={diary} />
+      <MessageFeed
+        diary={diary}
+        onArrived={() => {
+          // Messages read as they arrive keep the diary read, so its gold dot stays off.
+          read();
+        }}
+      />
       <Composer diaryId={diary.id} />
       {dialog === 'settings' && (
         <SettingsDialog

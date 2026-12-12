@@ -19,6 +19,7 @@ describe('the public pages’ client', () => {
     expect(isPublicApiPath('/diaries/public?q=a&cursor=p20')).toBe(true);
     expect(isPublicApiPath('/diaries/public/abc')).toBe(true);
     expect(isPublicApiPath('/diaries/public/abc/messages?before=p30')).toBe(true);
+    expect(isPublicApiPath('/diaries/public/abc/changes?since=42')).toBe(true);
     for (const path of ['/diaries', '/diaries/pinned', '/diaries/public/abc/read', '/access/me', '/profile', '/session/refresh', '/diaries/publicx', '/admin/reports']) {
       expect(isPublicApiPath(path), path).toBe(false);
     }

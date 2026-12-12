@@ -146,7 +146,7 @@ describe('the public diaries', () => {
       const url = new URL(request.url);
       expect(request.method).toBe('GET');
       expect(url.origin).toBe(window.location.origin);
-      expect(url.pathname).toMatch(/^\/diaries\/public(\/[0-9a-f-]+(\/messages)?)?$/);
+      expect(url.pathname).toMatch(/^\/diaries\/public(\/[0-9a-f-]+(\/(messages|changes))?)?$/);
       expect(request.headers.get('Authorization')).toBeNull();
       expect(request.headers.get('Cookie')).toBeNull();
     }

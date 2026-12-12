@@ -1,14 +1,16 @@
-import { useId, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
 
 import { Button } from '../../../components/Button';
 import { Tile } from '../../../components/Tile';
 import { useReachEdge } from '../../../lib/useReachEdge';
 import { formatDiaryDay } from '../api/diaryDates';
-import { BodyState, DayDivider, DiaryHeader, MessageBubble, StrainChips } from '../diaryParts';
+import { BodyState, DayDivider, DiaryHeader, FeedArrivals, MessageBubble, StrainChips } from '../diaryParts';
 import { DiaryIcon } from '../diaryIcons';
+import { useFeedFreshness } from '../useFeedFreshness';
 import { useFeedScroll } from '../useFeedScroll';
-import { publicFeedMessages, usePublicDiary, usePublicMessages } from './publicDiariesApi';
-import { type PublicDiary, isPublicNotFound, isPublicRateLimited } from './publicDiariesContract';
+import { getPublicChanges, publicDiaryKeys, publicFeedMessages, usePublicDiary, usePublicMessages } from './publicDiariesApi';
+import { type PublicDiary, type PublicMessage, isPublicNotFound, isPublicRateLimited } from './publicDiariesContract';
 import { publicDiariesPath } from './publicPaths';
 
 interface PublicDiaryPanelProps {
@@ -110,16 +112,32 @@ function LoadedDiary({ diary, titleId, back }: LoadedDiaryProps) {
 
 /**
  * The feed as members see it (bubbles, a dd/mm/aaaa divider for each day, HH:MM on each bubble,
- * the newest at the bottom, older pages loading above), with no action on any message.
+ * the newest at the bottom, older pages loading above), with no action on any message. It keeps
+ * itself up to date as the members' feed does.
  */
 function PublicFeed({ diaryId }: { readonly diaryId: string }) {
+  const queryClient = useQueryClient();
   const feed = usePublicMessages(diaryId);
   const messages = publicFeedMessages(feed.data);
   const regionRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
+  const [arrived, setArrived] = useState(0);
   const pages = feed.data?.pages.length ?? 0;
 
-  useFeedScroll(regionRef, pages, messages.at(-1)?.id, messages.length);
+  const scroll = useFeedScroll(regionRef, pages, messages.at(-1)?.id, messages.length);
+
+  useFeedFreshness<PublicMessage>({
+    feedKey: publicDiaryKeys.messages(diaryId),
+    versionKey: publicDiaryKeys.feedVersion(diaryId),
+    enabled: feed.isSuccess,
+    fetchChanges: (since, signal) => getPublicChanges(diaryId, since, signal),
+    isGone: isPublicNotFound,
+    onGone: () => {
+      // Deleted or no longer public: reading it again shows «Diário não encontrado.».
+      void queryClient.invalidateQueries({ queryKey: publicDiaryKeys.diary(diaryId) });
+    },
+    onArrived: setArrived,
+  });
   useReachEdge(
     topRef,
     () => {
@@ -185,6 +203,7 @@ function PublicFeed({ diaryId }: { readonly diaryId: string }) {
               );
             })}
           </ol>
+          <FeedArrivals unseen={scroll.unseen} arrived={arrived} onShow={scroll.toBottom} />
         </div>
       )}
     </div>

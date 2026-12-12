@@ -16,6 +16,7 @@ import {
   parseDiaryBody,
   parseDiaryPage,
   parseMessageBody,
+  parseMessageChanges,
   parseMessagePage,
   parsePinnedBody,
 } from '../features/diarios/api/diariesContract';
@@ -24,7 +25,10 @@ import {
   type DiaryWriteScenario,
   type MessagesScenario,
   diariesHandlers,
+  mockDeleteAs,
   mockDiaryIds,
+  mockEditAs,
+  mockPostAs,
   mockReported,
   readDiariesScenario,
   readDiaryWriteScenario,
@@ -81,6 +85,33 @@ async function send(
 const draft = { title: 'Indoor de verão', strains: ['Haze'], visibility: 'members' };
 
 describe('the diaries mock against contracts/diaries/v1', () => {
+  it('lists a feed’s changes since a version (readings chosen 15)', async () => {
+    const token = issueMockSession();
+    resetMockDiaries();
+    const changes = (since?: string) =>
+      send(request('GET', since === undefined ? diaryPaths.changes(northern) : `${diaryPaths.changes(northern)}?since=${since}`, token));
+
+    expect(parseMessageChanges((await changes()).body)).toEqual({ feedVersion: '0', reset: false, messages: [], deletedIds: [] });
+    const posted = mockPostAs(northern, 'zion', 'Nova');
+    mockEditAs(cobaloMessage, 'Editada');
+    mockEditAs(missing, 'Nada');
+    mockDeleteAs(anaMessage);
+    const since0 = parseMessageChanges((await changes('0')).body);
+    expect(since0.feedVersion).toBe('3');
+    expect(since0.messages.map((item) => item.id)).toEqual([cobaloMessage, posted]);
+    expect(since0.messages[0]?.canReport).toBe(true);
+    expect(since0.deletedIds).toEqual([anaMessage]);
+    expect(parseMessageChanges((await changes('3')).body).messages).toEqual([]);
+    expect(parseMessageChanges((await changes('9')).body).reset).toBe(true);
+    for (const since of ['01', 'x', '-1', '1'.repeat(19)]) {
+      expect((await changes(since)).body).toEqual(invalidInput.body);
+    }
+    expect((await send(request('GET', `${diaryPaths.changes(northern)}?since=1&since=2`, token))).body).toEqual(invalidInput.body);
+    expect((await send(request('GET', `${diaryPaths.changes(northern)}?before=1`, token))).body).toEqual(invalidInput.body);
+    expect((await send(request('GET', diaryPaths.changes(missing), token))).status).toBe(404);
+    expect((await send(request('GET', diaryPaths.changes(northern), token), { messages: 'error' })).status).toBe(503);
+  });
+
   it('reads the scenarios from the query, falling back to the default', () => {
     expect(readDiariesScenario('many')).toBe('many');
     expect(readDiariesScenario('x')).toBe('default');

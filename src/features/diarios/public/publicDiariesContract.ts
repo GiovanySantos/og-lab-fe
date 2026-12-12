@@ -1,6 +1,14 @@
 import { HttpError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
-import { DiariesContractError, isCursor, isInstant, parseAuthor, parseStrains } from '../api/diaryFields';
+import {
+  DiariesContractError,
+  type FeedChanges,
+  isCursor,
+  isInstant,
+  parseAuthor,
+  parseFeedChanges,
+  parseStrains,
+} from '../api/diaryFields';
 
 /**
  * A public diary (`contracts/diaries/v1/`, «The model»): the diary without anything about a
@@ -111,6 +119,11 @@ export function parsePublicMessagePage(data: unknown): PublicMessagePage {
     throw new DiariesContractError('A public feed whose cursor is off-contract');
   }
   return { messages: data['messages'].map(parsePublicMessage), nextBefore };
+}
+
+/** `public-changes.default.json`. */
+export function parsePublicMessageChanges(data: unknown): FeedChanges<PublicMessage> {
+  return parseFeedChanges(data, parsePublicMessage);
 }
 
 /**

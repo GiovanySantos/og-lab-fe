@@ -1,4 +1,4 @@
-import { type InfiniteData, type QueryClient, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { type InfiniteData, type QueryClient, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { requestJson } from '../../../lib/http';
 import { publicDiaryPath } from '../public/publicPaths';
@@ -8,10 +8,12 @@ import {
   type DiaryMessage,
   type DiaryPage,
   type DiaryVisibility,
+  type FeedChanges,
   type MessagePage,
   parseDiaryBody,
   parseDiaryPage,
   parseMessageBody,
+  parseMessageChanges,
   parseMessagePage,
   parseNoContent,
   parsePinnedBody,
@@ -31,6 +33,7 @@ export const diaryPaths = {
   pin: (id: string) => `${diary(id)}/pin`,
   read: (id: string) => `${diary(id)}/read`,
   messages: (id: string) => `${diary(id)}/messages`,
+  changes: (id: string) => `${diary(id)}/changes`,
   message,
   reports: (id: string, messageId: string) => `${message(id, messageId)}/reports`,
 } as const;
@@ -42,6 +45,8 @@ export const diaryKeys = {
   pinned: ['diaries', 'pinned'] as const,
   diary: (id: string) => ['diaries', 'diary', id] as const,
   messages: (id: string) => ['diaries', 'messages', id] as const,
+  /** The `feedVersion` the loaded feed is at (`contracts/diaries/v1/`, readings chosen 15). */
+  feedVersion: (id: string) => ['diaries', 'feed-version', id] as const,
 };
 
 /** The first page of a list or a feed: no cursor. */
@@ -77,16 +82,27 @@ export function usePinnedDiary() {
   });
 }
 
-/** The feed, the newest page first; older pages load as the reader scrolls up. */
+/**
+ * The feed, the newest page first; older pages load as the reader scrolls up. Before the newest
+ * page it reads the feed's `feedVersion`, so a change between the two is seen twice rather than
+ * missed (readings chosen 15); `useFeedFreshness` then asks what changed since it.
+ */
 export function useDiaryMessages(id: string) {
+  const queryClient = useQueryClient();
+
   return useInfiniteQuery({
     queryKey: diaryKeys.messages(id),
     initialPageParam: firstPage,
-    queryFn: ({ pageParam, signal }) =>
-      requestJson('GET', withQuery(diaryPaths.messages(id), { before: pageParam }), {
+    queryFn: async ({ pageParam, signal }) => {
+      if (pageParam === firstPage) {
+        const { feedVersion } = await diariesApi.changes(id, null, signal);
+        queryClient.setQueryData(diaryKeys.feedVersion(id), feedVersion);
+      }
+      return requestJson('GET', withQuery(diaryPaths.messages(id), { before: pageParam }), {
         parse: parseMessagePage,
         signal,
-      }),
+      });
+    },
     getNextPageParam: (page: MessagePage) => page.nextBefore,
   });
 }
@@ -117,6 +133,9 @@ export { formatDiaryDay, formatDiaryInstant, formatDiaryTime } from './diaryDate
 export const diariesApi = {
   read: (id: string, signal: AbortSignal): Promise<Diary> =>
     requestJson('GET', diaryPaths.diary(id), { parse: parseDiaryBody, signal }),
+  /** What changed in the feed since `since`; without it, only the current `feedVersion`. */
+  changes: (id: string, since: string | null, signal: AbortSignal): Promise<FeedChanges<DiaryMessage>> =>
+    requestJson('GET', withQuery(diaryPaths.changes(id), { since }), { parse: parseMessageChanges, signal }),
   create: (draft: DiaryDraft): Promise<Diary> =>
     requestJson('POST', diaryPaths.list, { body: draft, parse: parseDiaryBody, signal: writeSignal() }),
   update: (id: string, draft: DiaryDraft, expectedUpdatedAt: string): Promise<Diary> =>
