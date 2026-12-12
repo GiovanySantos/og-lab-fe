@@ -151,8 +151,19 @@ Exams, certificates, extra material, filters and search, comments, downloads, ca
 | 6 | Database | be, `be-academia-courses` | `oglab-db-migration` | Done 2026-12-12: `4392d2b`. `supabase test db` on the owner's stack: 540 of 544; the 4 failures are in two files this branch does not touch and match local rows of earlier work, still to confirm on a clean database (CI) |
 | 7 | Services and routes, Drive client, cookie, cover | be | none | Done 2026-12-12: `f081cf0` to `8b57999`; 98 suites, 2556 tests, 100 % coverage |
 | 8 | Local run of both sides; one real file | both | `run` | Done 2026-12-12 by HTTP, through the app's proxy, with a stand-in for Google serving the owner's own MP4s: create, cover, lessons by link, order, publish, play (the bytes equal the original), progress, completion, delete. In a local `workerd` a piece took about 11 ms of CPU; `4545bce` and `b6c777e` (blocks of 256 KiB) took it to about 5.5 ms. Both Worker dry runs pass. Not tried: Google's real answers, and the player in a browser |
-| 9 | One review of both diffs, with the UI and accessibility audits; fixes; full gates | both | `code-reviewer`, `/code-review`, `ui-ux-specialist`, `accessibility-specialist` | |
+| 9 | One review of both diffs, with the UI and accessibility audits; fixes; full gates | both | `code-reviewer`, `/code-review`, `ui-ux-specialist`, `accessibility-specialist` | Done 2026-12-12, over fe `626b31a..ce3af59` and be `ee79222..311d60f`; see «Review» below |
 | 10 | The owner's validation on the local stack | | | |
+
+### Review (2026-12-12)
+
+`code-reviewer`: no Blocker, no High, 4 Medium, 12 Low. `/code-review`: 15 findings in og-lab-fe, 5 in og-lab-be. All fixed after their failing tests (13 in og-lab-be; 9 and 8 in og-lab-fe), and read by no reviewer afterwards, except for what is listed here.
+
+- **Fixed in og-lab-be** (`41dbe42` to `bf4c34d`): a video that stalls or is cut midway ends and is recorded as 502; a reader who leaves is no failure; HEAD is 405; a cover's body is read only for an admitted admin; H.264 profiles no browser plays are refused; 90 pieces a minute and 2,400 an hour; a report waits for an edit or a removal of its lesson.
+- **Fixed in og-lab-fe** (`b648076` to `682bd3a`): A1, A2, A3 and U1 below; sound and speed kept after «Tentar novamente»; the picture in full screen on a phone; the last report of a tab that closes; a late report that undid «Concluir aula»; a course saved without the photo still being prepared; the cover that never loaded; the second check of a link; the limit of 200 lessons; the course's text in a low window; a malformed address; «Continuar curso» at the lesson the Academia OG names; transparent photos.
+- **Not fixed**: the order of some commits of stages 6 and 7, which brought test and code together. The 30 seconds of tolerance renew at each report, which only misleads the member's own progress.
+- **For the owner**: the Academia OG and the live class also enter production's menu with the next «Deploy main».
+- **Gates**: og-lab-be `npm run pipeline`, 98 suites, 2569 tests, 100 % coverage; both Worker dry runs; `supabase test db`, 544 tests with the same 4 failures of stage 6. og-lab-fe `npm run check`: 1656 and 246 tests. The whole flow of stage 8 again by HTTP, all right. The check of the codec accepted the 216 real MP4s at hand. The race between a report and a removal was tried by hand with two connections; no pgTAP test covers it, since it needs committed rows.
+- **Not run**: `test:layout` (no Chrome on this Linux), the Docker build, the `jq` filter of `deploy-cloudflare.yml`, Google's real answers, and any screen in a browser.
 
 ### Interface and accessibility audit (2026-12-12, by reading the code; no screen was seen rendered)
 
