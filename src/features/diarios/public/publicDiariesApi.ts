@@ -1,7 +1,8 @@
-import { type InfiniteData, useInfiniteQuery, useQuery } from '@tanstack/react-query';
+import { type InfiniteData, useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { getPublicJson } from '../../../lib/publicHttp';
 import { withQuery } from '../api/diaryDates';
+import type { FeedChanges } from '../api/diaryFields';
 import {
   type PublicDiaryPage,
   type PublicMessage,
@@ -9,6 +10,7 @@ import {
   type PublicDiary,
   parsePublicDiaryBody,
   parsePublicDiaryPage,
+  parsePublicMessageChanges,
   parsePublicMessagePage,
 } from './publicDiariesContract';
 
@@ -19,13 +21,20 @@ export const publicDiaryPaths = {
   list: '/diaries/public',
   diary: publicDiary,
   messages: (id: string) => `${publicDiary(id)}/messages`,
+  changes: (id: string) => `${publicDiary(id)}/changes`,
 } as const;
 
 export const publicDiaryKeys = {
   list: (q: string) => ['public-diaries', 'list', q] as const,
   diary: (id: string) => ['public-diaries', 'diary', id] as const,
   messages: (id: string) => ['public-diaries', 'messages', id] as const,
+  feedVersion: (id: string) => ['public-diaries', 'feed-version', id] as const,
 };
+
+/** What changed in a public feed since `since`; without it, only the current `feedVersion`. */
+export function getPublicChanges(id: string, since: string | null, signal: AbortSignal): Promise<FeedChanges<PublicMessage>> {
+  return getPublicJson(withQuery(publicDiaryPaths.changes(id), { since }), parsePublicMessageChanges, signal);
+}
 
 const firstPage: string | null = null;
 
@@ -48,13 +57,23 @@ export function usePublicDiary(id: string | undefined) {
   });
 }
 
-/** The feed, the newest page first; older pages load as the visitor scrolls up. */
+/**
+ * The feed, the newest page first; older pages load as the visitor scrolls up. Its `feedVersion`
+ * is read before the newest page, as the members' feed does (readings chosen 15).
+ */
 export function usePublicMessages(id: string) {
+  const queryClient = useQueryClient();
+
   return useInfiniteQuery({
     queryKey: publicDiaryKeys.messages(id),
     initialPageParam: firstPage,
-    queryFn: ({ pageParam, signal }) =>
-      getPublicJson(withQuery(publicDiaryPaths.messages(id), { before: pageParam }), parsePublicMessagePage, signal),
+    queryFn: async ({ pageParam, signal }) => {
+      if (pageParam === firstPage) {
+        const { feedVersion } = await getPublicChanges(id, null, signal);
+        queryClient.setQueryData(publicDiaryKeys.feedVersion(id), feedVersion);
+      }
+      return getPublicJson(withQuery(publicDiaryPaths.messages(id), { before: pageParam }), parsePublicMessagePage, signal);
+    },
     getNextPageParam: (page: PublicMessagePage) => page.nextBefore,
   });
 }

@@ -1,12 +1,14 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { useReachEdge } from '../../lib/useReachEdge';
-import { feedMessages, formatDiaryDay, useDiaryMessages } from './api/diariesApi';
-import type { Diary, DiaryMessage } from './api/diariesContract';
-import { BodyState, DayDivider, MessageBubble } from './diaryParts';
+import { diariesApi, diaryKeys, feedMessages, formatDiaryDay, useDiaryMessages } from './api/diariesApi';
+import { type Diary, type DiaryMessage, isDiaryRefusal } from './api/diariesContract';
+import { BodyState, DayDivider, FeedArrivals, MessageBubble } from './diaryParts';
 import { DiaryIcon } from './diaryIcons';
+import { useFeedFreshness } from './useFeedFreshness';
 import { useFeedScroll } from './useFeedScroll';
 import { DeleteMessageDialog, EditMessageDialog, ReportMessageDialog } from './MessageDialogs';
 
@@ -16,18 +18,38 @@ type MessageAction = { readonly kind: 'edit' | 'delete' | 'report'; readonly mes
  * The feed (docs/specs/diaries.md, «What a diary is»): messages in bubbles, the newest at the
  * bottom, under a divider for each day, always as dd/mm/aaaa (owner, 2026-12-11). It opens at the
  * bottom and keeps its place when older messages load above as the reader scrolls up. It scrolls
- * inside the tile, a focusable region, so the keyboard scrolls it too.
+ * inside the tile, a focusable region, so the keyboard scrolls it too. While open it keeps itself
+ * up to date (`useFeedFreshness`): what others post, edit or delete shows without a reload, and
+ * «Novas mensagens» leads to what arrived below where the reader is reading.
  */
-export function MessageFeed({ diary }: { readonly diary: Diary }) {
+export function MessageFeed({ diary, onArrived }: { readonly diary: Diary; readonly onArrived?: () => void }) {
+  const queryClient = useQueryClient();
   const feed = useDiaryMessages(diary.id);
   const messages = feedMessages(feed.data);
   const regionRef = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
   const [action, setAction] = useState<MessageAction | null>(null);
+  const [arrived, setArrived] = useState(0);
   const pages = feed.data?.pages.length ?? 0;
-  const lastId = messages.at(-1)?.id;
+  const last = messages.at(-1);
 
-  useFeedScroll(regionRef, pages, lastId, messages.length);
+  const scroll = useFeedScroll(regionRef, pages, last?.id, messages.length, last?.canEdit === true);
+
+  useFeedFreshness<DiaryMessage>({
+    feedKey: diaryKeys.messages(diary.id),
+    versionKey: diaryKeys.feedVersion(diary.id),
+    enabled: feed.isSuccess,
+    fetchChanges: (since, signal) => diariesApi.changes(diary.id, since, signal),
+    isGone: (error) => isDiaryRefusal(error, 'notFound'),
+    onGone: () => {
+      // The diary is gone or no longer readable: reading it again shows why.
+      void queryClient.invalidateQueries({ queryKey: diaryKeys.diary(diary.id) });
+    },
+    onArrived: (count) => {
+      setArrived(count);
+      onArrived?.();
+    },
+  });
 
   useReachEdge(
     topRef,
@@ -100,6 +122,7 @@ export function MessageFeed({ diary }: { readonly diary: Diary }) {
               );
             })}
           </ol>
+          <FeedArrivals unseen={scroll.unseen} arrived={arrived} onShow={scroll.toBottom} />
         </div>
       )}
       {action?.kind === 'edit' && (

@@ -4,7 +4,7 @@ import { HttpError, NetworkError, TimeoutError, readErrorMessage, requestTimeout
  * The only backend paths a page without a session may call: the read-only public routes of
  * `contracts/diaries/v1/` («Public diaries»). Anything else is refused before it is sent.
  */
-const publicApiPath = /^\/diaries\/public(?:\/[^/?#]+(?:\/messages)?)?(?:\?[^#]*)?$/;
+const publicApiPath = /^\/diaries\/public(?:\/[^/?#]+(?:\/(?:messages|changes))?)?(?:\?[^#]*)?$/;
 
 export function isPublicApiPath(path: string): boolean {
   return publicApiPath.test(path);

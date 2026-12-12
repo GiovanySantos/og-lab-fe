@@ -5,7 +5,7 @@ import publicNotFound from '../../contracts/diaries/v1/public-not-found.json';
 import publicRateLimited from '../../contracts/diaries/v1/public-rate-limited.json';
 import unavailable from '../../contracts/diaries/v1/unavailable.json';
 import { publicDiaryPaths } from '../features/diarios/public/publicDiariesApi';
-import { mockPublicDiaries, mockPublicMessages } from './diariesHandlers';
+import { mockFeedChanges, mockPublicDiaries, mockPublicMessages } from './diariesHandlers';
 import { fixtureResponse } from './sessionHandlers';
 
 /**
@@ -153,6 +153,32 @@ export function publicDiariesHandlers(scenario: PublicDiariesScenario = 'default
       const next = before + feedPageSize < newestFirst.length ? cursorOf(before + feedPageSize) : null;
 
       return answer({ messages: page, nextBefore: next });
+    }),
+    http.get(`${publicDiaryPaths.list}/:id/changes`, ({ request, params }) => {
+      const early = refused();
+
+      if (early !== null) {
+        return early;
+      }
+
+      const url = new URL(request.url);
+      const diary = findDiary(typeof params['id'] === 'string' ? params['id'] : '');
+      const changes =
+        diary === undefined || !onlyKeys(url, ['since']) ? null : mockFeedChanges(diary.id, url.searchParams.get('since'));
+
+      if (changes === null) {
+        return fixtureResponse(publicNotFound);
+      }
+      return answer({
+        ...changes,
+        messages: changes.messages.map((message) => ({
+          id: message.id,
+          author: { nickname: message.author },
+          text: message.text,
+          createdAt: message.createdAt,
+          editedAt: message.editedAt,
+        })),
+      });
     }),
   ];
 }

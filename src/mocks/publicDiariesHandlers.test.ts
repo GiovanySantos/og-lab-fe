@@ -7,9 +7,10 @@ import publicRateLimited from '../../contracts/diaries/v1/public-rate-limited.js
 import {
   parsePublicDiaryBody,
   parsePublicDiaryPage,
+  parsePublicMessageChanges,
   parsePublicMessagePage,
 } from '../features/diarios/public/publicDiariesContract';
-import { resetMockDiaries } from './diariesHandlers';
+import { mockPostAs, resetMockDiaries } from './diariesHandlers';
 import { type PublicDiariesScenario, publicDiariesHandlers, readPublicDiariesScenario } from './publicDiariesHandlers';
 
 const northern = diariesDefault.body.diaries[0]?.id ?? '';
@@ -25,6 +26,19 @@ async function get(path: string, scenario: PublicDiariesScenario = 'default') {
 }
 
 describe('the public diaries mock against contracts/diaries/v1', () => {
+  it('lists a public feed’s changes, in the public shape, and refuses anything else alike', async () => {
+    resetMockDiaries();
+    const posted = mockPostAs(northern, 'zion', 'Nova');
+    const changes = parsePublicMessageChanges((await get(`/diaries/public/${northern}/changes?since=0`)).body);
+
+    expect(changes.messages.map((item) => item.id)).toEqual([posted]);
+    expect(parsePublicMessageChanges((await get(`/diaries/public/${northern}/changes`)).body).feedVersion).toBe('1');
+    for (const path of [`/diaries/public/${membersOnly}/changes`, `/diaries/public/${northern}/changes?since=x`, `/diaries/public/${northern}/changes?q=a`]) {
+      expect((await get(path)).body, path).toEqual(publicNotFound.body);
+    }
+    expect((await get(`/diaries/public/${northern}/changes`, 'rate-limited')).status).toBe(429);
+  });
+
   it('reads its scenario from the query, falling back to the default', () => {
     expect(readPublicDiariesScenario('many')).toBe('many');
     expect(readPublicDiariesScenario('not-found')).toBe('not-found');

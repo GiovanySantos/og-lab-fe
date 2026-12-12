@@ -1,12 +1,14 @@
 import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router';
 
+import { Button } from '../../components/Button';
 import { fieldFillClasses } from '../../components/fieldErrorClasses';
 
 import type { DiaryVisibility } from './api/diariesContract';
 import { formatDiaryDay, formatDiaryTime } from './api/diaryDates';
 import { authorTone } from './authorTones';
 import { DiaryIcon } from './diaryIcons';
+import { arrivedText } from './feedChanges';
 
 /** A static chip of the mosaic: 32 px, `plant-black` at 32 % (or `og-gold` for «Fixado»), never outlined. */
 export function Chip({
@@ -293,5 +295,35 @@ export function DiaryHeader({ titleId, title, back, actions }: DiaryHeaderProps)
       {heading}
       {actions}
     </div>
+  );
+}
+
+/**
+ * The feed's live parts: «Novas mensagens» at the bottom of the feed while a message has arrived
+ * below where the reader is reading, and a polite announcement of the messages that arrived.
+ */
+export function FeedArrivals({
+  unseen,
+  arrived,
+  onShow,
+}: {
+  readonly unseen: boolean;
+  readonly arrived: number;
+  readonly onShow: () => void;
+}) {
+  return (
+    <>
+      {unseen && (
+        <div className="pointer-events-none sticky bottom-2 z-10 flex justify-center">
+          <Button variant="primary" className="pointer-events-auto gap-2 shadow-lg" onClick={onShow}>
+            Novas mensagens
+            <DiaryIcon name="down" size={20} />
+          </Button>
+        </div>
+      )}
+      <p role="status" className="sr-only">
+        {arrived > 0 ? arrivedText(arrived) : ''}
+      </p>
+    </>
   );
 }

@@ -89,7 +89,7 @@ interface StoredDiary {
   updatedAt: string;
 }
 
-interface StoredMessage {
+export interface StoredMessage {
   readonly id: string;
   readonly diaryId: string;
   readonly author: string;
@@ -127,6 +127,12 @@ interface DiariesState {
   reports: Map<string, StoredReport>;
   /** The suspensions «Denúncias» set, by account id. */
   suspensions: Map<string, MockSuspension>;
+  /** Each diary's `feedVersion` (contract, readings chosen 15); a diary never changed is at 0. */
+  feedVersions: Map<string, number>;
+  /** The version at which each message was last posted or edited; a seeded one is at 0. */
+  messageVersions: Map<string, number>;
+  /** Every deleted message, with its diary and the version its deletion made. */
+  deletions: { readonly diaryId: string; readonly messageId: string; readonly version: number }[];
   nextId: number;
 }
 
@@ -279,6 +285,9 @@ function seed(
         .map((item) => [`seed:${item.reporter}:${item.messageId}`, item]),
     ),
     suspensions: new Map(),
+    feedVersions: new Map(),
+    messageVersions: new Map(),
+    deletions: [],
     nextId: 1,
   };
 }
@@ -295,8 +304,59 @@ export function resetMockDiaries(
   state = seed(diaries, messages, pinned, reports);
 }
 
+/** The diary's next `feedVersion`, now its current one. */
+function bumpFeed(diaryId: string): number {
+  const version = (state.feedVersions.get(diaryId) ?? 0) + 1;
+
+  state.feedVersions.set(diaryId, version);
+  return version;
+}
+
+/** A message posted or edited: it joins the changes after the version this makes. */
+function touchMessage(message: StoredMessage): void {
+  state.messageVersions.set(message.id, bumpFeed(message.diaryId));
+}
+
+/** The changes route caps a listing at this many; past it the answer is a reset. */
+const maxFeedChanges = 100;
+
+/**
+ * What changed in a diary's feed since `since` (contract, readings chosen 15), shared by the
+ * member and the public routes: `null` when `since` is not a `feedVersion`.
+ */
+export function mockFeedChanges(
+  diaryId: string,
+  since: string | null,
+): { readonly feedVersion: string; readonly reset: boolean; readonly messages: readonly StoredMessage[]; readonly deletedIds: readonly string[] } | null {
+  const current = state.feedVersions.get(diaryId) ?? 0;
+  const feedVersion = String(current);
+
+  if (since === null) {
+    return { feedVersion, reset: false, messages: [], deletedIds: [] };
+  }
+  if (!/^(0|[1-9][0-9]{0,17})$/.test(since)) {
+    return null;
+  }
+
+  const from = Number(since);
+  const messages = state.messages
+    .filter((message) => message.diaryId === diaryId && (state.messageVersions.get(message.id) ?? 0) > from)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  const deletedIds = state.deletions.filter((item) => item.diaryId === diaryId && item.version > from).map((item) => item.messageId);
+
+  if (from > current || messages.length + deletedIds.length > maxFeedChanges) {
+    return { feedVersion, reset: true, messages: [], deletedIds: [] };
+  }
+  return { feedVersion, reset: false, messages, deletedIds };
+}
+
 /** A message leaves its diary for good, and its open reports close (contract, readings chosen 5). */
 function removeMessage(messageId: string): void {
+  const removed = state.messages.find((message) => message.id === messageId);
+
+  if (removed !== undefined) {
+    state.deletions.push({ diaryId: removed.diaryId, messageId, version: bumpFeed(removed.diaryId) });
+  }
   state.messages = state.messages.filter((message) => message.id !== messageId);
   for (const [key, report] of state.reports) {
     if (report.messageId === messageId) {
@@ -848,6 +908,31 @@ export function diariesHandlers(scenarios: {
         { feed: true },
       ),
     ),
+    http.get(
+      `${diaryPaths.list}/:id/changes`,
+      guard(
+        (request, reader, params) => {
+          const diary = findDiary(params);
+
+          if (diary instanceof Response) {
+            return diary;
+          }
+
+          const url = new URL(request.url);
+          const keys = [...url.searchParams.keys()];
+          const changes = keys.every((key) => key === 'since') && keys.length <= 1 ? mockFeedChanges(diary.id, url.searchParams.get('since')) : null;
+
+          if (changes === null) {
+            return fixtureResponse(invalidInput);
+          }
+          return HttpResponse.json(
+            { ...changes, messages: changes.messages.map((message) => messageBody(message, diary, reader)) },
+            { headers: noStore },
+          );
+        },
+        { feed: true },
+      ),
+    ),
     http.post(
       `${diaryPaths.list}/:id/messages`,
       guard(async (request, reader, params) => {
@@ -875,6 +960,7 @@ export function diariesHandlers(scenarios: {
           editedAt: null,
         };
         state.messages.push(message);
+        touchMessage(message);
         return HttpResponse.json({ message: messageBody(message, diary, reader) }, { status: 201, headers: noStore });
       }),
     ),
@@ -896,8 +982,11 @@ export function diariesHandlers(scenarios: {
         if (message.author !== reader.nickname) {
           return fixtureResponse(forbidden);
         }
-        message.text = text;
-        message.editedAt = new Date().toISOString();
+        if (message.text !== text) {
+          message.text = text;
+          message.editedAt = new Date().toISOString();
+          touchMessage(message);
+        }
         return HttpResponse.json({ message: messageBody(message, diary, reader) }, { headers: noStore });
       }),
     ),
@@ -947,6 +1036,31 @@ export function mockReported(accountId: string, messageId: string): boolean {
 /** Tests: the suspension «Denúncias» set on this account, if any. */
 export function mockSuspensionOf(accountId: string): MockSuspension | undefined {
   return state.suspensions.get(accountId);
+}
+
+/** Tests and development: another member posts in a diary, as if from another browser. */
+export function mockPostAs(diaryId: string, author: string, text: string): string {
+  const message: StoredMessage = { id: mockId(), diaryId, author, text, createdAt: new Date().toISOString(), editedAt: null };
+
+  state.messages.push(message);
+  touchMessage(message);
+  return message.id;
+}
+
+/** Tests: a message's author edits it from another browser. */
+export function mockEditAs(messageId: string, text: string): void {
+  const message = state.messages.find((item) => item.id === messageId);
+
+  if (message !== undefined) {
+    message.text = text;
+    message.editedAt = new Date().toISOString();
+    touchMessage(message);
+  }
+}
+
+/** Tests: a message is deleted from another browser. */
+export function mockDeleteAs(messageId: string): void {
+  removeMessage(messageId);
 }
 
 /** Tests: whether a message is still in its diary. */

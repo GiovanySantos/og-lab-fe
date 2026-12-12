@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import changesDefault from '../../../../contracts/diaries/v1/changes.default.json';
+import changesNone from '../../../../contracts/diaries/v1/changes.none.json';
+import changesReset from '../../../../contracts/diaries/v1/changes.reset.json';
 import diariesDefault from '../../../../contracts/diaries/v1/diaries.default.json';
 import diariesEmpty from '../../../../contracts/diaries/v1/diaries.empty.json';
 import diaryCreated from '../../../../contracts/diaries/v1/diary.created.json';
@@ -37,6 +40,7 @@ import {
   parseDiaryPage,
   parseMessage,
   parseMessageBody,
+  parseMessageChanges,
   parseMessagePage,
   parseNoContent,
   parsePinnedBody,
@@ -64,6 +68,38 @@ describe('the diaries contract validator', () => {
     expect(parseMessageBody(messageCreated.body).text).toBe('Hoje fiz a primeira poda apical.');
     expect(parseMessageBody(messageDefault.body).editedAt).not.toBeNull();
     expect(parseNoContent(null)).toBeNull();
+  });
+
+  it('reads the feed changes fixtures', () => {
+    const changes = parseMessageChanges(changesDefault.body);
+
+    expect(changes.feedVersion).toBe('42');
+    expect(changes.reset).toBe(false);
+    expect(changes.messages.map((item) => item.author.nickname)).toEqual(['aninha', 'zion']);
+    expect(changes.deletedIds).toEqual(['b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e']);
+    expect(parseMessageChanges(changesNone.body)).toEqual({ feedVersion: '42', reset: false, messages: [], deletedIds: [] });
+    expect(parseMessageChanges(changesReset.body).reset).toBe(true);
+  });
+
+  const none = changesNone.body;
+
+  it.each([
+    ['an extra key', { ...none, nextBefore: null }],
+    ['a numeric version', { ...none, feedVersion: 42 }],
+    ['a version with a leading zero', { ...none, feedVersion: '042' }],
+    ['an empty version', { ...none, feedVersion: '' }],
+    ['a 19-digit version', { ...none, feedVersion: '1'.repeat(19) }],
+    ['a string reset', { ...none, reset: 'no' }],
+    ['messages that are not a list', { ...none, messages: {} }],
+    ['deleted ids that are not a list', { ...none, deletedIds: 'x' }],
+    ['a numeric deleted id', { ...none, deletedIds: [1] }],
+    ['a public message', { ...none, messages: [{ id: 'x', author: { nickname: 'a' }, text: 't', createdAt: '2026-12-09T08:20:00.000Z', editedAt: null }] }],
+  ])('refuses changes with %s', (_case, value) => {
+    expect(() => parseMessageChanges(value)).toThrow(DiariesContractError);
+  });
+
+  it('takes the version 0', () => {
+    expect(parseMessageChanges({ ...none, feedVersion: '0' }).feedVersion).toBe('0');
   });
 
   const diary = diaryDefault.body.diary;

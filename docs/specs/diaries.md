@@ -54,6 +54,7 @@ Decided by the owner: a nickname may not suggest a staff role or official author
 - **The author edits** their own message; an edited message shows «(editada)». **The author deletes** their own message: it is removed for good, with no placeholder left in the feed.
 - **The diary's owner deletes anyone's message** in their diary, and **deletes the whole diary**, messages included, after a confirmation (`ConfirmDialog`, a `danger` action). **An admin may also delete a whole diary**, with the same confirmation, from the diary itself; the deletion is recorded in og-lab-be's audit log.
 - Message actions are icon buttons with a tooltip and an accessible name: a flag to report («Denunciar»), a bin to delete («Apagar»), a pencil to edit («Editar»). Each shows only to whoever may use it; a member never sees «Denunciar» on their own message.
+- **The open feed keeps itself up to date** (2026-12-12, [decisions.md](../decisions.md)): while the page is visible, what others post, edit or delete shows within seconds, without a reload, on the members' and the public page alike. A reader scrolled up keeps their place, with «Novas mensagens» to jump to the end, and a screen reader hears «1 nova mensagem.» / «N novas mensagens.». Contract: `GET .../changes` (readings chosen 15).
 - Sending requires the `participate` action on Diários. A visitor on the public page only reads: «Diário público, somente leitura.» stands in place of the text box, with no «Entrar» (owner, 2026-12-11).
 
 ## Search and the list
