@@ -99,6 +99,62 @@
   }
 }
 
+/*
+ * A range of the lesson's player (position, volume): an 8 px track filled up to `--range-fill`
+ * in `success-green`, an 18 px off-white thumb, 24 px tall so it is easy to hit. Forced colours
+ * give it back to the browser.
+ */
+@utility media-range {
+  height: 1.5rem;
+  margin: 0;
+  cursor: pointer;
+  border-radius: 0.5rem;
+
+  @media not (forced-colors: active) {
+    appearance: none;
+    background: transparent;
+
+    &::-webkit-slider-runnable-track {
+      height: 0.5rem;
+      border-radius: 0.5rem;
+      background: linear-gradient(
+        to right,
+        var(--color-success-green) var(--range-fill, 0%),
+        --alpha(var(--color-off-white) / 45%) var(--range-fill, 0%)
+      );
+    }
+
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 1.125rem;
+      height: 1.125rem;
+      margin-top: -0.3125rem;
+      border-radius: 50%;
+      background: var(--color-off-white);
+    }
+
+    &::-moz-range-track {
+      height: 0.5rem;
+      border-radius: 0.5rem;
+      background: --alpha(var(--color-off-white) / 45%);
+    }
+
+    &::-moz-range-progress {
+      height: 0.5rem;
+      border-radius: 0.5rem;
+      background: var(--color-success-green);
+    }
+
+    &::-moz-range-thumb {
+      width: 1.125rem;
+      height: 1.125rem;
+      border: 0;
+      border-radius: 50%;
+      background: var(--color-off-white);
+    }
+  }
+}
+
 /* Horizontal inset shared by the logo and the page content (§8 common container). */
 @utility shell-inset {
   padding-inline: --spacing(5);
