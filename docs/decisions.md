@@ -894,3 +894,15 @@ Decided by: owner (approved the plan's decision 3, «dias ativos»), Tech Lead (
 - **Where the signals come from.** og-lab-be marks an active day when the app reads `/access/me` (the date alone) and records a view when a diary is marked read or a live class is joined. The app sends nothing new: no event, tracker or beacon.
 - **The numbers start with the deploy.** Neither signal is backfilled, so active members, retention and members at risk count from the backend's deploy on.
 
+## 2026-12-12: Recorded courses in the Academia OG
+
+Decided by: owner (what a course is, who manages it, the Drive pilot, what completes a lesson, the cover, the screens on the prototype), Tech Lead (how). Recorded in [specs/courses.md](specs/courses.md), [`contracts/academy/v1/`](../contracts/academy/v1/README.md) and [design-system.md](design-system.md#academia-og).
+
+- **A course is an ordered list of lessons, each registered by hand with the link of one video in Google Drive.** This replaces the catalogue read from Drive folders ("Academy data contract v1", 2026-11-26). Videos stay for signed-in people only: a file open to "anyone with the link" is refused.
+- **Only admins manage courses**, in «Gestão» › «Cursos». Mestre no longer creates content in the Academia OG (it did since 2026-12-08).
+- **The video is read from Drive on every viewing, as a pilot** for the beta. Its two risks (Google blocking a file seen too often, and Cloudflare's rules on serving video) are in the spec; production with this source needs the owner's word again. The browser never gets a Drive address: og-lab-be serves the video, and the contract does not change if the files move elsewhere.
+- **A lesson is completed at 90 % of it watched, or with «Concluir aula»**, and lessons open in any order. The app only reports the stretches played; og-lab-be decides.
+- **A course may have a cover photo.** The browser makes it small; og-lab-be strips every piece of metadata, whatever the browser did, and refuses a file it cannot clean.
+- **The player is the browser's own `<video>` under our controls**, with no library: one MP4 file asks for nothing a library adds.
+- **The Academia OG is routed and in the menu**, the live class page included. There is one route table again: `academiaRoutes`, `comingSoonNavigationAreas` and the tests' `renderAcademiaRoute` are gone. This ends "The Academia OG and the live class are not routed" (2026-12-08).
+- **`npm run dev:be` mocks no course**: og-lab-be answers every academy route.

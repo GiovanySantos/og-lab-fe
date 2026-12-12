@@ -26,6 +26,9 @@ const privateDiaryScreen = '/public/diaries/8c1d2e3f-5a6b-4c7d-9e8f-0a1b2c3d4e5f
 /** «Denúncias»: @bruno's message, an admin's, which offers no suspension. */
 const adminReportScreen = '/gestao/denuncias/00000000-0000-4000-8000-0000000000e7';
 
+/** «Fundamentos OG», the mocks' first course, with a cover (`contracts/academy/v1/course.default.json`). */
+const courseScreen = '/academia/cursos/0b6f5a52-5f0e-4a53-9d3c-2f1f6f7a1c01';
+
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
@@ -46,7 +49,17 @@ const screens: readonly string[] = [
   '/diarios?session=remember&diaries=many&messages=many',
   '/diarios?session=remember&messages=empty',
   '/diarios?session=remember&messages=error',
+  '/academia?session=remember',
+  '/academia?session=remember&courses=empty&liveClasses=empty',
+  '/academia?session=remember&courses=error&liveClasses=error',
+  `${courseScreen}?session=remember`,
+  `${courseScreen}/aulas/1a000005-1111-4111-8111-000000000005?session=remember`,
+  `${courseScreen}/aulas/1a000008-1111-4111-8111-000000000008?session=remember&videos=error`,
+  '/academia/cursos/nao-existe?session=remember',
   '/gestao?session=admin',
+  '/gestao/cursos?session=admin',
+  '/gestao/cursos?session=admin&courses=empty&videos=not-set-up',
+  '/gestao/cursos?session=admin&courses=error',
   '/gestao?session=admin&reports=empty',
   '/gestao?session=admin&admin=error',
   '/gestao/pessoas?session=admin',

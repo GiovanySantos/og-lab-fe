@@ -101,7 +101,7 @@ The type rule: a title inside a `Panel` uses `text-card-title`, whatever its hea
 - `ShellContainer` centres the logo and every page. Its inner box is `max-w-shell` (1460 px), exactly the bar width of the mockups; the window margin (16 px, 24 px from `sm`) sits outside it.
 - `shell-inset` is the horizontal inset shared by the logo and the page content (20 px, 36 px from `sm`), so the logo, titles and panels line up.
 - The shell (`AppShell`) keeps the menu off the logo and the content: below `md` (768 CSS px), a bottom padding of 96 px plus the safe area (`env(safe-area-inset-bottom)`), so the phone's bar never covers the last content. From `md` it is a grid exactly the window's height (`100dvh`): a 52 px column for the menu and the content's column; a row for the logo and the avatar, then the content's row. The banner is a subgrid over both rows, which puts the side menu in the content's row (see "SideMenu"), and `main` fills the content's row (see "Layout stability", «No page scroll»).
-- Nothing in the content has a fixed width; the menu's sizes are its own (see "SideMenu"). Card grids step from one column to two (`sm`) to the count given to `CardList` (`lg`). Content must reflow at 320 CSS px wide.
+- Nothing in the content has a fixed width; the menu's sizes are its own (see "SideMenu").  Content must reflow at 320 CSS px wide.
 
 ## Page header and the back-link space
 
@@ -271,7 +271,7 @@ The side menu's last group, after the rule, while signed in: «Gestão» and «D
 
 «Sair» waits for the server (`useSignOut`, `src/features/auth/useSignOut.ts`, shared with `SignOutButton`): it reads «Saindo…» in place while the request runs, and the person lands on `/entrar` only once the server confirmed. When it does not, the session stays, the item reads «Sair» again with focus still on it, and an `alert` after it says «Não foi possível sair agora. Verifique a conexão e tente de novo.», inserted with its text and inserted anew on a repeated failure, so it is read again. In the menu the alert is drawn outside the scroll (a slot of the menu, `MenuAlertSlotContext`), so the scroll never clips it: on the phone's bar, a `text-sm` `off-white` note on solid `oglab-green` standing above the bar; on the pill, `text-sm` under the items, drawn while the pill is expanded (it is, as the press just happened) and `sr-only` when it collapses. On a panel (`SignOutButton`, a secondary button, `/trocar-senha`) it is an `ErrorMessage` without `onRetry`, because «Sair» itself is the way to try again.
 
-Keyboard order: the skip link, the side menu's built areas («Início», then Academia OG once routed), «Gestão» and «Dados» for an admin, «Sair», then the content. Unbuilt areas are never focus stops.
+Keyboard order: the skip link, the side menu's built areas («Início», Academia OG, Diários), «Gestão» and «Dados» for an admin, «Sair», then the content. Unbuilt areas are never focus stops.
 
 ### StatusBadge (`src/components/StatusBadge.tsx`)
 
@@ -287,20 +287,14 @@ A badge is never the only carrier of a state a screen reader needs: where it sta
 
 ### ProgressBar (`src/components/ProgressBar.tsx`)
 
-A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. The percent is also shown as text next to the badge.
-
-### CardList (`src/features/academia/CardList.tsx`)
-
-A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance sections use 3; the lessons of mockup 02 will use 4.
+A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. On a mosaic tile `surface="tile"` gives the track a `plant-black` fill at 45 % and an `off-white` edge at 35 %, since the page's green edge does not show there. The percent or the count is also shown as text beside it.
 
 ## Unavailable, two patterns
 
 Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
 
 1. Side menu area (`MenuUnavailable`, `src/app/shell/SideMenuItem.tsx`): plain text, icon and name in `green-gray`, with "Em breve" under the name once the pill is expanded (read by screen readers in every state; on the phone's bar, read only). Never a link, a button or a focus stop, with no pointer or hover cue. The profile page has no item: it opens from the avatar (see "Mosaic").
-2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). Course cards use it until the course page exists.
-
-Live class cards are no longer unavailable: their page exists, so their action is a `ButtonLink` («Ver aula ao vivo» on a live class, «Ver detalhes» on a scheduled one) described by the card's title (`aria-describedby` to the title's id, never an `aria-label`), so three cards' links stay distinct in a list of links. The link only opens the page; «Entrar na aula» on the page is the only "Entrar" (owner, 2026-11-28).
+2. Card action (`UnavailableAction`): a `Button` with `unavailable`, followed by a note in the person's words that says what is coming ("Em breve: página do curso"). The note describes the button (`aria-describedby`). No screen uses it since the Academia OG moved to the mosaic (2026-12-12).
 
 Either way the card itself is never interactive: no link around it, no `role="button"`, no hover and no pointer cue. Only its footer action may lead somewhere.
 
@@ -338,7 +332,7 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 
 The staff area (`src/features/gestao/`, `/gestao`), for admins only: anyone else gets the not-found page, with no `/admin` request. Since 2026-12-11 (owner, proposal P1 «Painel com resumo») `/gestao` is a panel in the mosaic look and every action opens a dialog over it; «Pessoas» (`/gestao/pessoas`) and «Denúncias» (`/gestao/denuncias`) stay as full screens the panel leads to, each headed by `GestaoHeader`: `PageHeader` with «← Gestão» back to the panel, the h1 and the subtitle. `/gestao/cargos` and `/gestao/aulas-ao-vivo` lead back to the panel.
 
-- **The panel** (`GestaoHomePage`). No visible title: the h1 «Gestão» is for screen readers. From `md` a 12-column grid exactly the height left under the banner, so the tiles' top and bottom are level with the side menu and the page never scrolls: **Pessoas** on the left (seven columns, `tile-deep-green`, the three rows), and on the right, top to bottom, **Denúncias**, **Cargos** (`forest-green`) and **Aulas ao vivo** (`tile-green`), the first two at their content's height and the last taking the rest. On a phone the tiles stack, «Denúncias» first (CSS `order`, so the reading order from `md` stays left to right). Each tile reads its own list (accounts, roles, live classes, reports: four reads on opening) and has its own states: a `role="status"` line while it loads, its own `ReadFailure` (or the reports' alert) with «Tentar novamente», whose focus goes to the tile's h2 meanwhile.
+- **The panel** (`GestaoHomePage`). No visible title: the h1 «Gestão» is for screen readers. From `md` a 12-column grid exactly the height left under the banner, so the tiles' top and bottom are level with the side menu and the page never scrolls: **Pessoas** on the left (seven columns, `tile-deep-green`, the four rows), and on the right, top to bottom, **Denúncias**, **Cargos** (`forest-green`), **Cursos** (`tile-deep-green`) and **Aulas ao vivo** (`tile-green`), the first three at their content's height and the last taking the rest. On a phone the tiles stack, «Denúncias» first (CSS `order`, so the reading order from `md` stays left to right). Each tile reads its own list (accounts, roles, courses, live classes, reports: five reads on opening) and has its own states: a `role="status"` line while it loads, its own `ReadFailure` (or the reports' alert) with «Tentar novamente», whose focus goes to the tile's h2 meanwhile.
 - **Pessoas.** «Nova pessoa» (primary, kept one button tall while the roles load), the search (`AccountSearch` `compact`: the label «Buscar pessoas» for screen readers only, «Nome ou e-mail» as placeholder, «Buscar» on the same line), the count line («4 contas.»), the page's accounts scrolling inside the tile, then «Página X de Y» with «Anterior» and «Próxima» when there is more than one page and «Ver todas ›», a `ButtonLink` to «Pessoas» with the same search. The search and the page live in the panel's address (`/gestao?busca=…&pagina=…`); a page change sends focus to the tile's h2. There are no filters by status (owner, 2026-12-11: the list alone, with no change to `contracts/admin/v1/`).
 - **The rows** (`AccountList`, on the tile and on «Pessoas»). Each account is one pill button (44 px or more, `plant-black` at 32 %, a lighter fill on hover, no outline) that opens the person's record: the name («Sem nome» without one, «(você)» on the admin's own), the e-mail and the role names, «Troca de senha pendente» in `og-gold` when it applies, and the status as text on a filled chip, «Ativa» (`success-green` at 22 %) or «Inativa» (`green-gray` at 18 %), never colour alone and never an outline. The button is keyed by the account, so a refetch keeps it and the focus a closing dialog gives back to it.
 - **Denúncias.** `tile-gold` while any report is open, the dark tile otherwise. «N abertas» on a `tile-dark` pill, «Revisar ›» (a `ButtonLink` `on-gold`, `secondary` on the dark tile) to the «Denúncias» screen, and the two newest reports, each a button on `tile-dark` at 14 % that opens the message: its text on one line, «@apelido · diário · dd/mm/aaaa HH:MM» and its count on an `alert-surface` badge read as «, N denúncias». With none: «Nenhuma denúncia aberta.».
@@ -369,12 +363,11 @@ The staff screen of the app's data (`src/features/dados/`, `/dados`, owner, 2026
 
 ## Section states
 
-`AcademiaSection` gives each section its own states (ESTADO-01 to ESTADO-03), driven by its query:
+Each tile that reads a list has its own states (ESTADO-01 to ESTADO-03), driven by its query; on the Academia OG and «Cursos» they are a `TileMessage` (`src/features/academia/academiaParts.tsx`), centred in the tile's room:
 
-- A `role="status"` region exists from the first render and only its text changes: "Carregando cursos…" (visible), then "Cursos carregados" (screen readers only) when the cards arrive, or the empty message (visible). Never simulated cards, skeletons or spinners.
-- While loading, the section body keeps a minimum height of about one row of cards, so the next section does not jump.
-- On error: an `alert` Panel with a pt-BR message and a secondary "Tentar novamente" button described by that message. The server's text is never shown.
-- "Tentar novamente" moves focus to the section's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
+- "Carregando cursos…" or the empty message, in a `role="status"` line. Never simulated cards, skeletons or spinners.
+- On error: a `role="alert"` with a pt-BR message and a secondary "Tentar novamente" button. The server's text is never shown.
+- "Tentar novamente" moves focus to the tile's h2 (`tabIndex={-1}`) before the error panel unmounts, so focus never drops to the page body.
 - Requests time out after 10 s, getting the access token included. Only a network failure or a 5xx is retried, once; a 4xx, a timeout or a body outside the contract goes straight to the error state. A 401 runs one refresh of the session: when it succeeds the sections read again, otherwise the session ends (the person goes to `/entrar` with "Sua sessão expirou…"). A 403 `password-change-required` sends the person to `/trocar-senha`.
 
 ## Live class page
@@ -430,7 +423,7 @@ A new frame of ours, if one ever comes, uses the same pair rather than a `:has()
 
 ## Mosaic
 
-The look of Início, Diários (the public pages included), «Gestão» (the panel and Denúncias) and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. Older screens (Academia OG) move to it when they are next reworked; «Gestão» moved with its panel (2026-12-11).
+The look of Início, Diários (the public pages included), «Gestão» (the panel and Denúncias) and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. «Gestão» moved to it with its panel (2026-12-11) and the Academia OG with its courses (2026-12-12).
 
 - **Tiles.** A page is a grid of tiles: corner radius 32 px, padding 20 px, 10 px between tiles, **no drop shadow**. A whole tile may be a link; then it gets the focus ring and its hover lift turns off under `prefers-reduced-motion`.
 - **Tile fills.** Green `#1F6B35`, deep green `#2F5D46`, gold `#C9A24A` and, for the dark tile, `forest-green` (owner, 2026-12-11: filled, with no border; it was `#16201A` with a `#2D4D3A` border). Text is `off-white` on the greens and `#16201A` (`tile-dark`) on gold. Inner elements are filled too (`plant-black` at 25 to 60 %: notice rows, chips, the nickname warning, empty states' icons), never outlined.
@@ -463,6 +456,17 @@ The members' screens of [specs/diaries.md](specs/diaries.md), as the owner appro
 - **«Denúncias»** (`src/features/gestao/reports/`): under «Gestão»'s header, the same 5 + 7 columns from `md`, as tall as the room left: «Denúncias abertas» (deep green), rows whose text is cut at two lines (`line-clamp-2`), with «@apelido · diário · dd/mm/aaaa HH:MM» and the count in an `alert-surface` round badge (its number read as «, N denúncias»); and «Mensagem denunciada» (dark), the bubble, a two-column `dl` («Diário», «Autor», «Enviada em», «Primeira denúncia», «Denúncias», «Denunciada por») scrolling inside a focusable region, and the actions at the foot: «Ignorar» (secondary), «Excluir mensagem» (`danger`, with a `ConfirmDialog`), «Suspender @apelido» (secondary, a `FormDialog` with the three durations as radio buttons on one row when they fit (20 px apart, canvas M9), «Motivo» as a 96 px `TextAreaField` and «Excluir a mensagem também»), or, for an admin author, a `green-gray` note instead. On a phone the list and the message are separate screens.
 - **Início's «Diário fixado»** (proposal A, «Duas colunas», owner, 2026-12-11): the whole gold tile is one link (its name is «Diário fixado» and the diary's name, the rest its description). From `md` two columns (`1fr` and `1.15fr`, 16 px apart): on the left «Diário fixado» (14 px semibold) at the top and, at the foot, the name (20 px bold) with the dot, «por @apelido» (14 px) and the strain chips; on the right the last message in a dark bubble as tall as the tile (`tile-dark` at 88 %, 22 px radius, `off-white` text): «Última mensagem» (12 px semibold `og-gold`), the text cut at three lines and «@apelido · dd/mm/aaaa HH:MM» in `green-gray` at its foot. Below `md` the bubble goes under the diary. The empty, failed and loading states of the message sit inside the bubble, and the loading placeholder has the same two columns. Hover is the gold mixed 90 % with `off-white`, no border. Strain chips on gold are `tile-dark` at 14 % and the new-content dot is `tile-dark`, since gold would not show on gold.
 - **Dialogs.** «Novo diário» and «Configurações do diário» are `FormDialog`s: the name, «Genéticas» as removable chips with «Adicionar» (Enter adds), «Público por link»; the settings add the public link with «Copiar link», its room kept while the diary is for members only, and «Apagar diário». A stale save reloads the fields in the same open dialog with the message.
+
+## Academia OG
+
+The recorded courses of [specs/courses.md](specs/courses.md), as the owner approved them on the prototype on 2026-12-12 ([decisions.md](decisions.md)); `src/features/academia/` and, for admins, `src/features/gestao/courses/`.
+
+- **Layout.** From `md` two tiles as tall as the content row, each list scrolling inside its own: on `/academia` **Cursos** (`tile-deep-green`, seven columns) beside **Continue de onde parou** (`tile-green`, only when there is something to continue) over **Aulas ao vivo** (dark); on a course, the course (`tile-green`, five columns) beside **Aulas** (dark, seven); on a lesson, the player (dark, eight) beside **Aulas do curso** (`tile-deep-green`, four); on `/gestao/cursos`, the list (five) beside the chosen course (seven). On a phone the tiles stack, «Continue de onde parou» first, and «Cursos» of «Gestão» is one tile per screen.
+- **Rows.** A course, a lesson or a live class is one link, a `rounded-pill` row in `plant-black` at 28 %; the current lesson and the open course are told by a lighter fill with `aria-current`. A lesson's number turns into a check on `success-green` when completed, and its state is always in words («Concluída», «Parou em 12:30», «Não iniciada»).
+- **The way back** of an inner screen is `TileBackLink`, the first thing inside its first tile, since these screens have no header.
+- **The cover photo** fills the course's tile (`object-cover`), decorative (`alt=""`). `cover-scrim-top` and `cover-scrim-bottom` put `plant-black` at 76 % behind each block of text and fade out between them, so `off-white` text keeps 4.5:1 even over a white photo. Without a photo the tile is plain `tile-green`; on a phone a tile with a photo is at least 440 px tall.
+- **The player** (`src/features/academia/player/`): the browser's `<video>` under our own controls, in a region named after the lesson. Nothing plays or loads until the person presses «Assistir à aula» or «Continuar de 06:12». The controls are 44 px; on a phone the time has a line of its own. They sit under the picture and never hide. The seek bar and the volume are native ranges drawn by `media-range` (a `success-green` fill on an `off-white` track at 45 %), which forced colours give back to the browser. Space or K, the arrows, M and F work only while the player holds focus. An unavailable video keeps the player's size, with «Tentar novamente».
+- **Management.** «Subir» and «Descer» are buttons, never dragging; focus stays on the lesson that moved. Refusals of «Publicar curso» and of a move are toasts, so nothing between the buttons and the list moves; the dialogs keep the room of every message. «Verificar link» answers in a room of its own, kept from the start.
 
 ## Layout stability
 

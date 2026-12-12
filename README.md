@@ -4,7 +4,7 @@ Frontend da Academia OG, do OG Lab: React, TypeScript estrito, Vite, Tailwind CS
 
 O og-lab-fe funciona junto com o backend, [og-lab-be](https://github.com/GiovanySantos/og-lab-be): o frontend serve as páginas e repassa ao backend as rotas `/session`, `/admin`, `/academy`, `/profile` e `/home`. Os dois repositórios são públicos. Para contribuir, veja o [CONTRIBUTING.md](CONTRIBUTING.md); para reportar uma vulnerabilidade, o [SECURITY.md](SECURITY.md).
 
-> **O que está publicado.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) o app tem login (`/entrar`), a troca de senha obrigatória (`/trocar-senha`), «Sair» e a «Gestão» para administradores. A página inicial (`/`) é o Início em mosaico: a saudação pelo pronome («Seja bem-vinda, Ana!») com o botão das regras da comunidade, o mural de avisos e os cards «Feeds fixados» e «Diário fixado», ainda vazios; o avatar no canto superior direito abre o Perfil (`/perfil`), e quem ainda não tem @apelido precisa escolher um antes de usar o app. No menu, «Início» leva à página inicial e as outras áreas seguem «Em breve». A Academia OG e a aula ao vivo continuam no código, com os testes (que usam a tabela `academiaRoutes`), mas fora das rotas do app: `/academia` mostra a página não encontrada, inclusive no `npm run dev`. O `npm run dev` e o `npm run dev:be` voltaram a subir o MSW. Veja [docs/decisions.md](docs/decisions.md) (2026-12-08).
+> **O que está publicado.** Em https://oglab.app.br (produção, do `main`) e https://beta.oglab.app.br (beta, da `dev`) o app tem login (`/entrar`), a troca de senha obrigatória (`/trocar-senha`), «Sair» e a «Gestão» para administradores. A página inicial (`/`) é o Início em mosaico: a saudação pelo pronome («Seja bem-vinda, Ana!») com o botão das regras da comunidade, o mural de avisos e os cards «Feeds fixados» e «Diário fixado», ainda vazios; o avatar no canto superior direito abre o Perfil (`/perfil`), e quem ainda não tem @apelido precisa escolher um antes de usar o app. No menu, «Início», «Academia OG» e «Diários» são links, e as outras áreas seguem «Em breve». A Academia OG (`/academia`) tem os cursos gravados, com capa, aulas em ordem, player e progresso, e as aulas ao vivo; os admins cuidam dos cursos em «Gestão» › «Cursos» (`/gestao/cursos`). Veja [docs/decisions.md](docs/decisions.md) (2026-12-12).
 
 ## O que roda onde
 
@@ -77,9 +77,9 @@ Do lado do app, só duas coisas importam, e o README do og-lab-be já as configu
 npm run dev:be
 ```
 
-Abra `http://127.0.0.1:5173`. Toda página, menos `/entrar`, exige sessão; depois de entrar, `/` leva a `/academia`.
+Abra `http://127.0.0.1:5173`. Toda página, menos `/entrar`, exige sessão; depois de entrar, `/` é o Início.
 
-O modo `be` do Vite (lido só em `src/main.tsx`) deixa as rotas do backend para o og-lab-be. O proxy do servidor de desenvolvimento manda `/session`, `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/access` e `/telemetry` para `http://127.0.0.1:3000`, por uma só chave, `^/(session|admin|academy|profile|home|diaries|access|telemetry)(/|\?|$)`, então `/gestao` e `/sessions` ficam com o app. Ele mantém o `Origin` do navegador e não acrescenta cabeçalho `X-Forwarded-*`. O MSW continua servindo só os cursos, que o og-lab-be ainda não tem: antes, pergunta ao backend se o token pode ler a academia (`GET /academy/live-classes`) e recusa se não puder. Nesse modo, o MSW não registra nada no console.
+O modo `be` do Vite (lido só em `src/main.tsx`) deixa as rotas do backend para o og-lab-be. O proxy do servidor de desenvolvimento manda `/session`, `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/access` e `/telemetry` para `http://127.0.0.1:3000`, por uma só chave, `^/(session|admin|academy|profile|home|diaries|access|telemetry)(/|\?|$)`, então `/gestao` e `/sessions` ficam com o app. Ele mantém o `Origin` do navegador e não acrescenta cabeçalho `X-Forwarded-*`. Nesse modo, o MSW serve só a chave do site do Turnstile e não registra nada no console. Sem as chaves do Google Drive no og-lab-be, os cursos aparecem, mas os vídeos ficam indisponíveis.
 
 A sessão: o refresh token fica só no cookie httpOnly do og-lab-be, e o access token só na memória do app. Um recarregamento restaura a sessão por `POST /session/refresh` enquanto aparece «Verificando acesso…». Com «Manter conectado» marcado, a sessão dura até 7 dias; sem marcar, até fechar o navegador.
 
@@ -114,11 +114,12 @@ As contas fictícias:
 
 Os mocks guardam o estado na memória da página, então um recarregamento recomeça o cenário. Nenhum e-mail sai de verdade: o convite de «Nova pessoa» e os links de recuperação de «Redefinir senha» e de «Esqueci minha senha» ficam na caixa de correio simulada (`src/mocks/mockMailbox.ts`), cada um com o link `/definir-senha?token_hash=…&type=invite|recovery` que o e-mail traria. O console do navegador mostra esse link a cada «envio»: abra-o na mesma aba (um recarregamento zera os mocks) para ver «Definir senha». «Esqueci minha senha» fica em `/esqueci-senha`, pelo link da página de login, com o widget do Cloudflare Turnstile carregado de `https://challenges.cloudflare.com` com uma chave de teste: é o único script de terceiros do app, só nessa página (docs/decisions.md, 2026-12-09). Sem rede até o Cloudflare, a página avisa que a verificação não carregou. O MSW registra no console do navegador as requisições que simula, inclusive o login e a troca de senha, então a senha digitada aparece ali.
 
-Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/gestao?admin=error`. Os cenários da academia e da aula ao vivo (`courses`, `liveClasses`, `liveJoin`, `meeting`) continuam nos mocks, mas só servem quando a Academia OG voltar às rotas:
+Cada rota lê um cenário do endereço quando o app abre; depois do redirecionamento para `/entrar`, o parâmetro `voltar` o mantém. Por exemplo, `http://127.0.0.1:5173/gestao?admin=error`.
 
 | Parâmetro | Valores | O que faz |
 |---|---|---|
-| `courses`, `liveClasses` | `default`, `empty`, `error` | As seções da academia |
+| `courses`, `liveClasses` | `default`, `empty`, `error` | Os cursos gravados (os do membro e os de «Gestão» › «Cursos», que são os mesmos) e as aulas ao vivo |
+| `videos` | `default`, `error`, `not-set-up` | O Google Drive dos cursos. Em `default`, «Verificar link» aceita o link de um arquivo e recusa o que tiver no código do arquivo `privado`, `documento`, `processando` ou `publico`; o vídeo em si não tem mock, então o player diz que está indisponível. `error`: o Google não responde; `not-set-up`: o ambiente não tem a chave do Drive |
 | `login` | `default`, `invalid-credentials`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta do login |
 | `recovery` | `default`, `captcha-failed`, `invalid-input`, `rate-limited`, `forbidden`, `unavailable` | A resposta a «Esqueci minha senha» (`POST /session/password-recovery`). `default` responde 202 sempre e só «envia» o e-mail a uma conta ativa; `captcha-failed` responde como o og-lab-be quando o Turnstile recusa o token |
 | `captcha` | `pass`, `block`, `interactive`, `missing` | A chave do site do Turnstile que `GET /app-config/captcha` entrega (também em `npm run dev:be`): as chaves de teste do Cloudflare que sempre passam, sempre bloqueiam ou sempre pedem interação, ou `missing`, o 503 de um ambiente sem chave. Com `dev:be`, o og-lab-be precisa da chave secreta de teste correspondente |
@@ -143,9 +144,7 @@ Os builds de produção não levam os mocks.
 
 ## Aula ao vivo e Zoom
 
-> Fora das rotas do app por enquanto (decisions, 2026-12-08): o que segue vale quando a Academia OG voltar.
-
-A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, por «Ver aula ao vivo» ou «Ver detalhes» num cartão) abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
+A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, pela linha da aula em «Aulas ao vivo») abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
 
 **As variáveis do Zoom são opcionais para rodar o resto.** Elas ficam só no `.env` do og-lab-be (seção «4. Variáveis de ambiente» do README de lá), nunca no app nem na sala. Login, academia e Gestão funcionam sem elas. Sem elas, a sala não entra na aula:
 
@@ -165,7 +164,7 @@ Só para o teste do navegador da spec, `ROOM_CSP_EVAL=wasm npm --prefix room run
 `npm run preview` serve o `dist/` em `http://127.0.0.1:5173`, com `strictPort`, na mesma origem do servidor de desenvolvimento: pare o `npm run dev` antes. O Vite roda o preview como `serve` no modo `production`, então:
 
 - ele manda a CSP versionada do app (`config/securityHeaders.ts`: tudo de `'self'`, imagens também de `data:`, frames só da sala, nada pode emoldurar o app, sem `'unsafe-inline'`, `'unsafe-eval'` nem curinga), mais `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` e `Referrer-Policy: no-referrer`. O servidor de desenvolvimento manda só o `frame-src` e o `frame-ancestors` da CSP, porque o React Refresh precisa de um script inline ali. A hospedagem copia esses valores depois;
-- ele herda o proxy do servidor de desenvolvimento, então as rotas de sessão, da equipe e da academia chegam ao og-lab-be na porta 3000. O build não tem mocks, então a seção de cursos mostra o erro até o backend ter uma rota de cursos;
+- ele herda o proxy do servidor de desenvolvimento, então as rotas de sessão, da equipe e da academia chegam ao og-lab-be na porta 3000. O build não tem mocks: tudo vem do backend;
 - o guard aplica as regras de desenvolvimento: um `VITE_LIVE_ROOM_ORIGIN` precisa estar em `127.0.0.1` ou `[::1]`, senão o preview não sobe.
 
 **A sala não abre no preview.** O build só aceita uma origem `https` fora da máquina, e o preview só aceita uma em `127.0.0.1`; o único valor que os dois aceitam é o vazio, e aí o app buildado fica sem a origem da sala. O preview serve para conferir a CSP no console; para a aula ao vivo, use os servidores de desenvolvimento. O defeito está anotado como follow-up na [spec da aula ao vivo](docs/specs/live-class-zoom.md). `npm --prefix room run preview` serve o build da sala (`room/dist/`) em `http://127.0.0.1:5174`, com a CSP da sala sem o socket do servidor de desenvolvimento.
@@ -201,7 +200,7 @@ Antes de rodar o `check`, pare o servidor da sala, porque o `npm ci` apaga e rec
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento em `http://127.0.0.1:5173`, com todos os contratos simulados |
-| `npm run dev:be` | O mesmo servidor contra o og-lab-be em `127.0.0.1:3000`, só os cursos simulados |
+| `npm run dev:be` | O mesmo servidor contra o og-lab-be em `127.0.0.1:3000`, só o captcha simulado |
 | `npm --prefix room run dev` | O servidor de desenvolvimento da sala em `http://127.0.0.1:5174` (depois do `npm --prefix room ci`) |
 | `npm run build` | Checagem de tipos, build de produção em `dist/` e o script do Worker em `dist-worker/` (`npm run build:worker`) |
 | `npm run build:worker` | Só o script do Worker de hospedagem (`worker/index.ts`) em `dist-worker/index.js` |
@@ -254,7 +253,7 @@ O app é publicado no Cloudflare (Workers static assets, com um script pequeno q
 - **«Não foi possível entrar agora.» no `dev:be`.** O og-lab-be não está na porta 3000, o Supabase local está parado ou o `APP_ORIGIN` do backend não é exatamente `http://127.0.0.1:5173`. Outra causa comum: o og-lab-be subiu com `npm start`, que não lê o `.env`, e por isso as rotas de sessão e da Gestão respondem 503. Suba-o com `npm run start:local` ou `npm run watch` (seções «5. Build e start» e «9. Problemas comuns» do README de lá). Confira também se você abriu o app em `127.0.0.1`, não em `localhost`.
 - **«Muitas tentativas de entrar.»** O og-lab-be limita as tentativas de login por endereço e por e-mail. Os limites ficam na memória do processo: espere alguns minutos ou reinicie o backend.
 - **«Não foi possível verificar seu acesso agora.»** Ao recarregar a página, o backend não respondeu. Suba o og-lab-be e clique em «Tentar novamente».
-- **A seção de cursos mostra erro no preview.** Esperado: o og-lab-be ainda não tem rota de cursos, e o build não leva os mocks.
+- **O player diz que o vídeo está indisponível.** Esperado no `npm run dev`, que não tem vídeo de mentira, e no `dev:be` sem as chaves do Google Drive no og-lab-be.
 
 ## Dependências
 
