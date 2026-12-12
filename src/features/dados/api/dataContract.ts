@@ -62,6 +62,38 @@ export interface HealthRoutes {
   readonly items: readonly RouteHealth[];
 }
 
+/** The 5xx answers of one failure at one place over the period. */
+export interface ErrorGroup {
+  /** Empty for a 5xx answered without a failure. */
+  readonly errorClass: string;
+  /** `function@file:line` frames of the backend's own code, innermost first, joined by ` < `; or empty. */
+  readonly frames: string;
+  readonly method: string;
+  readonly route: string;
+  readonly count: number;
+  readonly lastSeenAt: string;
+}
+
+/** One 5xx answer; its request id finds its line in Workers Logs. */
+export interface ErrorOccurrence {
+  readonly at: string;
+  readonly status: number;
+  readonly errorClass: string;
+  readonly method: string;
+  readonly route: string;
+  readonly requestId: string;
+  readonly version: string;
+}
+
+/** `errors.default.json`: grouped 5xx answers and the newest ones. */
+export interface HealthErrors {
+  readonly env: HealthEnvironment;
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly groups: readonly ErrorGroup[];
+  readonly recent: readonly ErrorOccurrence[];
+}
+
 export interface AvailabilityBucket {
   readonly start: string;
   readonly probes: number;
@@ -214,6 +246,48 @@ export function parseRoutes(data: unknown): HealthRoutes {
     range: oneOf(healthRanges, fields['range'], 'Routes'),
     generatedAt: instant(fields['generatedAt'], 'Routes'),
     items: list(fields['items'], 'Routes').map(routeHealth),
+  };
+}
+
+/** A string that may be empty, such as an error class a 5xx answered without. */
+function anyText(value: unknown, what: string): string {
+  return typeof value === 'string' ? value : fail(what);
+}
+
+function errorGroup(value: unknown): ErrorGroup {
+  const fields = record(value, ['errorClass', 'frames', 'method', 'route', 'count', 'lastSeenAt'], 'An error group');
+  return {
+    errorClass: anyText(fields['errorClass'], 'An error group'),
+    frames: anyText(fields['frames'], 'An error group'),
+    method: text(fields['method'], 'An error group'),
+    route: text(fields['route'], 'An error group'),
+    count: count(fields['count'], 'An error group'),
+    lastSeenAt: instant(fields['lastSeenAt'], 'An error group'),
+  };
+}
+
+function errorOccurrence(value: unknown): ErrorOccurrence {
+  const fields = record(value, ['at', 'status', 'errorClass', 'method', 'route', 'requestId', 'version'], 'An error');
+  return {
+    at: instant(fields['at'], 'An error'),
+    status: count(fields['status'], 'An error'),
+    errorClass: anyText(fields['errorClass'], 'An error'),
+    method: text(fields['method'], 'An error'),
+    route: text(fields['route'], 'An error'),
+    requestId: text(fields['requestId'], 'An error'),
+    version: anyText(fields['version'], 'An error'),
+  };
+}
+
+/** `errors.default.json`, `errors.empty.json`. */
+export function parseErrors(data: unknown): HealthErrors {
+  const fields = record(record(data, ['errors'], 'An errors body')['errors'], ['env', 'range', 'generatedAt', 'groups', 'recent'], 'Errors');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'Errors'),
+    range: oneOf(healthRanges, fields['range'], 'Errors'),
+    generatedAt: instant(fields['generatedAt'], 'Errors'),
+    groups: list(fields['groups'], 'Errors').map(errorGroup),
+    recent: list(fields['recent'], 'Errors').map(errorOccurrence),
   };
 }
 

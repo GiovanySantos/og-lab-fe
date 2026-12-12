@@ -3,11 +3,12 @@ import { useSearchParams } from 'react-router';
 
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
-import { dataKeys, useAvailability, useHealthRoutes, useHealthSummary, useUsage } from './api/dataApi';
+import { dataKeys, useAvailability, useHealthErrors, useHealthRoutes, useHealthSummary, useUsage } from './api/dataApi';
 import { type HealthEnvironment, healthRanges } from './api/dataContract';
 import { DadosTabs } from './DadosTabs';
 import { formatDataTime, rangeLabels, readEnvironment, readRange } from './dataFormat';
 import { AvailabilityTile } from './saude/AvailabilityTile';
+import { ErrorsTile } from './saude/ErrorsTile';
 import { RoutesTile } from './saude/RoutesTile';
 import { SignalsTile } from './saude/SignalsTile';
 import { TrafficTile } from './saude/TrafficTile';
@@ -23,8 +24,8 @@ const rangeOptions = healthRanges.map((value) => ({ value, label: rangeLabels[va
 
 /**
  * `/dados/saude`, the app's health (owner, 2026-12-12): the environment and the period, then a
- * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left and «Disponibilidade»
- * and «Plano gratuito hoje» on the right. Four reads on opening; each answer is kept 60 seconds
+ * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left and «Disponibilidade»,
+ * «Erros» and «Plano gratuito hoje» on the right. Five reads on opening; each answer is kept 60 seconds
  * and nothing refreshes by itself: «Atualizar» reads them all again.
  */
 export function SaudePage() {
@@ -34,6 +35,7 @@ export function SaudePage() {
   const range = readRange(params.get('periodo'));
   const summary = useHealthSummary(env, range);
   const routes = useHealthRoutes(env, range);
+  const errors = useHealthErrors(env, range);
   const availability = useAvailability(range);
   const usage = useUsage();
   const fetching = useIsFetching({ queryKey: dataKeys.all }) > 0;
@@ -90,10 +92,12 @@ export function SaudePage() {
           <SignalsTile summary={summary} usage={usage} range={range} className={`md:col-span-8 md:row-start-1 ${tileFit}`} />
           <TrafficTile summary={summary} className={`min-h-72 md:col-span-8 md:row-start-2 ${tileFit}`} />
           <RoutesTile routes={routes} className={`md:col-span-8 md:row-start-3 ${tileFit}`} />
+          {/* Its height never sizes the first row, which «Sinais vitais» sets: it fills the row and scrolls inside. */}
           <AvailabilityTile
             availability={availability}
-            className={`md:col-span-4 md:col-start-9 md:row-span-2 md:row-start-1 ${tileFit}`}
+            className="md:col-span-4 md:col-start-9 md:row-start-1 md:h-0 md:min-h-full md:scroll-inside"
           />
+          <ErrorsTile errors={errors} className={`md:col-span-4 md:col-start-9 md:row-start-2 ${tileFit}`} />
           <UsageTile usage={usage} className={`md:col-span-4 md:col-start-9 md:row-start-3 ${tileFit}`} />
         </div>
       </div>

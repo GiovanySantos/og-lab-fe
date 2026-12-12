@@ -52,12 +52,12 @@ function Target({ target, data }: { readonly target: TargetAvailability; readonl
   const failed = cells.filter((cell) => cell.up < cell.probes).length;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-[1.375rem] bg-plant-black/25 px-4 py-3">
+    <div className="flex flex-col gap-1 rounded-[1.375rem] bg-plant-black/25 px-4 py-2">
       <p className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{targetLabel(target.target)}</span>
-        <span className="text-xl font-bold tabular-nums">{formatShare(target.up, target.probes)}</span>
+        <span className="font-bold tabular-nums">{formatShare(target.up, target.probes)}</span>
       </p>
-      <div aria-hidden="true" className="flex h-4 gap-[2px]">
+      <div aria-hidden="true" className="flex h-3 gap-[2px]">
         {cells.map((cell) => (
           <span
             key={cell.start}
@@ -66,7 +66,7 @@ function Target({ target, data }: { readonly target: TargetAvailability; readonl
           />
         ))}
       </div>
-      <p className="text-sm">
+      <p className="text-xs">
         {target.up} de {target.probes} verificações responderam
         {failed > 0 ? `; ${String(failed)} ${failed === 1 ? 'intervalo teve' : 'intervalos tiveram'} falha` : ''}.{' '}
         {target.lastDownAt === null ? 'Nenhuma falha no período.' : `Última falha: ${formatDataInstant(target.lastDownAt)}.`}

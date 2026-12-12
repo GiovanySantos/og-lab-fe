@@ -861,3 +861,10 @@ Decided by: owner (the request, the plan approved on 2026-12-12 and «data with 
 - **No live refresh.** Each read costs two Worker requests of the free plan, so the app keeps each answer 60 seconds and reads again only when the screen opens, the environment or period changes, or «Atualizar» is pressed; never on a timer, on focus or on reconnecting. og-lab-be keeps no server cache, since a cache inside the Worker saves no Worker request.
 - **Charts** are drawn in HTML, with no chart library: one series per chart, the numbers also in a screen-reader table, and errors on their own scale rather than on a second axis.
 
+## 2026-12-12: «Dados», phase 2: «Erros» in «Saúde»
+
+Decided by: owner (approved the plan's decision 1, «stack of our own code in logs»), Tech Lead (how). Recorded in [design-system.md](design-system.md#dados) and [`contracts/data/v1/`](../contracts/data/v1/README.md).
+
+- «Saúde» gains **Erros** (`GET /admin/data/health/errors`): the period's 5xx answers grouped by failure class, the backend's own frames and route, and the newest ones with the request id that finds each in og-lab-be's Workers Logs and the version that answered. Never a message or a stack beyond those frames.
+- The tile is gold while there is any 5xx in the period, like «Denúncias» with open reports.
+
