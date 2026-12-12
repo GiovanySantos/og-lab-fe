@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef } from 'react';
 
 import { Button } from '../../components/Button';
+import { Segmented } from '../../components/Segmented';
 import { Tile } from '../../components/Tile';
 import { mayAct, useMyAccess } from '../access/accessApi';
 import { useReachEdge } from '../../lib/useReachEdge';
@@ -85,7 +86,7 @@ export function DiaryList({
             onClick={onNewDiary}
             aria-hidden={creation === 'pending' ? true : undefined}
             tabIndex={creation === 'pending' ? -1 : undefined}
-            className={`${creation === 'pending' ? 'invisible ' : ''}inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green`}
+            className={`${creation === 'pending' ? 'invisible ' : ''}inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-pill border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green`}
           >
             <DiaryIcon name="plus" />
             Novo diário
@@ -94,25 +95,7 @@ export function DiaryList({
       </div>
       <div className="flex flex-wrap items-center gap-2.5" role="search">
         <DiarySearchField label="Buscar diários" placeholder="Buscar diários" value={search} onChange={onSearch} />
-        <div role="group" aria-label="Filtro" className="inline-flex flex-none gap-0.5 rounded-[1.375rem] bg-plant-black/35 p-0.75">
-          {scopes.map(({ value, label }) => (
-            <button
-              key={value}
-              type="button"
-              aria-pressed={scope === value}
-              onClick={() => {
-                onScope(value);
-              }}
-              className={`grid h-9.5 cursor-pointer items-center rounded-[1.1875rem] border border-transparent px-3.5 font-medium whitespace-nowrap ${scope === value ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[CanvasText]' : 'hover:bg-off-white/10'}`}
-            >
-              {/* An invisible semibold copy keeps the button as wide in both states. */}
-              <span className="col-start-1 row-start-1">{label}</span>
-              <span aria-hidden="true" className="invisible col-start-1 row-start-1 font-semibold">
-                {label}
-              </span>
-            </button>
-          ))}
-        </div>
+        <Segmented label="Filtro" options={scopes} value={scope} onChange={onScope} />
       </div>
       <div ref={regionRef} className="flex min-h-80 flex-col md:min-h-0 md:flex-1 md:scroll-inside">
         <ListBody

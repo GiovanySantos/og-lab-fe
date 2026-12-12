@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
+import { Segmented } from '../../components/Segmented';
 import {
   dataKeys,
   useAcademyInsights,
@@ -27,7 +28,6 @@ import { RetentionTile } from './insights/RetentionTile';
 import { RhythmTile } from './insights/RhythmTile';
 import { StrainsTile } from './insights/StrainsTile';
 import { insightRangeLabels, readInsightRange } from './insightsFormat';
-import { Segmented } from './Segmented';
 
 const rangeOptions = insightRanges.map((value) => ({ value, label: insightRangeLabels[value].short }));
 
