@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
 import { resetMockAccess } from '../mocks/accessStore';
+import { resetMockCourses } from '../mocks/coursesStore';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockHome } from '../mocks/homeHandlers';
 import { resetMockDirectory } from '../mocks/mockDirectory';
@@ -37,6 +38,7 @@ afterEach(async () => {
   resetMockProfiles();
   resetMockHome();
   resetMockDiaries();
+  resetMockCourses();
 
   const unexpected = unhandledRequests.splice(0);
   if (unexpected.length > 0) {

@@ -11,7 +11,7 @@ export interface PlayerProgress {
   readonly position: number;
   /** The part just played; `null` when the person only moved. */
   readonly stretch: Stretch | null;
-  /** Paused, ended or moved: a good moment to save. */
+  /** Paused or ended: a good moment to save. */
   readonly settled: boolean;
 }
 
@@ -124,7 +124,7 @@ export function LessonPlayer({
     if (video !== null && loaded.current) {
       video.currentTime = next;
     }
-    onProgress({ position: next, stretch: null, settled: true });
+    onProgress({ position: next, stretch: null, settled: false });
   };
 
   const toggle = () => {
@@ -309,7 +309,14 @@ export function LessonPlayer({
         {unavailable && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center">
             <p role="alert">O vídeo desta aula está indisponível agora. Tente de novo mais tarde.</p>
-            <Button variant="secondary" onClick={onRetry}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                // This button goes away with the click that used it.
+                playerRef.current?.focus({ preventScroll: true });
+                onRetry();
+              }}
+            >
               Tentar novamente
             </Button>
           </div>

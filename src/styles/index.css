@@ -155,6 +155,31 @@
   }
 }
 
+/*
+ * The dark layers of a course's tile over its cover photo: `plant-black` at 76 % behind each
+ * block of text, so it keeps 4.5:1 over any photo, white included, fading out over 60 px
+ * towards the middle, where the photo shows. They reach the tile's edges past its padding.
+ */
+@utility cover-scrim-top {
+  margin: -1.25rem -1.25rem 0;
+  padding: 1.25rem 1.25rem 3.75rem;
+  background: linear-gradient(
+    to bottom,
+    --alpha(var(--color-plant-black) / 76%) calc(100% - 3.75rem),
+    transparent
+  );
+}
+
+@utility cover-scrim-bottom {
+  margin: 0 -1.25rem -1.25rem;
+  padding: 3.75rem 1.25rem 1.25rem;
+  background: linear-gradient(
+    to top,
+    --alpha(var(--color-plant-black) / 76%) calc(100% - 3.75rem),
+    transparent
+  );
+}
+
 /* Horizontal inset shared by the logo and the page content (§8 common container). */
 @utility shell-inset {
   padding-inline: --spacing(5);

@@ -1,5 +1,5 @@
 import { getResponse } from 'msw';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import coursesDefault from '../../contracts/academy/v1/courses.default.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
@@ -7,6 +7,7 @@ import createInvalidCredentials from '../../contracts/session/v1/create.invalid-
 import { academyPaths } from '../features/academia/api/academyQueries';
 import { sessionPaths } from '../features/auth/authClient';
 import { adminPaths } from '../features/gestao/api/adminApi';
+import { adminCoursePaths } from '../features/gestao/courses/coursesApi';
 import { liveJoinPath } from '../features/live/livePaths';
 import { devHandlers } from './devHandlers';
 import { issueMockSession } from './sessionHandlers';
@@ -65,7 +66,7 @@ describe('devHandlers', () => {
     expect(response?.status).toBe(401);
   });
 
-  it('with dev:be, mocks only the courses and lets every backend route through to og-lab-be', async () => {
+  it('with dev:be, lets every backend route through to og-lab-be', async () => {
     const handlers = devHandlers(new URLSearchParams('session=expired&admin=error&liveJoin=forbidden'), 'be');
     const passThrough = [
       post(sessionPaths.create, signInBody),
@@ -74,6 +75,8 @@ describe('devHandlers', () => {
       post(sessionPaths.password, { newPassword: 'x' }),
       get(adminPaths.roles),
       get(`${adminPaths.accounts}?page=1`),
+      get(academyPaths.courses),
+      get(adminCoursePaths.courses),
       get(academyPaths.liveClasses),
       post(liveJoinPath('lvc_4h7q1r')),
     ];
@@ -81,16 +84,4 @@ describe('devHandlers', () => {
     for (const request of passThrough) {
       await expect(getResponse(handlers, request)).resolves.toBeUndefined();
     }
-  });
-
-  it('with dev:be, asks og-lab-be about the courses even with session=expired', async () => {
-    const backend = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ liveClasses: [] }));
-    const handlers = devHandlers(new URLSearchParams('session=expired'), 'be');
-
-    const served = await getResponse(handlers, get(academyPaths.courses, 'be-access-token'));
-
-    expect(backend).toHaveBeenCalledOnce();
-    expect(served?.status).toBe(200);
-    await expect(served?.json()).resolves.toEqual(coursesDefault.body);
-  });
-});
+  });});

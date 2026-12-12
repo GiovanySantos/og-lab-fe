@@ -1,8 +1,8 @@
 import { academyHandlers, readMockScenario } from './academyHandlers';
 import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
-import { beAccessCheck } from './beAccessCheck';
 import { dataHandlers, readDataScenario } from './dataHandlers';
+import { readVideosScenario } from './coursesHandlers';
 import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
 import {
   diariesHandlers,
@@ -28,11 +28,8 @@ export type DevApiMode = 'mock' | 'be';
 
 /**
  * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home and diaries mocks
- * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
- * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
- * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports` and `public` parameters then have
- * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
+ * from the contracts. With `be`, og-lab-be answers every API route through the dev proxy, and the
+ * scenario parameters have no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
  */
@@ -41,13 +38,13 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
   const academy = {
     courses: readMockScenario(params.get('courses')),
     liveClasses: readMockScenario(params.get('liveClasses')),
+    videos: readVideosScenario(params.get('videos')),
   };
 
   const captcha = captchaHandlers(readCaptchaScenario(params.get('captcha')));
 
   if (mode === 'be') {
-    // No mock session scenario here: `session=expired` would answer 401 before og-lab-be is asked.
-    return [...captcha, ...academyHandlers(academy, beAccessCheck(), ['courses'])];
+    return captcha;
   }
   return [
     ...captcha,

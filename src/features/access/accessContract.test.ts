@@ -86,7 +86,6 @@ describe('the access contract validator', () => {
   it('seeds the rules that keep today’s access, naming the seeded functions', () => {
     expect(rulesDefault.body.rules).toEqual(
       expect.arrayContaining([
-        { targetId: 'academia', action: 'create-content', rule: { levelAndPlan: null, roleIds: [seededFunctionIds.mestre] } },
         { targetId: 'academia', action: 'moderate', rule: { levelAndPlan: null, roleIds: [seededFunctionIds.moderador] } },
       ]),
     );

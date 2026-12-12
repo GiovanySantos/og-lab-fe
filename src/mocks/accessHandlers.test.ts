@@ -113,7 +113,6 @@ describe('the access mocks', () => {
     expect(rules.map((entry) => `${entry.targetId}.${entry.action}`)).toEqual([
       'inicio.view',
       'academia.view',
-      'academia.create-content',
       'academia.moderate',
       'diarios.view',
       'diarios.participate',

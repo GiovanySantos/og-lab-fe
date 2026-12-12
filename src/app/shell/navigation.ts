@@ -12,7 +12,10 @@ export interface NavigationArea {
 /** The home page, the shell's index route; «Início» in the menu. */
 export const homePath = '/';
 
-/** The area map approved by the owner, in menu order (decisions, 2026-12-06 and 2026-12-09). */
+/**
+ * The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09 and
+ * 2026-12-12): the built areas are links, every other one "Em breve".
+ */
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
@@ -24,16 +27,3 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Biblioteca', to: null, icon: 'library' },
   { label: 'Parceiros', to: null, icon: 'partners' },
 ];
-
-/** The areas the published app links to: the home page and Diários. */
-const publishedPaths: readonly string[] = [homePath, diariesPath];
-
-/**
- * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10 and 2026-12-11): the same
- * areas in the same order, every one "Em breve" except «Início», which links to the home page,
- * and «Diários».
- */
-export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
-  ...area,
-  to: area.to !== null && publishedPaths.includes(area.to) ? area.to : null,
-}));

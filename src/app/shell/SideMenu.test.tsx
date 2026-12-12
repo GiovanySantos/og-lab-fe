@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderAcademiaRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 import { createFakeAuthClient } from '../../test/testAuthClient';
 
 /** A session whose «Sair» the server never confirms. */
@@ -11,14 +11,14 @@ function failingSignOut() {
 }
 
 function renderMenu() {
-  const rendered = renderAcademiaRoute('/academia');
+  const rendered = renderRoute('/academia');
   const menu = screen.getByRole('navigation', { name: 'Principal' });
   return { ...rendered, menu, user: userEvent.setup() };
 }
 
 /** The menu of a session restored at boot, whose «Sair» fails. */
 async function renderMenuWithFailingSignOut() {
-  renderAcademiaRoute('/academia', { authClient: failingSignOut() });
+  renderRoute('/academia', { authClient: failingSignOut() });
   const menu = await screen.findByRole('navigation', { name: 'Principal' });
   return { menu, user: userEvent.setup() };
 }

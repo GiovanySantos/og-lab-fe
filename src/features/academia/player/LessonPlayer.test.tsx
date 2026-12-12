@@ -172,7 +172,7 @@ describe('LessonPlayer', () => {
     expect(media.play).toHaveBeenCalledTimes(1);
 
     await user.click(screen.getByRole('button', { name: 'Assistir' }));
-    expect(onProgress).toHaveBeenLastCalledWith({ position: 0, stretch: null, settled: true });
+    expect(onProgress).toHaveBeenLastCalledWith({ position: 0, stretch: null, settled: false });
     expect(media.play).toHaveBeenCalledTimes(2);
   });
 
@@ -189,6 +189,7 @@ describe('LessonPlayer', () => {
 
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(onRetry).toHaveBeenCalledTimes(1);
+    expect(region()).toHaveFocus();
   });
 
   it('answers the keyboard while focus is inside it', async () => {
