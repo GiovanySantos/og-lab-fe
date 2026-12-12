@@ -76,6 +76,7 @@ function LessonTile({ course, lesson }: { readonly course: CoursePage; readonly 
   const completion = useMutation({
     mutationFn: (completed: boolean) => lessonsApi.complete(lesson.id, completed),
     onSuccess: (progress) => {
+      reports.outdate();
       completedRef.current = progress.completed;
       storeLessonProgress(queryClient, course.id, lesson.id, progress);
       showToast(progress.completed ? completedMessage : 'Aula marcada como não concluída.');

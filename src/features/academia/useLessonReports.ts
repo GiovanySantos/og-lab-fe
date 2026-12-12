@@ -16,12 +16,14 @@ interface LessonReports {
   readonly onProgress: (progress: PlayerProgress) => void;
   /** Forgets what was not sent yet, when the member undoes the completion. */
   readonly forget: () => void;
+  /** The member completed the lesson or undid it: a report already on its way answers an older state. */
+  readonly outdate: () => void;
 }
 
 /**
  * Sends the lesson's progress: every 15 seconds while it plays, when it pauses or ends, when the
- * tab is hidden and when the person leaves. One report at a time; what a failed one carried goes
- * with the next. The server decides what counts as watched (docs/specs/courses.md, «Progress»).
+ * tab is hidden and when the person leaves. One report at a time: one asked for meanwhile goes as
+ * soon as that one is answered, and what a failed one carried goes with the next. The server decides what counts as watched (docs/specs/courses.md, «Progress»).
  */
 export function useLessonReports(
   courseId: string,
@@ -33,16 +35,33 @@ export function useLessonReports(
   const stretches = useRef<readonly Stretch[]>([]);
   const sentAt = useRef<number | null>(null);
   const sending = useRef(false);
+  /** A report was asked for while another was on its way. */
+  const again = useRef(false);
+  /** Grows when the member completes the lesson or undoes it. */
+  const era = useRef(0);
   const left = useRef(false);
-  /** The newest `send`, for the last report, on leaving the lesson. */
-  const leaving = useRef<() => void>(() => undefined);
+  /** The newest `send`, for a report that waits for another or for the person to leave. */
+  const newestSend = useRef<() => void>(() => undefined);
+
+  const answered = () => {
+    sending.current = false;
+    if (again.current) {
+      again.current = false;
+      newestSend.current();
+    }
+  };
 
   const send = () => {
     const at = position.current;
 
-    if (at === null || sending.current) {
+    if (at === null) {
       return;
     }
+    if (sending.current) {
+      again.current = true;
+      return;
+    }
+    const sentIn = era.current;
     const carried = stretches.current.slice(0, maxStretches);
 
     stretches.current = stretches.current.slice(maxStretches);
@@ -52,20 +71,19 @@ export function useLessonReports(
     lessonsApi
       .report(lessonId, at, carried)
       .then((progress) => {
-        sending.current = false;
-        storeLessonProgress(queryClient, courseId, lessonId, progress);
-        if (left.current) {
-          // Left while this report was on its way: what came after it goes now, or never.
-          leaving.current();
-        } else {
-          onSaved(progress);
+        if (sentIn === era.current) {
+          storeLessonProgress(queryClient, courseId, lessonId, progress);
+          if (!left.current) {
+            onSaved(progress);
+          }
         }
+        answered();
       })
       .catch(() => {
-        sending.current = false;
         // Kept for the next report; the lesson goes on, and nothing interrupts the person.
         stretches.current = carried.reduce((all, { from, to }) => addStretch(all, from, to), stretches.current);
         position.current ??= at;
+        answered();
       });
   };
 
@@ -87,13 +105,13 @@ export function useLessonReports(
   }, []);
 
   useEffect(() => {
-    leaving.current = send;
+    newestSend.current = send;
   });
   useEffect(() => {
     left.current = false;
     return () => {
       left.current = true;
-      leaving.current();
+      newestSend.current();
     };
   }, []);
 
@@ -111,6 +129,9 @@ export function useLessonReports(
     },
     forget: () => {
       stretches.current = [];
+    },
+    outdate: () => {
+      era.current += 1;
     },
   };
 }

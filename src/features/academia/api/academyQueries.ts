@@ -96,6 +96,8 @@ export const lessonsApi = {
       body: { positionSeconds, stretches },
       parse: parseProgressBody,
       signal: writeSignal(),
+      // The last one goes out as the tab closes.
+      keepalive: true,
     }),
   complete: (id: string, completed: boolean): Promise<LessonProgress> =>
     requestJson('PUT', coursePaths.completion(id), {

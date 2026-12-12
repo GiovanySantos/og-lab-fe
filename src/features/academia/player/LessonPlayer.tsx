@@ -83,6 +83,38 @@ export function LessonPlayer({
   const [muted, setMuted] = useState(false);
   const [volume, setVolume] = useState(1);
   const [rate, setRate] = useState(1);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  // Also when the video comes back after being unavailable: that one is a new element.
+  useEffect(() => {
+    const video = videoRef.current;
+
+    if (video !== null) {
+      video.volume = volume;
+      video.muted = muted;
+      // The default too: a video that loads again starts at it.
+      video.defaultPlaybackRate = rate;
+      video.playbackRate = rate;
+    }
+  }, [unavailable, volume, muted, rate]);
+
+  // The controls hide while the video is unavailable: focus on one of them stays in the player.
+  useEffect(() => {
+    if (unavailable && playerRef.current?.contains(document.activeElement) === true) {
+      playerRef.current.focus({ preventScroll: true });
+    }
+  }, [unavailable]);
+
+  useEffect(() => {
+    const onChange = () => {
+      setFullscreen(document.fullscreenElement !== null && document.fullscreenElement === playerRef.current);
+    };
+
+    document.addEventListener('fullscreenchange', onChange);
+    return () => {
+      document.removeEventListener('fullscreenchange', onChange);
+    };
+  }, []);
 
   const play = () => {
     const video = videoRef.current;
@@ -128,9 +160,6 @@ export function LessonPlayer({
   };
 
   const toggle = () => {
-    if (unavailable) {
-      return;
-    }
     if (playing) {
       wantsPlay.current = false;
       setPlaying(false);
@@ -147,35 +176,19 @@ export function LessonPlayer({
   };
 
   const toggleMuted = () => {
-    const video = videoRef.current;
-
     setMuted(!muted);
-    if (video !== null) {
-      video.muted = !muted;
-    }
   };
 
   const changeVolume = (next: number) => {
-    const video = videoRef.current;
-
-    setVolume(next);
     setMuted(next === 0);
-    if (video !== null) {
-      video.volume = next;
-      video.muted = next === 0;
+    // At zero the last volume heard is kept, for «Ativar som».
+    if (next > 0) {
+      setVolume(next);
     }
   };
 
   const changeRate = () => {
-    const next = rates[(rates.indexOf(rate) + 1) % rates.length] ?? 1;
-    const video = videoRef.current;
-
-    setRate(next);
-    if (video !== null) {
-      // The default too: a video that loads again starts at it.
-      video.defaultPlaybackRate = next;
-      video.playbackRate = next;
-    }
+    setRate(rates[(rates.indexOf(rate) + 1) % rates.length] ?? 1);
   };
 
   const toggleFullscreen = () => {
@@ -207,7 +220,7 @@ export function LessonPlayer({
   };
 
   const handleKey = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (event.ctrlKey || event.metaKey || event.altKey || !(event.target instanceof HTMLElement)) {
+    if (unavailable || event.ctrlKey || event.metaKey || event.altKey || !(event.target instanceof HTMLElement)) {
       return;
     }
     const key = event.key.toLowerCase();
@@ -240,7 +253,8 @@ export function LessonPlayer({
       onKeyDown={handleKey}
       className={`flex flex-col overflow-hidden rounded-pill bg-plant-black text-off-white ${className}`}
     >
-      <div className="relative min-h-0 flex-1 max-md:aspect-video max-md:flex-none">
+      {/* In full screen the picture takes what the controls leave, on a phone too. */}
+      <div className={`relative min-h-0 flex-1 ${fullscreen ? '' : 'max-md:aspect-video max-md:flex-none'}`}>
         {!unavailable && (
           <video
             ref={videoRef}
@@ -268,6 +282,8 @@ export function LessonPlayer({
             }}
             onPlaying={(event) => {
               playedFrom.current = event.currentTarget.currentTime;
+              // The system may start it too, as the headphones' button does.
+              wantsPlay.current = true;
               setPlaying(true);
               setWaiting(false);
             }}
@@ -283,9 +299,13 @@ export function LessonPlayer({
             onTimeUpdate={() => {
               report(false);
             }}
-            onPause={() => {
+            onPause={(event) => {
               report(true);
               playedFrom.current = null;
+              // Paused by the system, as by a call; a video that failed goes on with its new address.
+              if (!event.currentTarget.error) {
+                wantsPlay.current = false;
+              }
               setPlaying(false);
             }}
             onEnded={() => {
@@ -304,7 +324,7 @@ export function LessonPlayer({
           />
         )}
         <p role="status" className="sr-only">
-          {waiting && !unavailable ? 'Carregando o vídeo…' : ''}
+          {unavailable ? '' : ended ? 'Fim da aula.' : waiting ? 'Carregando o vídeo…' : ''}
         </p>
         {unavailable && (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 overflow-y-auto p-5 text-center">
@@ -415,7 +435,12 @@ export function LessonPlayer({
             {rateText}×
           </button>
           {fullscreenSupported() && (
-            <button type="button" aria-label="Tela cheia" onClick={toggleFullscreen} className={controlClasses}>
+            <button
+              type="button"
+              aria-label={fullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
+              onClick={toggleFullscreen}
+              className={controlClasses}
+            >
               <PlayerIcon name="fullscreen" />
             </button>
           )}

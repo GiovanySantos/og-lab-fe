@@ -263,16 +263,18 @@ describe('LessonPage', () => {
   });
 
   it('lets a report outlive the page that closes', async () => {
-    const reports = recordRequests(coursePaths.progress(lessonId));
     const { video } = await playLesson();
+    const fetched = vi.spyOn(globalThis, 'fetch');
 
     video.playTo(1);
     video.pause();
-    await waitFor(() => {
-      expect(reports).toHaveLength(1);
-    });
 
-    expect(reports[0]?.keepalive).toBe(true);
+    await waitFor(() => {
+      expect(fetched).toHaveBeenCalledWith(
+        new URL(coursePaths.progress(lessonId), window.location.origin),
+        expect.objectContaining({ method: 'PUT', keepalive: true }),
+      );
+    });
   });
 
   it('keeps the lesson completed when an older report is answered later', async () => {
