@@ -41,6 +41,8 @@
       "/diaries/*",
       "/access",
       "/access/*",
+      "/telemetry",
+      "/telemetry/*",
       "/assets/*",
       "/app-config/captcha"
     ]

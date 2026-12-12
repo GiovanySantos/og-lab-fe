@@ -868,3 +868,10 @@ Decided by: owner (approved the plan's decision 1, «stack of our own code in lo
 - «Saúde» gains **Erros** (`GET /admin/data/health/errors`): the period's 5xx answers grouped by failure class, the backend's own frames and route, and the newest ones with the request id that finds each in og-lab-be's Workers Logs and the version that answered. Never a message or a stack beyond those frames.
 - The tile is gold while there is any 5xx in the period, like «Denúncias» with open reports.
 
+## 2026-12-12: «Dados», phase 2b: the members' app reports its own errors
+
+Decided by: owner (approved the plan's decision 2, «browser error capture»), Tech Lead (how). Recorded in [`contracts/telemetry/v1/`](../contracts/telemetry/v1/README.md), [design-system.md](design-system.md#dados) and `src/lib/clientErrors.ts`.
+
+- **What is sent.** On an uncaught error or an unhandled rejection, the members' app (`main.tsx`, never the room or the public pages) posts `POST /telemetry/client-errors` with the error's class, at most five of the app bundle's own frames (`<origin>/assets/…`: function, file and line), the page as a route template (every segment that is not a plain word becomes `:id`) and whether it was a rejection. Never a message, a URL, a query string, a value a person typed or a frame of the browser, an extension or another origin. At most five reports per page load, each once; a failed send is dropped and never reported in turn.
+- **Not a tracker.** The report goes to og-lab-be alone, on the app's own origin and with the session's token, like every request of the app; og-lab-be refuses it without an active member, writes it to its own Analytics Engine dataset and shows it in «Saúde» › «Erros» › «No navegador». No third-party script or service is added, so the rule against analytics and trackers stands unchanged.
+- **Forwarding.** `/telemetry` joins `apiPathPattern`, so the dev proxy and the hosting Worker (`run_worker_first`) forward it like the other og-lab-be prefixes.
