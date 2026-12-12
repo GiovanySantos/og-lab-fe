@@ -3,13 +3,14 @@ import { createPortal } from 'react-dom';
 
 import { useSession } from '../../features/auth/useSession';
 import { signOutFailureMessage, useSignOut } from '../../features/auth/useSignOut';
+import { dadosPaths } from '../../features/dados/dadosPaths';
 import { gestaoPath } from '../../features/gestao/gestaoPaths';
 import { MenuAlertSlotContext } from './menuAlertSlot';
 import { MenuIcon } from './MenuIcon';
 import { MenuItemLabel, MenuLink, menuActionClasses } from './SideMenuItem';
 
 /**
- * The side menu's last group, after a rule: «Gestão» for an admin, then «Sair», whose note is
+ * The side menu's last group, after a rule: «Gestão» and «Dados» for an admin, then «Sair», whose note is
  * the signed-in e-mail, read as the button's description («Conectado como …»), so its name stays
  * «Sair». A long e-mail wraps, never truncates. The link only serves the UI: `/admin` decides on
  * every request.
@@ -33,9 +34,14 @@ export function SessionUser() {
       />
       <ul className="flex flex-none gap-0.5 md:flex-col md:gap-1.5">
         {state.user.isAdmin && (
-          <li>
-            <MenuLink to={gestaoPath} label="Gestão" icon="settings" />
-          </li>
+          <>
+            <li>
+              <MenuLink to={gestaoPath} label="Gestão" icon="settings" />
+            </li>
+            <li>
+              <MenuLink to={dadosPaths.health} label="Dados" icon="dice" />
+            </li>
+          </>
         )}
         <li>
           {/* «Sair» waits for the server: «Saindo…» while the request runs (`useSignOut`). */}

@@ -75,6 +75,19 @@ const paths = {
       <circle {...gearHub} />
     </>
   ),
+  // Two game dice for «Dados» (owner, 2026-12-12): the front one with three pips, the one
+  // behind with two; the pips are filled dots.
+  dice: (
+    <>
+      <rect x="2.5" y="10" width="11" height="11" rx="2.5" />
+      <path d="M13.5 6.8V5a2.5 2.5 0 0 1 2.5-2.5h3A2.5 2.5 0 0 1 21.5 5v3a2.5 2.5 0 0 1-2.5 2.5h-2" />
+      <circle cx="5.6" cy="13.1" r="1" fill="currentColor" stroke="none" />
+      <circle cx="8" cy="15.5" r="1" fill="currentColor" stroke="none" />
+      <circle cx="10.4" cy="17.9" r="1" fill="currentColor" stroke="none" />
+      <circle cx="16.3" cy="5.3" r="1" fill="currentColor" stroke="none" />
+      <circle cx="18.7" cy="7.7" r="1" fill="currentColor" stroke="none" />
+    </>
+  ),
   signOut: (
     <>
       <path d="M14 4h5v16h-5" />

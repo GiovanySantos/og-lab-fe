@@ -2,6 +2,7 @@ import { academyHandlers, readMockScenario } from './academyHandlers';
 import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
+import { dataHandlers, readDataScenario } from './dataHandlers';
 import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
 import {
   diariesHandlers,
@@ -30,7 +31,7 @@ export type DevApiMode = 'mock' | 'be';
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports` and `public` parameters then have
+ * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports` and `public` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -54,6 +55,8 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
       recovery: readRecoveryScenario(params.get('recovery')),
       emailLink: readEmailLinkScenario(params.get('emailLink')),
     }),
+    // Before the staff routes, so `/admin/data` is never taken for another `/admin` route.
+    ...dataHandlers({ data: readDataScenario(params.get('data')), session }),
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),

@@ -851,3 +851,13 @@ Decided by: owner (the request: messages must show up without a reload, on the f
 - **How often.** Only while the page is visible: every 5 s for 2 minutes after a change, then every 15, 30 and at most 60 s while nothing happens (`freshnessDelayMs`); at once when the page shows again; nothing while it is hidden. A failure waits a minute; a gone diary stops it. Each ask costs one og-lab-be request, so a reader costs about 180 to 720 requests an hour instead of a full refetch of every page; the free plans' daily quotas are the budget.
 - **What the reader sees.** A message from someone else joins the feed and is announced politely («1 nova mensagem.»); a reader scrolled up keeps their place and gets «Novas mensagens» to jump to the end; the open diary is marked read as messages arrive, so its gold dot stays off.
 - **Not now.** No WebSocket, Server-Sent Events or Supabase Realtime: the browser still talks only to og-lab-be, and every message it shows comes through a route that decides the reader's access again. A push channel through a Durable Object stays the next step if the polling's share of the quotas grows.
+
+## 2026-12-12: «Dados», a staff screen of the app's data, starting with «Saúde»
+
+Decided by: owner (the request, the plan approved on 2026-12-12 and «data with cache rather than live refresh»), Tech Lead (how). Recorded in [design-system.md](design-system.md#dados) and [`contracts/data/v1/`](../contracts/data/v1/README.md).
+
+- **Where.** «Dados» joins the side menu's session group after «Gestão», for admins only, with an icon of two game dice. `/dados` leads to «Saúde» (`/dados/saude`); «Insights» (`/dados/insights`) waits for its routes, which come in the plan's next steps.
+- **«Saúde»** reads four routes of `contracts/data/v1/` (og-lab-be serves them from Cloudflare's Analytics Engine and GraphQL APIs): the golden signals and traffic of one environment over one period, the routes, the probes' availability and today's share of the free plan. `/admin` is already forwarded to og-lab-be, so the dev proxy and the hosting Worker need no change.
+- **No live refresh.** Each read costs two Worker requests of the free plan, so the app keeps each answer 60 seconds and reads again only when the screen opens, the environment or period changes, or «Atualizar» is pressed; never on a timer, on focus or on reconnecting. og-lab-be keeps no server cache, since a cache inside the Worker saves no Worker request.
+- **Charts** are drawn in HTML, with no chart library: one series per chart, the numbers also in a screen-reader table, and errors on their own scale rather than on a second axis.
+

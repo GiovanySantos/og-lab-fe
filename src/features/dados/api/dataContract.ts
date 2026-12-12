@@ -1,0 +1,330 @@
+import { HttpError, isContractError } from '../../../lib/httpErrors';
+import { hasExactKeys } from '../../../lib/json';
+
+/** A body outside `contracts/data/v1/`: the screen shows its failure, never half of it. */
+export class DataContractError extends Error {
+  override readonly name = 'DataContractError';
+}
+
+/** The periods of «Saúde», as the query string spells them. */
+export const healthRanges = ['1h', '24h', '7d', '30d'] as const;
+export type HealthRange = (typeof healthRanges)[number];
+
+/** The environments whose requests «Saúde» reads, each served by the same Worker. */
+export const healthEnvironments = ['prod', 'beta'] as const;
+export type HealthEnvironment = (typeof healthEnvironments)[number];
+
+/** Each period in minutes: what the app needs to draw the buckets a series leaves out. */
+export const rangeMinutes: Readonly<Record<HealthRange, number>> = { '1h': 60, '24h': 1440, '7d': 10080, '30d': 43200 };
+
+/** `p50`, `p95` and `p99` in whole milliseconds; all `null` when the range had no request. */
+export interface Latency {
+  readonly p50: number | null;
+  readonly p95: number | null;
+  readonly p99: number | null;
+}
+
+export interface TrafficBucket {
+  readonly start: string;
+  readonly requests: number;
+  readonly serverErrors: number;
+}
+
+/** `summary.default.json`: the golden signals of one environment over one period. */
+export interface HealthSummary {
+  readonly env: HealthEnvironment;
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly bucketMinutes: number;
+  readonly requests: number;
+  readonly perMinute: number;
+  readonly serverErrors: number;
+  readonly clientErrors: number;
+  readonly latencyMs: Latency;
+  readonly series: readonly TrafficBucket[];
+}
+
+export interface RouteHealth {
+  readonly method: string;
+  readonly route: string;
+  readonly requests: number;
+  readonly perMinute: number;
+  readonly serverErrors: number;
+  readonly clientErrors: number;
+  readonly latencyMs: Latency;
+}
+
+/** `routes.default.json`: one item per method and route template, most requests first. */
+export interface HealthRoutes {
+  readonly env: HealthEnvironment;
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly items: readonly RouteHealth[];
+}
+
+export interface AvailabilityBucket {
+  readonly start: string;
+  readonly probes: number;
+  readonly up: number;
+}
+
+export interface TargetAvailability {
+  readonly target: string;
+  readonly probes: number;
+  readonly up: number;
+  readonly lastDownAt: string | null;
+  readonly series: readonly AvailabilityBucket[];
+}
+
+/** `availability.default.json`: what `oglab-monitor`'s probes saw, per target. */
+export interface Availability {
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly bucketMinutes: number;
+  readonly targets: readonly TargetAvailability[];
+}
+
+export interface Allowance {
+  readonly used: number;
+  readonly limit: number;
+}
+
+export interface ScriptUsage {
+  readonly script: string;
+  readonly requests: number;
+  readonly errors: number;
+}
+
+/** Invocations that ended before the app could answer. */
+export interface InvocationFailures {
+  readonly exceededResources: number;
+  readonly scriptThrewException: number;
+  readonly internalError: number;
+}
+
+/** `usage.default.json`: today's share of the free plan's daily allowances. */
+export interface Usage {
+  readonly generatedAt: string;
+  readonly dayStart: string;
+  readonly resetsAt: string;
+  readonly workerRequests: Allowance;
+  readonly analyticsEngineWrites: Allowance;
+  readonly scripts: readonly ScriptUsage[];
+  readonly failures: InvocationFailures;
+}
+
+type Fields = Readonly<Record<string, unknown>>;
+
+function fail(what: string): never {
+  throw new DataContractError(`${what} outside contracts/data/v1`);
+}
+
+function record(value: unknown, keys: readonly string[], what: string): Fields {
+  return hasExactKeys(value, keys) ? value : fail(what);
+}
+
+function count(value: unknown, what: string): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fail(what);
+}
+
+function text(value: unknown, what: string): string {
+  return typeof value === 'string' && value !== '' ? value : fail(what);
+}
+
+function instant(value: unknown, what: string): string {
+  return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : fail(what);
+}
+
+function list(value: unknown, what: string): readonly unknown[] {
+  return Array.isArray(value) ? value : fail(what);
+}
+
+function oneOf<T extends string>(options: readonly T[], value: unknown, what: string): T {
+  return options.find((option) => option === value) ?? fail(what);
+}
+
+function milliseconds(value: unknown): number | null {
+  return value === null ? null : count(value, 'A latency');
+}
+
+function latency(value: unknown): Latency {
+  const fields = record(value, ['p50', 'p95', 'p99'], 'A latency');
+  return { p50: milliseconds(fields['p50']), p95: milliseconds(fields['p95']), p99: milliseconds(fields['p99']) };
+}
+
+const summaryKeys = [
+  'env',
+  'range',
+  'generatedAt',
+  'bucketMinutes',
+  'requests',
+  'perMinute',
+  'serverErrors',
+  'clientErrors',
+  'latencyMs',
+  'series',
+] as const;
+
+function trafficBucket(value: unknown): TrafficBucket {
+  const fields = record(value, ['start', 'requests', 'serverErrors'], 'A traffic bucket');
+  return {
+    start: instant(fields['start'], 'A traffic bucket'),
+    requests: count(fields['requests'], 'A traffic bucket'),
+    serverErrors: count(fields['serverErrors'], 'A traffic bucket'),
+  };
+}
+
+/** `summary.default.json`, `summary.empty.json`. */
+export function parseSummary(data: unknown): HealthSummary {
+  const fields = record(record(data, ['summary'], 'A summary body')['summary'], summaryKeys, 'A summary');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'A summary'),
+    range: oneOf(healthRanges, fields['range'], 'A summary'),
+    generatedAt: instant(fields['generatedAt'], 'A summary'),
+    bucketMinutes: count(fields['bucketMinutes'], 'A summary'),
+    requests: count(fields['requests'], 'A summary'),
+    perMinute: count(fields['perMinute'], 'A summary'),
+    serverErrors: count(fields['serverErrors'], 'A summary'),
+    clientErrors: count(fields['clientErrors'], 'A summary'),
+    latencyMs: latency(fields['latencyMs']),
+    series: list(fields['series'], 'A summary').map(trafficBucket),
+  };
+}
+
+const routeKeys = ['method', 'route', 'requests', 'perMinute', 'serverErrors', 'clientErrors', 'latencyMs'] as const;
+
+function routeHealth(value: unknown): RouteHealth {
+  const fields = record(value, routeKeys, 'A route');
+  return {
+    method: text(fields['method'], 'A route'),
+    route: text(fields['route'], 'A route'),
+    requests: count(fields['requests'], 'A route'),
+    perMinute: count(fields['perMinute'], 'A route'),
+    serverErrors: count(fields['serverErrors'], 'A route'),
+    clientErrors: count(fields['clientErrors'], 'A route'),
+    latencyMs: latency(fields['latencyMs']),
+  };
+}
+
+/** `routes.default.json`, `routes.empty.json`. */
+export function parseRoutes(data: unknown): HealthRoutes {
+  const fields = record(record(data, ['routes'], 'A routes body')['routes'], ['env', 'range', 'generatedAt', 'items'], 'Routes');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'Routes'),
+    range: oneOf(healthRanges, fields['range'], 'Routes'),
+    generatedAt: instant(fields['generatedAt'], 'Routes'),
+    items: list(fields['items'], 'Routes').map(routeHealth),
+  };
+}
+
+function availabilityBucket(value: unknown): AvailabilityBucket {
+  const fields = record(value, ['start', 'probes', 'up'], 'An availability bucket');
+  return {
+    start: instant(fields['start'], 'An availability bucket'),
+    probes: count(fields['probes'], 'An availability bucket'),
+    up: count(fields['up'], 'An availability bucket'),
+  };
+}
+
+function targetAvailability(value: unknown): TargetAvailability {
+  const fields = record(value, ['target', 'probes', 'up', 'lastDownAt', 'series'], 'A target');
+  const lastDownAt = fields['lastDownAt'];
+  return {
+    target: text(fields['target'], 'A target'),
+    probes: count(fields['probes'], 'A target'),
+    up: count(fields['up'], 'A target'),
+    lastDownAt: lastDownAt === null ? null : instant(lastDownAt, 'A target'),
+    series: list(fields['series'], 'A target').map(availabilityBucket),
+  };
+}
+
+/** `availability.default.json`, `availability.empty.json`. */
+export function parseAvailability(data: unknown): Availability {
+  const fields = record(
+    record(data, ['availability'], 'An availability body')['availability'],
+    ['range', 'generatedAt', 'bucketMinutes', 'targets'],
+    'Availability',
+  );
+  return {
+    range: oneOf(healthRanges, fields['range'], 'Availability'),
+    generatedAt: instant(fields['generatedAt'], 'Availability'),
+    bucketMinutes: count(fields['bucketMinutes'], 'Availability'),
+    targets: list(fields['targets'], 'Availability').map(targetAvailability),
+  };
+}
+
+function allowance(value: unknown): Allowance {
+  const fields = record(value, ['used', 'limit'], 'An allowance');
+  return { used: count(fields['used'], 'An allowance'), limit: count(fields['limit'], 'An allowance') };
+}
+
+function scriptUsage(value: unknown): ScriptUsage {
+  const fields = record(value, ['script', 'requests', 'errors'], 'A script');
+  return {
+    script: text(fields['script'], 'A script'),
+    requests: count(fields['requests'], 'A script'),
+    errors: count(fields['errors'], 'A script'),
+  };
+}
+
+const usageKeys = ['generatedAt', 'dayStart', 'resetsAt', 'workerRequests', 'analyticsEngineWrites', 'scripts', 'failures'] as const;
+
+/** `usage.default.json`. */
+export function parseUsage(data: unknown): Usage {
+  const fields = record(record(data, ['usage'], 'A usage body')['usage'], usageKeys, 'Usage');
+  const failures = record(fields['failures'], ['exceededResources', 'scriptThrewException', 'internalError'], 'Failures');
+  return {
+    generatedAt: instant(fields['generatedAt'], 'Usage'),
+    dayStart: instant(fields['dayStart'], 'Usage'),
+    resetsAt: instant(fields['resetsAt'], 'Usage'),
+    workerRequests: allowance(fields['workerRequests']),
+    analyticsEngineWrites: allowance(fields['analyticsEngineWrites']),
+    scripts: list(fields['scripts'], 'Usage').map(scriptUsage),
+    failures: {
+      exceededResources: count(failures['exceededResources'], 'Failures'),
+      scriptThrewException: count(failures['scriptThrewException'], 'Failures'),
+      internalError: count(failures['internalError'], 'Failures'),
+    },
+  };
+}
+
+/** The refusals the screen tells apart, by status and exact `error`; `dataContract.test.ts` pins them. */
+export const dataRefusals = {
+  forbidden: { status: 403, error: 'This request cannot use the data area.' },
+  rateLimited: { status: 429, error: 'Too many data requests for this account.' },
+  unavailable: { status: 503, error: 'Data is temporarily unavailable.' },
+} as const;
+
+export type DataRefusal = keyof typeof dataRefusals;
+
+export function isDataRefusal(error: unknown, refusal: DataRefusal): boolean {
+  const { status, error: message } = dataRefusals[refusal];
+  return isContractError(error, status, message);
+}
+
+/** Every text `dataFailureMessage` can return. */
+export const dataFailureMessages = [
+  'Sua conta não tem acesso aos dados.',
+  'Muitas leituras seguidas. Aguarde um minuto e tente de novo.',
+  'Os dados da Cloudflare não responderam agora. Tente de novo em instantes.',
+  'Não foi possível carregar estes dados.',
+] as const;
+
+/** The pt-BR text for a failed read; the server's text is never shown. */
+export function dataFailureMessage(error: unknown): string {
+  if (isDataRefusal(error, 'forbidden')) {
+    return dataFailureMessages[0];
+  }
+  if (error instanceof HttpError && error.status === 429) {
+    return dataFailureMessages[1];
+  }
+  if (isDataRefusal(error, 'unavailable')) {
+    return dataFailureMessages[2];
+  }
+  return dataFailureMessages[3];
+}
+
+/** Trying again cannot fix a refusal of the account itself. */
+export function canRetry(error: unknown): boolean {
+  return !isDataRefusal(error, 'forbidden');
+}
