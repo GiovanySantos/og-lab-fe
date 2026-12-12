@@ -23,6 +23,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Sinais vitais')).findByText('Saturação');
   await within(tile('Rotas')).findByRole('table');
   await within(tile('Disponibilidade')).findByText('API');
+  await within(tile('Erros')).findByRole('list', { name: 'Erros agrupados' });
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
   return { ...rendered, user };
 }
@@ -41,6 +42,7 @@ describe('/dados/saude', () => {
       'Tráfego',
       'Rotas',
       'Disponibilidade',
+      'Erros',
       'Plano gratuito hoje',
     ]);
     expect(screen.getByRole('link', { name: 'Saúde' })).toHaveAttribute('aria-current', 'page');
@@ -68,6 +70,21 @@ describe('/dados/saude', () => {
     expect(within(availability).getByText('99,31 %')).toBeInTheDocument();
     expect(within(availability).getByText(/1 intervalo teve falha\. Última falha: 11\/12\/2026 23:10\./)).toBeInTheDocument();
     expect(within(availability).getByText(/Nenhuma falha no período\./)).toBeInTheDocument();
+
+    const errors = tile('Erros');
+    expect(errors).toHaveClass('bg-tile-gold');
+    const [deadline, bare] = within(within(errors).getByRole('list', { name: 'Erros agrupados' })).getAllByRole('listitem');
+    expect(deadline).toHaveTextContent('DeadlineExceededError3 vezes');
+    expect(deadline).toHaveTextContent('GET /diaries/:id/messages · última em 12/12/2026 11:20');
+    expect(deadline).toHaveTextContent('readMessages@worker.js:4410 < DiaryService.messages@worker.js:3120');
+    expect(bare).toHaveTextContent('Resposta 5xx sem exceção2 vezes');
+    expect(within(errors).getByText('Últimas ocorrências (2)')).toBeInTheDocument();
+    const [newest, older] = within(within(errors).getByRole('list', { name: 'Últimas ocorrências', hidden: true })).getAllByRole('listitem', {
+      hidden: true,
+    });
+    expect(newest).toHaveTextContent('12/12/2026 11:20 · 503 · GET /diaries/:id/messages · DeadlineExceededError · id 8f1e2d3c4b5a6978-GRU · versão a1b2c3d4');
+    expect(older).toHaveTextContent('12/12/2026 06:05 · 502 · POST /session · id 0a1b2c3d4e5f6071-GRU');
+    expect(older).not.toHaveTextContent('versão');
 
     const usage = tile('Plano gratuito hoje');
     expect(within(usage).getByRole('progressbar', { name: 'Requisições dos Workers' })).toHaveAttribute('aria-valuenow', '3');
@@ -138,6 +155,8 @@ describe('/dados/saude', () => {
 
     expect(await within(await screen.findByRole('region', { name: 'Rotas' })).findByText('Nenhuma requisição no período.')).toBeInTheDocument();
     expect(await within(tile('Disponibilidade')).findByText('Nenhuma verificação no período.')).toBeInTheDocument();
+    expect(await within(tile('Erros')).findByText('Nenhum erro 5xx no período.')).toBeInTheDocument();
+    expect(tile('Erros')).toHaveClass('bg-forest-green');
     expect(within(tile('Sinais vitais')).getAllByText('—')).toHaveLength(2);
   });
 

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import availabilityDefault from '../../../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../../../contracts/data/v1/availability.empty.json';
+import errorsDefault from '../../../../contracts/data/v1/errors.default.json';
+import errorsEmpty from '../../../../contracts/data/v1/errors.empty.json';
 import forbidden from '../../../../contracts/data/v1/forbidden.json';
 import invalidInput from '../../../../contracts/data/v1/invalid-input.json';
 import rateLimited from '../../../../contracts/data/v1/rate-limited.json';
@@ -20,6 +22,7 @@ import {
   dataRefusals,
   isDataRefusal,
   parseAvailability,
+  parseErrors,
   parseRoutes,
   parseSummary,
   parseUsage,
@@ -78,6 +81,21 @@ describe('contracts/data/v1', () => {
     expect(() => parseUsage({ usage: { ...usage, workerRequests: { used: 1 } } })).toThrow(DataContractError);
     expect(() => parseUsage({ usage: { ...usage, failures: { exceededResources: 1 } } })).toThrow(DataContractError);
     expect(() => parseUsage({ usage: { ...usage, scripts: [{ script: 'x', requests: 1 }] } })).toThrow(DataContractError);
+  });
+
+  it('reads the errors, with an empty class and frames for a 5xx without a failure', () => {
+    const errors = parseErrors(errorsDefault.body);
+    expect(errors.groups.map((group) => group.errorClass)).toEqual(['DeadlineExceededError', '']);
+    expect(errors.recent[0]?.requestId).toBe('8f1e2d3c4b5a6978-GRU');
+    expect(parseErrors(errorsEmpty.body).groups).toEqual([]);
+
+    const body = errorsDefault.body.errors;
+    const group = body.groups[0];
+    const occurrence = body.recent[0];
+    expect(() => parseErrors({ errors: { ...body, groups: [{ ...group, frames: null }] } })).toThrow(DataContractError);
+    expect(() => parseErrors({ errors: { ...body, recent: [{ ...occurrence, requestId: '' }] } })).toThrow(DataContractError);
+    expect(() => parseErrors({ errors: { ...body, recent: [{ ...occurrence, at: 'agora' }] } })).toThrow(DataContractError);
+    expect(() => parseErrors({ errors: { ...body, groups: 'x' } })).toThrow(DataContractError);
   });
 
   it('pins the refusals it tells apart to the fixtures, and says each in Portuguese', () => {

@@ -2,6 +2,8 @@ import { HttpResponse, http } from 'msw';
 
 import availabilityDefault from '../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../contracts/data/v1/availability.empty.json';
+import errorsDefault from '../../contracts/data/v1/errors.default.json';
+import errorsEmpty from '../../contracts/data/v1/errors.empty.json';
 import forbidden from '../../contracts/data/v1/forbidden.json';
 import rateLimited from '../../contracts/data/v1/rate-limited.json';
 import routesDefault from '../../contracts/data/v1/routes.default.json';
@@ -92,6 +94,11 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       const { env, range } = query(request);
       const base = (empty ? routesEmpty : routesDefault).body.routes;
       return HttpResponse.json({ routes: { ...base, env, range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/health/errors', on((request) => {
+      const { env, range } = query(request);
+      const base = (empty ? errorsEmpty : errorsDefault).body.errors;
+      return HttpResponse.json({ errors: { ...base, env, range } }, { headers: noStore });
     })),
     http.get('/admin/data/health/availability', on((request) => {
       const { range } = query(request);
