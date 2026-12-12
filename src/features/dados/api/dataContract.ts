@@ -163,33 +163,34 @@ export interface Usage {
   readonly failures: InvocationFailures;
 }
 
-type Fields = Readonly<Record<string, unknown>>;
+export type Fields = Readonly<Record<string, unknown>>;
 
-function fail(what: string): never {
+/** The parsing helpers below are shared with `insightsContract.ts`. */
+export function fail(what: string): never {
   throw new DataContractError(`${what} outside contracts/data/v1`);
 }
 
-function record(value: unknown, keys: readonly string[], what: string): Fields {
+export function record(value: unknown, keys: readonly string[], what: string): Fields {
   return hasExactKeys(value, keys) ? value : fail(what);
 }
 
-function count(value: unknown, what: string): number {
+export function count(value: unknown, what: string): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fail(what);
 }
 
-function text(value: unknown, what: string): string {
+export function text(value: unknown, what: string): string {
   return typeof value === 'string' && value !== '' ? value : fail(what);
 }
 
-function instant(value: unknown, what: string): string {
+export function instant(value: unknown, what: string): string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value)) ? value : fail(what);
 }
 
-function list(value: unknown, what: string): readonly unknown[] {
+export function list(value: unknown, what: string): readonly unknown[] {
   return Array.isArray(value) ? value : fail(what);
 }
 
-function oneOf<T extends string>(options: readonly T[], value: unknown, what: string): T {
+export function oneOf<T extends string>(options: readonly T[], value: unknown, what: string): T {
   return options.find((option) => option === value) ?? fail(what);
 }
 
@@ -421,7 +422,7 @@ export function isDataRefusal(error: unknown, refusal: DataRefusal): boolean {
 export const dataFailureMessages = [
   'Sua conta não tem acesso aos dados.',
   'Muitas leituras seguidas. Aguarde um minuto e tente de novo.',
-  'Os dados da Cloudflare não responderam agora. Tente de novo em instantes.',
+  'Os dados não responderam agora. Tente de novo em instantes.',
   'Não foi possível carregar estes dados.',
 ] as const;
 

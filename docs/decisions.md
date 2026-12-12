@@ -875,3 +875,14 @@ Decided by: owner (approved the plan's decision 2, «browser error capture»), T
 - **What is sent.** On an uncaught error or an unhandled rejection, the members' app (`main.tsx`, never the room or the public pages) posts `POST /telemetry/client-errors` with the error's class, at most five of the app bundle's own frames (`<origin>/assets/…`: function, file and line), the page as a route template (every segment that is not a plain word becomes `:id`) and whether it was a rejection. Never a message, a URL, a query string, a value a person typed or a frame of the browser, an extension or another origin. At most five reports per page load, each once; a failed send is dropped and never reported in turn.
 - **Not a tracker.** The report goes to og-lab-be alone, on the app's own origin and with the session's token, like every request of the app; og-lab-be refuses it without an active member, writes it to its own Analytics Engine dataset and shows it in «Saúde» › «Erros» › «No navegador». No third-party script or service is added, so the rule against analytics and trackers stands unchanged.
 - **Forwarding.** `/telemetry` joins `apiPathPattern`, so the dev proxy and the hosting Worker (`run_worker_first`) forward it like the other og-lab-be prefixes.
+
+## 2026-12-12: «Dados», phase 3: «Insights»
+
+Decided by: owner (approved the plan's decisions 4, «@apelido in rankings», and 5, «genéticas levadas» as the diaries' strains), Tech Lead (how). Recorded in [design-system.md](design-system.md#dados) and [`contracts/data/v1/`](../contracts/data/v1/README.md) («Insights»).
+
+- **What it shows.** Five reads of og-lab-be (`/admin/data/insights/community`, `/journey`, `/diaries`, `/academy`, `/moderation`): the community and its sign-ins, the new accounts' journey, the diaries, messages, strains and when people write, who writes most and the most read diaries, the live classes' joins and moderation. All aggregates computed in the database; people appear by @apelido only, and a group of fewer than five accounts, or a journey of fewer than five new accounts, stays hidden.
+- **The environment.** «Insights» reads the database of the environment the app runs in (beta in beta, production in production), so it has no «Ambiente» choice; «Saúde» keeps its own, since Cloudflare's metrics hold both.
+- **A page that scrolls.** «Saúde» fits the window; «Insights» holds more numbers than a window fits at 1366 × 768, so its page scrolls and every tile takes its own height, rather than squeezing every tile into a scroll box.
+- **Same freshness.** Each answer is kept 60 seconds and read again only on opening, a period change or «Atualizar», as «Saúde».
+- The failure text «Os dados não responderam agora.» no longer names Cloudflare, since «Insights» reads the database.
+

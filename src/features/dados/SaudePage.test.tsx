@@ -173,7 +173,7 @@ describe('/dados/saude', () => {
     renderRoute('/dados/saude', { session: 'admin' });
     const routes = await screen.findByRole('region', { name: 'Rotas' });
 
-    expect(await within(routes).findByRole('alert')).toHaveTextContent('Os dados da Cloudflare não responderam agora.');
+    expect(await within(routes).findByRole('alert')).toHaveTextContent('Os dados não responderam agora.');
     useData('default');
     await user.click(within(routes).getByRole('button', { name: 'Tentar novamente' }));
     expect(await within(routes).findByRole('table')).toBeInTheDocument();
@@ -198,7 +198,7 @@ describe('/dados/saude', () => {
 });
 
 describe('/dados', () => {
-  it('leads to «Saúde», and «Insights» says what comes next', async () => {
+  it('leads to «Saúde», and from there to «Insights»', async () => {
     const user = userEvent.setup();
     const { router } = renderRoute('/dados', { session: 'admin' });
     await expectFocusedPageTitle('Dados: saúde');
@@ -208,7 +208,6 @@ describe('/dados', () => {
     await expectFocusedPageTitle('Dados: insights');
     expect(document.title).toBe('Insights · Dados · OGLAB');
     expect(screen.getByRole('link', { name: 'Insights' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Os insights chegam na próxima etapa.')).toBeInTheDocument();
   });
 
   it('is the not-found page under any other path', async () => {
