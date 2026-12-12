@@ -886,3 +886,11 @@ Decided by: owner (approved the plan's decisions 4, «@apelido in rankings», an
 - **Same freshness.** Each answer is kept 60 seconds and read again only on opening, a period change or «Atualizar», as «Saúde».
 - The failure text «Os dados não responderam agora.» no longer names Cloudflare, since «Insights» reads the database.
 
+## 2026-12-12: «Dados», phase 4: active members and retention
+
+Decided by: owner (approved the plan's decision 3, «dias ativos»), Tech Lead (how). Recorded in [design-system.md](design-system.md#dados) and [`contracts/data/v1/`](../contracts/data/v1/README.md) («Insights»).
+
+- **What it adds.** Two more reads of og-lab-be (`/admin/data/insights/activity`, `/retention`): «Membros ativos» (today, 7 and 30 days, «Frequência», members at risk, active members per day and the content seen by kind) and «Retenção por semana de entrada». The journey ends with «Voltou na 2ª semana», and «Aulas ao vivo» shows when people first come into a class against its start.
+- **Where the signals come from.** og-lab-be marks an active day when the app reads `/access/me` (the date alone) and records a view when a diary is marked read or a live class is joined. The app sends nothing new: no event, tracker or beacon.
+- **The numbers start with the deploy.** Neither signal is backfilled, so active members, retention and members at risk count from the backend's deploy on.
+

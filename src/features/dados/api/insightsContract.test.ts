@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import academyDefault from '../../../../contracts/data/v1/insights-academy.default.json';
 import academyEmpty from '../../../../contracts/data/v1/insights-academy.empty.json';
+import activityDefault from '../../../../contracts/data/v1/insights-activity.default.json';
+import activityEmpty from '../../../../contracts/data/v1/insights-activity.empty.json';
 import communityDefault from '../../../../contracts/data/v1/insights-community.default.json';
 import communityEmpty from '../../../../contracts/data/v1/insights-community.empty.json';
 import diariesDefault from '../../../../contracts/data/v1/insights-diaries.default.json';
@@ -10,8 +12,18 @@ import journeyDefault from '../../../../contracts/data/v1/insights-journey.defau
 import journeyHidden from '../../../../contracts/data/v1/insights-journey.hidden.json';
 import moderationDefault from '../../../../contracts/data/v1/insights-moderation.default.json';
 import moderationEmpty from '../../../../contracts/data/v1/insights-moderation.empty.json';
+import retentionDefault from '../../../../contracts/data/v1/insights-retention.default.json';
+import retentionEmpty from '../../../../contracts/data/v1/insights-retention.empty.json';
 import { DataContractError } from './dataContract';
-import { parseAcademy, parseCommunity, parseDiaries, parseJourney, parseModeration } from './insightsContract';
+import {
+  parseAcademy,
+  parseActivity,
+  parseCommunity,
+  parseDiaries,
+  parseJourney,
+  parseModeration,
+  parseRetention,
+} from './insightsContract';
 
 describe('contracts/data/v1, «Insights»', () => {
   it('reads every fixture as it is', () => {
@@ -25,6 +37,10 @@ describe('contracts/data/v1, «Insights»', () => {
     expect(parseAcademy(academyEmpty.body)).toEqual(academyEmpty.body.academy);
     expect(parseModeration(moderationDefault.body)).toEqual(moderationDefault.body.moderation);
     expect(parseModeration(moderationEmpty.body)).toEqual(moderationEmpty.body.moderation);
+    expect(parseActivity(activityDefault.body)).toEqual(activityDefault.body.activity);
+    expect(parseActivity(activityEmpty.body)).toEqual(activityEmpty.body.activity);
+    expect(parseRetention(retentionDefault.body)).toEqual(retentionDefault.body.retention);
+    expect(parseRetention(retentionEmpty.body)).toEqual(retentionEmpty.body.retention);
   });
 
   it('refuses a body off the contract', () => {
@@ -32,6 +48,8 @@ describe('contracts/data/v1, «Insights»', () => {
     const journey = journeyDefault.body.journey;
     const diaries = diariesDefault.body.diaries;
     const moderation = moderationDefault.body.moderation;
+    const activity = activityDefault.body.activity;
+    const retention = retentionDefault.body.retention;
 
     for (const read of [
       () => parseCommunity({ community: { ...community, range: '24h' } }),
@@ -46,6 +64,12 @@ describe('contracts/data/v1, «Insights»', () => {
       () => parseAcademy({ academy: { ...academyDefault.body.academy, classes: 'x' } }),
       () => parseModeration({ moderation: { ...moderation, outcomes: null } }),
       () => parseModeration({ data: moderation }),
+      () => parseAcademy({ academy: { ...academyDefault.body.academy, joinTiming: [{ window: 'during', joins: 1 }] } }),
+      () => parseActivity({ activity: { ...activity, views: [{ kind: 'video', views: 1, members: null }] } }),
+      () => parseActivity({ activity: { ...activity, perDay: [{ day: 'hoje', members: 1 }] } }),
+      () => parseActivity({ activity: { ...activity, atRisk: -1 } }),
+      () => parseRetention({ retention: { ...retention, cohorts: [{ week: '2026-12-07', accounts: 8, weeks: [101] }] } }),
+      () => parseRetention({ retention: { ...retention, cohorts: [{ week: '2026-12-07', accounts: 8, weeks: [50.5] }] } }),
     ]) {
       expect(read).toThrow(DataContractError);
     }

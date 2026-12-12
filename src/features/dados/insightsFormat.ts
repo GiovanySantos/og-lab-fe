@@ -1,4 +1,11 @@
-import { type InsightRange, type JourneyStep, insightDays, insightRanges } from './api/insightsContract';
+import {
+  type ContentKind,
+  type InsightRange,
+  type JoinWindow,
+  type JourneyStep,
+  insightDays,
+  insightRanges,
+} from './api/insightsContract';
 import { formatCount, formatDecimal } from './dataFormat';
 
 /** The period's name on its button and in sentences. */
@@ -37,6 +44,25 @@ export const journeyStepLabels: Readonly<Record<JourneyStep, string>> = {
   'wrote-message': 'Escreveu uma mensagem',
   'created-diary': 'Criou o próprio diário',
   'joined-live-class': 'Entrou numa aula ao vivo',
+  'returned-week-two': 'Voltou na 2ª semana',
+};
+
+/** What each kind of content is called; the ones still to come say so. */
+export const contentKindLabels: Readonly<Record<ContentKind, string>> = {
+  diary: 'Diários',
+  live_class: 'Aulas ao vivo',
+  lesson: 'Aulas gravadas',
+  pdf: 'PDFs',
+  post: 'Posts',
+};
+
+/** When an account first came into a class, against its start. */
+export const joinWindowLabels: Readonly<Record<JoinWindow, string>> = {
+  before: 'Antes do início',
+  'first-5': 'Nos 5 primeiros minutos',
+  'to-15': 'De 5 a 15 minutos',
+  'to-30': 'De 15 a 30 minutos',
+  later: 'Depois de 30 minutos',
 };
 
 const endReasonLabels: Readonly<Record<string, string>> = {

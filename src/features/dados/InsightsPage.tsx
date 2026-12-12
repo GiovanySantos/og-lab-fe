@@ -6,20 +6,24 @@ import { PageTitle } from '../../components/PageTitle';
 import {
   dataKeys,
   useAcademyInsights,
+  useActivityInsights,
   useCommunityInsights,
   useDiaryInsights,
   useJourneyInsights,
   useModerationInsights,
+  useRetentionInsights,
 } from './api/dataApi';
 import { insightRanges } from './api/insightsContract';
 import { DadosTabs } from './DadosTabs';
 import { formatDataTime } from './dataFormat';
 import { AcademyTile } from './insights/AcademyTile';
+import { ActivityTile } from './insights/ActivityTile';
 import { CommunityTile } from './insights/CommunityTile';
 import { DiariesTile } from './insights/DiariesTile';
 import { JourneyTile } from './insights/JourneyTile';
 import { ModerationTile } from './insights/ModerationTile';
 import { PeopleTile } from './insights/PeopleTile';
+import { RetentionTile } from './insights/RetentionTile';
 import { RhythmTile } from './insights/RhythmTile';
 import { StrainsTile } from './insights/StrainsTile';
 import { insightRangeLabels, readInsightRange } from './insightsFormat';
@@ -28,12 +32,12 @@ import { Segmented } from './Segmented';
 const rangeOptions = insightRanges.map((value) => ({ value, label: insightRangeLabels[value].short }));
 
 /**
- * `/dados/insights`, what the community does (owner, 2026-12-12, the plan's phase 3), read from
- * the database of the environment the app runs in: the period, then a 12-column mosaic with
- * «Comunidade» and «Jornada», «Diários» and «Ritmo da semana», then «Genéticas», «Destaques»,
- * «Aulas ao vivo» and «Moderação». Unlike «Saúde», the page scrolls: each tile takes the height
- * its numbers need. Five reads on opening; each answer is kept 60 seconds and nothing refreshes
- * by itself.
+ * `/dados/insights`, what the community does (owner, 2026-12-12, the plan's phases 3 and 4),
+ * read from the database of the environment the app runs in: the period, then a 12-column
+ * mosaic with «Comunidade» and «Jornada», «Membros ativos» and «Retenção», «Diários» and «Ritmo
+ * da semana», then «Genéticas», «Destaques», «Aulas ao vivo» and «Moderação». Unlike «Saúde»,
+ * the page scrolls: each tile takes the height its numbers need. Seven reads on opening; each
+ * answer is kept 60 seconds and nothing refreshes by itself.
  */
 export function InsightsPage() {
   const [params, setParams] = useSearchParams();
@@ -44,6 +48,8 @@ export function InsightsPage() {
   const diaries = useDiaryInsights(range);
   const academy = useAcademyInsights(range);
   const moderation = useModerationInsights(range);
+  const activity = useActivityInsights(range);
+  const retention = useRetentionInsights(range);
   const fetching = useIsFetching({ queryKey: dataKeys.all }) > 0;
 
   return (
@@ -85,6 +91,8 @@ export function InsightsPage() {
         <div className="flex flex-col gap-2.5 md:grid md:grid-cols-12">
           <CommunityTile community={community} range={range} className="md:col-span-8" />
           <JourneyTile journey={journey} range={range} className="md:col-span-4" />
+          <ActivityTile activity={activity} className="md:col-span-7" />
+          <RetentionTile retention={retention} className="md:col-span-5" />
           <DiariesTile diaries={diaries} className="md:col-span-8" />
           <RhythmTile diaries={diaries} className="md:col-span-4" />
           <StrainsTile diaries={diaries} className="md:col-span-6 xl:col-span-3" />

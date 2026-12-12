@@ -4,6 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import academyDefault from '../../../contracts/data/v1/insights-academy.default.json';
+import activityDefault from '../../../contracts/data/v1/insights-activity.default.json';
 import communityDefault from '../../../contracts/data/v1/insights-community.default.json';
 import diariesDefault from '../../../contracts/data/v1/insights-diaries.default.json';
 import journeyDefault from '../../../contracts/data/v1/insights-journey.default.json';
@@ -28,6 +29,8 @@ async function openInsights(path = '/dados/insights') {
   await within(tile('Diários')).findByText('Conversa');
   await within(tile('Aulas ao vivo')).findByRole('list', { name: 'Entradas por aula' });
   await within(tile('Moderação')).findByRole('list', { name: 'Ações da equipe' });
+  await within(tile('Membros ativos')).findByText('Em risco');
+  await within(tile('Retenção por semana de entrada')).findByRole('table');
   return { ...rendered, user };
 }
 
@@ -40,13 +43,15 @@ function answer(path: string, body: object) {
 }
 
 describe('/dados/insights', () => {
-  it('shows the community, the journey, the diaries, strains, highlights, classes and moderation over 30 days', async () => {
+  it('shows the community, the journey, active members, retention, the diaries, strains, highlights, classes and moderation over 30 days', async () => {
     const requests = recordRequests('/admin/data/insights/*');
     await openInsights();
 
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Comunidade',
       'Jornada',
+      'Membros ativos',
+      'Retenção por semana de entrada',
       'Diários',
       'Ritmo da semana',
       'Genéticas',
@@ -54,7 +59,7 @@ describe('/dados/insights', () => {
       'Aulas ao vivo',
       'Moderação',
     ]);
-    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(5).fill('?range=30d'));
+    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(7).fill('?range=30d'));
 
     const community = tile('Comunidade');
     expect(within(community).getByText('78')).toBeInTheDocument();
@@ -71,6 +76,33 @@ describe('/dados/insights', () => {
     expect(within(journey).getByText('14 contas novas nos últimos 30 dias.')).toBeInTheDocument();
     expect(within(within(journey).getByRole('list')).getAllByRole('listitem')[0]).toHaveTextContent('Primeiro login13 · 92,86 %');
     expect(within(journey).getByText('Do cadastro ao primeiro login: mediana de 5,5 h.')).toBeInTheDocument();
+    expect(within(within(journey).getByRole('list')).getAllByRole('listitem').at(-1)).toHaveTextContent('Voltou na 2ª semana3 · 21,43 %');
+
+    const activity = tile('Membros ativos');
+    expect(within(activity).getByText('abriram o app').previousElementSibling).toHaveTextContent('63');
+    expect(within(activity).getAllByText('pessoas diferentes')[1]?.previousElementSibling).toHaveTextContent('161');
+    expect(within(activity).getByText('29,19 %')).toBeInTheDocument();
+    expect(within(activity).getByText('17')).toBeInTheDocument();
+    expect(within(activity).getByRole('table', { name: 'Membros ativos por dia', hidden: true })).toBeInTheDocument();
+    expect(
+      within(within(activity).getByRole('list', { name: 'Conteúdo visto no período' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Diários2.140 visitas · 132 pessoas', 'Aulas ao vivo86 visitas · 54 pessoas']);
+
+    const retention = tile('Retenção por semana de entrada');
+    const rows = within(retention).getAllByRole('row');
+    expect(within(rows[0] ?? retention).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual([
+      'Semana',
+      'Contas',
+      'S0',
+      'S1',
+      'S2',
+      'S3',
+    ]);
+    expect(rows[1]).toHaveTextContent('09/11menos de 5');
+    expect(rows[2]).toHaveTextContent('16/119100 %78 %56 %44 %');
+    expect(rows[5]).toHaveTextContent('07/12888 %');
 
     const diaries = tile('Diários');
     expect(within(diaries).getByText('43,56 %')).toBeInTheDocument();
@@ -89,7 +121,12 @@ describe('/dados/insights', () => {
 
     const academy = tile('Aulas ao vivo');
     expect(within(academy).getByText('2 aulas marcadas para os próximos dias.')).toBeInTheDocument();
-    expect(within(within(academy).getByRole('list')).getAllByRole('listitem')[0]).toHaveTextContent('Rega e EC41 de 60 · 68,33 %');
+    expect(within(within(academy).getByRole('list', { name: 'Entradas por aula' })).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Rega e EC41 de 60 · 68,33 %',
+    );
+    expect(within(within(academy).getByRole('list', { name: 'Quando entram' })).getAllByRole('listitem')[1]).toHaveTextContent(
+      'Nos 5 primeiros minutos38 entradas',
+    );
 
     const moderation = tile('Moderação');
     expect(moderation).toHaveClass('bg-tile-gold');
@@ -152,6 +189,14 @@ describe('/dados/insights', () => {
     expect(within(tile('Diários')).getByText('0 com diário fixado')).toBeInTheDocument();
     expect(await within(tile('Aulas ao vivo')).findByText('Nenhuma aula ao vivo aconteceu no período.')).toBeInTheDocument();
     expect(within(tile('Aulas ao vivo')).getByText('0 aulas marcadas para os próximos dias.')).toBeInTheDocument();
+    expect(within(tile('Aulas ao vivo')).queryByRole('list', { name: 'Quando entram' })).not.toBeInTheDocument();
+    expect(await within(tile('Retenção por semana de entrada')).findByText('Nenhuma conta nova no período.')).toBeInTheDocument();
+    const activity = tile('Membros ativos');
+    expect(await within(activity).findByText('vinham antes e sumiram há 14 dias')).toBeInTheDocument();
+    expect(within(activity).getByText('—')).toBeInTheDocument();
+    expect(within(within(activity).getByRole('list', { name: 'Conteúdo visto no período' })).getAllByRole('listitem')[0]).toHaveTextContent(
+      'Diários0 visitas · menos de 5 pessoas',
+    );
 
     const moderation = await screen.findByRole('region', { name: 'Moderação' });
     expect(await within(moderation).findByText('Nenhuma no período.')).toBeInTheDocument();
@@ -171,7 +216,16 @@ describe('/dados/insights', () => {
     const diaries = diariesDefault.body.diaries;
     answer('/admin/data/insights/journey', { journey: { ...journey, accounts: 1, medianHoursToFirstSignIn: null } });
     answer('/admin/data/insights/academy', {
-      academy: { ...academy, upcoming: 1, classes: [{ title: 'Sem vagas', startsAt: academy.generatedAt, eligible: 0, joined: 0 }] },
+      academy: {
+        ...academy,
+        upcoming: 1,
+        classes: [{ title: 'Sem vagas', startsAt: academy.generatedAt, eligible: 0, joined: 0 }],
+        joinTiming: [{ window: 'later', joins: 1 }],
+      },
+    });
+    const activity = activityDefault.body.activity;
+    answer('/admin/data/insights/activity', {
+      activity: { ...activity, perDay: [], views: [{ kind: 'pdf', views: 1, members: null }] },
     });
     answer('/admin/data/insights/moderation', {
       moderation: { ...moderation, open: 1, outcomes: { ignored: 1, messageDeleted: 1, authorSuspended: 0 } },
@@ -191,7 +245,11 @@ describe('/dados/insights', () => {
     expect(await within(await screen.findByRole('region', { name: 'Jornada' })).findByText('1 conta nova nos últimos 30 dias.')).toBeInTheDocument();
     expect(within(tile('Jornada')).getByText('Nenhuma conta nova entrou ainda.')).toBeInTheDocument();
     expect(await within(tile('Aulas ao vivo')).findByText('1 aula marcada para os próximos dias.')).toBeInTheDocument();
-    expect(within(tile('Aulas ao vivo')).getByRole('listitem')).toHaveTextContent('Sem vagas0 de 0 · —');
+    expect(within(tile('Aulas ao vivo')).getByRole('list', { name: 'Entradas por aula' })).toHaveTextContent('Sem vagas0 de 0 · —');
+    expect(within(tile('Aulas ao vivo')).getByRole('list', { name: 'Quando entram' })).toHaveTextContent('Depois de 30 minutos1 entrada');
+    expect(await within(tile('Membros ativos')).findByRole('list', { name: 'Conteúdo visto no período' })).toHaveTextContent(
+      'PDFs1 visita · menos de 5 pessoas',
+    );
     expect(await within(tile('Moderação')).findByText('1 denúncia aberta')).toBeInTheDocument();
     expect(within(tile('Moderação')).getByText(/1 ignorada, 1 mensagem excluída e 0 suspensões\./)).toBeInTheDocument();
     expect(await within(tile('Ritmo da semana')).findByText('Pico: Ter 9h, com 1 mensagem.')).toBeInTheDocument();

@@ -45,6 +45,7 @@ export const journeySteps = [
   'wrote-message',
   'created-diary',
   'joined-live-class',
+  'returned-week-two',
 ] as const;
 
 export type JourneyStep = (typeof journeySteps)[number];
@@ -83,11 +84,39 @@ export interface DiaryInsights {
   readonly mostRead: readonly { readonly title: string; readonly ownerNickname: string | null; readonly readers: number }[];
 }
 
+/** When an account first came into a class, against its start. */
+export const joinWindows = ['before', 'first-5', 'to-15', 'to-30', 'later'] as const;
+
+export type JoinWindow = (typeof joinWindows)[number];
+
 export interface AcademyInsights {
   readonly range: InsightRange;
   readonly generatedAt: string;
   readonly upcoming: number;
   readonly classes: readonly { readonly title: string; readonly startsAt: string; readonly eligible: number; readonly joined: number }[];
+  readonly joinTiming: readonly { readonly window: JoinWindow; readonly joins: number }[];
+}
+
+/** The kinds of content a view may be of. */
+export const contentKinds = ['diary', 'live_class', 'lesson', 'pdf', 'post'] as const;
+
+export type ContentKind = (typeof contentKinds)[number];
+
+export interface ActivityInsights {
+  readonly range: InsightRange;
+  readonly generatedAt: string;
+  readonly today: number;
+  readonly lastSevenDays: number;
+  readonly lastThirtyDays: number;
+  readonly perDay: readonly { readonly day: string; readonly members: number }[];
+  readonly atRisk: GroupCount;
+  readonly views: readonly { readonly kind: ContentKind; readonly views: number; readonly members: GroupCount }[];
+}
+
+export interface RetentionInsights {
+  readonly range: InsightRange;
+  readonly generatedAt: string;
+  readonly cohorts: readonly { readonly week: string; readonly accounts: GroupCount; readonly weeks: readonly number[] }[];
 }
 
 export interface ModerationInsights {
@@ -113,6 +142,11 @@ function nullable<T>(value: unknown, read: (present: unknown) => T): T | null {
 function between(value: unknown, low: number, high: number, what: string): number {
   const read = count(value, what);
   return Number.isInteger(read) && read >= low && read <= high ? read : fail(what);
+}
+
+function dayOf(value: unknown, what: string): string {
+  const name = text(value, what);
+  return day.test(name) ? name : fail(what);
 }
 
 function nickname(value: unknown, what: string): string | null {
@@ -240,8 +274,7 @@ export function parseDiaries(data: unknown): DiaryInsights {
     },
     perDay: list(fields['perDay'], what).map((value) => {
       const entry = record(value, ['day', 'messages'], what);
-      const name = text(entry['day'], what);
-      return { day: day.test(name) ? name : fail(what), messages: count(entry['messages'], what) };
+      return { day: dayOf(entry['day'], what), messages: count(entry['messages'], what) };
     }),
     heatmap: list(fields['heatmap'], what).map((value) => {
       const cell = record(value, ['weekday', 'hour', 'messages'], what);
@@ -276,7 +309,7 @@ export function parseDiaries(data: unknown): DiaryInsights {
 /** `insights-academy.default.json`, `insights-academy.empty.json`. */
 export function parseAcademy(data: unknown): AcademyInsights {
   const what = 'Academy insights';
-  const { fields, range, generatedAt } = section(data, 'academy', ['upcoming', 'classes'], what);
+  const { fields, range, generatedAt } = section(data, 'academy', ['upcoming', 'classes', 'joinTiming'], what);
 
   return {
     range,
@@ -289,6 +322,58 @@ export function parseAcademy(data: unknown): AcademyInsights {
         startsAt: instant(item['startsAt'], what),
         eligible: count(item['eligible'], what),
         joined: count(item['joined'], what),
+      };
+    }),
+    joinTiming: list(fields['joinTiming'], what).map((value) => {
+      const item = record(value, ['window', 'joins'], what);
+      return { window: oneOf(joinWindows, item['window'], what), joins: count(item['joins'], what) };
+    }),
+  };
+}
+
+/** `insights-activity.default.json`, `insights-activity.empty.json`. */
+export function parseActivity(data: unknown): ActivityInsights {
+  const what = 'Activity insights';
+  const { fields, range, generatedAt } = section(
+    data,
+    'activity',
+    ['today', 'lastSevenDays', 'lastThirtyDays', 'perDay', 'atRisk', 'views'],
+    what,
+  );
+  const group = (value: unknown) => nullable(value, (present) => count(present, what));
+
+  return {
+    range,
+    generatedAt,
+    today: count(fields['today'], what),
+    lastSevenDays: count(fields['lastSevenDays'], what),
+    lastThirtyDays: count(fields['lastThirtyDays'], what),
+    perDay: list(fields['perDay'], what).map((value) => {
+      const entry = record(value, ['day', 'members'], what);
+      return { day: dayOf(entry['day'], what), members: count(entry['members'], what) };
+    }),
+    atRisk: group(fields['atRisk']),
+    views: list(fields['views'], what).map((value) => {
+      const item = record(value, ['kind', 'views', 'members'], what);
+      return { kind: oneOf(contentKinds, item['kind'], what), views: count(item['views'], what), members: group(item['members']) };
+    }),
+  };
+}
+
+/** `insights-retention.default.json`, `insights-retention.empty.json`. */
+export function parseRetention(data: unknown): RetentionInsights {
+  const what = 'Retention insights';
+  const { fields, range, generatedAt } = section(data, 'retention', ['cohorts'], what);
+
+  return {
+    range,
+    generatedAt,
+    cohorts: list(fields['cohorts'], what).map((value) => {
+      const cohort = record(value, ['week', 'accounts', 'weeks'], what);
+      return {
+        week: dayOf(cohort['week'], what),
+        accounts: nullable(cohort['accounts'], (present) => count(present, what)),
+        weeks: list(cohort['weeks'], what).map((share) => between(share, 0, 100, what)),
       };
     }),
   };

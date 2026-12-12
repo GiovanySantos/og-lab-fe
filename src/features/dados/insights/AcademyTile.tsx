@@ -4,6 +4,7 @@ import { Tile, TileTitle } from '../../../components/Tile';
 import type { useAcademyInsights } from '../api/dataApi';
 import { DataState } from '../DataState';
 import { formatCount, formatDataInstant, formatShare } from '../dataFormat';
+import { joinWindowLabels } from '../insightsFormat';
 import { RankList } from './RankList';
 
 interface AcademyTileProps {
@@ -11,7 +12,10 @@ interface AcademyTileProps {
   readonly className?: string;
 }
 
-/** «Aulas ao vivo»: of the people each class was open to, how many joined; and the classes to come. */
+/**
+ * «Aulas ao vivo»: of the people each class was open to, how many joined; when they first came
+ * in against the start; and the classes to come.
+ */
 export function AcademyTile({ academy, className = '' }: AcademyTileProps) {
   const titleId = useId();
 
@@ -40,6 +44,20 @@ export function AcademyTile({ academy, className = '' }: AcademyTileProps) {
                   text: `${formatCount(item.joined)} de ${formatCount(item.eligible)} · ${formatShare(item.joined, item.eligible)}`,
                 }))}
               />
+            )}
+            {data.joinTiming.some((item) => item.joins > 0) && (
+              <>
+                <h3 className="text-sm font-semibold">Quando entram, contando do início</h3>
+                <RankList
+                  label="Quando entram"
+                  items={data.joinTiming.map((item) => ({
+                    key: item.window,
+                    label: joinWindowLabels[item.window],
+                    value: item.joins,
+                    text: `${formatCount(item.joins)} ${item.joins === 1 ? 'entrada' : 'entradas'}`,
+                  }))}
+                />
+              </>
             )}
           </div>
         )}
