@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { IconButton } from '../../../components/IconButton';
-import { TileMessage } from '../../academia/academiaParts';
+import { TileMessage } from '../../../components/TileMessage';
 import { formatVideoTime } from '../../academia/player/videoTime';
 import { CourseDialog } from './CourseDialog';
 import { LessonDialog } from './LessonDialog';

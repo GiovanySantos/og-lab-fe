@@ -2,9 +2,10 @@ import { useRef } from 'react';
 
 import { PageTitle } from '../../components/PageTitle';
 import { Tile } from '../../components/Tile';
+import { TileBackLink } from '../../components/TileBackLink';
+import { TileMessage } from '../../components/TileMessage';
 import { HttpError } from '../../lib/http';
 import { academiaPath } from './academiaPaths';
-import { TileBackLink, TileMessage } from './academiaParts';
 
 interface CourseUnavailableProps {
   readonly query: {

@@ -363,7 +363,7 @@ The staff screen of the app's data (`src/features/dados/`, `/dados`, owner, 2026
 
 ## Section states
 
-Each tile that reads a list has its own states (ESTADO-01 to ESTADO-03), driven by its query; on the Academia OG and «Cursos» they are a `TileMessage` (`src/features/academia/academiaParts.tsx`), centred in the tile's room:
+Each tile that reads a list has its own states (ESTADO-01 to ESTADO-03), driven by its query; on the Academia OG and «Cursos» they are a `TileMessage` (`src/components/TileMessage.tsx`), centred in the tile's room:
 
 - "Carregando cursos…" or the empty message, in a `role="status"` line. Never simulated cards, skeletons or spinners.
 - On error: a `role="alert"` with a pt-BR message and a secondary "Tentar novamente" button. The server's text is never shown.
@@ -463,7 +463,7 @@ The recorded courses of [specs/courses.md](specs/courses.md), as the owner appro
 
 - **Layout.** From `md` two tiles as tall as the content row, each list scrolling inside its own: on `/academia` **Cursos** (`tile-deep-green`, seven columns) beside **Continue de onde parou** (`tile-green`, only when there is something to continue) over **Aulas ao vivo** (dark); on a course, the course (`tile-green`, five columns) beside **Aulas** (dark, seven); on a lesson, the player (dark, eight) beside **Aulas do curso** (`tile-deep-green`, four); on `/gestao/cursos`, the list (five) beside the chosen course (seven). On a phone the tiles stack, «Continue de onde parou» first, and «Cursos» of «Gestão» is one tile per screen.
 - **Rows.** A course, a lesson or a live class is one link, a `rounded-pill` row in `plant-black` at 28 %; the current lesson and the open course are told by a lighter fill with `aria-current`. A lesson's number turns into a check on `success-green` when completed, and its state is always in words («Concluída», «Parou em 12:30», «Não iniciada»).
-- **The way back** of an inner screen is `TileBackLink`, the first thing inside its first tile, since these screens have no header.
+- **The way back** of an inner screen is `TileBackLink` (`src/components/TileBackLink.tsx`), the first thing inside its first tile, since these screens have no header.
 - **The cover photo** fills the course's tile (`object-cover`), decorative (`alt=""`). `cover-scrim-top` and `cover-scrim-bottom` put `plant-black` at 76 % behind each block of text and fade out between them, so `off-white` text keeps 4.5:1 even over a white photo. Without a photo the tile is plain `tile-green`; on a phone a tile with a photo is at least 440 px tall.
 - **The player** (`src/features/academia/player/`): the browser's `<video>` under our own controls, in a region named after the lesson. Nothing plays or loads until the person presses «Assistir à aula» or «Continuar de 06:12». The controls are 44 px; on a phone the time has a line of its own. They sit under the picture and never hide. The seek bar and the volume are native ranges drawn by `media-range` (a `success-green` fill on an `off-white` track at 45 %), which forced colours give back to the browser. Space or K, the arrows, M and F work only while the player holds focus. An unavailable video keeps the player's size, with «Tentar novamente».
 - **Management.** «Subir» and «Descer» are buttons, never dragging; focus stays on the lesson that moved. Refusals of «Publicar curso» and of a move are toasts, so nothing between the buttons and the list moves; the dialogs keep the room of every message. «Verificar link» answers in a room of its own, kept from the start.
