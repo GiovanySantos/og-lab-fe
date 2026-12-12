@@ -30,6 +30,8 @@ Mosaic. From `md`: «Cursos» on the left, one row per course with its name, num
 
 On the left the course: back link, name, description, «4 de 8 aulas · 50%», the bar and «Começar curso», «Continuar curso» or «Rever curso». On the right the lessons in order: number, title, length and state («Concluída», «Parou em 12:30», «Não iniciada»). A row is a link.
 
+**Cover** (owner, 2026-12-12): a course may have a photo, which fills the background of the left tile (`object-fit: cover`, centred). It is decorative (`alt=""`), since the name is beside it. A layer of `plant-black` at 76 % follows the block of text at the top and the one at the bottom, and fades out between them: the text keeps at least 4.5:1 and the progress bar 3:1 even over a white photo. Without a photo the tile stays `tile-green`. On a phone the tile with a cover is at least 440 px tall, so the photo is seen.
+
 ### Lesson (`/academia/cursos/:courseId/aulas/:lessonId`)
 
 The player and, under it, the lesson's number and title, «Concluir aula» (or «Concluída», which undoes it), «Aula anterior» and «Próxima aula». Beside it, the course's lessons, the current one marked by its fill.
@@ -43,6 +45,7 @@ The player and, under it, the lesson's number and title, «Concluir aula» (or �
 
 For admins. «Gestão» gains the tile «Cursos» (how many published, how many drafts, «Gerenciar»). The screen has the courses on the left and the chosen one on the right: name and description, «Publicar» or «Voltar para rascunho», and its lessons, each with «Subir», «Descer», «Editar» and «Excluir».
 
+- **Course dialog**: «Nome do curso», «Descrição curta» and «Foto de capa (opcional)», with a preview, «Escolher foto» or «Trocar foto», and «Remover foto». JPEG, PNG or WebP, up to 5 MB; the refusals say which of the two failed.
 - **Lesson dialog**: «Título», «Link do Google Drive» and «Verificar link», which shows the file's name and length. A lesson is saved only with a link that was checked. The answers of a check:
   - the file is not shared with OG Lab: the message shows the service account's address, with «Copiar», and how to share with it as «Leitor»;
   - the file is not a video, or not an MP4 (H.264 and AAC), which every browser plays;
@@ -73,6 +76,16 @@ For admins. «Gestão» gains the tile «Cursos» (how many published, how many 
 | Cloudflare may limit a site that serves video from outside its paid services | The whole site could suffer | Nothing is cached; ask Cloudflare before production. **Going to production with this source needs the owner's word again** |
 | The free plan allows 10 ms of CPU per request and 100 000 requests a day, shared with the whole app | Video stops, and so may the rest | Measure with a real file on beta first: how much CPU a piece of video costs and how many requests a lesson makes |
 
+## Storing the cover
+
+This is the first image OG Lab receives from a person, so it sets the path that photos in the diaries will follow (2026-12-09: «photos come once storage strips metadata in og-lab-be»).
+
+- og-lab-be checks the file by its content, not by its name or declared type, limits its size and its dimensions, and **stores only the image, with every piece of metadata removed** (EXIF, GPS, XMP, ICC, comments). The browser's work is never relied on for this. The rotation an EXIF tag held is applied or kept by other means, so a phone's photo does not turn on its side.
+- A file that cannot be cleaned is refused, never stored as it came.
+- Covers are served by og-lab-be on the app's own origin, to signed-in people only; the storage has no public address.
+- Replacing or removing a cover, or deleting its course, deletes the stored file.
+- To decide when the backend is designed: where files are kept (Supabase Storage or Cloudflare R2) and how the image is cleaned inside the Worker's 10 ms of CPU.
+
 ## Contract (to be written as fixtures before any code)
 
 | Route | For |
@@ -83,6 +96,7 @@ For admins. «Gestão» gains the tile «Cursos» (how many published, how many 
 | `PUT /academy/lessons/{id}/progress` | Position and stretches watched; the server decides the 90 % |
 | `PUT /academy/lessons/{id}/completion` | «Concluir aula» and undoing it |
 | `GET`, `POST /admin/courses`; `GET`, `PATCH`, `DELETE /admin/courses/{id}` | Courses, publishing included |
+| `PUT`, `DELETE /admin/courses/{id}/cover`; `GET /academy/courses/{id}/cover` | The cover photo |
 | `POST /admin/courses/{id}/lessons`; `PATCH`, `DELETE /admin/lessons/{id}`; `PUT /admin/courses/{id}/lesson-order` | Lessons and their order |
 | `POST /admin/lesson-videos/check` | Checks a pasted Drive link |
 
@@ -90,7 +104,7 @@ The server keeps how a lesson was completed (`watched` or `manual`), so that a f
 
 ## Out of v1
 
-Exams, certificates, extra material, covers, filters and search, comments, downloads, captions, and automatic quality by connection (Drive holds one file per lesson). Captions are the first to add: without them the lessons do not serve deaf members (WCAG 1.2.2).
+Exams, certificates, extra material, filters and search, comments, downloads, captions, and automatic quality by connection (Drive holds one file per lesson). Captions are the first to add: without them the lessons do not serve deaf members (WCAG 1.2.2).
 
 ## Open
 
