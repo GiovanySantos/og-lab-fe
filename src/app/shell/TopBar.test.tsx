@@ -131,7 +131,7 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });
 
-  it('shows «Gestão» to an admin only, before «Sair», marked current inside the area', async () => {
+  it('shows «Gestão» and «Dados» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
     renderAcademiaRoute('/gestao/pessoas', { session: 'admin' });
     await expectFocusedPageTitle('Pessoas');
@@ -151,13 +151,19 @@ describe('TopBar', () => {
     await user.tab();
     expect(gestao).toHaveFocus();
     await user.tab();
+    const dados = within(menu).getByRole('link', { name: 'Dados' });
+    expect(dados).toHaveFocus();
+    expect(dados).toHaveAttribute('href', '/dados/saude');
+    expect(dados).not.toHaveAttribute('aria-current');
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });
 
-  it('shows no «Gestão» link to a student', () => {
+  it('shows no «Gestão» and no «Dados» link to a student', () => {
     const { menu } = renderTopBar();
 
     expect(within(menu).queryByRole('link', { name: 'Gestão' })).not.toBeInTheDocument();
+    expect(within(menu).queryByRole('link', { name: 'Dados' })).not.toBeInTheDocument();
   });
 
   it('signs out with «Sair» and lands on /entrar with its notice', async () => {

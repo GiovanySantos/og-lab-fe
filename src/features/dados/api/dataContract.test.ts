@@ -1,0 +1,98 @@
+import { describe, expect, it } from 'vitest';
+
+import availabilityDefault from '../../../../contracts/data/v1/availability.default.json';
+import availabilityEmpty from '../../../../contracts/data/v1/availability.empty.json';
+import forbidden from '../../../../contracts/data/v1/forbidden.json';
+import invalidInput from '../../../../contracts/data/v1/invalid-input.json';
+import rateLimited from '../../../../contracts/data/v1/rate-limited.json';
+import routesDefault from '../../../../contracts/data/v1/routes.default.json';
+import routesEmpty from '../../../../contracts/data/v1/routes.empty.json';
+import summaryDefault from '../../../../contracts/data/v1/summary.default.json';
+import summaryEmpty from '../../../../contracts/data/v1/summary.empty.json';
+import unavailable from '../../../../contracts/data/v1/unavailable.json';
+import usageDefault from '../../../../contracts/data/v1/usage.default.json';
+import { HttpError, NetworkError } from '../../../lib/httpErrors';
+import {
+  DataContractError,
+  canRetry,
+  dataFailureMessage,
+  dataFailureMessages,
+  dataRefusals,
+  isDataRefusal,
+  parseAvailability,
+  parseRoutes,
+  parseSummary,
+  parseUsage,
+} from './dataContract';
+
+const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
+  new HttpError(fixture.status, fixture.body.error);
+
+describe('contracts/data/v1', () => {
+  it('reads every success fixture', () => {
+    expect(parseSummary(summaryDefault.body).latencyMs).toEqual({ p50: 42, p95: 210, p99: 640 });
+    expect(parseSummary(summaryEmpty.body).latencyMs).toEqual({ p50: null, p95: null, p99: null });
+    expect(parseRoutes(routesDefault.body).items.map((item) => item.route)).toEqual(['/access/me', '/diaries/:id/messages', '/admin/*']);
+    expect(parseRoutes(routesEmpty.body).items).toEqual([]);
+    const [api, site] = parseAvailability(availabilityDefault.body).targets;
+    expect(api?.lastDownAt).toBe('2026-12-12T02:10:00.000Z');
+    expect(site?.lastDownAt).toBeNull();
+    expect(parseAvailability(availabilityEmpty.body).targets).toEqual([]);
+    const usage = parseUsage(usageDefault.body);
+    expect(usage.workerRequests).toEqual({ used: 3100, limit: 100000 });
+    expect(usage.failures).toEqual({ exceededResources: 1, scriptThrewException: 2, internalError: 0 });
+  });
+
+  it('refuses a summary that says more or less than the contract', () => {
+    const summary = summaryDefault.body.summary;
+    const off = (change: object) => () => parseSummary({ summary: { ...summary, ...change } });
+
+    expect(off({ extra: 1 })).toThrow(DataContractError);
+    expect(off({ env: 'dev' })).toThrow(DataContractError);
+    expect(off({ range: '2h' })).toThrow(DataContractError);
+    expect(off({ generatedAt: 'agora' })).toThrow(DataContractError);
+    expect(off({ requests: -1 })).toThrow(DataContractError);
+    expect(off({ perMinute: '2' })).toThrow(DataContractError);
+    expect(off({ latencyMs: { p50: 1, p95: 2 } })).toThrow(DataContractError);
+    expect(off({ latencyMs: { p50: 1, p95: 2, p99: 'x' } })).toThrow(DataContractError);
+    expect(off({ series: {} })).toThrow(DataContractError);
+    expect(off({ series: [{ start: 'x', requests: 1, serverErrors: 0 }] })).toThrow(DataContractError);
+    expect(() => parseSummary({})).toThrow(DataContractError);
+  });
+
+  it('refuses routes, availability and usage off the contract', () => {
+    const item = routesDefault.body.routes.items[0];
+    expect(() => parseRoutes({ routes: { ...routesDefault.body.routes, items: [{ ...item, method: '' }] } })).toThrow(DataContractError);
+    expect(() => parseRoutes({ routes: { ...routesDefault.body.routes, env: 'x' } })).toThrow(DataContractError);
+
+    const availability = availabilityDefault.body.availability;
+    const target = availability.targets[0];
+    expect(() => parseAvailability({ availability: { ...availability, targets: [{ ...target, lastDownAt: 'ontem' }] } })).toThrow(
+      DataContractError,
+    );
+    expect(() =>
+      parseAvailability({ availability: { ...availability, targets: [{ ...target, series: [{ start: target?.series[0]?.start, up: 1 }] }] } }),
+    ).toThrow(DataContractError);
+
+    const usage = usageDefault.body.usage;
+    expect(() => parseUsage({ usage: { ...usage, workerRequests: { used: 1 } } })).toThrow(DataContractError);
+    expect(() => parseUsage({ usage: { ...usage, failures: { exceededResources: 1 } } })).toThrow(DataContractError);
+    expect(() => parseUsage({ usage: { ...usage, scripts: [{ script: 'x', requests: 1 }] } })).toThrow(DataContractError);
+  });
+
+  it('pins the refusals it tells apart to the fixtures, and says each in Portuguese', () => {
+    expect(dataRefusals.forbidden.error).toBe(forbidden.body.error);
+    expect(dataRefusals.rateLimited.error).toBe(rateLimited.body.error);
+    expect(dataRefusals.unavailable.error).toBe(unavailable.body.error);
+    expect(isDataRefusal(refusal(forbidden), 'forbidden')).toBe(true);
+    expect(isDataRefusal(refusal(unavailable), 'forbidden')).toBe(false);
+
+    expect(dataFailureMessage(refusal(forbidden))).toBe(dataFailureMessages[0]);
+    expect(dataFailureMessage(refusal(rateLimited))).toBe(dataFailureMessages[1]);
+    expect(dataFailureMessage(refusal(unavailable))).toBe(dataFailureMessages[2]);
+    expect(dataFailureMessage(refusal(invalidInput))).toBe(dataFailureMessages[3]);
+    expect(dataFailureMessage(new NetworkError('down'))).toBe(dataFailureMessages[3]);
+    expect(canRetry(refusal(forbidden))).toBe(false);
+    expect(canRetry(refusal(unavailable))).toBe(true);
+  });
+});

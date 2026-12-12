@@ -6,6 +6,7 @@ import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { RequireSession } from '../features/auth/RequireSession';
 import { SetPasswordPage } from '../features/auth/SetPasswordPage';
+import { dadosPaths } from '../features/dados/dadosPaths';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
@@ -47,6 +48,31 @@ const gestaoRoute: RouteObject = {
   ],
 };
 
+/**
+ * «Dados», for admins only, like «Gestão»: anyone else gets the not-found page, with no request.
+ * `/dados` leads to «Saúde»; each tab is its own chunk.
+ */
+const dadosRoute: RouteObject = {
+  path: 'dados',
+  element: (
+    <RequireAdmin fallback={<NotFoundPage />}>
+      <Outlet />
+    </RequireAdmin>
+  ),
+  children: [
+    { index: true, element: <Navigate to={dadosPaths.health} replace /> },
+    {
+      path: 'saude',
+      lazy: async () => ({ Component: (await import('../features/dados/SaudePage')).SaudePage }),
+    },
+    {
+      path: 'insights',
+      lazy: async () => ({ Component: (await import('../features/dados/InsightsPage')).InsightsPage }),
+    },
+    { path: '*', element: <NotFoundPage /> },
+  ],
+};
+
 /** The Academia OG and its live class page, built but not routed in the app yet. */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -62,7 +88,7 @@ const academiaAreaRoutes: RouteObject[] = [
 
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
- * page, «Perfil», the given areas and «Gestão». Every path is the app's own: none starts with `/session`,
+ * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
  * `/admin`, `/academy`, `/profile`, `/home` or `/diaries`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
@@ -100,6 +126,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         },
         ...areaRoutes,
         gestaoRoute,
+        dadosRoute,
         { path: '*', element: <NotFoundPage /> },
       ],
     },
@@ -108,7 +135,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 
 /**
  * The app as published (decisions, 2026-12-08 and 2026-12-10): sign-in, the home page, «Perfil»,
- * Diários, «Gestão» for admins, and in the menu «Início» and «Diários» as links and every other
+ * Diários, «Gestão» and «Dados» for admins, and in the menu «Início» and «Diários» as links and every other
  * area "Em breve". No
  * Academia OG and no live class route.
  */
