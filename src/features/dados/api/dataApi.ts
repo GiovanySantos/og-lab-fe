@@ -11,6 +11,14 @@ import {
   parseSummary,
   parseUsage,
 } from './dataContract';
+import {
+  type InsightRange,
+  parseAcademy,
+  parseCommunity,
+  parseDiaries,
+  parseJourney,
+  parseModeration,
+} from './insightsContract';
 
 const health = '/admin/data/health';
 
@@ -93,6 +101,61 @@ export function useUsage() {
   return useQuery({
     queryKey: dataKeys.usage,
     queryFn: ({ signal }) => requestJson('GET', dataPaths.usage, { parse: parseUsage, signal }),
+    ...freshness,
+  });
+}
+
+const insights = '/admin/data/insights';
+
+/** The «Insights» routes of `contracts/data/v1/`: the environment the app runs in, over a period. */
+export const insightPaths = {
+  community: (range: InsightRange) => `${insights}/community?range=${range}`,
+  journey: (range: InsightRange) => `${insights}/journey?range=${range}`,
+  diaries: (range: InsightRange) => `${insights}/diaries?range=${range}`,
+  academy: (range: InsightRange) => `${insights}/academy?range=${range}`,
+  moderation: (range: InsightRange) => `${insights}/moderation?range=${range}`,
+} as const;
+
+export const insightKeys = {
+  section: (name: keyof typeof insightPaths, range: InsightRange) => ['admin', 'data', 'insights', name, range] as const,
+};
+
+export function useCommunityInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('community', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.community(range), { parse: parseCommunity, signal }),
+    ...freshness,
+  });
+}
+
+export function useJourneyInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('journey', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.journey(range), { parse: parseJourney, signal }),
+    ...freshness,
+  });
+}
+
+export function useDiaryInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('diaries', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.diaries(range), { parse: parseDiaries, signal }),
+    ...freshness,
+  });
+}
+
+export function useAcademyInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('academy', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.academy(range), { parse: parseAcademy, signal }),
+    ...freshness,
+  });
+}
+
+export function useModerationInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('moderation', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.moderation(range), { parse: parseModeration, signal }),
     ...freshness,
   });
 }

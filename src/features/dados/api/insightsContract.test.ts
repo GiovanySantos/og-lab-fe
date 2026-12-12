@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+
+import academyDefault from '../../../../contracts/data/v1/insights-academy.default.json';
+import academyEmpty from '../../../../contracts/data/v1/insights-academy.empty.json';
+import communityDefault from '../../../../contracts/data/v1/insights-community.default.json';
+import communityEmpty from '../../../../contracts/data/v1/insights-community.empty.json';
+import diariesDefault from '../../../../contracts/data/v1/insights-diaries.default.json';
+import diariesEmpty from '../../../../contracts/data/v1/insights-diaries.empty.json';
+import journeyDefault from '../../../../contracts/data/v1/insights-journey.default.json';
+import journeyHidden from '../../../../contracts/data/v1/insights-journey.hidden.json';
+import moderationDefault from '../../../../contracts/data/v1/insights-moderation.default.json';
+import moderationEmpty from '../../../../contracts/data/v1/insights-moderation.empty.json';
+import { DataContractError } from './dataContract';
+import { parseAcademy, parseCommunity, parseDiaries, parseJourney, parseModeration } from './insightsContract';
+
+describe('contracts/data/v1, «Insights»', () => {
+  it('reads every fixture as it is', () => {
+    expect(parseCommunity(communityDefault.body)).toEqual(communityDefault.body.community);
+    expect(parseCommunity(communityEmpty.body)).toEqual(communityEmpty.body.community);
+    expect(parseJourney(journeyDefault.body)).toEqual(journeyDefault.body.journey);
+    expect(parseJourney(journeyHidden.body)).toEqual(journeyHidden.body.journey);
+    expect(parseDiaries(diariesDefault.body)).toEqual(diariesDefault.body.diaries);
+    expect(parseDiaries(diariesEmpty.body)).toEqual(diariesEmpty.body.diaries);
+    expect(parseAcademy(academyDefault.body)).toEqual(academyDefault.body.academy);
+    expect(parseAcademy(academyEmpty.body)).toEqual(academyEmpty.body.academy);
+    expect(parseModeration(moderationDefault.body)).toEqual(moderationDefault.body.moderation);
+    expect(parseModeration(moderationEmpty.body)).toEqual(moderationEmpty.body.moderation);
+  });
+
+  it('refuses a body off the contract', () => {
+    const community = communityDefault.body.community;
+    const journey = journeyDefault.body.journey;
+    const diaries = diariesDefault.body.diaries;
+    const moderation = moderationDefault.body.moderation;
+
+    for (const read of [
+      () => parseCommunity({ community: { ...community, range: '24h' } }),
+      () => parseCommunity({ community: { ...community, extra: 1 } }),
+      () => parseCommunity({ community: { ...community, levels: [{ id: 'novato', name: 'Novato', members: -1 }] } }),
+      () => parseCommunity({ community: { ...community, rules: { ...community.rules, publishedAt: 'ontem' } } }),
+      () => parseJourney({ journey: { ...journey, steps: [{ id: 'flew', accounts: 1 }] } }),
+      () => parseDiaries({ diaries: { ...diaries, perDay: [{ day: '12/12/2026', messages: 1 }] } }),
+      () => parseDiaries({ diaries: { ...diaries, heatmap: [{ weekday: 8, hour: 1, messages: 1 }] } }),
+      () => parseDiaries({ diaries: { ...diaries, heatmap: [{ weekday: 1.5, hour: 1, messages: 1 }] } }),
+      () => parseDiaries({ diaries: { ...diaries, topWriters: [{ nickname: '', messages: 1 }] } }),
+      () => parseAcademy({ academy: { ...academyDefault.body.academy, classes: 'x' } }),
+      () => parseModeration({ moderation: { ...moderation, outcomes: null } }),
+      () => parseModeration({ data: moderation }),
+    ]) {
+      expect(read).toThrow(DataContractError);
+    }
+  });
+});

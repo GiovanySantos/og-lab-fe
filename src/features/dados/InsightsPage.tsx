@@ -1,42 +1,98 @@
-import { useId } from 'react';
+import { useIsFetching, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 
+import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
-import { Tile, TileEmptyState, TileTitle } from '../../components/Tile';
+import {
+  dataKeys,
+  useAcademyInsights,
+  useCommunityInsights,
+  useDiaryInsights,
+  useJourneyInsights,
+  useModerationInsights,
+} from './api/dataApi';
+import { insightRanges } from './api/insightsContract';
 import { DadosTabs } from './DadosTabs';
+import { formatDataTime } from './dataFormat';
+import { AcademyTile } from './insights/AcademyTile';
+import { CommunityTile } from './insights/CommunityTile';
+import { DiariesTile } from './insights/DiariesTile';
+import { JourneyTile } from './insights/JourneyTile';
+import { ModerationTile } from './insights/ModerationTile';
+import { PeopleTile } from './insights/PeopleTile';
+import { RhythmTile } from './insights/RhythmTile';
+import { StrainsTile } from './insights/StrainsTile';
+import { insightRangeLabels, readInsightRange } from './insightsFormat';
+import { Segmented } from './Segmented';
+
+const rangeOptions = insightRanges.map((value) => ({ value, label: insightRangeLabels[value].short }));
 
 /**
- * `/dados/insights`: the product's numbers (diaries, strains, members, posts, classes and the
- * members' journey) come in the next steps of the plan approved on 2026-12-12; until then the
- * tab says so.
+ * `/dados/insights`, what the community does (owner, 2026-12-12, the plan's phase 3), read from
+ * the database of the environment the app runs in: the period, then a 12-column mosaic with
+ * «Comunidade» and «Jornada», «Diários» and «Ritmo da semana», then «Genéticas», «Destaques»,
+ * «Aulas ao vivo» and «Moderação». Unlike «Saúde», the page scrolls: each tile takes the height
+ * its numbers need. Five reads on opening; each answer is kept 60 seconds and nothing refreshes
+ * by itself.
  */
 export function InsightsPage() {
-  const titleId = useId();
+  const [params, setParams] = useSearchParams();
+  const queryClient = useQueryClient();
+  const range = readInsightRange(params.get('periodo'));
+  const community = useCommunityInsights(range);
+  const journey = useJourneyInsights(range);
+  const diaries = useDiaryInsights(range);
+  const academy = useAcademyInsights(range);
+  const moderation = useModerationInsights(range);
+  const fetching = useIsFetching({ queryKey: dataKeys.all }) > 0;
 
   return (
     <>
       <title>Insights · Dados · OGLAB</title>
       <PageTitle className="sr-only">Dados: insights</PageTitle>
-      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:min-h-0 md:flex-1">
+      <div className="mt-6 flex flex-col gap-2.5 md:mt-0">
         <div className="flex flex-wrap items-center gap-2.5">
           <DadosTabs />
-        </div>
-        <Tile tone="dark" labelledBy={titleId} className="md:min-h-0 md:flex-1">
-          <TileTitle id={titleId}>Insights</TileTitle>
-          <TileEmptyState
-            icon={<ChartGlyph />}
-            title="Os insights chegam na próxima etapa."
-            hint="Diários, genéticas levadas, membros, posts, curtidas, fotos, aulas e a jornada de cada membro, a partir dos dados do app."
+          <Segmented
+            label="Período"
+            options={rangeOptions}
+            value={range}
+            onChange={(value) => {
+              setParams(
+                (current) => {
+                  const next = new URLSearchParams(current);
+                  next.set('periodo', value);
+                  return next;
+                },
+                { replace: true },
+              );
+            }}
           />
-        </Tile>
+          <div className="flex items-center gap-2.5 md:ml-auto">
+            <p role="status" className="text-sm text-green-gray">
+              {fetching ? 'Atualizando…' : community.data === undefined ? '' : `Atualizado às ${formatDataTime(community.data.generatedAt)}`}
+            </p>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                void queryClient.invalidateQueries({ queryKey: dataKeys.all });
+              }}
+            >
+              Atualizar
+            </Button>
+          </div>
+        </div>
+        <div className="flex flex-col gap-2.5 md:grid md:grid-cols-12">
+          <CommunityTile community={community} range={range} className="md:col-span-8" />
+          <JourneyTile journey={journey} range={range} className="md:col-span-4" />
+          <DiariesTile diaries={diaries} className="md:col-span-8" />
+          <RhythmTile diaries={diaries} className="md:col-span-4" />
+          <StrainsTile diaries={diaries} className="md:col-span-6 xl:col-span-3" />
+          <PeopleTile diaries={diaries} className="md:col-span-6 xl:col-span-3" />
+          <AcademyTile academy={academy} className="md:col-span-6 xl:col-span-3" />
+          <ModerationTile moderation={moderation} className="md:col-span-6 xl:col-span-3" />
+        </div>
       </div>
     </>
-  );
-}
-
-function ChartGlyph() {
-  return (
-    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-    </svg>
   );
 }

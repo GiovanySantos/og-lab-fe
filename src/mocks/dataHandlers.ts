@@ -7,6 +7,16 @@ import clientErrorsEmpty from '../../contracts/data/v1/client-errors.empty.json'
 import errorsDefault from '../../contracts/data/v1/errors.default.json';
 import errorsEmpty from '../../contracts/data/v1/errors.empty.json';
 import forbidden from '../../contracts/data/v1/forbidden.json';
+import insightsCommunityDefault from '../../contracts/data/v1/insights-community.default.json';
+import insightsCommunityEmpty from '../../contracts/data/v1/insights-community.empty.json';
+import insightsJourneyDefault from '../../contracts/data/v1/insights-journey.default.json';
+import insightsJourneyHidden from '../../contracts/data/v1/insights-journey.hidden.json';
+import insightsDiariesDefault from '../../contracts/data/v1/insights-diaries.default.json';
+import insightsDiariesEmpty from '../../contracts/data/v1/insights-diaries.empty.json';
+import insightsAcademyDefault from '../../contracts/data/v1/insights-academy.default.json';
+import insightsAcademyEmpty from '../../contracts/data/v1/insights-academy.empty.json';
+import insightsModerationDefault from '../../contracts/data/v1/insights-moderation.default.json';
+import insightsModerationEmpty from '../../contracts/data/v1/insights-moderation.empty.json';
 import rateLimited from '../../contracts/data/v1/rate-limited.json';
 import routesDefault from '../../contracts/data/v1/routes.default.json';
 import routesEmpty from '../../contracts/data/v1/routes.empty.json';
@@ -19,7 +29,7 @@ import { isMockAdmin } from './mockDirectory';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
 /**
- * `default`: the fixtures, with the period and environment asked for; `busy`: a full day of
+ * `default`: the fixtures, with the period and environment asked for («Insights» too); `busy`: a full day of
  * made-up traffic, for looking at the charts in `npm run dev`; `empty`: nothing in the period;
  * `error`, `forbidden`, `rate-limited`: every route answers that refusal.
  */
@@ -118,5 +128,26 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       );
     })),
     http.get('/admin/data/health/usage', on(() => fixtureResponse(usageDefault))),
+    // «Insights»: the default fixtures, or the quiet ones for `empty` (the journey hidden), with the period asked for.
+    http.get('/admin/data/insights/community', on((request) => {
+      const base = (empty ? insightsCommunityEmpty : insightsCommunityDefault).body.community;
+      return HttpResponse.json({ community: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/journey', on((request) => {
+      const base = (empty ? insightsJourneyHidden : insightsJourneyDefault).body.journey;
+      return HttpResponse.json({ journey: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/diaries', on((request) => {
+      const base = (empty ? insightsDiariesEmpty : insightsDiariesDefault).body.diaries;
+      return HttpResponse.json({ diaries: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/academy', on((request) => {
+      const base = (empty ? insightsAcademyEmpty : insightsAcademyDefault).body.academy;
+      return HttpResponse.json({ academy: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/moderation', on((request) => {
+      const base = (empty ? insightsModerationEmpty : insightsModerationDefault).body.moderation;
+      return HttpResponse.json({ moderation: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
   ];
 }
