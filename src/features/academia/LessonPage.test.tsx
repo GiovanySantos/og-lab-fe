@@ -234,6 +234,73 @@ describe('LessonPage', () => {
     expect(positions[1]).toEqual({ positionSeconds: 2, stretches: [{ from: 1, to: 2 }] });
   });
 
+  it('sends a pause that came during a report as soon as that one is answered', async () => {
+    const held = gate();
+    const positions: unknown[] = [];
+    server.use(
+      http.put(coursePaths.progress(lessonId), async ({ request }) => {
+        positions.push(await request.json());
+        await held.opened;
+        return HttpResponse.json({ progress: { positionSeconds: 1, completed: false } });
+      }),
+    );
+    const { video } = await playLesson();
+
+    video.playTo(1);
+    video.pause();
+    await waitFor(() => {
+      expect(positions).toHaveLength(1);
+    });
+    video.start();
+    video.playTo(2);
+    video.pause();
+    held.open();
+
+    await waitFor(() => {
+      expect(positions).toHaveLength(2);
+    });
+    expect(positions[1]).toEqual({ positionSeconds: 2, stretches: [{ from: 1, to: 2 }] });
+  });
+
+  it('lets a report outlive the page that closes', async () => {
+    const reports = recordRequests(coursePaths.progress(lessonId));
+    const { video } = await playLesson();
+
+    video.playTo(1);
+    video.pause();
+    await waitFor(() => {
+      expect(reports).toHaveLength(1);
+    });
+
+    expect(reports[0]?.keepalive).toBe(true);
+  });
+
+  it('keeps the lesson completed when an older report is answered later', async () => {
+    const held = gate();
+    let answered = false;
+    server.use(
+      http.put(coursePaths.progress(lessonId), async () => {
+        await held.opened;
+        answered = true;
+        return HttpResponse.json({ progress: { positionSeconds: 1, completed: false } });
+      }),
+    );
+    const { user, video } = await playLesson();
+
+    video.playTo(1);
+    video.pause();
+    await user.click(screen.getByRole('button', { name: 'Concluir aula' }));
+    expect(await screen.findByRole('button', { name: 'Concluída' })).toBeInTheDocument();
+    held.open();
+    await waitFor(() => {
+      expect(answered).toBe(true);
+    });
+    // The late answer lands.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByRole('button', { name: 'Concluída' })).toBeInTheDocument();
+  });
+
   it('reports nothing for a lesson only opened', async () => {
     const reports = recordRequests(coursePaths.progress(lessonId));
     const { router } = await openLesson();

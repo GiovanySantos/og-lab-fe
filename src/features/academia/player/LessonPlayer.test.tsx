@@ -168,6 +168,7 @@ describe('LessonPlayer', () => {
     video.end();
 
     expect(screen.getByText('Fim da aula')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Fim da aula.');
     expect(screen.getByRole('link', { name: 'Próxima aula' })).toBeInTheDocument();
     expect(media.play).toHaveBeenCalledTimes(1);
 
@@ -239,6 +240,78 @@ describe('LessonPlayer', () => {
     expect(video.element.muted).toBe(true);
   });
 
+  it('gives back the last volume heard when the sound returns from zero', async () => {
+    const { container, user } = setup();
+    const video = fakeVideo(container);
+    const slider = screen.getByRole('slider', { name: 'Volume' });
+
+    fireEvent.change(slider, { target: { value: '0.5' } });
+    fireEvent.change(slider, { target: { value: '0' } });
+    await user.click(screen.getByRole('button', { name: 'Ativar som' }));
+
+    expect(video.element.muted).toBe(false);
+    expect(video.element.volume).toBe(0.5);
+    expect(slider).toHaveAttribute('aria-valuetext', '50%');
+  });
+
+  it('keeps the sound and the speed chosen when the video comes back', async () => {
+    const { container, update, user } = setup();
+
+    fireEvent.change(screen.getByRole('slider', { name: 'Volume' }), { target: { value: '0.5' } });
+    await user.click(screen.getByRole('button', { name: 'Silenciar' }));
+    await user.click(screen.getByRole('button', { name: 'Velocidade: 1 vez' }));
+    update({ unavailable: true });
+    update({ unavailable: false });
+
+    const { element } = fakeVideo(container);
+    expect(element.muted).toBe(true);
+    expect(element.volume).toBe(0.5);
+    expect(element.playbackRate).toBe(1.25);
+    expect(element.defaultPlaybackRate).toBe(1.25);
+  });
+
+  it('stays paused with a renewed address when the system paused it', async () => {
+    const { container, update, user } = setup();
+    const video = fakeVideo(container);
+
+    await user.click(screen.getByRole('button', { name: 'Assistir à aula' }));
+    video.load(600);
+    video.start();
+    video.playTo(5);
+    // A call, or the headphones taken off.
+    video.pause();
+    update({ src: '/academy/playback/second' });
+
+    expect(media.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('goes on with a renewed address when the system started it again', async () => {
+    const { container, update, user } = setup();
+    const video = fakeVideo(container);
+
+    await user.click(screen.getByRole('button', { name: 'Assistir à aula' }));
+    video.load(600);
+    video.start();
+    video.pause();
+    video.start();
+    video.fail();
+    update({ src: '/academy/playback/second' });
+
+    expect(media.play).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes no key and loses no focus while the video is unavailable', async () => {
+    const { onProgress, update, user } = setup({ startAt: 100 });
+
+    screen.getByRole('button', { name: 'Avançar 10 segundos' }).focus();
+    update({ unavailable: true });
+
+    expect(region()).toHaveFocus();
+    await user.keyboard('{ArrowRight}m');
+    expect(onProgress).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Ativar som', hidden: true })).toBeNull();
+  });
+
   it('goes round the speeds and keeps the one chosen when the video loads again', async () => {
     const { container, user } = setup();
     const video = fakeVideo(container);
@@ -278,6 +351,8 @@ describe('LessonPlayer full screen', () => {
     expect(enter.mock.contexts).toEqual([region()]);
 
     Object.defineProperty(document, 'fullscreenElement', { configurable: true, value: region() });
+    fireEvent(document, new Event('fullscreenchange'));
+    expect(screen.getByRole('button', { name: 'Sair da tela cheia' })).toBeInTheDocument();
     await user.keyboard('f');
     expect(leave).toHaveBeenCalledTimes(1);
   });
