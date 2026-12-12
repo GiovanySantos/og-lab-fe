@@ -17,6 +17,10 @@ import insightsAcademyDefault from '../../contracts/data/v1/insights-academy.def
 import insightsAcademyEmpty from '../../contracts/data/v1/insights-academy.empty.json';
 import insightsModerationDefault from '../../contracts/data/v1/insights-moderation.default.json';
 import insightsModerationEmpty from '../../contracts/data/v1/insights-moderation.empty.json';
+import insightsActivityDefault from '../../contracts/data/v1/insights-activity.default.json';
+import insightsActivityEmpty from '../../contracts/data/v1/insights-activity.empty.json';
+import insightsRetentionDefault from '../../contracts/data/v1/insights-retention.default.json';
+import insightsRetentionEmpty from '../../contracts/data/v1/insights-retention.empty.json';
 import rateLimited from '../../contracts/data/v1/rate-limited.json';
 import routesDefault from '../../contracts/data/v1/routes.default.json';
 import routesEmpty from '../../contracts/data/v1/routes.empty.json';
@@ -148,6 +152,17 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
     http.get('/admin/data/insights/moderation', on((request) => {
       const base = (empty ? insightsModerationEmpty : insightsModerationDefault).body.moderation;
       return HttpResponse.json({ moderation: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    // The active members per day: the fixture's last days, as many as the period has.
+    http.get('/admin/data/insights/activity', on((request) => {
+      const base = (empty ? insightsActivityEmpty : insightsActivityDefault).body.activity;
+      const range = query(request).range;
+      const days = range === '7d' ? 7 : 30;
+      return HttpResponse.json({ activity: { ...base, range, perDay: base.perDay.slice(-days) } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/retention', on((request) => {
+      const base = (empty ? insightsRetentionEmpty : insightsRetentionDefault).body.retention;
+      return HttpResponse.json({ retention: { ...base, range: query(request).range } }, { headers: noStore });
     })),
   ];
 }

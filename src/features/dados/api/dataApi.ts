@@ -14,10 +14,12 @@ import {
 import {
   type InsightRange,
   parseAcademy,
+  parseActivity,
   parseCommunity,
   parseDiaries,
   parseJourney,
   parseModeration,
+  parseRetention,
 } from './insightsContract';
 
 const health = '/admin/data/health';
@@ -114,6 +116,8 @@ export const insightPaths = {
   diaries: (range: InsightRange) => `${insights}/diaries?range=${range}`,
   academy: (range: InsightRange) => `${insights}/academy?range=${range}`,
   moderation: (range: InsightRange) => `${insights}/moderation?range=${range}`,
+  activity: (range: InsightRange) => `${insights}/activity?range=${range}`,
+  retention: (range: InsightRange) => `${insights}/retention?range=${range}`,
 } as const;
 
 export const insightKeys = {
@@ -156,6 +160,22 @@ export function useModerationInsights(range: InsightRange) {
   return useQuery({
     queryKey: insightKeys.section('moderation', range),
     queryFn: ({ signal }) => requestJson('GET', insightPaths.moderation(range), { parse: parseModeration, signal }),
+    ...freshness,
+  });
+}
+
+export function useActivityInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('activity', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.activity(range), { parse: parseActivity, signal }),
+    ...freshness,
+  });
+}
+
+export function useRetentionInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('retention', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.retention(range), { parse: parseRetention, signal }),
     ...freshness,
   });
 }
