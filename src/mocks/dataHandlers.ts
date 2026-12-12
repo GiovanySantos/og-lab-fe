@@ -2,6 +2,8 @@ import { HttpResponse, http } from 'msw';
 
 import availabilityDefault from '../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../contracts/data/v1/availability.empty.json';
+import clientErrorsDefault from '../../contracts/data/v1/client-errors.default.json';
+import clientErrorsEmpty from '../../contracts/data/v1/client-errors.empty.json';
 import errorsDefault from '../../contracts/data/v1/errors.default.json';
 import errorsEmpty from '../../contracts/data/v1/errors.empty.json';
 import forbidden from '../../contracts/data/v1/forbidden.json';
@@ -100,6 +102,13 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       const base = (empty ? errorsEmpty : errorsDefault).body.errors;
       return HttpResponse.json({ errors: { ...base, env, range } }, { headers: noStore });
     })),
+    http.get('/admin/data/health/client-errors', on((request) => {
+      const { env, range } = query(request);
+      const base = (empty ? clientErrorsEmpty : clientErrorsDefault).body.clientErrors;
+      return HttpResponse.json({ clientErrors: { ...base, env, range } }, { headers: noStore });
+    })),
+    // A member's browser error report (`contracts/telemetry/v1/`): accepted, and kept nowhere.
+    http.post('/telemetry/client-errors', () => new HttpResponse(null, { status: 204, headers: noStore })),
     http.get('/admin/data/health/availability', on((request) => {
       const { range } = query(request);
       const base = (empty ? availabilityEmpty : availabilityDefault).body.availability;

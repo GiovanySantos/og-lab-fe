@@ -24,6 +24,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Rotas')).findByRole('table');
   await within(tile('Disponibilidade')).findByText('API');
   await within(tile('Erros')).findByRole('list', { name: 'Erros agrupados' });
+  await within(tile('Erros')).findByRole('list', { name: 'Erros no navegador' });
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
   return { ...rendered, user };
 }
@@ -85,6 +86,11 @@ describe('/dados/saude', () => {
     expect(newest).toHaveTextContent('12/12/2026 11:20 · 503 · GET /diaries/:id/messages · DeadlineExceededError · id 8f1e2d3c4b5a6978-GRU · versão a1b2c3d4');
     expect(older).toHaveTextContent('12/12/2026 06:05 · 502 · POST /session · id 0a1b2c3d4e5f6071-GRU');
     expect(older).not.toHaveTextContent('versão');
+    const [feed, rejection] = within(within(errors).getByRole('list', { name: 'Erros no navegador' })).getAllByRole('listitem');
+    expect(feed).toHaveTextContent('TypeError4 vezes');
+    expect(feed).toHaveTextContent('/diarios/:id · última em 12/12/2026 10:40');
+    expect(feed).toHaveTextContent('renderFeed@index-B3k9x2.js:1 < DiaryFeed@index-B3k9x2.js:1');
+    expect(rejection).toHaveTextContent('NonError (promessa rejeitada)1 vez');
 
     const usage = tile('Plano gratuito hoje');
     expect(within(usage).getByRole('progressbar', { name: 'Requisições dos Workers' })).toHaveAttribute('aria-valuenow', '3');
@@ -156,6 +162,7 @@ describe('/dados/saude', () => {
     expect(await within(await screen.findByRole('region', { name: 'Rotas' })).findByText('Nenhuma requisição no período.')).toBeInTheDocument();
     expect(await within(tile('Disponibilidade')).findByText('Nenhuma verificação no período.')).toBeInTheDocument();
     expect(await within(tile('Erros')).findByText('Nenhum erro 5xx no período.')).toBeInTheDocument();
+    expect(await within(tile('Erros')).findByText('Nenhum erro no navegador no período.')).toBeInTheDocument();
     expect(tile('Erros')).toHaveClass('bg-forest-green');
     expect(within(tile('Sinais vitais')).getAllByText('—')).toHaveLength(2);
   });

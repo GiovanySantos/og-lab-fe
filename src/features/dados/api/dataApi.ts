@@ -5,6 +5,7 @@ import {
   type HealthEnvironment,
   type HealthRange,
   parseAvailability,
+  parseClientErrors,
   parseErrors,
   parseRoutes,
   parseSummary,
@@ -18,6 +19,7 @@ export const dataPaths = {
   summary: (env: HealthEnvironment, range: HealthRange) => `${health}/summary?env=${env}&range=${range}`,
   routes: (env: HealthEnvironment, range: HealthRange) => `${health}/routes?env=${env}&range=${range}`,
   errors: (env: HealthEnvironment, range: HealthRange) => `${health}/errors?env=${env}&range=${range}`,
+  clientErrors: (env: HealthEnvironment, range: HealthRange) => `${health}/client-errors?env=${env}&range=${range}`,
   availability: (range: HealthRange) => `${health}/availability?range=${range}`,
   usage: `${health}/usage`,
 } as const;
@@ -28,6 +30,7 @@ export const dataKeys = {
   summary: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'summary', env, range] as const,
   routes: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'routes', env, range] as const,
   errors: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'errors', env, range] as const,
+  clientErrors: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'client-errors', env, range] as const,
   availability: (range: HealthRange) => ['admin', 'data', 'availability', range] as const,
   usage: ['admin', 'data', 'usage'] as const,
 };
@@ -66,6 +69,14 @@ export function useHealthErrors(env: HealthEnvironment, range: HealthRange) {
   return useQuery({
     queryKey: dataKeys.errors(env, range),
     queryFn: ({ signal }) => requestJson('GET', dataPaths.errors(env, range), { parse: parseErrors, signal }),
+    ...freshness,
+  });
+}
+
+export function useClientErrors(env: HealthEnvironment, range: HealthRange) {
+  return useQuery({
+    queryKey: dataKeys.clientErrors(env, range),
+    queryFn: ({ signal }) => requestJson('GET', dataPaths.clientErrors(env, range), { parse: parseClientErrors, signal }),
     ...freshness,
   });
 }

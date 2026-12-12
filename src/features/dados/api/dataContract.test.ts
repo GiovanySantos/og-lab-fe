@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 
 import availabilityDefault from '../../../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../../../contracts/data/v1/availability.empty.json';
+import clientErrorsDefault from '../../../../contracts/data/v1/client-errors.default.json';
+import clientErrorsEmpty from '../../../../contracts/data/v1/client-errors.empty.json';
 import errorsDefault from '../../../../contracts/data/v1/errors.default.json';
 import errorsEmpty from '../../../../contracts/data/v1/errors.empty.json';
 import forbidden from '../../../../contracts/data/v1/forbidden.json';
@@ -22,6 +24,7 @@ import {
   dataRefusals,
   isDataRefusal,
   parseAvailability,
+  parseClientErrors,
   parseErrors,
   parseRoutes,
   parseSummary,
@@ -96,6 +99,22 @@ describe('contracts/data/v1', () => {
     expect(() => parseErrors({ errors: { ...body, recent: [{ ...occurrence, requestId: '' }] } })).toThrow(DataContractError);
     expect(() => parseErrors({ errors: { ...body, recent: [{ ...occurrence, at: 'agora' }] } })).toThrow(DataContractError);
     expect(() => parseErrors({ errors: { ...body, groups: 'x' } })).toThrow(DataContractError);
+  });
+
+  it('reads the browser errors, with empty frames for a rejection of a non-Error', () => {
+    const clientErrors = parseClientErrors(clientErrorsDefault.body);
+    expect(clientErrors.groups.map((group) => [group.kind, group.errorClass, group.frames])).toEqual([
+      ['error', 'TypeError', 'renderFeed@index-B3k9x2.js:1 < DiaryFeed@index-B3k9x2.js:1'],
+      ['rejection', 'NonError', ''],
+    ]);
+    expect(parseClientErrors(clientErrorsEmpty.body).groups).toEqual([]);
+
+    const body = clientErrorsDefault.body.clientErrors;
+    const group = body.groups[0];
+    expect(() => parseClientErrors({ clientErrors: { ...body, groups: [{ ...group, kind: 'warning' }] } })).toThrow(DataContractError);
+    expect(() => parseClientErrors({ clientErrors: { ...body, groups: [{ ...group, page: '' }] } })).toThrow(DataContractError);
+    expect(() => parseClientErrors({ clientErrors: { ...body, range: '1y' } })).toThrow(DataContractError);
+    expect(() => parseClientErrors({ errors: body })).toThrow(DataContractError);
   });
 
   it('pins the refusals it tells apart to the fixtures, and says each in Portuguese', () => {

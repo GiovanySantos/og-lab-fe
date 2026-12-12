@@ -94,6 +94,24 @@ export interface HealthErrors {
   readonly recent: readonly ErrorOccurrence[];
 }
 
+/** The errors members' browsers reported, of one kind, class, place and page (telemetry v1). */
+export interface ClientErrorGroup {
+  readonly kind: 'error' | 'rejection';
+  readonly errorClass: string;
+  readonly frames: string;
+  readonly page: string;
+  readonly count: number;
+  readonly lastSeenAt: string;
+}
+
+/** `client-errors.default.json`. */
+export interface ClientErrors {
+  readonly env: HealthEnvironment;
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly groups: readonly ClientErrorGroup[];
+}
+
 export interface AvailabilityBucket {
   readonly start: string;
   readonly probes: number;
@@ -288,6 +306,29 @@ export function parseErrors(data: unknown): HealthErrors {
     generatedAt: instant(fields['generatedAt'], 'Errors'),
     groups: list(fields['groups'], 'Errors').map(errorGroup),
     recent: list(fields['recent'], 'Errors').map(errorOccurrence),
+  };
+}
+
+function clientErrorGroup(value: unknown): ClientErrorGroup {
+  const fields = record(value, ['kind', 'errorClass', 'frames', 'page', 'count', 'lastSeenAt'], 'A browser error group');
+  return {
+    kind: oneOf(['error', 'rejection'] as const, fields['kind'], 'A browser error group'),
+    errorClass: text(fields['errorClass'], 'A browser error group'),
+    frames: anyText(fields['frames'], 'A browser error group'),
+    page: text(fields['page'], 'A browser error group'),
+    count: count(fields['count'], 'A browser error group'),
+    lastSeenAt: instant(fields['lastSeenAt'], 'A browser error group'),
+  };
+}
+
+/** `client-errors.default.json`, `client-errors.empty.json`. */
+export function parseClientErrors(data: unknown): ClientErrors {
+  const fields = record(record(data, ['clientErrors'], 'A browser errors body')['clientErrors'], ['env', 'range', 'generatedAt', 'groups'], 'Browser errors');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'Browser errors'),
+    range: oneOf(healthRanges, fields['range'], 'Browser errors'),
+    generatedAt: instant(fields['generatedAt'], 'Browser errors'),
+    groups: list(fields['groups'], 'Browser errors').map(clientErrorGroup),
   };
 }
 

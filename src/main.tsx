@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 
 import { isPublicPagePath } from './features/diarios/public/publicPaths';
 import type { MeetingClientFactory } from './features/live/meetingClient';
+import { startErrorReporting } from './lib/clientErrors';
 import { applyReadingFont, readReadingFont } from './lib/readingFont';
 import './styles/index.css';
 
@@ -45,6 +46,9 @@ if (isPublicPagePath(window.location.pathname)) {
   );
 } else {
   const { App } = await import('./app/App');
+
+  // A member's browser errors go to og-lab-be for «Dados» (contracts/telemetry/v1/).
+  startErrorReporting(window);
 
   createRoot(rootElement).render(
     <StrictMode>
