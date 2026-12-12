@@ -154,4 +154,14 @@ Exams, certificates, extra material, filters and search, comments, downloads, ca
 | 9 | One review of both diffs, with the UI and accessibility audits; fixes; full gates | both | `code-reviewer`, `/code-review`, `ui-ux-specialist`, `accessibility-specialist` | |
 | 10 | The owner's validation on the local stack | | | |
 
+### Interface and accessibility audit (2026-12-12, by reading the code; no screen was seen rendered)
+
+| # | Severity | Where | Finding | Fix |
+|---|---|---|---|---|
+| A1 | High, WCAG 4.1.3 AA | `LessonPlayer.tsx`, the end of the video | «Fim da aula» shows over the picture and is never announced | Say it in the player's `role="status"` |
+| A2 | High, WCAG 4.1.2 A | `LessonPlayer.tsx`, «Tela cheia» | The button keeps its name in full screen, where it leaves it | «Sair da tela cheia» while in full screen |
+| A3 | Medium, WCAG 2.4.3 A to confirm in a browser | `LessonPlayer.tsx`, `unavailable` | The controls turn `invisible`; one that had the focus loses it to the page | Move the focus to the player when it was inside |
+| U1 | Medium | `TileBackLink`, `TileMessage`, in `features/academia` | Gestão uses them too: shared parts belong in `src/components/` | Move them |
+| A4 | Known, WCAG 1.2.2 A | The lessons | No captions in v1, as «Out of v1» says | Owner's decision, first to add |
+
 Pitfalls for the next stages: a Content-Security-Policy failure shows only in the built app, not in `npm run dev`; the course admin routes are mounted before `createAdminRouter`; new secrets also go in og-lab-be's `deploy-cloudflare.yml`; `/academy` has no write guard yet and its new writes need one.
