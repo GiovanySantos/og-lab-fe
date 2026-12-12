@@ -148,9 +148,9 @@ Exams, certificates, extra material, filters and search, comments, downloads, ca
 | 3 | Contract: fixtures, README, validators, mocks | fe | `oglab-contract-change` | Done 2026-12-12 |
 | 4 | Member screens: Academia, course, lesson | fe | `react-specialist`, `oglab-ui` | Done 2026-12-12; routed and in the menu |
 | 5 | Management screens | fe | `react-specialist`, `oglab-ui` | Done 2026-12-12: 109 test files, 1640 tests; `test:layout` still to run (needs Chrome) |
-| 6 | Database | be, `be-academia-courses` | `oglab-db-migration` | |
-| 7 | Services and routes, Drive client, cookie, cover | be | none | |
-| 8 | Local run of both sides; one real file | both | `run` | |
+| 6 | Database | be, `be-academia-courses` | `oglab-db-migration` | Done 2026-12-12: `4392d2b`. `supabase test db` on the owner's stack: 540 of 544; the 4 failures are in two files this branch does not touch and match local rows of earlier work, still to confirm on a clean database (CI) |
+| 7 | Services and routes, Drive client, cookie, cover | be | none | Done 2026-12-12: `f081cf0` to `8b57999`; 98 suites, 2556 tests, 100 % coverage |
+| 8 | Local run of both sides; one real file | both | `run` | Done 2026-12-12 by HTTP, through the app's proxy, with a stand-in for Google serving the owner's own MP4s: create, cover, lessons by link, order, publish, play (the bytes equal the original), progress, completion, delete. In a local `workerd` a piece took about 11 ms of CPU; `4545bce` and `b6c777e` (blocks of 256 KiB) took it to about 5.5 ms. Both Worker dry runs pass. Not tried: Google's real answers, and the player in a browser |
 | 9 | One review of both diffs, with the UI and accessibility audits; fixes; full gates | both | `code-reviewer`, `/code-review`, `ui-ux-specialist`, `accessibility-specialist` | |
 | 10 | The owner's validation on the local stack | | | |
 
