@@ -4,13 +4,14 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import courseDefault from '../../../contracts/academy/v1/course.default.json';
+import coursesDefault from '../../../contracts/academy/v1/courses.default.json';
 import coverDefault from '../../../contracts/academy/v1/cover.default.json';
 import { academyHandlers } from '../../mocks/academyHandlers';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { coursePagePath, lessonPagePath } from './academiaPaths';
-import { coursePaths } from './api/academyQueries';
+import { academyPaths, coursePaths } from './api/academyQueries';
 // Loaded up front, so the lazy route resolves at once.
 import './CourseDetailPage';
 
@@ -98,8 +99,30 @@ describe('CourseDetailPage', () => {
     expect(screen.getByText(line)).toBeInTheDocument();
   });
 
-  it('says a course is gone when the server does not know it, or it is a draft', async () => {
-    renderRoute(coursePagePath('00000000-0000-4000-8000-000000000000'));
+  it('goes on where the Academia OG says, not at an older lesson left halfway', async () => {
+    const lesson = course.lessons[6];
+    server.use(
+      http.get(academyPaths.courses, () =>
+        HttpResponse.json({
+          ...coursesDefault.body,
+          continue: { ...coursesDefault.body.continue, lessonId: lesson?.id, lessonTitle: lesson?.title, lessonNumber: 7 },
+        }),
+      ),
+    );
+    renderRoute(path);
+
+    expect(await screen.findByText('A seguir: Estudo de caso')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Continuar curso' })).toHaveAttribute(
+      'href',
+      lessonPagePath(course.id, lesson?.id ?? ''),
+    );
+  });
+
+  it.each([
+    ['the server does not know it, or it is a draft', '00000000-0000-4000-8000-000000000000'],
+    ['its address is malformed', 'fundamentos'],
+  ])('says a course is gone when %s', async (_case, id) => {
+    renderRoute(coursePagePath(id));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Este curso não está mais disponível.');
     expect(screen.getByRole('link', { name: 'Voltar à Academia OG' })).toBeInTheDocument();

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -8,6 +8,7 @@ import coverDefault from '../../../../contracts/academy/v1/cover.default.json';
 import coverInvalid from '../../../../contracts/academy/v1/cover-invalid.json';
 import forbidden from '../../../../contracts/admin/v1/forbidden.json';
 import stale from '../../../../contracts/academy/v1/stale.json';
+import videoNotShared from '../../../../contracts/academy/v1/video-not-shared.json';
 import { academyHandlers } from '../../../mocks/academyHandlers';
 import { adminCourses, deleteLesson } from '../../../mocks/coursesStore';
 import { fixtureResponse } from '../../../mocks/sessionHandlers';
@@ -232,6 +233,91 @@ describe('a course', () => {
     expect(form.queryByText(photoMessages.type)).not.toBeInTheDocument();
   });
 
+  it('is not sent without the photo still being prepared', async () => {
+    const { user } = await open();
+    const requests = recordRequests(adminCoursePaths.course(fundamentosId));
+    let ready: (jpegBase64: string) => void = () => undefined;
+    vi.mocked(prepareCover).mockReturnValueOnce(
+      new Promise((resolve) => {
+        ready = resolve;
+      }),
+    );
+    await user.click(panel().getByRole('button', { name: 'Editar curso' }));
+    const form = dialog('Editar curso');
+    await user.upload(form.getByLabelText('Arquivo da foto de capa'), new File(['x'], 'capa.jpg', { type: 'image/jpeg' }));
+
+    await user.click(form.getByRole('button', { name: 'Salvar' }));
+    expect(form.getByText(photoMessages.preparing)).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+
+    ready('/9j/nova');
+    await waitFor(() => {
+      expect(form.queryByText(photoMessages.preparing)).not.toBeInTheDocument();
+    });
+    await user.click(form.getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(requests).toHaveLength(1);
+    });
+    await expect(requests[0]?.json()).resolves.toMatchObject({ coverJpegBase64: '/9j/nova' });
+  });
+
+  it('forgets a photo still being prepared when the cover is removed', async () => {
+    const { user } = await open();
+    let ready: (jpegBase64: string) => void = () => undefined;
+    vi.mocked(prepareCover).mockReturnValueOnce(
+      new Promise((resolve) => {
+        ready = resolve;
+      }),
+    );
+    await user.click(panel().getByRole('button', { name: 'Editar curso' }));
+    const form = dialog('Editar curso');
+    await user.upload(form.getByLabelText('Arquivo da foto de capa'), new File(['x'], 'capa.jpg', { type: 'image/jpeg' }));
+    await user.click(form.getByRole('button', { name: 'Remover foto' }));
+    ready('/9j/nova');
+    await act(() => Promise.resolve());
+
+    expect(form.getByText('Sem foto')).toBeInTheDocument();
+    expect(form.getByRole('button', { name: 'Escolher foto' })).toBeInTheDocument();
+  });
+
+  it('says when its saved photo does not load, and tries again', async () => {
+    const { user } = await open();
+    server.use(
+      http.get(adminCoursePaths.cover(fundamentosId), () => HttpResponse.json({ error: 'x' }, { status: 503 }), { once: true }),
+    );
+    await user.click(panel().getByRole('button', { name: 'Editar curso' }));
+    const form = dialog('Editar curso');
+
+    expect(await form.findByText('A foto não carregou.')).toBeInTheDocument();
+    await user.click(form.getByRole('button', { name: 'Carregar de novo' }));
+    expect(await form.findByRole('img', { name: 'Capa escolhida' })).toBeInTheDocument();
+    expect(form.getByRole('button', { name: 'Trocar foto' })).toHaveFocus();
+  });
+
+  it('takes no more than 200 lessons, and says so', async () => {
+    const [lesson] = fundamentos?.lessons ?? [];
+    server.use(
+      http.get(adminCoursePaths.courses, () =>
+        HttpResponse.json({
+          ...adminCoursesDefault.body,
+          courses: [
+            {
+              ...fundamentos,
+              lessons: Array.from({ length: 200 }, (_, index) => ({
+                ...lesson,
+                id: `1b000000-1111-4111-8111-${String(index).padStart(12, '0')}`,
+              })),
+            },
+          ],
+        }),
+      ),
+    );
+    await open();
+
+    expect(panel().getByText('Um curso tem no máximo 200 aulas.')).toBeInTheDocument();
+    expect(panel().getByRole('button', { name: 'Adicionar aula' })).toBeDisabled();
+  });
+
   it('is published and taken back to draft', async () => {
     const { user } = await open(soloVivoId);
     expect(panel().getByText('Só admins veem este curso até você publicar.')).toBeInTheDocument();
@@ -269,6 +355,9 @@ describe('a course', () => {
       expect(within(courseList()).getAllByRole('link')).toHaveLength(3);
     });
     expect(adminCourses()).toHaveLength(3);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Novo curso' })).toHaveFocus();
+    });
   });
 });
 
@@ -306,6 +395,20 @@ describe('a lesson', () => {
     await form.findByText(/^Vídeo verificado/);
     await user.type(form.getByLabelText('Link do Google Drive'), '?usp=sharing');
 
+    expect(form.queryByText(/^Vídeo verificado/)).not.toBeInTheDocument();
+  });
+
+  it('forgets the first check while the same link is checked again', async () => {
+    const { form, user } = await openNewLesson();
+
+    await user.type(form.getByLabelText('Link do Google Drive'), goodLink);
+    await user.click(form.getByRole('button', { name: 'Verificar link' }));
+    await form.findByText(/^Vídeo verificado/);
+    // The file is no longer shared.
+    server.use(http.post(adminCoursePaths.videoCheck, () => fixtureResponse(videoNotShared)));
+    await user.click(form.getByRole('button', { name: 'Verificar link' }));
+
+    expect(await form.findByText(courseRefusals.notShared.text)).toBeInTheDocument();
     expect(form.queryByText(/^Vídeo verificado/)).not.toBeInTheDocument();
   });
 

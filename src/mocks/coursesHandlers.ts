@@ -105,7 +105,8 @@ function isStretch(value: unknown): value is Stretch {
   );
 }
 
-const drivePattern = /^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,100})/;
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const drivePattern =/^https:\/\/drive\.google\.com\/(?:file\/d\/|open\?id=)([\w-]{10,100})/;
 
 /** The file behind a link, or the answer that refuses it. */
 function video(videoUrl: unknown, scenario: VideosScenario): Omit<AdminLesson, 'id' | 'title'> | ContractFixture {
@@ -159,7 +160,12 @@ export function coursesHandlers({ courses, videos = 'default', session = 'defaul
       if (account === null || (adminOnly && !isMockAdmin(account))) {
         return fixtureResponse(adminForbidden);
       }
-      return route({ request, id: typeof params['id'] === 'string' ? params['id'] : '', accountId: account.id });
+      const { id = '' } = params;
+
+      if (typeof id !== 'string' || (id !== '' && !uuidPattern.test(id))) {
+        return fixtureResponse(invalidInput);
+      }
+      return route({ request, id, accountId: account.id });
     };
   const member = (route: Route) => guarded(false, route);
   const admin = (route: Route) => guarded(true, route);

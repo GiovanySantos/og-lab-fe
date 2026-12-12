@@ -4,6 +4,7 @@ import { photoError, photoMaxBytes, photoMessages, prepareCover } from './coverP
 
 /** jsdom draws nothing: these stand in for the browser, and record what was asked of it. */
 const drawImage = vi.fn();
+const fillRect = vi.fn();
 const close = vi.fn();
 let photo: { readonly width: number; readonly height: number };
 /** The encoded size, by the canvas's width and the quality asked. */
@@ -12,7 +13,7 @@ let attempts: { readonly width: number; readonly height: number; readonly type: 
 
 const realGetContext = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'getContext') ?? {};
 
-function giveContext(context: { readonly drawImage: typeof drawImage } | null) {
+function giveContext(context: { readonly drawImage: typeof drawImage; readonly fillRect: typeof fillRect } | null) {
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', { configurable: true, value: () => context });
 }
 
@@ -24,7 +25,7 @@ beforeEach(() => {
     'createImageBitmap',
     vi.fn(() => Promise.resolve({ ...photo, close })),
   );
-  giveContext({ drawImage });
+  giveContext({ drawImage, fillRect });
   vi.spyOn(HTMLCanvasElement.prototype, 'toBlob').mockImplementation(function toBlob(
     this: HTMLCanvasElement,
     done,
@@ -41,6 +42,7 @@ afterEach(() => {
   Object.defineProperty(HTMLCanvasElement.prototype, 'getContext', realGetContext);
   vi.unstubAllGlobals();
   drawImage.mockClear();
+  fillRect.mockClear();
   close.mockClear();
 });
 
@@ -65,8 +67,15 @@ describe('prepareCover', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('fills what a transparent photo leaves empty, which a JPEG would turn black', async () => {
+    await prepareCover(file);
+
+    expect(fillRect).toHaveBeenCalledWith(0, 0, 600, 800);
+    expect(fillRect).toHaveBeenCalledBefore(drawImage);
+  });
+
   it.each([
-    [{ width: 4000, height: 3000 }, { width: 1200, height: 900 }],
+    [{ width: 4000, height: 3000 },{ width: 1200, height: 900 }],
     [{ width: 3000, height: 4000 }, { width: 1200, height: 1600 }],
     [{ width: 1000, height: 4000 }, { width: 400, height: 1600 }],
   ])('fits %o into %o', async (source, fitted) => {
