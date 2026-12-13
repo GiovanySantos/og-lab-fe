@@ -38,7 +38,7 @@ async function openPanel(path = '/gestao') {
   const user = userEvent.setup();
   const rendered = renderRoute(path, { session: 'admin' });
   await within(await screen.findByRole('list', { name: 'Contas' })).findByRole('button', { name: /^Ana Souza/ });
-  await within(tile('Aulas ao vivo')).findByRole('button', { name: /^Editar acesso/ });
+  await within(tile('Aulas ao vivo')).findByRole('button', { name: 'Acesso às aulas ao vivo' });
   await within(tile('Denúncias')).findByRole('list', { name: 'Mensagens denunciadas' });
   return { ...rendered, user };
 }
@@ -527,7 +527,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     const writes = recordRequests(`${adminPaths.liveClasses}/:id/roles`);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     expect(dialog).toHaveClass('max-w-[40rem]');
     expect(group(dialog, 'História e cultura')).toHaveAccessibleDescription('Só para: Turma 2026.');
@@ -551,12 +551,12 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     const writes = recordRequests(`${adminPaths.liveClasses}/:id/roles`);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writes).toEqual([]);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -566,7 +566,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
   it('asks before opening a class to every active account', async () => {
     const { user } = await openPanel();
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Turma 2026' }));
     expect(group(dialog, 'História e cultura')).toHaveAccessibleDescription('Aberta a todas as contas ativas.');
@@ -590,7 +590,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
   it('keeps the dialog open naming a class that failed, the others saved, and shows a stale class\'s current set', async () => {
     const { user } = await openPanel();
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     // Another admin opens «Genética e pesquisa» to «Turma 2026» alone meanwhile.
     const genetics = mockLiveClasses().find((liveClass) => liveClass.title === 'Genética e pesquisa');
@@ -615,7 +615,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     server.use(http.put(`${adminPaths.liveClasses}/:id/roles`, () => fixtureResponse(unavailable)));
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -628,7 +628,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     expect(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' })).toBeChecked();
   });
 
-  it('says when there is no class, with no «Editar acesso»… until the lists arrive', async () => {
+  it('says when there is no class, with no «Acesso ›» until the lists arrive', async () => {
     mockLiveClasses().splice(0, mockLiveClasses().length);
     await openPanelWithoutClasses();
 
@@ -650,7 +650,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     expect(await within(classes).findByText('Não foi possível carregar as aulas ao vivo.')).toBeInTheDocument();
     await user.click(within(classes).getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await within(tile('Aulas ao vivo')).findByRole('button', { name: /^Editar acesso/ })).toBeInTheDocument();
+    expect(await within(tile('Aulas ao vivo')).findByRole('button', { name: 'Acesso às aulas ao vivo' })).toBeInTheDocument();
   });
 });
 

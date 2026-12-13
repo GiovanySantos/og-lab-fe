@@ -20,9 +20,10 @@ interface LiveClassesTileProps {
 }
 
 /**
- * «Aulas ao vivo»: how many have not ended, «Agenda ›», where classes are scheduled, «Editar acesso ›», which opens «Acesso às aulas ao
- * vivo» once the classes and the roles are there, and each class in the order it starts, with
- * its date and its rule in words. From `md` the classes scroll inside the tile.
+ * «Aulas ao vivo»: how many have not ended, «Agenda ›», where classes are scheduled, «Acesso ›»,
+ * which opens «Acesso às aulas ao vivo» once the classes and the roles are there, and each class
+ * in the order it starts, with its date and its rule in words. From `md` the classes scroll
+ * inside the tile. The buttons' names are short so they share the title's line.
  */
 export function LiveClassesTile({ liveClasses, roles, onEdit, agenda, className = '' }: LiveClassesTileProps) {
   const titleId = useId();
@@ -62,8 +63,8 @@ export function LiveClassesTile({ liveClasses, roles, onEdit, agenda, className 
             </ButtonLink>
           )}
           {ready && (
-            <Button variant="secondary" onClick={onEdit} className="gap-1.5">
-              Editar acesso <span aria-hidden="true">›</span>
+            <Button variant="secondary" onClick={onEdit} aria-label="Acesso às aulas ao vivo" className="gap-1.5">
+              Acesso <span aria-hidden="true">›</span>
             </Button>
           )}
         </div>

@@ -81,7 +81,7 @@ function GestaoHome() {
     <>
       <title>Gestão · OGLAB</title>
       <PageTitle className="sr-only">Gestão</PageTitle>
-      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_minmax(0,auto)_minmax(0,1fr)]">
+      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,auto)_minmax(0,auto)_minmax(0,auto)_minmax(9rem,1fr)]">
         <PeopleTile
           accounts={accounts}
           roles={roles}

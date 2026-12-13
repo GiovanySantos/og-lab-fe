@@ -52,7 +52,7 @@ describe('a write that failed', () => {
     expect(isGone(gone)).toBe(true);
     expect(scheduleFailureMessage(gone)).toBe('Esta aula não existe mais. A lista foi atualizada.');
     expect(scheduleFailureMessage(new TypeError('Failed to fetch'))).toBe(
-      'A resposta não chegou. Confira na agenda se a mudança foi feita antes de tentar de novo.',
+      'A resposta não chegou. Confira na agenda se a mudança foi feita.',
     );
   });
 

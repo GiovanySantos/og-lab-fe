@@ -112,7 +112,7 @@ export const scheduleRefusals = {
   hostUnfit: {
     status: 409,
     error: "The teacher's Zoom user cannot hold this live class.",
-    text: 'O usuário do professor no Zoom não pode dar esta aula: falta a licença ou há uma configuração travada na conta. Fale com a equipe.',
+    text: 'No Zoom, o professor está sem licença ou com uma configuração travada. Fale com a equipe.',
   },
   zoomEmailTaken: {
     status: 409,
@@ -122,7 +122,7 @@ export const scheduleRefusals = {
   zoomEmailInUse: {
     status: 409,
     error: 'The Zoom e-mail cannot change while the teacher has a live class that has not ended.',
-    text: 'O professor tem uma aula marcada com outro e-mail do Zoom. Para trocar, espere a aula terminar ou cancele.',
+    text: 'O professor tem aula marcada com outro e-mail do Zoom. Espere a aula terminar ou cancele.',
   },
   stale: {
     status: 409,
@@ -157,7 +157,7 @@ const invalidMessage = 'Confira os dados e o horário e tente de novo.';
 const rateLimitedMessage = 'Muitas mudanças seguidas na agenda. Tente de novo mais tarde.';
 const unavailableMessage = 'Não foi possível concluir agora. Tente de novo em instantes.';
 /** The answer never came, so the write may have gone through. */
-const unknownMessage = 'A resposta não chegou. Confira na agenda se a mudança foi feita antes de tentar de novo.';
+const unknownMessage = 'A resposta não chegou. Confira na agenda se a mudança foi feita.';
 
 /** Every text a write can fail with, whose room the dialogs keep (design-system.md, «Layout stability»). */
 export const scheduleFailureMessages: readonly string[] = [

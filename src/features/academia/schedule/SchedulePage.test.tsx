@@ -289,7 +289,7 @@ describe('«Agendar aula»', () => {
       'another e-mail while a class is on',
       'Ana Souza',
       'nova@example.com',
-      'O professor tem uma aula marcada com outro e-mail do Zoom. Para trocar, espere a aula terminar ou cancele.',
+      'O professor tem aula marcada com outro e-mail do Zoom. Espere a aula terminar ou cancele.',
     ],
   ])('keeps the dialog open and says why: %s', async (_case, teacher, email, message) => {
     const { user } = await open();

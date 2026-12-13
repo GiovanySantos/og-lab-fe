@@ -23,7 +23,7 @@ Recorded courses stay with admins only (2026-12-12, unchanged).
 ### Entrances
 
 - **Academia OG**, tile «Aulas ao vivo»: «Agenda ›», only for who may schedule.
-- **«Gestão»**, tile «Aulas ao vivo»: «Agenda ›» beside «Editar acesso ›», only where the Academia OG is released.
+- **«Gestão»**, tile «Aulas ao vivo»: «Agenda ›» beside «Acesso ›» (the former «Editar acesso ›», shortened so both fit on the title's line), only where the Academia OG is released.
 
 ### Agenda de aulas (`/academia/agenda`)
 
@@ -47,9 +47,9 @@ When the Zoom variables are missing, the screen says «O Zoom ainda não foi con
 | «Professor» | Admins only: the active accounts that may schedule. Fixed after the class is created |
 | «E-mail no Zoom» | The teacher's user in OG Lab's Zoom account. An admin may change it when scheduling; a Mestre reads it. It starts as the sign-in e-mail and is remembered |
 
-- The dialog says: «A aula fica aberta a quem vê a Academia OG. Um admin pode restringir em «Gestão» › «Aulas ao vivo».»
+- The dialog says: «Aberta a quem vê a Academia OG. Um admin restringe em «Gestão» › «Aulas ao vivo».»
 - Refusals: the teacher already has a class at that time; the e-mail is not a user of OG Lab's Zoom account, or belongs to another teacher; the teacher's Zoom user cannot hold this class (no license, or a setting locked in the account); the e-mail cannot change while the teacher has a class that has not ended; someone else is changing the class; Zoom did not answer.
-- When the answer never came: «A resposta não chegou. Confira na agenda se a mudança foi feita antes de tentar de novo.»
+- When the answer never came: «A resposta não chegou. Confira na agenda se a mudança foi feita.»
 - «Cancelar aula» asks first: the class leaves the list and nobody can enter. Members are not told by e-mail, and the dialog says so.
 
 ## Who may do what

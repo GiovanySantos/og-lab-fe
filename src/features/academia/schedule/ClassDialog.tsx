@@ -140,7 +140,7 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
       onCancel={onCancel}
       initialFocusRef={titleRef}
       returnFocusRef={returnFocusRef}
-      size="md"
+      size="lg"
     >
       <TextField
         ref={titleRef}
@@ -153,7 +153,8 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
         errorMessages={lessonTitleMessages}
       />
       <div className="flex flex-col gap-2">
-        <div className="flex flex-wrap gap-4">
+        {/* Level at the foot: a label on two lines never lowers its own field alone. */}
+        <div className="grid items-end gap-x-4 gap-y-6 sm:grid-cols-3">
           <TextField
             ref={dateRef}
             label="Data"
@@ -163,7 +164,6 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
             required
             error={errors.start}
             errorShownIn={startErrorId}
-            className="min-w-40 flex-1"
           />
           <TextField
             label="Horário (de Brasília)"
@@ -173,8 +173,14 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
             required
             error={errors.start}
             errorShownIn={startErrorId}
-            className="min-w-40 flex-1"
           />
+          <SelectField label="Duração" name="durationMinutes" defaultValue={liveClass?.durationMinutes ?? 60}>
+            {lengths.map((minutes) => (
+              <option key={minutes} value={minutes}>
+                {lengthText(minutes)}
+              </option>
+            ))}
+          </SelectField>
         </div>
         <ReservedMessage
           id={startErrorId}
@@ -183,15 +189,8 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
           messageClassName={fieldErrorClasses()}
         />
       </div>
-      <SelectField label="Duração" name="durationMinutes" defaultValue={liveClass?.durationMinutes ?? 60}>
-        {lengths.map((minutes) => (
-          <option key={minutes} value={minutes}>
-            {lengthText(minutes)}
-          </option>
-        ))}
-      </SelectField>
       {picksTeacher ? (
-        <>
+        <div className="grid gap-x-4 gap-y-6 sm:grid-cols-[2fr_3fr]">
           <SelectField
             label="Professor"
             name="hostId"
@@ -220,11 +219,11 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
             }}
             autoComplete="off"
             required
-            hint="O usuário do professor na conta Zoom da OG Lab. É em nome dele que o professor inicia a aula."
+            hint="A aula é iniciada em nome deste usuário do Zoom."
             error={errors.zoomEmail}
             errorMessages={emailMessages}
           />
-        </>
+        </div>
       ) : (
         <div className="flex flex-col gap-1 rounded-pill bg-plant-black/40 px-4 py-3 text-sm">
           {isAdmin && liveClass?.host != null && (
@@ -244,7 +243,7 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
       )}
       {liveClass === undefined && (
         <p className="text-sm">
-          A aula fica aberta a quem vê a Academia OG. Um admin pode restringir em «Gestão» › «Aulas ao vivo».
+          Aberta a quem vê a Academia OG. Um admin restringe em «Gestão» › «Aulas ao vivo».
         </p>
       )}
     </FormDialog>

@@ -332,7 +332,7 @@ const gestaoDialogs: readonly { readonly name: string; readonly clicks: readonly
   { name: 'Desativar', clicks: ['^Ana Souza', '^Desativar$'] },
   { name: 'Cargo', clicks: ['^Turma 2026'] },
   { name: 'Cargo recusado', clicks: ['^Turma 2026', '^Excluir cargo$'] },
-  { name: 'Acesso às aulas ao vivo', clicks: ['^Editar acesso'] },
+  { name: 'Acesso às aulas ao vivo', clicks: ['^Acesso ›'] },
   { name: 'Mensagem denunciada', clicks: ['^Vendo sementes'] },
   { name: 'Suspender', clicks: ['^Vendo sementes', '^Suspender @'] },
 ];
