@@ -71,7 +71,7 @@ The Server-to-Server app gains three scopes: `meeting:write:meeting:admin`, `mee
 
 Zoom and the database cannot commit together. So each creation and each edit first takes a **reservation** in the database, valid for 2 minutes, in a table of its own (never a `live_classes` row without a number, which would fail the whole list):
 
-1. `begin` decides everything under a lock on the teacher: the right, the version, the start and the overlap, with other reservations counted. A class with a reservation in force refuses another write.
+1. `begin` decides everything under a lock (one for every schedule write, not one per teacher as first drawn: a reservation also keeps another teacher from taking the same Zoom e-mail): the right, the version, the start and the overlap, with other reservations counted. A class with a reservation in force refuses another write.
 2. Zoom is called.
 3. `finish` turns the reservation into the class, or the edit, in one transaction. It decides nothing again.
 4. `abandon` drops the reservation and answers `abandoned` or `finished`. **Only `abandoned` allows deleting the meeting at Zoom**: a write that committed without answering never loses its meeting.
@@ -87,7 +87,7 @@ Steps 3 and 4 and the clean-up at Zoom have a deadline of their own and go on wh
 - **A creation whose answer never came** may leave a meeting in the teacher's Zoom list. The message says which button to use; the class's id in `agenda` identifies the leftover.
 - **One class at a time per teacher**: a license hosts one meeting at a time. The lock refuses overlaps and an exclusion constraint on teacher and period has the last word.
 - **A client and a circuit breaker of its own.** Failures while scheduling never pause the members' join. A creation waits up to 8 s, the other calls 4 s.
-- **Limits**: 20 writes an hour per account, and 40 a day (UTC) per teacher, under Zoom's 100 a day per host.
+- **Limits**: 20 writes an hour per account, and 40 creations and edits per teacher in the last 24 hours, under Zoom's 100 a day (UTC) per host.
 
 | Zoom | Answer |
 |---|---|
