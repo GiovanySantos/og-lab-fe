@@ -11,6 +11,7 @@ const schedulePath = '/academy/live-class-schedule';
 export const schedulePaths = {
   schedule: schedulePath,
   liveClass: (id: string) => `${schedulePath}/${encodeURIComponent(id)}`,
+  start: (id: string) => `${schedulePath}/${encodeURIComponent(id)}/start`,
 } as const;
 
 export const scheduleKey = [...academyKeys.all, 'live-class-schedule'] as const;

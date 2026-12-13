@@ -6,12 +6,15 @@ import busy from '../../contracts/academy/v1/live-class-schedule.busy.json';
 import scheduleError from '../../contracts/academy/v1/live-class-schedule.error.json';
 import hostUnfit from '../../contracts/academy/v1/live-class-schedule.host-unfit.json';
 import meetingMissing from '../../contracts/academy/v1/live-class-schedule.meeting-missing.json';
+import notStartable from '../../contracts/academy/v1/live-class-schedule.not-startable.json';
+import startFixture from '../../contracts/academy/v1/live-class-schedule.start.json';
 import started from '../../contracts/academy/v1/live-class-schedule.started.json';
 import zoomUnavailable from '../../contracts/academy/v1/live-class-schedule.zoom-unavailable.json';
 import notFound from '../../contracts/academy/v1/not-found.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import { schedulePaths } from '../features/academia/schedule/scheduleApi';
-import { parseSchedule } from '../features/academia/schedule/scheduleContract';
+import { parseSchedule, parseScheduledClassBody } from '../features/academia/schedule/scheduleContract';
+import { parseStartResponse } from '../features/live/liveContract';
 import { server } from '../test/server';
 import { anaId, brunoId, findMockAccount, makeMockTeacher } from './mockDirectory';
 import { readScheduleScenario, scheduleHandlers } from './scheduleHandlers';
@@ -116,6 +119,30 @@ describe('the schedule mock', () => {
     await expectFixture(await edit('Aula ocupada'), busy);
     await expectFixture(await edit('Aula sumida'), meetingMissing);
     await expectFixture(await call(token, 'PATCH', schedulePaths.liveClass(brunosId), draft()), invalidInput);
+  });
+
+  it('starts a class for its own teacher only, from 15 minutes before it', async () => {
+    const [admin, teacher] = [tokenOf('admin'), tokenOf('teacher')];
+    const opened = await call(teacher, 'POST', schedulePaths.start(anasId));
+
+    expect(parseStartResponse(await opened.json())).toEqual(startFixture.body.start);
+    await expectFixture(await call(admin, 'POST', schedulePaths.start(anasId)), notFound);
+    await expectFixture(await call(admin, 'POST', schedulePaths.start(brunosId)), notStartable);
+    await expectFixture(await call(teacher, 'POST', schedulePaths.start(anasId), {}), invalidInput);
+  });
+
+  it('never moves a class its teacher opened', async () => {
+    const token = tokenOf('admin');
+    const soon = { ...draft(), startsAt: brasiliaInstant(Date.now() + 12 * 60_000) };
+    const created = await call(token, 'POST', undefined, { ...soon, ...named });
+    const { id, version } = parseScheduledClassBody(await created.json());
+
+    expect((await call(token, 'POST', schedulePaths.start(id))).status).toBe(200);
+    await expectFixture(
+      await call(token, 'PATCH', schedulePaths.liveClass(id), { ...soon, expectedVersion: version }),
+      started,
+    );
+    expect((await call(token, 'DELETE', schedulePaths.liveClass(id))).status).toBe(204);
   });
 
   it('plays each scenario', async () => {

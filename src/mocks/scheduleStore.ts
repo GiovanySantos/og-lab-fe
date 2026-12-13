@@ -15,6 +15,8 @@ interface StoredClass {
   readonly version: number;
   readonly hostId: string | null;
   readonly meetingNumber: string;
+  /** Whether its teacher already opened it: from then on it is never moved. */
+  readonly opened: boolean;
 }
 
 interface ScheduleState {
@@ -29,6 +31,7 @@ export type ScheduleRefusal =
   | 'invalidInput'
   | 'stale'
   | 'started'
+  | 'notStartable'
   | 'hostBusy'
   | 'zoomEmailTaken'
   | 'zoomEmailInUse';
@@ -68,6 +71,7 @@ function seed(): ScheduleState {
       durationMinutes,
       version,
       meetingNumber,
+      opened: false,
       hostId: host?.id ?? null,
       startsAt: brasiliaInstant(Date.now() + (starts[index] ?? 0)),
     })),
@@ -93,12 +97,17 @@ function upcoming(): readonly StoredClass[] {
 }
 
 function view(item: StoredClass, actor: Actor): ScheduledClass {
-  const { hostId, ...facts } = item;
+  const { id, title, startsAt, durationMinutes, version, hostId, meetingNumber } = item;
 
   return {
-    ...facts,
+    id,
+    title,
+    startsAt,
+    durationMinutes,
+    version,
+    meetingNumber,
     status: startOf(item) <= Date.now() ? 'live' : 'scheduled',
-    host: hostId === null ? null : { id: hostId, name: state.teachers.find(({ id }) => id === hostId)?.name ?? null },
+    host: hostId === null ? null : { id: hostId, name: state.teachers.find((teacher) => teacher.id === hostId)?.name ?? null },
     isMine: hostId === actor.id,
   };
 }
@@ -164,6 +173,7 @@ export function createClass(
     version: 1,
     hostId: teacher.id,
     meetingNumber: String(80_000_000_000 + state.nextId),
+    opened: false,
   };
 
   state.classes = [...state.classes, created];
@@ -185,7 +195,7 @@ export function updateClass(
   if (current.version !== expectedVersion) {
     return refuse('stale');
   }
-  if (startOf(current) <= Date.now() + 2 * minuteMs) {
+  if (current.opened || startOf(current) <= Date.now() + 2 * minuteMs) {
     return refuse('started');
   }
   if (
@@ -202,6 +212,26 @@ export function updateClass(
 
   state.classes = state.classes.map((item) => (item.id === id ? saved : item));
   return ok(view(saved, actor));
+}
+
+/** Only its own teacher, admins included, opens a class; answers its meeting's number and their name. */
+export function startClass(
+  actor: Actor,
+  id: string,
+): ScheduleOutcome<{ readonly meetingNumber: string; readonly userName: string }> {
+  const current = find(id, actor);
+
+  if (current === undefined || current.hostId !== actor.id) {
+    return refuse('notFound');
+  }
+  if (startOf(current) > Date.now() + 15 * minuteMs) {
+    return refuse('notStartable');
+  }
+  state.classes = state.classes.map((item) => (item.id === id ? { ...item, opened: true } : item));
+  return ok({
+    meetingNumber: current.meetingNumber,
+    userName: state.teachers.find((teacher) => teacher.id === actor.id)?.name ?? '',
+  });
 }
 
 export function cancelClass(actor: Actor, id: string): ScheduleOutcome<null> {
