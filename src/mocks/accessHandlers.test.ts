@@ -117,6 +117,7 @@ describe('the access mocks', () => {
       'diarios.view',
       'diarios.participate',
       'diarios.create-space',
+      'academia.aula-ao-vivo.create-content',
       'parceiros.empreendedores.create-space',
     ]);
 
