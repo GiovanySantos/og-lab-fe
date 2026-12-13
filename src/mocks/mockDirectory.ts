@@ -2,6 +2,7 @@ import accountsDefault from '../../contracts/admin/v1/accounts.default.json';
 import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.json';
 import rolesDefault from '../../contracts/admin/v1/roles.default.json';
 import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
+import { seededFunctionIds } from '../features/access/accessContract';
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { resetMockMailbox } from './mockMailbox';
 
@@ -95,4 +96,13 @@ export function findMockAccountByEmail(email: string): MockAccount | undefined {
 
 export function isMockAdmin(account: MockAccount): boolean {
   return account.roleIds.includes(adminRoleId);
+}
+
+/** Gives the account the function Mestre, which may schedule live classes. */
+export function makeMockTeacher(id: string): void {
+  const account = findMockAccount(id);
+
+  if (account !== undefined && !account.roleIds.includes(seededFunctionIds.mestre)) {
+    account.roleIds.push(seededFunctionIds.mestre);
+  }
 }

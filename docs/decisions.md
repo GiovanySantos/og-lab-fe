@@ -909,3 +909,13 @@ Decided by: owner (what a course is, who manages it, the Drive pilot, what compl
 - **A course holds at most 200 lessons.** «Adicionar aula» turns off there, and og-lab-be refuses one more.
 - **The Academia OG is routed and in the menu, except in production** (owner, 2026-12-12), the live class page included. At `oglab.app.br` it stays «Em breve» and its pages do not exist, until the videos' source is approved there and the live room is published. Beta and production run the same build, so the app reads its own address (`src/app/academiaRelease.ts`). «Gestão» › «Cursos» is open to admins everywhere, and says in production that the videos are not set up. There is one route table again: `academiaRoutes`, `comingSoonNavigationAreas` and the tests' `renderAcademiaRoute` are gone. This ends "The Academia OG and the live class are not routed" (2026-12-08).
 - **`npm run dev:be` mocks no course**: og-lab-be answers every academy route.
+
+## 2026-12-13: Live classes are scheduled in the app
+
+Decided by: owner (one paid Zoom account of OG Lab, who schedules, that OG Lab creates the meeting, that the teacher gives the class inside the site, the screens on the prototype), Tech Lead (how). Recorded in [specs/live-class-scheduling.md](specs/live-class-scheduling.md), [`contracts/academy/v1/`](../contracts/academy/v1/README.md) and [design-system.md](design-system.md#academia-og).
+
+- **Admins and who has the function Mestre schedule**, in «Agenda de aulas» (`/academia/agenda`): an admin every class, a teacher only their own. Anyone else gets the not-found page, with no request. The right is `create-content` on the page `academia.aula-ao-vivo` of the access catalogue, and og-lab-be decides it again on every request.
+- **og-lab-be creates, changes and deletes the Zoom meeting**, so nobody sets a meeting up by hand. A refusal of Zoom's is told apart and said in words; an answer that never came is never said to have saved nothing.
+- **The dialog keeps the version of the class it opened with.** A change someone else made meanwhile is refused and shown, never overwritten.
+- **Times are Brasília's**, typed and shown, whatever the browser's own time zone.
+- **Who may enter a class stays in «Gestão» › «Aulas ao vivo»**, for admins: a new class is open to everyone who sees the Academia OG.

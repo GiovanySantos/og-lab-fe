@@ -10,6 +10,7 @@ import { homeHandlers } from '../mocks/homeHandlers';
 import { liveHandlers } from '../mocks/liveHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
 import { publicDiariesHandlers } from '../mocks/publicDiariesHandlers';
+import { scheduleHandlers } from '../mocks/scheduleHandlers';
 import { sessionHandlers } from '../mocks/sessionHandlers';
 
 export const server = setupServer(
@@ -19,6 +20,7 @@ export const server = setupServer(
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),
+  ...scheduleHandlers({ schedule: 'default' }),
   ...liveHandlers({ liveJoin: 'default' }),
   ...profileHandlers({ profile: 'default' }),
   ...homeHandlers({ notices: 'default', rules: 'accepted' }),

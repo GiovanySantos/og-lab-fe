@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 
+import { academiaReleased } from '../../app/academiaRelease';
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
 import { useToast } from '../../components/toastContext';
@@ -121,6 +122,7 @@ function GestaoHome() {
           onEdit={() => {
             setDialog({ kind: 'liveAccess' });
           }}
+          agenda={academiaReleased(window.location.hostname)}
           className={`md:col-span-5 md:col-start-8 md:row-start-4 ${tileFit}`}
         />
       </div>

@@ -8,3 +8,10 @@ export function coursePagePath(courseId: string): string {
 export function lessonPagePath(courseId: string, lessonId: string): string {
   return `${coursePagePath(courseId)}/aulas/${encodeURIComponent(lessonId)}`;
 }
+
+/** «Agenda de aulas», only for who may schedule live classes. */
+export const schedulePagePath = `${academiaPath}/agenda`;
+
+export function scheduledClassPath(classId: string): string {
+  return `${schedulePagePath}/${encodeURIComponent(classId)}`;
+}

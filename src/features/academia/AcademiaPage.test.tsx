@@ -1,9 +1,10 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import { academyHandlers } from '../../mocks/academyHandlers';
 import { setCompletion, publishedLesson } from '../../mocks/coursesStore';
+import { makeMockTeacher } from '../../mocks/mockDirectory';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { testUser } from '../../test/testAuthClient';
@@ -23,6 +24,19 @@ describe('AcademiaPage', () => {
       'Continue de onde parou',
       'Aulas ao vivo',
     ]);
+  });
+
+  it('leads to the agenda only who may schedule live classes', async () => {
+    renderRoute('/academia');
+    await screen.findByRole('list', { name: 'Aulas ao vivo' });
+    expect(within(tile('Aulas ao vivo')).queryByRole('link', { name: 'Agenda' })).not.toBeInTheDocument();
+    cleanup();
+
+    makeMockTeacher(testUser.id);
+    renderRoute('/academia');
+    const agenda = await screen.findByRole('link', { name: 'Agenda' });
+    expect(tile('Aulas ao vivo')).toContainElement(agenda);
+    expect(agenda).toHaveAttribute('href', '/academia/agenda');
   });
 
   it('lists each published course with its state, its lessons and its progress, leading to its page', async () => {

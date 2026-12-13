@@ -15,6 +15,7 @@ import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiarie
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
 import { profileHandlers, readProfileScenario } from './profileHandlers';
+import { readScheduleScenario, scheduleHandlers } from './scheduleHandlers';
 import {
   readEmailLinkScenario,
   readLoginScenario,
@@ -57,6 +58,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),
+    ...scheduleHandlers({ schedule: readScheduleScenario(params.get('schedule')), session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
     ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
     ...homeHandlers({

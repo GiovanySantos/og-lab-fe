@@ -1,6 +1,7 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
+import { RequireSchedule } from '../features/academia/schedule/RequireSchedule';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -77,7 +78,7 @@ const dadosRoute: RouteObject = {
   ],
 };
 
-/** The Academia OG: its first screen and, each its own chunk, a course, a lesson and the live class page. */
+/** The Academia OG: its first screen and, each its own chunk, a course, a lesson, the agenda and the live class page. */
 const academiaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
   {
@@ -87,6 +88,22 @@ const academiaRoutes: RouteObject[] = [
   {
     path: 'academia/cursos/:courseId/aulas/:lessonId',
     lazy: async () => ({ Component: (await import('../features/academia/LessonPage')).LessonPage }),
+  },
+  {
+    // «Agenda de aulas», only for who may schedule; anyone else gets the not-found page, with no request.
+    path: 'academia/agenda',
+    element: (
+      <RequireSchedule fallback={<NotFoundPage />}>
+        <Outlet />
+      </RequireSchedule>
+    ),
+    children: [
+      {
+        path: ':classId?',
+        lazy: async () => ({ Component: (await import('../features/academia/schedule/SchedulePage')).SchedulePage }),
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
   },
   {
     path: liveClassRoute,

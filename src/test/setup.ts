@@ -9,6 +9,7 @@ import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockHome } from '../mocks/homeHandlers';
 import { resetMockDirectory } from '../mocks/mockDirectory';
 import { resetMockProfiles } from '../mocks/profileHandlers';
+import { resetMockSchedule } from '../mocks/scheduleStore';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
 import { installDialogPolyfill } from './dialogPolyfill';
@@ -39,6 +40,7 @@ afterEach(async () => {
   resetMockHome();
   resetMockDiaries();
   resetMockCourses();
+  resetMockSchedule();
 
   const unexpected = unhandledRequests.splice(0);
   if (unexpected.length > 0) {

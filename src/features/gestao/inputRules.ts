@@ -43,19 +43,26 @@ export function normalizeEmail(value: string): string {
   return value.trim().toLowerCase();
 }
 
+const emailMissing = 'Informe o e-mail.';
+const emailTooLong = 'Use no máximo 254 caracteres.';
+const emailMalformed = 'Informe o e-mail no formato nome@exemplo.com.';
+
+/** Every error an e-mail can show, for a field that keeps their room. */
+export const emailMessages: readonly string[] = [emailMissing, emailTooLong, emailMalformed];
+
 /** Text on both sides of exactly one `@`, at most 254 characters; the server decides the rest. */
 export function emailError(value: string): string | undefined {
   const email = normalizeEmail(value);
 
   if (email === '') {
-    return 'Informe o e-mail.';
+    return emailMissing;
   }
   if (email.length > 254) {
-    return 'Use no máximo 254 caracteres.';
+    return emailTooLong;
   }
 
   const [local = '', domain = '', ...rest] = email.split('@');
-  return rest.length === 0 && local !== '' && domain !== '' ? undefined : 'Informe o e-mail no formato nome@exemplo.com.';
+  return rest.length === 0 && local !== '' && domain !== '' ? undefined : emailMalformed;
 }
 
 /** 2 to 100 characters after trimming; empty means no search. */

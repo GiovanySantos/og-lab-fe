@@ -7,11 +7,13 @@ import { ProgressBar } from '../../components/ProgressBar';
 import { Tile, TileTitle } from '../../components/Tile';
 import { TileMessage } from '../../components/TileMessage';
 import { liveClassPagePath } from '../live/livePaths';
-import { coursePagePath, lessonPagePath } from './academiaPaths';
+import { coursePagePath, lessonPagePath, schedulePagePath } from './academiaPaths';
 import type { ContinueLesson, Course, LiveClass } from './api/academyContract';
 import { useCourses, useLiveClasses } from './api/academyQueries';
 import { courseStateText, lessonStateText, lessonsText } from './courseText';
 import { formatLiveDate } from './formatLiveDate';
+import { LiveStatusChip } from './schedule/LiveStatusChip';
+import { useMaySchedule } from './schedule/scheduleAccess';
 
 /**
  * The Academia OG (docs/specs/courses.md, approved on the prototype, 2026-12-12): a mosaic with
@@ -51,6 +53,8 @@ interface ListTileProps<T> {
   readonly empty: string;
   readonly error: string;
   readonly className: string;
+  /** A link beside the title, only for who may follow it. */
+  readonly action?: ReactNode;
   readonly children: (item: T) => ReactNode;
 }
 
@@ -64,6 +68,7 @@ function ListTile<T extends { readonly id: string }>({
   empty,
   error,
   className,
+  action,
   children,
 }: ListTileProps<T>) {
   const titleId = useId();
@@ -98,7 +103,15 @@ function ListTile<T extends { readonly id: string }>({
 
   return (
     <Tile tone={tone} labelledBy={titleId} className={className}>
-      <TileTitle id={titleId}>{title}</TileTitle>
+      {action === undefined ? (
+        <TileTitle id={titleId}>{title}</TileTitle>
+      ) : (
+        // One button tall with or without the link, so the list never moves when it appears.
+        <div className="flex min-h-11.5 flex-wrap items-center justify-between gap-2.5">
+          <TileTitle id={titleId}>{title}</TileTitle>
+          {action}
+        </div>
+      )}
       {content}
     </Tile>
   );
@@ -141,11 +154,9 @@ function CourseRow({ course }: { readonly course: Course }) {
   );
 }
 
-function StateChip({ children, live = false }: { readonly children: string; readonly live?: boolean }) {
+function StateChip({ children }: { readonly children: string }) {
   return (
-    <span
-      className={`flex-none rounded-full border border-transparent bg-plant-black/40 px-3 py-0.5 text-sm font-semibold whitespace-nowrap ${live ? 'text-og-gold' : ''}`}
-    >
+    <span className="flex-none rounded-full border border-transparent bg-plant-black/40 px-3 py-0.5 text-sm font-semibold whitespace-nowrap">
       {children}
     </span>
   );
@@ -175,6 +186,7 @@ function ContinueTile({ lesson, className }: { readonly lesson: ContinueLesson; 
 
 function LiveClassesTile({ className }: { readonly className: string }) {
   const query = useLiveClasses();
+  const maySchedule = useMaySchedule();
 
   return (
     <ListTile
@@ -186,6 +198,13 @@ function LiveClassesTile({ className }: { readonly className: string }) {
       empty="Nenhuma aula ao vivo disponível no momento."
       error="Não foi possível carregar as aulas ao vivo."
       className={className}
+      action={
+        maySchedule && (
+          <ButtonLink variant="secondary" to={schedulePagePath} className="gap-1.5">
+            Agenda <span aria-hidden="true">›</span>
+          </ButtonLink>
+        )
+      }
     >
       {(liveClass) => <LiveClassRow liveClass={liveClass} />}
     </ListTile>
@@ -194,13 +213,11 @@ function LiveClassesTile({ className }: { readonly className: string }) {
 
 /** Leads to the class's page, which joins only when asked there (LIVE-08). */
 function LiveClassRow({ liveClass }: { readonly liveClass: LiveClass }) {
-  const live = liveClass.status === 'live';
-
   return (
     <Link to={liveClassPagePath(liveClass.id)} className={rowClasses}>
       <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
         <span className="font-semibold wrap-anywhere">{liveClass.title}</span>
-        <StateChip live={live}>{live ? 'Ao vivo' : 'Agendada'}</StateChip>
+        <LiveStatusChip status={liveClass.status} />
       </span>
       <time dateTime={liveClass.startsAt} className="text-sm">
         {formatLiveDate(liveClass.startsAt)}

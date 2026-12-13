@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import unavailable from '../../../contracts/admin/v1/unavailable.json';
 import forbidden from '../../../contracts/diaries/v1/forbidden.json';
+import { academiaReleased } from '../../app/academiaRelease';
 import { buttonClasses } from '../../components/buttonClasses';
 import { type ReportsScenario, diariesHandlers, mockMessageExists, resetMockDiaries } from '../../mocks/diariesHandlers';
 import { mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
@@ -16,7 +17,16 @@ import { adminPaths } from './api/adminApi';
 // Loaded up front, so the route's lazy import resolves at once.
 import './GestaoHomePage';
 
-const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
+vi.mock('../../app/academiaRelease', async (original) => ({
+  ...(await original<typeof import('../../app/academiaRelease')>()),
+  academiaReleased: vi.fn(() => true),
+}));
+
+afterEach(() => {
+  vi.mocked(academiaReleased).mockReturnValue(true);
+});
+
+const turmaId ='5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
 /** @stoned's message in «Zion: solo vivo», the newest reported. */
 const stonedMessage = '00000000-0000-4000-8000-0000000000e6';
@@ -52,6 +62,21 @@ function addAccounts(count: number) {
     });
   }
 }
+
+describe('/gestao: the way to the agenda', () => {
+  it('is in «Aulas ao vivo», only where the Academia OG is released', async () => {
+    await openPanel();
+    expect(within(tile('Aulas ao vivo')).getByRole('link', { name: 'Agenda' })).toHaveAttribute(
+      'href',
+      '/academia/agenda',
+    );
+    cleanup();
+
+    vi.mocked(academiaReleased).mockReturnValue(false);
+    await openPanel();
+    expect(within(tile('Aulas ao vivo')).queryByRole('link', { name: 'Agenda' })).not.toBeInTheDocument();
+  });
+});
 
 describe('/gestao: the panel', () => {
   it('has the h1 «Gestão» for screen readers only, and the five tiles', async () => {

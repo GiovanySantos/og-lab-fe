@@ -23,17 +23,33 @@ import unavailable from '../../contracts/session/v1/unavailable.json';
 import { sessionPaths } from '../features/auth/authClient';
 import { newPasswordError } from '../features/auth/passwordRule';
 import { hasExactKeys } from '../lib/json';
-import { type MockAccount, anaId, brunoId, findMockAccount, findMockAccountByEmail, isMockAdmin } from './mockDirectory';
+import {
+  type MockAccount,
+  anaId,
+  brunoId,
+  findMockAccount,
+  findMockAccountByEmail,
+  isMockAdmin,
+  makeMockTeacher,
+} from './mockDirectory';
 import { type MockLinkType, consumeMockLink, sendMockLink } from './mockMailbox';
 
 /**
  * `default`: no cookie at start. `expired`: every refresh and API call answers 401. `remember`
  * and `must-change`: the cookie of Ana's remembered session, or of Bruno's pending change, is
  * already there, so the start restores it. `admin`: the cookie of Bruno's remembered session,
- * his own password already set, so the start lands an admin on the app. `restore-failed`: a
- * cookie whose refresh answers 503 until a sign-in replaces it (N2).
+ * his own password already set, so the start lands an admin on the app. `teacher`: Ana's
+ * remembered session, with the function Mestre. `restore-failed`: a cookie whose refresh
+ * answers 503 until a sign-in replaces it (N2).
  */
-export type SessionScenario = 'default' | 'expired' | 'remember' | 'must-change' | 'admin' | 'restore-failed';
+export type SessionScenario =
+  | 'default'
+  | 'expired'
+  | 'remember'
+  | 'must-change'
+  | 'admin'
+  | 'teacher'
+  | 'restore-failed';
 
 /** The answer to the sign-in; `default` signs in by e-mail. */
 export type LoginScenario = 'default' | 'invalid-credentials' | 'invalid-input' | 'rate-limited' | 'forbidden' | 'unavailable';
@@ -53,7 +69,15 @@ export interface ContractFixture {
   readonly body: JsonBodyType;
 }
 
-const sessionScenarios: readonly SessionScenario[] = ['default', 'expired', 'remember', 'must-change', 'admin', 'restore-failed'];
+const sessionScenarios: readonly SessionScenario[] = [
+  'default',
+  'expired',
+  'remember',
+  'must-change',
+  'admin',
+  'teacher',
+  'restore-failed',
+];
 const loginScenarios: readonly LoginScenario[] = [
   'default',
   'invalid-credentials',
@@ -140,6 +164,9 @@ export function resetMockSessions(scenario: SessionScenario = 'default'): void {
   currentScenario = scenario;
   jar = null;
   if (scenario === 'remember') {
+    jar = open(anaId, true).refreshToken;
+  } else if (scenario === 'teacher') {
+    makeMockTeacher(anaId);
     jar = open(anaId, true).refreshToken;
   } else if (scenario === 'must-change') {
     jar = open(brunoId, false).refreshToken;
