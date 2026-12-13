@@ -54,6 +54,16 @@ export function startError(fields: StartFields, now: number): string | undefined
   return start > now + 180 * dayMs ? startTooLate : undefined;
 }
 
+/** How long before the start the teacher may open the room; og-lab-be decides it again. */
+const earlyOpeningMs = 15 * minuteMs;
+
+/** When the teacher may open the room, with the offset the server sent. */
+export function roomOpensAt(startsAt: string): string {
+  const wallClock = Date.parse(`${startsAt.slice(0, 16)}:00Z`) - earlyOpeningMs;
+
+  return `${new Date(wallClock).toISOString().slice(0, 19)}${startsAt.slice(-6)}`;
+}
+
 export function teacherName({ name }: { readonly name: string | null }): string {
   return name ?? 'Sem nome';
 }
