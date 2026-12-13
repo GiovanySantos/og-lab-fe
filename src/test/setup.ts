@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
@@ -18,6 +18,10 @@ import { server } from './server';
 // msw's 'error' strategy only logs and fails the request, so an unexpected call is recorded
 // here and fails the test that made it.
 const unhandledRequests: string[] = [];
+
+// The library gives up after 1 s, less than a page's first render takes while the whole suite
+// keeps every core busy. A screen that never comes still fails, inside Vitest's 5 s per test.
+configure({ asyncUtilTimeout: 4_000 });
 
 installDialogPolyfill();
 
