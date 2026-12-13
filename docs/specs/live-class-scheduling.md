@@ -35,7 +35,9 @@ Two tiles from `md`, stacked on a phone. On the left, the classes that have not 
 
 Empty: «Nenhuma aula agendada.» Anyone else gets the not-found page, with no request.
 
-When the Zoom variables are missing, the screen says «O Zoom ainda não foi configurado. Fale com a equipe.» and keeps «Agendar aula» off.
+When the Zoom variables are missing, the screen says «O Zoom ainda não foi configurado. Fale com a equipe.» and keeps «Agendar aula», «Editar», «Iniciar aula» and «Encerrar aula» off. «Cancelar aula» stays on: the database goes first. On a phone the class's own screen says it too, and offers «Tentar novamente» when the schedule did not load.
+
+The agenda is read again by itself when a class starts and when one reaches its planned end, so the actions on screen are the ones that serve.
 
 ### «Agendar aula» and «Editar aula» (dialog)
 
@@ -83,7 +85,7 @@ This section was reviewed on its own before the code (2026-12-13): no Blocker, 3
 - **The signature alone must not start a meeting.** **(confirm)**, and a condition to release: that `role: 1` without a key is refused, before and after the meeting starts, in both views. If it is not, the signature is the credential, and its 32 minutes, not five, are the exposure.
 - **The SDK keeps the key while the class runs**, in the room origin's `sessionStorage`, and sends it again on each reconnection. The room clears it before `init`, on any final status and on `pagehide`, never right after entering. If Zoom refuses a reconnection with an expired key **(confirm)**, the `ttl` becomes the time to the planned end plus 15 minutes, and the owner is told.
 - **The handshake tells the two entries apart by type.** The teacher's message is exactly `{ type: 'start', view, start }`, `start` with exactly its five keys, all strings that are not blank. The room takes one entry per document, of either type. The member's page posts only `join`, the teacher's only `start`, and a member's payload never carries a key.
-- **The room's page never starts by itself**: the request goes out only on a click of «Abrir a sala», and a reload shows the button again. A class that leaves the list meanwhile never closes an open room. Who may not schedule gets the not-found page, with no request. The page has a text for 404, each 409, 429, 503 and the class that ended.
+- **The room's page never starts by itself**: the request goes out only on a click of «Abrir a sala», and a reload shows the button again. A class that leaves the list meanwhile never closes an open room, and neither does a teacher's right to schedule withdrawn meanwhile: the page goes once they leave the room. Who may not schedule gets the not-found page, with no request. The page has a text for 404, each 409, 429, 503 and the class that ended.
 - **Deadline**: the calls to Zoom share one session and the request's 15 s. The app waits 20 s and never repeats the request by itself.
 - A teacher's entry is not counted as a view of the class. A class with no teacher, or whose teacher lost the function, is started by nobody: an admin edits, cancels or ends it.
 - **Limits**: 30 starts an hour per account, its own count, so reloading the room never uses up the writes. **The start has a Zoom client and breaker of its own**: scheduling that fails in series never stops a class.
