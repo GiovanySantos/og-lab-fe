@@ -11,6 +11,8 @@ import { expectMessagesReserved, layoutShape } from '../../test/layoutStability'
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { diaryPath } from './diaryPaths';
+// Loaded up front, so the lazy route resolves at once.
+import './DiariesPage';
 
 const northern = diariesDefault.body.diaries[0]?.id ?? '';
 const cobalo = diariesDefault.body.diaries[1]?.id ?? '';
