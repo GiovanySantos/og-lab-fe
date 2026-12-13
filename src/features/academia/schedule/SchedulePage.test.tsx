@@ -358,11 +358,14 @@ describe('«Agendar aula»', () => {
   });
 
   it('never brings back who left the agenda before the answer', async () => {
-    const answer = Promise.withResolvers<undefined>();
+    let answer: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
     const { router, user } = await open();
     server.use(
       http.post(schedulePaths.schedule, async () => {
-        await answer.promise;
+        await held;
         return fixtureResponse(created);
       }),
     );
@@ -373,7 +376,7 @@ describe('«Agendar aula»', () => {
     await user.click(form.getByRole('button', { name: 'Agendar' }));
     await act(() => router.navigate('/academia'));
     await expectFocusedPageTitle('Academia OG');
-    answer.resolve(undefined);
+    answer();
 
     await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
     expect(router.state.location.pathname).toBe('/academia');

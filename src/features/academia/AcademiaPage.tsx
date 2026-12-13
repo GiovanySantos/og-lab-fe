@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ButtonLink } from '../../components/ButtonLink';
 import { PageTitle } from '../../components/PageTitle';
 import { ProgressBar } from '../../components/ProgressBar';
+import { StateChip } from '../../components/StateChip';
 import { Tile, TileTitle } from '../../components/Tile';
 import { TileMessage } from '../../components/TileMessage';
 import { liveClassPagePath } from '../live/livePaths';
@@ -151,14 +152,6 @@ function CourseRow({ course }: { readonly course: Course }) {
       </span>
       <ProgressBar label={`Progresso de ${course.title}`} percent={course.progress.percent} surface="tile" />
     </Link>
-  );
-}
-
-function StateChip({ children }: { readonly children: string }) {
-  return (
-    <span className="flex-none rounded-full border border-transparent bg-plant-black/40 px-3 py-0.5 text-sm font-semibold whitespace-nowrap">
-      {children}
-    </span>
   );
 }
 

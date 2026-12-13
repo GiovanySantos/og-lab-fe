@@ -1,10 +1,10 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { PageTitle } from '../../../components/PageTitle';
 import { Tile } from '../../../components/Tile';
 import { TileMessage } from '../../../components/TileMessage';
 import { useMyAccess } from '../../access/accessApi';
-import { useMaySchedule } from './scheduleAccess';
+import { HoldScheduleContext, useMaySchedule } from './scheduleAccess';
 
 interface RequireScheduleProps {
   /** What anyone who may not schedule sees: the app's not-found page. */
@@ -14,14 +14,16 @@ interface RequireScheduleProps {
 
 /**
  * The schedule exists on screen only for who may use it; anyone else gets `fallback` and sends
- * no schedule request. It only serves the UI: og-lab-be decides again on every request.
+ * no schedule request. It only serves the UI: og-lab-be decides again on every request. A right
+ * withdrawn takes the page away, but never under an open room (`useHoldSchedule`).
  */
 export function RequireSchedule({ fallback, children }: RequireScheduleProps) {
   const access = useMyAccess();
   const maySchedule = useMaySchedule();
+  const [held, setHeld] = useState(false);
 
   if (access.data !== undefined) {
-    return maySchedule ? children : fallback;
+    return maySchedule || held ? <HoldScheduleContext value={setHeld}>{children}</HoldScheduleContext> : fallback;
   }
   const failed = access.isError && !access.isFetching;
 

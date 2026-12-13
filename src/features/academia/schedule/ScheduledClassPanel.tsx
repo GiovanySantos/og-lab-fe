@@ -1,8 +1,9 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 
 import { Button } from '../../../components/Button';
 import { ButtonLink } from '../../../components/ButtonLink';
 import { liveClassPagePath } from '../../live/livePaths';
+import { useFocusAfterAction } from '../../live/useFocusAfterAction';
 import { classRoomPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
 import { opensFromText } from './classRoomView';
@@ -17,7 +18,7 @@ interface ScheduledClassPanelProps {
   readonly teachers: readonly Teacher[];
   /** An admin sees every class, so whose it is; a teacher sees only their own. */
   readonly isAdmin: boolean;
-  /** `false` while Zoom is not set up here: nothing can be changed. */
+  /** `false` while Zoom is not set up here: a class can only be cancelled. */
   readonly zoomReady: boolean;
   readonly onEdit: () => void;
   readonly onRemove: (kind: RemovalKind) => void;
@@ -35,11 +36,17 @@ export function ScheduledClassPanel({
   const { host } = liveClass;
   const removal: RemovalKind = liveClass.status === 'live' ? 'end' : 'cancel';
   const zoomEmail = teachers.find(({ id }) => id === host?.id)?.zoomEmail;
+  const headingRef = useRef<HTMLHeadingElement>(null);
+
+  // «Editar» goes away when the class begins.
+  useFocusAfterAction(liveClass.status === 'scheduled', false, headingRef);
 
   return (
     <>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <h2 className="text-card-title font-bold wrap-anywhere">{liveClass.title}</h2>
+        <h2 ref={headingRef} tabIndex={-1} className="text-card-title font-bold wrap-anywhere">
+          {liveClass.title}
+        </h2>
         <LiveStatusChip status={liveClass.status} />
       </div>
       <dl className="flex flex-col gap-2.5">
@@ -62,7 +69,7 @@ export function ScheduledClassPanel({
         )}
         <Button
           variant="danger"
-          unavailable={!zoomReady}
+          unavailable={removal === 'end' && !zoomReady}
           onClick={() => {
             onRemove(removal);
           }}

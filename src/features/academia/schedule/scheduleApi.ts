@@ -5,6 +5,7 @@ import { adminKeys } from '../../gestao/api/adminApi';
 import { parseNoContent } from '../../gestao/courses/coursesContract';
 import { academyKeys } from '../api/academyQueries';
 import { type Schedule, type ScheduledClass, parseSchedule, parseScheduledClassBody } from './scheduleContract';
+import { nextScheduleRead } from './scheduleRules';
 
 const schedulePath = '/academy/live-class-schedule';
 
@@ -20,10 +21,12 @@ export const scheduleKey = [...academyKeys.all, 'live-class-schedule'] as const;
 /** Zoom is asked while the person waits, so a write may take longer than the app's other requests. */
 const zoomTimeoutMs = 25_000;
 
+/** The schedule, read again when a class starts or reaches its end: what may be done with it changes then. */
 export function useSchedule() {
   return useQuery({
     queryKey: scheduleKey,
     queryFn: ({ signal }) => requestJson('GET', schedulePath, { parse: parseSchedule, signal }),
+    refetchInterval: ({ state }) => nextScheduleRead(state.data?.liveClasses ?? [], Date.now()),
   });
 }
 

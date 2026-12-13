@@ -3,6 +3,8 @@
  * person reads a pt-BR message instead of the backend's 400, which checks them again.
  */
 
+import type { ScheduledClass } from './scheduleContract';
+
 const minuteMs = 60_000;
 const dayMs = 24 * 60 * minuteMs;
 
@@ -25,7 +27,7 @@ export interface StartFields {
   readonly time: string;
 }
 
-/** The wall clock of an instant the server sent with its offset. */
+/** The wall clock of an instant the server sent: the schedule is always in Brasília's time (`contracts/academy/v1/`). */
 export function startFieldsOf(startsAt: string): StartFields {
   return { date: startsAt.slice(0, 10), time: startsAt.slice(11, 16) };
 }
@@ -62,6 +64,32 @@ export function roomOpensAt(startsAt: string): string {
   const wallClock = Date.parse(`${startsAt.slice(0, 16)}:00Z`) - earlyOpeningMs;
 
   return `${new Date(wallClock).toISOString().slice(0, 19)}${startsAt.slice(-6)}`;
+}
+
+/** Past the instant, so a clock a little behind the server's still reads the change. */
+const readMarginMs = 1_000;
+/** How soon a schedule that has not changed at its time is read again. */
+const lateReadMs = 30_000;
+
+/**
+ * How long until the schedule changes by itself, in milliseconds: a class starts and can be ended
+ * instead of cancelled, or a running one reaches its planned end. `false` without one.
+ */
+export function nextScheduleRead(
+  liveClasses: readonly Pick<ScheduledClass, 'durationMinutes' | 'startsAt' | 'status'>[],
+  now: number,
+): number | false {
+  if (liveClasses.length === 0) {
+    return false;
+  }
+  const next = Math.min(
+    ...liveClasses.map(
+      ({ durationMinutes, startsAt, status }) =>
+        Date.parse(startsAt) + (status === 'live' ? durationMinutes * minuteMs : 0),
+    ),
+  );
+
+  return next > now ? Math.min(next - now + readMarginMs, dayMs) : lateReadMs;
 }
 
 export function teacherName({ name }: { readonly name: string | null }): string {

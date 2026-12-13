@@ -47,7 +47,7 @@ const removals: Readonly<Record<RemovalKind, Removal>> = {
 interface RemoveClassDialogProps {
   readonly kind: RemovalKind;
   readonly liveClass: ScheduledClass;
-  /** «Agendar aula», since the button that opened this goes away with the class. */
+  /** Where focus goes, since the button that opened this goes away with the class. */
   readonly afterGoneRef: RefObject<HTMLElement | null>;
   readonly onDone: (status: string) => void;
   readonly onCancel: () => void;
@@ -63,7 +63,6 @@ export function RemoveClassDialog({ kind, liveClass, afterGoneRef, onDone, onCan
     onSuccess: () => {
       returnFocusRef.current = afterGoneRef.current;
       dropScheduledClass(queryClient, liveClass.id);
-      onDone(done);
     },
     onError: (error) => {
       if (isGone(error)) {
@@ -86,7 +85,12 @@ export function RemoveClassDialog({ kind, liveClass, afterGoneRef, onDone, onCan
       error={removal.isError ? scheduleFailureMessage(removal.error) : undefined}
       errorMessages={scheduleFailureMessages}
       onConfirm={() => {
-        removal.mutate();
+        // Only while the page is open: who left it meanwhile is never brought back.
+        removal.mutate(undefined, {
+          onSuccess: () => {
+            onDone(done);
+          },
+        });
       }}
       onCancel={onCancel}
       returnFocusRef={returnFocusRef}

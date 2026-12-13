@@ -17,6 +17,7 @@ import { scheduledClassPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
 import { classRoomMessages, describeClassRoom, openRoomStatuses } from './classRoomView';
 import { LiveStatusChip } from './LiveStatusChip';
+import { useHoldSchedule } from './scheduleAccess';
 import { refreshLiveClasses, useSchedule } from './scheduleApi';
 import type { ScheduledClass } from './scheduleContract';
 import { lengthText, roomOpensAt } from './scheduleRules';
@@ -99,6 +100,7 @@ function ClassRoom({ classId }: { readonly classId: string }) {
     ({ currentLocation, nextLocation }) => roomOpen && currentLocation.pathname !== nextLocation.pathname,
   );
 
+  useHoldSchedule(roomOpen);
   useInertOutside(layerRef, clientRoom);
   useFocusAfterAction(action !== null, roomOpen, headingRef);
   useBeforeUnload(
@@ -176,7 +178,7 @@ function ClassRoom({ classId }: { readonly classId: string }) {
           {roomOpen && (askingToLeave || blocker.state === 'blocked') && (
             <ConfirmDialog
               title="Sair da aula?"
-              message="Sair não encerra a aula para os alunos. Para terminar, volte à sala e escolha encerrar para todos."
+              message="Sair não encerra a aula para os alunos. Para terminar, volte à sala e escolha encerrar para todos, ou use «Encerrar aula» na agenda."
               confirmLabel="Sair"
               pendingLabel="Saindo…"
               cancelLabel="Voltar à sala"

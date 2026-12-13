@@ -35,7 +35,8 @@ export interface ClassRoomView {
 
 const readyText =
   'A aula abre aqui no site. Os alunos esperam na sala até você aceitar cada um. Para compartilhar a tela, use um computador.';
-const zoomOffText = 'O Zoom ainda não foi configurado. Fale com a equipe.';
+/** Also the schedule's note, whose actions are off for the same reason. */
+export const zoomOffText ='O Zoom ainda não foi configurado. Fale com a equipe.';
 const loadingText = 'Carregando aula…';
 const sendingText = 'Abrindo a sala…';
 const closedText = 'Você saiu da sala. Se a aula não acabou, entre de novo.';

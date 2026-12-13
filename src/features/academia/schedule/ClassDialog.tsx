@@ -39,7 +39,7 @@ interface ClassDialogProps {
   readonly teachers: readonly Teacher[];
   readonly isAdmin: boolean;
   readonly ownId: string;
-  /** «Agendar aula», where focus goes when the class that opened this is gone. */
+  /** Where focus goes when the class that opened this is gone. */
   readonly afterGoneRef: RefObject<HTMLElement | null>;
   readonly onDone: (status: string, saved: ScheduledClass) => void;
   readonly onCancel: () => void;
@@ -62,19 +62,27 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const [initial] = useState(() => (liveClass === undefined ? defaultStart(Date.now()) : startFieldsOf(liveClass.startsAt)));
   const [errors, setErrors] = useState<Errors>({});
-  const [hostId, setHostId] = useState(
-    liveClass === undefined ? (teachers.find(({ id }) => id === ownId) ?? teachers[0])?.id : liveClass.host?.id,
-  );
+  const firstChoice = teachers.find(({ id }) => id === ownId) ?? teachers[0];
+  const [hostId, setHostId] = useState(liveClass === undefined ? firstChoice?.id : liveClass.host?.id);
   const teacher = teachers.find(({ id }) => id === hostId);
   const [zoomEmail, setZoomEmail] = useState(teacher?.zoomEmail ?? '');
   const picksTeacher = isAdmin && liveClass === undefined;
+  const chooseTeacher = (chosen: Teacher | undefined) => {
+    setHostId(chosen?.id);
+    setZoomEmail(chosen?.zoomEmail ?? '');
+  };
+
+  // The list is read again behind the dialog. A chosen teacher who left it would stay chosen out
+  // of sight, the browser showing another: the choice goes back to the first one, in sight.
+  if (picksTeacher && teacher === undefined && hostId !== firstChoice?.id) {
+    chooseTeacher(firstChoice);
+  }
   const fieldAlert = useFieldAlert();
   const save = useMutation({
     mutationFn: ({ draft, named }: { readonly draft: ClassDraft; readonly named: NamedTeacher | undefined }) =>
       liveClass === undefined ? scheduleApi.create(draft, named) : scheduleApi.update(liveClass.id, draft, liveClass.version),
     onSuccess: (saved) => {
       storeScheduledClass(queryClient, saved);
-      onDone(liveClass === undefined ? 'Aula agendada.' : 'Aula salva.', saved);
     },
     onError: (error) => {
       if (isGone(error)) {
@@ -116,15 +124,23 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
     ) {
       return;
     }
-    save.mutate({
-      draft: {
-        title: normalizeName(title),
-        // A start left alone goes back as it came.
-        startsAt: moved ? startsAtOf(start) : liveClass.startsAt,
-        durationMinutes: Number(readText(form, 'durationMinutes')),
+    save.mutate(
+      {
+        draft: {
+          title: normalizeName(title),
+          // A start left alone goes back as it came.
+          startsAt: moved ? startsAtOf(start) : liveClass.startsAt,
+          durationMinutes: Number(readText(form, 'durationMinutes')),
+        },
+        named: picksTeacher && hostId !== undefined ? { hostId, zoomEmail: normalizeEmail(zoomEmail) } : undefined,
       },
-      named: picksTeacher && hostId !== undefined ? { hostId, zoomEmail: normalizeEmail(zoomEmail) } : undefined,
-    });
+      {
+        // Only while the page is open: who left it meanwhile is never brought back.
+        onSuccess: (saved) => {
+          onDone(liveClass === undefined ? 'Aula agendada.' : 'Aula salva.', saved);
+        },
+      },
+    );
   };
 
   return (
@@ -196,10 +212,7 @@ export function ClassDialog({ liveClass, teachers, isAdmin, ownId, afterGoneRef,
             name="hostId"
             value={hostId}
             onChange={(event) => {
-              const chosen = teachers.find(({ id }) => id === event.currentTarget.value);
-
-              setHostId(chosen?.id);
-              setZoomEmail(chosen?.zoomEmail ?? '');
+              chooseTeacher(teachers.find(({ id }) => id === event.currentTarget.value));
             }}
           >
             {teachers.map((item) => (

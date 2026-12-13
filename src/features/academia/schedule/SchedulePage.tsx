@@ -14,6 +14,7 @@ import { useSession } from '../../auth/useSession';
 import { academiaPath, schedulePagePath, scheduledClassPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
 import { ClassDialog } from './ClassDialog';
+import { zoomOffText } from './classRoomView';
 import { LiveStatusChip } from './LiveStatusChip';
 import { type RemovalKind, RemoveClassDialog } from './RemoveClassDialog';
 import { ScheduledClassPanel } from './ScheduledClassPanel';
@@ -56,7 +57,10 @@ function ScheduleScreen() {
   const isAdmin = useMyAccess().data?.isAdmin ?? false;
   const schedule = useSchedule();
   const [dialog, setDialog] = useState<PageDialog | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
   const createRef = useRef<HTMLButtonElement>(null);
+  // On a phone «Agendar aula» is not on the class's own screen, so focus goes to the title.
+  const afterGoneRef = wide ? createRef : titleRef;
   const first = schedule.data?.liveClasses[0];
   const open = schedule.data?.liveClasses.find(({ id }) => id === classId);
 
@@ -73,7 +77,11 @@ function ScheduleScreen() {
   return (
     <>
       <title>Agenda de aulas · OGLAB</title>
-      <PageTitle className="sr-only" focusPath={wide ? schedulePagePath : (classId ?? schedulePagePath)}>
+      <PageTitle
+        className="sr-only"
+        titleRef={titleRef}
+        focusPath={wide ? schedulePagePath : (classId ?? schedulePagePath)}
+      >
         Agenda de aulas
       </PageTitle>
       <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
@@ -91,7 +99,10 @@ function ScheduleScreen() {
         {(wide || classId !== undefined) && (
           <Tile tone="dark" label="Aula escolhida" className="md:col-span-7 md:min-h-0 md:scroll-inside">
             {!wide && <TileBackLink to={schedulePagePath}>Agenda de aulas</TileBackLink>}
-            {open !== undefined && schedule.data !== undefined ? (
+            {!wide && open !== undefined && schedule.data?.zoomReady === false && <ZoomOffNote />}
+            {!wide && readFailed(schedule) ? (
+              <ScheduleFailure query={schedule} focusRef={titleRef} />
+            ) : open !== undefined && schedule.data !== undefined ? (
               <ScheduledClassPanel
                 liveClass={open}
                 teachers={schedule.data.teachers}
@@ -116,7 +127,7 @@ function ScheduleScreen() {
           teachers={schedule.data.teachers}
           isAdmin={isAdmin}
           ownId={state.status === 'signedIn' ? state.user.id : ''}
-          afterGoneRef={createRef}
+          afterGoneRef={afterGoneRef}
           onDone={(status, saved) => {
             close();
             showToast(status);
@@ -129,7 +140,7 @@ function ScheduleScreen() {
         <RemoveClassDialog
           kind={dialog.kind}
           liveClass={dialog.liveClass}
-          afterGoneRef={createRef}
+          afterGoneRef={afterGoneRef}
           onDone={(status) => {
             close();
             showToast(status);
@@ -159,6 +170,30 @@ function emptyPanelText(query: ScheduleQuery, classId: string | undefined): stri
   return 'Escolha uma aula na agenda.';
 }
 
+interface ScheduleFailureProps {
+  readonly query: ScheduleQuery;
+  /** Where focus goes as the button gives its place to the loading text. */
+  readonly focusRef: React.RefObject<HTMLElement | null>;
+}
+
+function ScheduleFailure({ query, focusRef }: ScheduleFailureProps) {
+  return (
+    <TileMessage
+      role="alert"
+      title="Não foi possível carregar a agenda."
+      onRetry={() => {
+        focusRef.current?.focus();
+        void query.refetch();
+      }}
+    />
+  );
+}
+
+/** Why the actions are off; on a phone each of the two screens says it. */
+function ZoomOffNote() {
+  return <p className="rounded-pill bg-plant-black/40 px-4 py-3 text-sm">{zoomOffText}</p>;
+}
+
 interface ScheduleTileProps {
   readonly query: ScheduleQuery;
   readonly isAdmin: boolean;
@@ -183,21 +218,10 @@ function ScheduleTile({ query, isAdmin, selectedId, createRef, onCreate }: Sched
           Agendar aula
         </Button>
       </div>
-      {schedule?.zoomReady === false && (
-        <p className="rounded-pill bg-plant-black/40 px-4 py-3 text-sm">
-          O Zoom ainda não foi configurado. Fale com a equipe.
-        </p>
-      )}
+      {schedule?.zoomReady === false && <ZoomOffNote />}
       {schedule === undefined &&
         (readFailed(query) ? (
-          <TileMessage
-            role="alert"
-            title="Não foi possível carregar a agenda."
-            onRetry={() => {
-              headingRef.current?.focus();
-              void query.refetch();
-            }}
-          />
+          <ScheduleFailure query={query} focusRef={headingRef} />
         ) : (
           <TileMessage role="status" title="Carregando agenda…" />
         ))}
