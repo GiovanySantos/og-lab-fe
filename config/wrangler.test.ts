@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
+import { productionHost } from '../src/app/academiaRelease.ts';
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
@@ -24,6 +25,7 @@ function readWranglerConfig(): unknown {
 interface WranglerEnv {
   readonly services?: readonly { readonly binding: string; readonly service: string }[];
   readonly vars?: Record<string, string>;
+  readonly routes?: readonly { readonly pattern: string; readonly custom_domain: boolean }[];
 }
 
 interface WranglerConfig {
@@ -47,6 +49,10 @@ function config(): WranglerConfig {
 }
 
 describe('wrangler.jsonc', () => {
+  it('publishes production at the address where the Academia OG is not released', () => {
+    expect(config().env['prod']?.routes).toEqual([{ pattern: productionHost, custom_domain: true }]);
+  });
+
   it('runs the Worker first exactly for og-lab-be’s paths, the hashed files and the captcha key', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
     const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath];

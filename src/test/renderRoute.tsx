@@ -3,7 +3,7 @@ import { render } from '@testing-library/react';
 import { RouterProvider, createMemoryRouter } from 'react-router';
 
 import { mutationDefaults, queryDefaults } from '../app/queryClient';
-import { routes } from '../app/routes';
+import { appRoutes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import type { SessionState, SignedOutReason } from '../features/auth/sessionState';
@@ -23,6 +23,8 @@ interface RenderRouteOptions {
   readonly startReason?: SignedOutReason;
   /** The live page's meeting client; none by default, like an app without a room origin. */
   readonly meetingClient?: MeetingClientFactory | null;
+  /** The Academia OG is released here, as everywhere but production. */
+  readonly academia?: boolean;
 }
 
 function initialStateOf(session: 'signedIn' | 'admin' | 'signedOut', startReason: SignedOutReason): SessionState {
@@ -37,11 +39,11 @@ function initialStateOf(session: 'signedIn' | 'admin' | 'signedOut', startReason
  * default the person is signed in through a fake client, so screen tests stay synchronous.
  */
 export function renderRoute(path: string, options: RenderRouteOptions = {}) {
-  const { session = 'signedIn', startReason = 'initial', meetingClient = null } = options;
+  const { session = 'signedIn', startReason = 'initial', meetingClient = null, academia = true } = options;
   const person = session === 'signedOut' ? null : session === 'admin' ? 'admin' : 'student';
   const authClient = options.authClient ?? createFakeAuthClient(person);
   const initialState = options.authClient === undefined ? initialStateOf(session, startReason) : undefined;
-  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const router = createMemoryRouter(appRoutes(academia), { initialEntries: [path] });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { ...queryDefaults, retry: false }, mutations: mutationDefaults },
   });

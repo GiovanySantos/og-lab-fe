@@ -101,50 +101,53 @@ const academiaRoutes: RouteObject[] = [
 /**
  * The app's routes: the sign-in, «Esqueci minha senha», «Definir senha», the forced password change
  * and, behind the session, the shell with the home page, «Perfil», Diários, the Academia OG
- * (decisions, 2026-12-12) and, for admins, «Gestão» and «Dados». Every path is the app's own: none
- * starts with `/session`, `/admin`, `/academy`, `/profile`, `/home` or `/diaries`, which the dev
- * proxy and the hosting Worker send to og-lab-be (`apiPathPattern`; `routes.test.tsx` holds it).
+ * (decisions, 2026-12-12), only where `academia` says it is released, and, for admins, «Gestão»
+ * and «Dados». Every path is the app's own: none starts with `/session`, `/admin`, `/academy`,
+ * `/profile`, `/home` or `/diaries`, which the dev proxy and the hosting Worker send to og-lab-be
+ * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
-export const routes: RouteObject[] = [
-  // The public routes: the sign-in and the two pages of the e-mailed links.
-  { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
-  // Case-sensitive: hosting's no-store and the recovery page's own CSP match these exact
-  // spellings (config/securityHeaders.ts), so no other case may render either page.
-  { path: 'esqueci-senha', caseSensitive: true, element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
-  { path: 'definir-senha', caseSensitive: true, element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
-  {
-    path: 'trocar-senha',
-    element: (
-      <RequireSession allowPendingPasswordChange>
-        <ChangePasswordPage />
-      </RequireSession>
-    ),
-    errorElement: <RouteErrorPage />,
-  },
-  {
-    element: (
-      <RequireSession>
-        <AppShell
-          areas={navigationAreas}
-          sessionSlot={<SessionUser />}
-          accountSlot={<AccountMenu />}
-          overlay={<NicknameGate />}
-        />
-      </RequireSession>
-    ),
-    errorElement: <RouteErrorPage />,
-    children: [
-      { index: true, element: <SignedInHomePage /> },
-      { path: 'perfil', element: <ProfilePage /> },
-      {
-        path: 'diarios/:id?',
-        // Its own chunk: only a member who opens Diários loads it.
-        lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
-      },
-      ...academiaRoutes,
-      gestaoRoute,
-      dadosRoute,
-      { path: '*', element: <NotFoundPage /> },
-    ],
-  },
-];
+export function appRoutes(academia: boolean): RouteObject[] {
+  return [
+    // The public routes: the sign-in and the two pages of the e-mailed links.
+    { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
+    // Case-sensitive: hosting's no-store and the recovery page's own CSP match these exact
+    // spellings (config/securityHeaders.ts), so no other case may render either page.
+    { path: 'esqueci-senha', caseSensitive: true, element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
+    { path: 'definir-senha', caseSensitive: true, element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
+    {
+      path: 'trocar-senha',
+      element: (
+        <RequireSession allowPendingPasswordChange>
+          <ChangePasswordPage />
+        </RequireSession>
+      ),
+      errorElement: <RouteErrorPage />,
+    },
+    {
+      element: (
+        <RequireSession>
+          <AppShell
+            areas={navigationAreas(academia)}
+            sessionSlot={<SessionUser />}
+            accountSlot={<AccountMenu />}
+            overlay={<NicknameGate />}
+          />
+        </RequireSession>
+      ),
+      errorElement: <RouteErrorPage />,
+      children: [
+        { index: true, element: <SignedInHomePage /> },
+        { path: 'perfil', element: <ProfilePage /> },
+        {
+          path: 'diarios/:id?',
+          // Its own chunk: only a member who opens Diários loads it.
+          lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
+        },
+        ...(academia ? academiaRoutes : []),
+        gestaoRoute,
+        dadosRoute,
+        { path: '*', element: <NotFoundPage /> },
+      ],
+    },
+  ];
+}

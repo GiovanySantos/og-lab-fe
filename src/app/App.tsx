@@ -9,8 +9,9 @@ import type { MeetingClientFactory } from '../features/live/meetingClient';
 import { MeetingClientContext } from '../features/live/meetingClientContext';
 import { roomMeetingClientFactory } from '../features/live/roomMeetingClient';
 import { connectSession } from '../lib/session';
+import { academiaReleased } from './academiaRelease';
 import { createQueryClient } from './queryClient';
-import { routes } from './routes';
+import { appRoutes } from './routes';
 
 const queryClient = createQueryClient();
 
@@ -26,7 +27,7 @@ const roomClient = roomMeetingClientFactory(
 connectSession(authClient);
 
 const startReason = initialSignedOutReason();
-const router = createBrowserRouter(routes);
+const router = createBrowserRouter(appRoutes(academiaReleased(window.location.hostname)));
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {

@@ -14,16 +14,19 @@ export const homePath = '/';
 
 /**
  * The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09 and
- * 2026-12-12): the built areas are links, every other one "Em breve".
+ * 2026-12-12): the built areas are links, every other one "Em breve", as the Academia OG where it
+ * is not released (`academiaReleased`).
  */
-export const navigationAreas: readonly NavigationArea[] = [
-  { label: 'Início', to: homePath, icon: 'home' },
-  { label: 'Academia OG', to: '/academia', icon: 'academy' },
-  { label: 'Discussões', to: null, icon: 'discussions' },
-  { label: 'Diários', to: diariesPath, icon: 'diaries' },
-  { label: 'Comunidade', to: null, icon: 'community' },
-  { label: 'Canais', to: null, icon: 'channels' },
-  { label: 'Política', to: null, icon: 'politics' },
-  { label: 'Biblioteca', to: null, icon: 'library' },
-  { label: 'Parceiros', to: null, icon: 'partners' },
-];
+export function navigationAreas(academia: boolean): readonly NavigationArea[] {
+  return [
+    { label: 'Início', to: homePath, icon: 'home' },
+    { label: 'Academia OG', to: academia ? '/academia' : null, icon: 'academy' },
+    { label: 'Discussões', to: null, icon: 'discussions' },
+    { label: 'Diários', to: diariesPath, icon: 'diaries' },
+    { label: 'Comunidade', to: null, icon: 'community' },
+    { label: 'Canais', to: null, icon: 'channels' },
+    { label: 'Política', to: null, icon: 'politics' },
+    { label: 'Biblioteca', to: null, icon: 'library' },
+    { label: 'Parceiros', to: null, icon: 'partners' },
+  ];
+}
