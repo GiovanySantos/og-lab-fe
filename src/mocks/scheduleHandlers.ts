@@ -10,7 +10,7 @@ import hostUnknown from '../../contracts/academy/v1/live-class-schedule.host-unk
 import meetingMissing from '../../contracts/academy/v1/live-class-schedule.meeting-missing.json';
 import notStartable from '../../contracts/academy/v1/live-class-schedule.not-startable.json';
 import notStarted from '../../contracts/academy/v1/live-class-schedule.not-started.json';
-import stale from'../../contracts/academy/v1/live-class-schedule.stale.json';
+import stale from '../../contracts/academy/v1/live-class-schedule.stale.json';
 import start from '../../contracts/academy/v1/live-class-schedule.start.json';
 import started from '../../contracts/academy/v1/live-class-schedule.started.json';
 import zoomEmailInUse from '../../contracts/academy/v1/live-class-schedule.zoom-email-in-use.json';
@@ -190,7 +190,8 @@ export function scheduleHandlers({ schedule, session = 'default' }: ScheduleScen
     ),
     http.delete(
       oneClass,
-      writes(({ id, actor }) => {
+      // The one write that works with no Zoom variables: the class goes first, its meeting after the answer.
+      guarded(({ id, actor }) => {
         const outcome = store.cancelClass(actor, id);
         return outcome.ok ? noContentResponse(noContent) : fixtureResponse(refusals[outcome.refusal]);
       }),

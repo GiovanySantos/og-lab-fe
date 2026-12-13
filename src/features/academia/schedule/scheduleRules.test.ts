@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultStart, lengthText, roomOpensAt, startError, startFieldsOf, startsAtOf, teacherName } from './scheduleRules';
+import {
+  defaultStart,
+  lengthText,
+  nextScheduleRead,
+  roomOpensAt,
+  startError,
+  startFieldsOf,
+  startsAtOf,
+  teacherName,
+} from './scheduleRules';
 
 const now = Date.parse('2026-12-13T14:00:00-03:00');
 
@@ -41,6 +50,25 @@ describe('the start of a class', () => {
     ['2027-01-01T00:00:00+02:00', '2026-12-31T23:45:00+02:00'],
   ])('%s lets its teacher in from %s, in the same offset', (startsAt, opensAt) => {
     expect(roomOpensAt(startsAt)).toBe(opensAt);
+  });
+});
+
+describe('when the schedule is read again by itself', () => {
+  const minute = 60_000;
+  const at = (minutes: number, status: 'live' | 'scheduled', durationMinutes = 60) => ({
+    startsAt: new Date(now + minutes * minute).toISOString(),
+    durationMinutes,
+    status,
+  });
+
+  it.each([
+    ['nothing is scheduled', [], false],
+    ['a class starts in 5 minutes', [at(90, 'scheduled'), at(5, 'scheduled')], 5 * minute + 1_000],
+    ['a running class ends in 10 minutes, before the next starts', [at(-50, 'live'), at(30, 'scheduled')], 10 * minute + 1_000],
+    ['the server still says «scheduled» past the start', [at(-1, 'scheduled')], 30_000],
+    ['the next change is far away', [at(100 * 24 * 60, 'scheduled')], 24 * 60 * minute],
+  ] as const)('%s', (_case, liveClasses, wait) => {
+    expect(nextScheduleRead(liveClasses, now)).toBe(wait);
   });
 });
 

@@ -16,6 +16,8 @@ import { countRequests, fakeMeetingFactory } from '../../../test/liveHelpers';
 import { expectFocusedPageTitle } from '../../../test/pageTitle';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
+import { accessKeys } from '../../access/accessApi';
+import type { MyAccess } from '../../access/accessContract';
 import { classRoomPath, scheduledClassPath } from '../academiaPaths';
 import { schedulePaths, scheduleKey } from './scheduleApi';
 import type { Schedule } from './scheduleContract';
@@ -265,6 +267,28 @@ describe('the open room', () => {
     expect(stand()).toBeInTheDocument();
     expect(heading()).toBeInTheDocument();
     expect(meeting.current().leaveCount()).toBe(0);
+  });
+
+  it('stays when its teacher loses the right to schedule, and is gone once they leave it', async () => {
+    const { meeting, queryClient } = await enter();
+
+    act(() => {
+      meeting.current().emit('connected');
+      queryClient.setQueryData<MyAccess>(accessKeys.me, (data) =>
+        data === undefined
+          ? data
+          : { ...data, pages: data.pages.map((page) => ({ ...page, actions: page.actions.filter((item) => item === 'view') })) },
+      );
+    });
+    // The query tells the screen a moment later.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(stand()).toBeInTheDocument();
+    expect(meeting.current().leaveCount()).toBe(0);
+
+    act(() => {
+      meeting.current().emit('closed');
+    });
+    await expectFocusedPageTitle('Página não encontrada');
   });
 
   it('asks before another page of the app closes it', async () => {

@@ -9,7 +9,7 @@ import hostUnfit from '../../../../contracts/academy/v1/live-class-schedule.host
 import hostUnknown from '../../../../contracts/academy/v1/live-class-schedule.host-unknown.json';
 import meetingMissing from '../../../../contracts/academy/v1/live-class-schedule.meeting-missing.json';
 import notStarted from '../../../../contracts/academy/v1/live-class-schedule.not-started.json';
-import stale from'../../../../contracts/academy/v1/live-class-schedule.stale.json';
+import stale from '../../../../contracts/academy/v1/live-class-schedule.stale.json';
 import started from '../../../../contracts/academy/v1/live-class-schedule.started.json';
 import zoomEmailInUse from '../../../../contracts/academy/v1/live-class-schedule.zoom-email-in-use.json';
 import zoomEmailTaken from '../../../../contracts/academy/v1/live-class-schedule.zoom-email-taken.json';

@@ -164,7 +164,8 @@ describe('the schedule mock', () => {
     await expectFixture(await call(token, 'GET'), scheduleError);
     server.use(...scheduleHandlers({ schedule: 'not-set-up' }));
     expect(parseSchedule(await (await call(token, 'GET')).json()).zoomReady).toBe(false);
-    await expectFixture(await call(token, 'DELETE', schedulePaths.liveClass(brunosId)), zoomUnavailable);
+    await expectFixture(await call(token, 'POST', schedulePaths.end(anasId)), zoomUnavailable);
+    expect((await call(token, 'DELETE', schedulePaths.liveClass(brunosId))).status).toBe(204);
     server.use(...scheduleHandlers({ schedule: 'default', session: 'expired' }));
     await expectFixture(await call(token, 'GET'), unauthorized);
     expect(readScheduleScenario('zoom-error')).toBe('zoom-error');

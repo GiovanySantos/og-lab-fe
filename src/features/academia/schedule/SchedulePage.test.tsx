@@ -1,8 +1,10 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import created from '../../../../contracts/academy/v1/live-class-schedule.created.json';
+import scheduleError from '../../../../contracts/academy/v1/live-class-schedule.error.json';
 import notFound from '../../../../contracts/academy/v1/not-found.json';
 import { accessHandlers } from '../../../mocks/accessHandlers';
 import { anaId, brunoId, makeMockTeacher } from '../../../mocks/mockDirectory';
@@ -15,7 +17,8 @@ import { expectFocusedPageTitle } from '../../../test/pageTitle';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { classRoomPath, scheduledClassPath } from '../academiaPaths';
-import { schedulePaths } from './scheduleApi';
+import { schedulePaths, scheduleKey } from './scheduleApi';
+import type { Schedule } from './scheduleContract';
 import { defaultStart, startsAtOf } from './scheduleRules';
 // Loaded up front, so the lazy route resolves at once.
 import './SchedulePage';
@@ -27,6 +30,7 @@ const dayMs = 24 * 60 * 60_000;
 const liveId = '7c000001-3333-4333-8333-000000000001';
 const brunosId = '7c000001-3333-4333-8333-000000000002';
 const noTeacherId = '7c000001-3333-4333-8333-000000000003';
+const zoomOff = 'O Zoom ainda não foi configurado. Fale com a equipe.';
 
 const list = () => screen.getByRole('list', { name: 'Agenda de aulas' });
 const panel = () => within(screen.getByRole('region', { name: 'Aula escolhida' }));
@@ -168,14 +172,39 @@ describe('/academia/agenda', () => {
     expect(await screen.findByRole('list', { name: 'Agenda de aulas' })).toBeInTheDocument();
   });
 
-  it('turns every change off while Zoom is not set up', async () => {
+  it('turns off what needs Zoom while it is not set up, never a cancellation', async () => {
     use('not-set-up');
-    await open('admin', scheduledClassPath(brunosId));
+    const { user } = await open('admin', scheduledClassPath(brunosId));
 
-    expect(screen.getByText('O Zoom ainda não foi configurado. Fale com a equipe.')).toBeInTheDocument();
+    expect(screen.getByText(zoomOff)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Agendar aula' })).toBeDisabled();
     expect(panel().getByRole('button', { name: 'Editar' })).toBeDisabled();
-    expect(panel().getByRole('button', { name: 'Cancelar aula' })).toBeDisabled();
+
+    await user.click(panel().getByRole('button', { name: 'Cancelar aula' }));
+    await user.click(dialog('Cancelar a aula «História e cultura»?').getByRole('button', { name: 'Cancelar aula' }));
+    expect(await screen.findByText('Aula cancelada.')).toBeInTheDocument();
+  });
+
+  it('says why a class’s actions are off on a phone too, where the list is another screen', async () => {
+    onAPhone();
+    use('not-set-up');
+    renderRoute(scheduledClassPath(brunosId), { session: 'admin' });
+
+    expect(await screen.findByRole('button', { name: 'Editar' })).toBeDisabled();
+    expect(panel().getByText(zoomOff)).toBeInTheDocument();
+  });
+
+  it('tries again from a class’s own screen on a phone', async () => {
+    onAPhone();
+    const user = userEvent.setup();
+    use('error');
+    renderRoute(scheduledClassPath(brunosId), { session: 'admin' });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar a agenda.');
+    use('default');
+    await user.click(panel().getByRole('button', { name: 'Tentar novamente' }));
+    expect(await panel().findByRole('heading', { level: 2, name: 'História e cultura' })).toBeInTheDocument();
+    await expectFocusedPageTitle('Agenda de aulas');
   });
 });
 
@@ -221,6 +250,25 @@ describe('the chosen class', () => {
 
     expect(panel().getByRole('button', { name: 'Iniciar aula' })).toBeDisabled();
     expect(panel().getByRole('button', { name: 'Encerrar aula' })).toBeDisabled();
+  });
+
+  it('keeps focus when it begins and takes «Editar» away', async () => {
+    const { queryClient } = await open('admin', scheduledClassPath(brunosId));
+
+    panel().getByRole('button', { name: 'Editar' }).focus();
+    act(() => {
+      queryClient.setQueryData<Schedule>(scheduleKey, (data) =>
+        data === undefined
+          ? data
+          : {
+              ...data,
+              liveClasses: data.liveClasses.map((item) => (item.id === brunosId ? { ...item, status: 'live' } : item)),
+            },
+      );
+    });
+
+    expect(await panel().findByRole('button', { name: 'Encerrar aula' })).toBeInTheDocument();
+    expect(panel().getByRole('heading', { level: 2, name: 'História e cultura' })).toHaveFocus();
   });
 
   it('may have no teacher', async () => {
@@ -284,6 +332,51 @@ describe('«Agendar aula»', () => {
       startsAt: startsAtOf(defaultStart(Date.now())),
       durationMinutes: 60,
     });
+  });
+
+  it('never sends a teacher who left the list behind it, nor their e-mail', async () => {
+    const { queryClient, user } = await open();
+    const requests = recordRequests(schedulePaths.schedule);
+
+    await user.click(screen.getByRole('button', { name: 'Agendar aula' }));
+    const form = dialog('Agendar aula');
+    await user.type(form.getByLabelText('Título da aula'), 'Poda');
+    await user.selectOptions(form.getByLabelText('Professor'), 'Ana Souza');
+    act(() => {
+      queryClient.setQueryData<Schedule>(scheduleKey, (data) =>
+        data === undefined ? data : { ...data, teachers: data.teachers.filter(({ id }) => id !== anaId) },
+      );
+    });
+
+    await waitFor(() => {
+      expect(form.getByLabelText('E-mail no Zoom')).toHaveValue('aulas.bruno@example.com');
+    });
+    expect(form.getByLabelText('Professor')).toHaveDisplayValue('Bruno Lima');
+    await user.click(form.getByRole('button', { name: 'Agendar' }));
+    expect(await screen.findByText('Aula agendada.')).toBeInTheDocument();
+    await expect(requests[0]?.json()).resolves.toMatchObject({ hostId: brunoId, zoomEmail: 'aulas.bruno@example.com' });
+  });
+
+  it('never brings back who left the agenda before the answer', async () => {
+    const answer = Promise.withResolvers<undefined>();
+    const { router, user } = await open();
+    server.use(
+      http.post(schedulePaths.schedule, async () => {
+        await answer.promise;
+        return fixtureResponse(created);
+      }),
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Agendar aula' }));
+    const form = dialog('Agendar aula');
+    await user.type(form.getByLabelText('Título da aula'), 'Poda');
+    await user.click(form.getByRole('button', { name: 'Agendar' }));
+    await act(() => router.navigate('/academia'));
+    await expectFocusedPageTitle('Academia OG');
+    answer.resolve(undefined);
+
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(router.state.location.pathname).toBe('/academia');
   });
 
   it('is not sent with a field wrong, and moves nothing to say it', async () => {
@@ -438,8 +531,8 @@ describe('«Cancelar aula»', () => {
     });
   });
 
-  it('keeps the class when Zoom does not answer', async () => {
-    use('zoom-error');
+  it('keeps the class when the schedule does not answer', async () => {
+    server.use(http.delete(schedulePaths.liveClass(brunosId), () => fixtureResponse(scheduleError)));
     const { user } = await open('admin', scheduledClassPath(brunosId));
 
     await user.click(panel().getByRole('button', { name: 'Cancelar aula' }));
@@ -447,7 +540,7 @@ describe('«Cancelar aula»', () => {
     await user.click(question.getByRole('button', { name: 'Cancelar aula' }));
 
     expect(
-      await question.findByText('O Zoom não respondeu. Nada mudou na agenda. Tente de novo em instantes.'),
+      await question.findByText('Não foi possível concluir agora. Tente de novo em instantes.'),
     ).toBeInTheDocument();
     await user.click(question.getByRole('button', { name: 'Voltar' }));
     expect(within(list()).getByRole('link', { name: /História e cultura/ })).toBeInTheDocument();
@@ -465,6 +558,26 @@ describe('«Cancelar aula»', () => {
     server.use(http.delete(schedulePaths.liveClass(brunosId), () => fixtureResponse(notFound)));
     await user.click(question.getByRole('button', { name: 'Cancelar aula' }));
     expect(await question.findByText('Esta aula não existe mais. A lista foi atualizada.')).toBeInTheDocument();
+  });
+});
+
+describe('a class already gone, on a phone', () => {
+  it('sends focus to the page’s title, since «Agendar aula» is on another screen', async () => {
+    onAPhone();
+    const user = userEvent.setup();
+    renderRoute(scheduledClassPath(brunosId), { session: 'admin' });
+
+    await user.click(await screen.findByRole('button', { name: 'Cancelar aula' }));
+    const question = dialog('Cancelar a aula «História e cultura»?');
+    cancelClass(admin, brunosId);
+    await user.click(question.getByRole('button', { name: 'Cancelar aula' }));
+    expect(await question.findByText('Esta aula não existe mais. A lista foi atualizada.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(panel().getByText('Esta aula já terminou, foi cancelada ou não existe.')).toBeInTheDocument();
+    });
+
+    await user.click(question.getByRole('button', { name: 'Voltar' }));
+    await expectFocusedPageTitle('Agenda de aulas');
   });
 });
 

@@ -26,7 +26,7 @@ afterEach(() => {
   vi.mocked(academiaReleased).mockReturnValue(true);
 });
 
-const turmaId ='5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
+const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
 /** @stoned's message in «Zion: solo vivo», the newest reported. */
 const stonedMessage = '00000000-0000-4000-8000-0000000000e6';
