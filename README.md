@@ -139,13 +139,15 @@ Cada rota lê um cenário do endereço quando o app abre; depois do redirecionam
 | `diaryWrites` | `default`, `stale`, `forbidden`, `rate-limited`, `error` | As escritas de Diários. `stale`: salvar as configurações responde que o diário mudou em outra aba. `forbidden`, `rate-limited` e `error`: toda escrita (criar, salvar, fixar, enviar, editar, apagar, denunciar) responde 403, 429 ou 503 |
 | `access` | `default`, `error`, `forbidden` | As rotas de acesso (`contracts/access/v1/`): `error` responde 503 em tudo, `forbidden` responde 403 nas rotas `/admin/access`. Só Diários as usa por enquanto: «Novo diário» aparece quando `GET /access/me` permite `create-space` (no padrão, os Diários ficam abertos a `novato` no plano `basic`: ver, participar e criar diário; moderar, só admins) |
 | `liveJoin` | `default`, `forbidden`, `not-found`, `not-live`, `rate-limited`, `unavailable` | A resposta a «Entrar na aula» na página de uma aula ao vivo, uma por fixture de `contracts/live/v1/`, com os cabeçalhos |
-| `meeting` | `default`, `waiting`, `load-fail`, `join-fail`, `expired`, `closed` | Troca a sala por uma simulação que roda esse cenário depois do join, para ver os estados da página sem a sala e sem o Zoom |
+| `meeting` | `default`, `waiting`, `load-fail`, `join-fail`, `expired`, `other-meeting`, `closed` | Troca a sala por uma simulação que roda esse cenário depois da entrada, do aluno ou do professor, para ver os estados das duas páginas sem a sala e sem o Zoom. `other-meeting` só faz sentido para o professor: outra aula dele ainda aberta no Zoom |
 
 Os builds de produção não levam os mocks.
 
 ## Aula ao vivo e Zoom
 
 A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, pela linha da aula em «Aulas ao vivo») abre o Zoom num frame quando a pessoa clica em «Entrar na aula». O código do Zoom roda só na sala, servida na própria origem (`http://127.0.0.1:5174`), que aceita mensagens só de `http://127.0.0.1:5173`.
+
+O professor dá a aula pelo mesmo caminho, em «Agenda de aulas»: «Iniciar aula», a partir de 15 minutos antes do horário, leva a `/academia/agenda/<id>/sala`, onde «Abrir a sala» abre o Zoom dentro da página, com ele como anfitrião. Para ver sem a sala: `/academia/agenda/7c000001-3333-4333-8333-000000000001/sala?session=teacher&meeting=default`.
 
 **As variáveis do Zoom são opcionais para rodar o resto.** Elas ficam só no `.env` do og-lab-be (seção «4. Variáveis de ambiente» do README de lá), nunca no app nem na sala. Login, academia e Gestão funcionam sem elas. Sem elas, a sala não entra na aula:
 
@@ -154,7 +156,7 @@ A página de uma aula ao vivo (`/academia/aula-ao-vivo/<id>`, pela linha da aula
 - sem o servidor da sala, «Entrar na aula» termina depois de 15 s em «Não foi possível abrir a sala da aula neste navegador.»;
 - para ver os estados da página sem sala, acrescente `meeting=` ao endereço (tabela acima).
 
-Uma entrada de verdade precisa do og-lab-be com as variáveis do Zoom, de uma aula no catálogo do og-lab-be ligada a uma reunião de teste da conta Zoom da OGLAB e de uma conta com nome (na Gestão, «Editar nome»). Numa base nova, a lista de aulas ao vivo vem vazia: ainda não há tela para cadastrar aulas, e a seção «8. Com o frontend» do README do og-lab-be mostra como gravar uma aula de teste. O roteiro está na [spec da aula ao vivo](docs/specs/live-class-zoom.md), critério 19.
+Uma entrada de verdade precisa do og-lab-be com as variáveis do Zoom, de uma aula marcada em «Agenda de aulas», que cria a reunião na conta Zoom da OGLAB, e de uma conta com nome (na Gestão, «Editar nome»). Numa base nova, a lista de aulas ao vivo vem vazia. O roteiro está na [spec da aula ao vivo](docs/specs/live-class-zoom.md), critério 19.
 
 As duas origens de desenvolvimento diferem só pela porta, então são um mesmo site para o navegador: o armazenamento fica separado, mas os cookies são compartilhados. O cookie da sessão continua só com o app, porque `Path=/session` e `HttpOnly` impedem a sala de lê-lo ou recebê-lo. O isolamento de produção vem das premissas de hospedagem da spec, não desta configuração.
 
