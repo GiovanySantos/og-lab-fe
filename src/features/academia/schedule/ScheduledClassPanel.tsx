@@ -7,6 +7,7 @@ import { classRoomPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
 import { opensFromText } from './classRoomView';
 import { LiveStatusChip } from './LiveStatusChip';
+import type { RemovalKind } from './RemoveClassDialog';
 import type { ScheduledClass, Teacher } from './scheduleContract';
 import { lengthText, roomOpensAt, teacherName } from './scheduleRules';
 import { useReached } from './useReached';
@@ -19,7 +20,7 @@ interface ScheduledClassPanelProps {
   /** `false` while Zoom is not set up here: nothing can be changed. */
   readonly zoomReady: boolean;
   readonly onEdit: () => void;
-  readonly onCancel: () => void;
+  readonly onRemove: (kind: RemovalKind) => void;
 }
 
 /** The chosen class: its facts and its actions. */
@@ -29,9 +30,10 @@ export function ScheduledClassPanel({
   isAdmin,
   zoomReady,
   onEdit,
-  onCancel,
+  onRemove,
 }: ScheduledClassPanelProps) {
   const { host } = liveClass;
+  const removal: RemovalKind = liveClass.status === 'live' ? 'end' : 'cancel';
   const zoomEmail = teachers.find(({ id }) => id === host?.id)?.zoomEmail;
 
   return (
@@ -54,20 +56,23 @@ export function ScheduledClassPanel({
           Ver página da aula
         </ButtonLink>
         {liveClass.status === 'scheduled' && (
-          <>
-            <Button variant="secondary" unavailable={!zoomReady} onClick={onEdit}>
-              Editar
-            </Button>
-            <Button variant="danger" unavailable={!zoomReady} onClick={onCancel}>
-              Cancelar aula
-            </Button>
-          </>
+          <Button variant="secondary" unavailable={!zoomReady} onClick={onEdit}>
+            Editar
+          </Button>
         )}
+        <Button
+          variant="danger"
+          unavailable={!zoomReady}
+          onClick={() => {
+            onRemove(removal);
+          }}
+        >
+          {removal === 'end' ? 'Encerrar aula' : 'Cancelar aula'}
+        </Button>
       </div>
       {liveClass.status === 'live' && (
         <p className="rounded-pill bg-plant-black/40 px-4 py-3 text-sm">
           A aula já começou: não dá mais para editar nem cancelar.
-          {liveClass.isMine && ' Para terminar, entre na sala e escolha encerrar para todos.'}
         </p>
       )}
     </>

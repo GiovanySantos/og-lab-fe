@@ -12,6 +12,7 @@ export const schedulePaths = {
   schedule: schedulePath,
   liveClass: (id: string) => `${schedulePath}/${encodeURIComponent(id)}`,
   start: (id: string) => `${schedulePath}/${encodeURIComponent(id)}/start`,
+  end: (id: string) => `${schedulePath}/${encodeURIComponent(id)}/end`,
 } as const;
 
 export const scheduleKey = [...academyKeys.all, 'live-class-schedule'] as const;
@@ -60,6 +61,13 @@ export const scheduleApi = {
     }),
   cancel: (id: string): Promise<null> =>
     requestJson('DELETE', schedulePaths.liveClass(id), {
+      parse: parseNoContent,
+      signal: writeSignal(),
+      timeoutMs: zoomTimeoutMs,
+    }),
+  /** Ends a running class for everyone. While Zoom does not confirm it the class stays, to be ended again. */
+  end: (id: string): Promise<null> =>
+    requestJson('POST', schedulePaths.end(id), {
       parse: parseNoContent,
       signal: writeSignal(),
       timeoutMs: zoomTimeoutMs,
@@ -135,6 +143,11 @@ export const scheduleRefusals = {
     error: 'The live class has started or is about to start.',
     text: 'A aula já começou ou está para começar: não dá mais para mudar.',
   },
+  notStarted: {
+    status: 409,
+    error: 'The live class has not started yet.',
+    text: 'A aula ainda não começou. Para tirá-la da agenda, cancele.',
+  },
   busy: {
     status: 409,
     error: 'The live class is being changed by someone else.',
@@ -148,7 +161,7 @@ export const scheduleRefusals = {
   zoomUnavailable: {
     status: 503,
     error: 'Zoom is temporarily unavailable.',
-    text: 'O Zoom não respondeu. Nada foi salvo. Tente de novo em instantes.',
+    text: 'O Zoom não respondeu. Nada mudou na agenda. Tente de novo em instantes.',
   },
 } as const;
 

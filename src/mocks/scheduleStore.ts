@@ -32,6 +32,7 @@ export type ScheduleRefusal =
   | 'stale'
   | 'started'
   | 'notStartable'
+  | 'notStarted'
   | 'hostBusy'
   | 'zoomEmailTaken'
   | 'zoomEmailInUse';
@@ -242,6 +243,19 @@ export function cancelClass(actor: Actor, id: string): ScheduleOutcome<null> {
   }
   if (startOf(current) <= Date.now()) {
     return refuse('started');
+  }
+  state.classes = state.classes.filter((item) => item.id !== id);
+  return ok(null);
+}
+
+export function endClass(actor: Actor, id: string): ScheduleOutcome<null> {
+  const current = find(id, actor);
+
+  if (current === undefined) {
+    return refuse('notFound');
+  }
+  if (startOf(current) > Date.now()) {
+    return refuse('notStarted');
   }
   state.classes = state.classes.filter((item) => item.id !== id);
   return ok(null);

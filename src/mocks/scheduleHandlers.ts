@@ -9,7 +9,8 @@ import hostUnfit from '../../contracts/academy/v1/live-class-schedule.host-unfit
 import hostUnknown from '../../contracts/academy/v1/live-class-schedule.host-unknown.json';
 import meetingMissing from '../../contracts/academy/v1/live-class-schedule.meeting-missing.json';
 import notStartable from '../../contracts/academy/v1/live-class-schedule.not-startable.json';
-import stale from '../../contracts/academy/v1/live-class-schedule.stale.json';
+import notStarted from '../../contracts/academy/v1/live-class-schedule.not-started.json';
+import stale from'../../contracts/academy/v1/live-class-schedule.stale.json';
 import start from '../../contracts/academy/v1/live-class-schedule.start.json';
 import started from '../../contracts/academy/v1/live-class-schedule.started.json';
 import zoomEmailInUse from '../../contracts/academy/v1/live-class-schedule.zoom-email-in-use.json';
@@ -65,6 +66,7 @@ const refusals: Readonly<Record<store.ScheduleRefusal, ContractFixture>> = {
   stale,
   started,
   notStartable,
+  notStarted,
   hostBusy,
   zoomEmailTaken,
   zoomEmailInUse,
@@ -204,6 +206,17 @@ export function scheduleHandlers({ schedule, session = 'default' }: ScheduleScen
         return outcome.ok
           ? json({ start: { ...start.body.start, ...outcome.value } })
           : fixtureResponse(refusals[outcome.refusal]);
+      }),
+    ),
+    http.post(
+      `${oneClass}/end`,
+      writes(async ({ request, id, actor }) => {
+        if ((await request.text()) !== '') {
+          return fixtureResponse(invalidInput);
+        }
+        const outcome = store.endClass(actor, id);
+
+        return outcome.ok ? noContentResponse(noContent) : fixtureResponse(refusals[outcome.refusal]);
       }),
     ),
   ];

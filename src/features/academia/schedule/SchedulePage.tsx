@@ -13,9 +13,9 @@ import { useMyAccess } from '../../access/accessApi';
 import { useSession } from '../../auth/useSession';
 import { academiaPath, schedulePagePath, scheduledClassPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
-import { CancelClassDialog } from './CancelClassDialog';
 import { ClassDialog } from './ClassDialog';
 import { LiveStatusChip } from './LiveStatusChip';
+import { type RemovalKind, RemoveClassDialog } from './RemoveClassDialog';
 import { ScheduledClassPanel } from './ScheduledClassPanel';
 import { useSchedule } from './scheduleApi';
 import type { ScheduledClass } from './scheduleContract';
@@ -31,7 +31,7 @@ const wideQuery = '(min-width: 48rem)';
 type PageDialog =
   | { readonly kind: 'create' }
   | { readonly kind: 'edit'; readonly liveClass: ScheduledClass }
-  | { readonly kind: 'cancel'; readonly liveClass: ScheduledClass };
+  | { readonly kind: RemovalKind; readonly liveClass: ScheduledClass };
 
 /**
  * «Agenda de aulas» (docs/specs/live-class-scheduling.md): the live classes that have not ended
@@ -100,8 +100,8 @@ function ScheduleScreen() {
                 onEdit={() => {
                   setDialog({ kind: 'edit', liveClass: open });
                 }}
-                onCancel={() => {
-                  setDialog({ kind: 'cancel', liveClass: open });
+                onRemove={(kind) => {
+                  setDialog({ kind, liveClass: open });
                 }}
               />
             ) : (
@@ -125,13 +125,14 @@ function ScheduleScreen() {
           onCancel={close}
         />
       )}
-      {dialog?.kind === 'cancel' && (
-        <CancelClassDialog
+      {(dialog?.kind === 'cancel' || dialog?.kind === 'end') && (
+        <RemoveClassDialog
+          kind={dialog.kind}
           liveClass={dialog.liveClass}
           afterGoneRef={createRef}
-          onDone={() => {
+          onDone={(status) => {
             close();
-            showToast('Aula cancelada.');
+            showToast(status);
             void navigate(schedulePagePath, { replace: true });
           }}
           onCancel={close}
