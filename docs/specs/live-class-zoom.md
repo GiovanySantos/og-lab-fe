@@ -139,7 +139,7 @@ The backend follows its `AGENTS.md` and `.github/instructions/`: routes, domain,
 
 ### App files
 
-- `src/features/live/`: `LiveClassPage.tsx` and `liveContract.ts`, each with its test. `useJoinLiveClass.ts` is a mutation that is never retried, because a retry registers again, with `networkMode: 'always'` (A19) and `gcTime: 0`.
+- `src/features/live/`: `LiveClassPage.tsx` and `liveContract.ts`, each with its test. `roomEntrance.ts` (`useRoomEntry`) is a mutation that is never retried, because a retry registers again, with `networkMode: 'always'` (A19) and `gcTime: 0`; `joinEntrance.ts` is the member's way in, and the schedule's `startEntrance.ts` the teacher's.
 - `src/features/live/`, the meeting client: `meetingClient.ts` is the `MeetingClient` port (`join`, `leave`, `onStatus`, `dispose`). `roomMeetingClient.ts` owns the frame and the handshake, and is the only module that uses the room's origin, which it receives injected. `fakeMeetingClient.ts` serves tests and dev.
 - `src/features/auth/authConfig.ts` and its test: `readLiveRoomOrigin(env, appOrigin)` (L4, T7-M2). `src/app/App.tsx` calls it once with `window.location.origin`, beside `readAuthConfig`, and provides the result to the live route. Later, auth layer: `readAuthConfig` is gone, and `authConfig.ts` keeps only `readLiveRoomOrigin`.
 - `src/lib/http.ts`: `postJson(path, parse, signal, timeoutMs)`, with the Bearer, 401 and origin rules of `getJson` (A24).
