@@ -31,7 +31,7 @@ Two tiles from `md`, stacked on a phone. On the left, the classes that have not 
 
 - **«Iniciar aula»**: opens the class's room in the site (`/academia/agenda/:id/sala`). Only on the teacher's own class, from 15 minutes before the start until the planned end; before that it is off, with the date and the time from which it opens.
 - **«Ver página da aula»**: the member's page.
-- **«Editar»**: until 2 minutes before the start. **«Cancelar aula»**: until the start.
+- **«Editar»**: until 2 minutes before the start. **«Cancelar aula»**: until the start. **«Encerrar aula»**: from the start until the planned end («Ending a running class»).
 
 Empty: «Nenhuma aula agendada.» Anyone else gets the not-found page, with no request.
 
@@ -61,7 +61,7 @@ When the Zoom variables are missing, the screen says «O Zoom ainda não foi con
 - **One Zoom user belongs to one teacher**: the e-mail is unique, whatever its case, and a sign-in e-mail already used by another teacher in Zoom is refused too.
 - **Ownership is checked on every route with an id**, inside the same database function that writes: for who is not an admin, another teacher's class is the same `not-found.json` as an unknown one.
 - **Members.** The list and the join of live classes also ask for `view` on `academia.aula-ao-vivo`, as the courses do, with the class's own roles on top (decided on 2026-12-08, not applied until now). Today any active account passes.
-- A teacher who loses the function keeps no access to the agenda. Their classes stay, and an admin edits or cancels them until the start. A key already given opens new entries until it expires, and they may still start the meeting in Zoom itself, if they have a login there: to stop that, cancel the class and take the license. A class that is running goes on with them as host: the end of the key only stops new entries, and a class that began can no longer be cancelled. Ending it is the owner's open question of 2026-12-13 (in the site, or in Zoom's portal).
+- A teacher who loses the function keeps no access to the agenda. Their classes stay, and an admin edits or cancels them until the start. A key already given opens new entries until it expires, and they may still start the meeting in Zoom itself, if they have a login there: to stop that, cancel the class and take the license. A class that is running goes on with them as host: the end of the key only stops new entries, and a class that began can no longer be cancelled: an admin ends it («Ending a running class»).
 - **Zoom's host key (ZAK) goes to one person only**: the class's own teacher, on «Iniciar aula». It identifies a Zoom user, not a meeting, so its holder can start any meeting of that user until it expires. An admin never gets another teacher's. `start_url` is never given to anyone.
 
 ## Starting the class
@@ -100,6 +100,23 @@ This section was reviewed on its own before the code (2026-12-13): no Blocker, 3
 | User unknown on the key (404, code 1001) | 409 `host-unknown` |
 | 429 of this user | 429, and the breaker stays closed |
 | Anything else, or the deadline spent | 503, with only the numeric code logged |
+
+## Ending a running class
+
+Settled with the owner on 2026-12-13: a class that is running ends in the site, also when its teacher dropped or lost the function. Until then only the teacher, in the room, or someone in Zoom's portal could end it.
+
+1. **Who**: whoever may cancel it. An admin ends any class, a Mestre only their own. The teacher has the room's «Encerrar» too; this one works when the room is gone.
+2. **When**: from the class's start until its planned end. Before the start it is 409 `not-started`, and «Cancelar aula» serves. A class past its planned end has left the schedule and answers 404: a meeting that runs over is ended in the room, or in Zoom's portal.
+3. `POST /academy/live-class-schedule/{id}/end`, no body, 204. It counts as one of the account's 20 writes an hour.
+4. `live_schedule_begin_end(actor, class)` decides everything under the schedule's lock: the right, whose class it is, no write under way and the start. It writes the audit entry `live_class_end_requested` before Zoom is called, changes nothing else, and answers the meeting's number.
+5. The API ends the meeting, `PUT /meetings/{number}/status` with `{ "action": "end" }`, always, since the class may have been opened in Zoom itself. The meeting is not deleted: the class keeps its record.
+6. `live_schedule_finish_end(actor, class)` sets `ends_at` to now and adds 1 to `version`, with the audit entry `live_class_ended`. It decides nothing again, as `finish`: a class that already ended, or is gone, stays as it is, with no entry. It has a deadline of its own and runs also when the browser left. From then on nobody joins the class or starts it, it leaves every list, and the teacher's time is free.
+
+- **Zoom first, the database after**, the opposite of a cancellation: a class taken off the schedule with its meeting still running could not be ended from the site any more. So when Zoom fails, nothing changes and the person tries again; repeating is always safe.
+- **What counts as ended at Zoom**: 204; 404 with code 3001 (the meeting no longer exists); and 400 when the meeting, read right after, is not `started`, since Zoom does not document the code for a meeting that is not running. Anything else is 503 `zoom-unavailable`, and the class stays in the schedule.
+- **Limit**: between steps 5 and 6, and while a key already given lasts (five minutes), the teacher's browser may open the meeting again. To stop a teacher for good, their license is taken at Zoom, as in «Who may do what».
+- **In the agenda**: «Encerrar aula», in the danger style, where «Cancelar aula» is before the start; off while Zoom is not set up. It asks first: «Encerrar a aula «{título}»?», «A aula termina agora para todos e sai da agenda. Não dá para abrir de novo.», with «Encerrar aula» and «Voltar». Afterwards: «Aula encerrada.» A refusal `not-started` reads «A aula ainda não começou. Para tirá-la da agenda, cancele.»
+- **In the room's page** nothing changes: Zoom closes the room, and the page says that the class ended.
 
 ## Zoom
 
@@ -150,6 +167,7 @@ Today the Zoom variables are shared by beta and production, so setting them for 
 - Row level security on and no grant beyond the service role's `select`; only functions write.
 - Functions `live_schedule_*`, security definer, for the service role only. Each write adds an access audit entry: `live_class_scheduled`, `live_class_edited`, `live_class_cancelled`, without the e-mail. The audit check is created again with the complete list in force plus these three.
 - For the start, in a migration of its own: `live_classes.started_at`, nullable; `live_schedule_start`, granted to the service role only, with a SQLSTATE of its own for `not-startable`; `live_schedule_begin_edit` refuses a class already started; and the audit list gains `live_class_start_requested`.
+- For the end, in a migration of its own: `live_schedule_begin_end` and `live_schedule_finish_end`, granted to the service role only, with a SQLSTATE of its own for `not-started`; the audit list gains `live_class_end_requested` and `live_class_ended`. No column is added.
 - The rule for Mestre is inserted only when the role still exists: an admin may have deleted it in «Cargos», and the migration must not stop there.
 
 ## Contract
@@ -165,6 +183,7 @@ Every route may also answer 401, 403, 429 and 503. Writes pass the same origin a
 | `PATCH /academy/live-class-schedule/{id}` | `{ title, startsAt, durationMinutes, expectedVersion }` | 200 `{ liveClass }`; 400; 404; 409 `stale`, `started`, `host-busy`, `busy`, `meeting-missing` |
 | `DELETE /academy/live-class-schedule/{id}` | | 204; 404; 409 `started`, `busy` |
 | `POST /academy/live-class-schedule/{id}/start` | | 200 `{ start }`; 400 for a body, a query or a malformed id; 403 `forbidden` also with no display name; 404, also after the planned end; 409 `not-startable` (before the window), `busy`, `host-unknown`, `host-unfit`, `meeting-missing` |
+| `POST /academy/live-class-schedule/{id}/end` | | 204; 400 for a body, a query or a malformed id; 404, also after the planned end; 409 `not-started`, `busy` |
 
 - Class: `{ id, title, startsAt, durationMinutes, status, version, host, isMine, meetingNumber }`, `host` being `{ id, name }` or `null`. `name` may be `null`. `durationMinutes` in an answer is any whole number from 1; a body takes only the seven options.
 - Teacher: `{ id, name, zoomEmail }`, at most 200, by name.
@@ -203,3 +222,4 @@ Until then everything here runs against a stand-in for Zoom.
 15. No log, audit entry or browser error report holds the key, the signature, the passcode or the e-mail.
 16. The key reaches the SDK in both views; a member's join never passes one. The room ignores a `start` from another origin, malformed, or after a `join`.
 17. With a room's origin, the app's header delegates camera, microphone and screen to exactly that origin, in dev, preview, `_headers` and the Worker; without one, to nobody.
+18. An admin ends any running class and a Mestre only their own (another teacher's is 404), each with an audit entry written before the call to Zoom. Before the start it is 409 and after the planned end 404, with no call to Zoom. When Zoom fails the class stays in the schedule and a second try ends it; two ends at once leave one `live_class_ended`. Afterwards the join and the start answer 404.
