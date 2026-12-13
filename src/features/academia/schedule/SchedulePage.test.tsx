@@ -188,12 +188,13 @@ describe('the chosen class', () => {
       `/academia/aula-ao-vivo/${liveId}`,
     );
     expect(panel().getByText('A aula já começou: não dá mais para editar nem cancelar.')).toBeInTheDocument();
-    expect(panel().queryByRole('button')).not.toBeInTheDocument();
+    expect(panel().getAllByRole('button').map((button) => button.textContent)).toEqual(['Encerrar aula']);
 
     await user.click(within(list()).getByRole('link', { name: /História e cultura/ }));
     expect(panel().getByText('Bruno Lima')).toBeInTheDocument();
     expect(panel().getByText('aulas.bruno@example.com')).toBeInTheDocument();
     expect(panel().getByRole('button', { name: 'Cancelar aula' })).toBeEnabled();
+    expect(panel().queryByRole('button', { name: 'Encerrar aula' })).not.toBeInTheDocument();
   });
 
   it('is opened only by its own teacher, from 15 minutes before the start', async () => {
@@ -207,22 +208,19 @@ describe('the chosen class', () => {
     expect(start).toHaveAccessibleDescription(/^Você pode iniciar a partir de \d{1,2} \w{3} · \d{1,2}h\d{2}\.$/);
   });
 
-  it('leads its teacher to the room, and says how the class ends', async () => {
+  it('leads its teacher to the room, and can be ended by them too', async () => {
     await open('teacher', scheduledClassPath(liveId));
 
     expect(panel().getByRole('link', { name: 'Iniciar aula' })).toHaveAttribute('href', classRoomPath(liveId));
-    expect(
-      panel().getByText(
-        'A aula já começou: não dá mais para editar nem cancelar. Para terminar, entre na sala e escolha encerrar para todos.',
-      ),
-    ).toBeInTheDocument();
+    expect(panel().getByRole('button', { name: 'Encerrar aula' })).toBeEnabled();
   });
 
-  it('cannot be opened while Zoom is not set up', async () => {
+  it('cannot be opened nor ended while Zoom is not set up', async () => {
     use('not-set-up');
     await open('teacher', scheduledClassPath(liveId));
 
     expect(panel().getByRole('button', { name: 'Iniciar aula' })).toBeDisabled();
+    expect(panel().getByRole('button', { name: 'Encerrar aula' })).toBeDisabled();
   });
 
   it('may have no teacher', async () => {
@@ -449,7 +447,7 @@ describe('«Cancelar aula»', () => {
     await user.click(question.getByRole('button', { name: 'Cancelar aula' }));
 
     expect(
-      await question.findByText('O Zoom não respondeu. Nada foi salvo. Tente de novo em instantes.'),
+      await question.findByText('O Zoom não respondeu. Nada mudou na agenda. Tente de novo em instantes.'),
     ).toBeInTheDocument();
     await user.click(question.getByRole('button', { name: 'Voltar' }));
     expect(within(list()).getByRole('link', { name: /História e cultura/ })).toBeInTheDocument();
@@ -466,6 +464,55 @@ describe('«Cancelar aula»', () => {
 
     server.use(http.delete(schedulePaths.liveClass(brunosId), () => fixtureResponse(notFound)));
     await user.click(question.getByRole('button', { name: 'Cancelar aula' }));
+    expect(await question.findByText('Esta aula não existe mais. A lista foi atualizada.')).toBeInTheDocument();
+  });
+});
+
+describe('«Encerrar aula»', () => {
+  async function ask(person: 'admin' | 'teacher' = 'admin') {
+    const { user } = await open(person, scheduledClassPath(liveId));
+
+    await user.click(panel().getByRole('button', { name: 'Encerrar aula' }));
+    return { user, question: within(screen.getByRole('dialog', { name: /^Encerrar a aula «.+»\?$/ })) };
+  }
+
+  it('asks first, then ends the class for everyone, also another teacher’s for an admin', async () => {
+    const requests = recordRequests(schedulePaths.end(liveId));
+    const { user, question } = await ask();
+
+    expect(question.getByRole('button', { name: 'Voltar' })).toHaveFocus();
+    expect(
+      question.getByText('A aula termina agora para todos e sai da agenda. Não dá para abrir de novo.'),
+    ).toBeInTheDocument();
+    expect(requests).toHaveLength(0);
+    await user.click(question.getByRole('button', { name: 'Encerrar aula' }));
+
+    expect(await screen.findByText('Aula encerrada.')).toBeInTheDocument();
+    expect(requests.map(({ method }) => method)).toEqual(['POST']);
+    expect(within(list()).queryByText('Ao vivo')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Agendar aula' })).toHaveFocus();
+  });
+
+  it('keeps the class when Zoom does not answer, to be ended again', async () => {
+    use('zoom-error');
+    const { user, question } = await ask('teacher');
+
+    await user.click(question.getByRole('button', { name: 'Encerrar aula' }));
+    expect(
+      await question.findByText('O Zoom não respondeu. Nada mudou na agenda. Tente de novo em instantes.'),
+    ).toBeInTheDocument();
+    expect(within(list()).getByText('Ao vivo')).toBeInTheDocument();
+
+    use('default');
+    await user.click(question.getByRole('button', { name: 'Encerrar aula' }));
+    expect(await screen.findByText('Aula encerrada.')).toBeInTheDocument();
+  });
+
+  it('says so when the class was already over', async () => {
+    server.use(http.post(schedulePaths.end(liveId), () => fixtureResponse(notFound)));
+    const { user, question } = await ask();
+
+    await user.click(question.getByRole('button', { name: 'Encerrar aula' }));
     expect(await question.findByText('Esta aula não existe mais. A lista foi atualizada.')).toBeInTheDocument();
   });
 });

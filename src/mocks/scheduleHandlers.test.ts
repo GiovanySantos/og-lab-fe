@@ -7,7 +7,8 @@ import scheduleError from '../../contracts/academy/v1/live-class-schedule.error.
 import hostUnfit from '../../contracts/academy/v1/live-class-schedule.host-unfit.json';
 import meetingMissing from '../../contracts/academy/v1/live-class-schedule.meeting-missing.json';
 import notStartable from '../../contracts/academy/v1/live-class-schedule.not-startable.json';
-import startFixture from '../../contracts/academy/v1/live-class-schedule.start.json';
+import notStarted from '../../contracts/academy/v1/live-class-schedule.not-started.json';
+import startFixture from'../../contracts/academy/v1/live-class-schedule.start.json';
 import started from '../../contracts/academy/v1/live-class-schedule.started.json';
 import zoomUnavailable from '../../contracts/academy/v1/live-class-schedule.zoom-unavailable.json';
 import notFound from '../../contracts/academy/v1/not-found.json';
@@ -143,6 +144,17 @@ describe('the schedule mock', () => {
       started,
     );
     expect((await call(token, 'DELETE', schedulePaths.liveClass(id))).status).toBe(204);
+  });
+
+  it('ends a running class for an admin or its own teacher, and no other', async () => {
+    const [admin, teacher] = [tokenOf('admin'), tokenOf('teacher')];
+
+    await expectFixture(await call(teacher, 'POST', schedulePaths.end(brunosId)), notFound);
+    await expectFixture(await call(admin, 'POST', schedulePaths.end(brunosId)), notStarted);
+    await expectFixture(await call(teacher, 'POST', schedulePaths.end(anasId), {}), invalidInput);
+    expect((await call(admin, 'POST', schedulePaths.end(anasId))).status).toBe(204);
+    await expectFixture(await call(teacher, 'POST', schedulePaths.end(anasId)), notFound);
+    await expectFixture(await call(teacher, 'POST', schedulePaths.start(anasId)), notFound);
   });
 
   it('plays each scenario', async () => {
