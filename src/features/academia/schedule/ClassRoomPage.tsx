@@ -30,8 +30,9 @@ const layerClasses: Readonly<Record<MeetingView, string>> = {
 
 const hostClasses: Readonly<Record<MeetingView, string>> = {
   // From `md` the room takes what the window has left under the title, so nothing scrolls. In a
-  // narrower window of a computer the page scrolls the room to its top, as the members' page does.
-  component: `h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 overflow-hidden rounded-pill bg-plant-black md:h-auto md:min-h-0 md:flex-1 ${frameRing} data-frame-focus-visible:outline-offset-2`,
+  // narrower window of a computer the page scrolls the room to its top, as the members' page
+  // does, and the room takes most of the tile's padding too.
+  component: `-mx-4 md:mx-0 h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 overflow-hidden rounded-pill bg-plant-black md:h-auto md:min-h-0 md:flex-1 ${frameRing} data-frame-focus-visible:outline-offset-2`,
   client: clientHostClasses,
 };
 
@@ -149,16 +150,17 @@ function ClassRoom({ classId }: { readonly classId: string }) {
           message={page.status}
           className={roomOpen ? 'text-sm' : 'max-w-160'}
         />
-        <RequestAlert
-          error={page.alert}
-          errorMessages={roomOpen ? [] : messages.alerts}
-          className={roomOpen ? 'sr-only' : 'max-w-160'}
-        />
         {action !== null && (
           <Button ref={actionRef} unavailable={!action.available} onClick={runAction} className="self-start">
             {action.label}
           </Button>
         )}
+        {/* Under the button, so the room kept for it leaves no gap above the button. */}
+        <RequestAlert
+          error={page.alert}
+          errorMessages={roomOpen ? [] : messages.alerts}
+          className={roomOpen ? 'sr-only' : 'max-w-160'}
+        />
         <div ref={layerRef} hidden={!roomOpen} className={layerClasses[view]}>
           {clientRoom && (
             <LiveRoomBand

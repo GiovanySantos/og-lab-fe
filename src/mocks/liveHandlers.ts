@@ -49,6 +49,7 @@ const meetingScenarios: readonly MeetingScenario[] = [
   'load-fail',
   'join-fail',
   'expired',
+  'other-meeting',
   'closed',
 ];
 
