@@ -11,7 +11,7 @@ import liveClassesError from '../../../../contracts/academy/v1/live-classes.erro
 import playbackDefault from '../../../../contracts/academy/v1/playback.default.json';
 import progressCompleted from '../../../../contracts/academy/v1/progress.completed.json';
 import progressDefault from '../../../../contracts/academy/v1/progress.default.json';
-import videoPiece from '../../../../contracts/academy/v1/video.piece.json';
+import videoStream from '../../../../contracts/academy/v1/video.stream.json';
 import {
   ContractError,
   type CoursePage,
@@ -57,7 +57,7 @@ describe('academy contract v1 fixtures', () => {
     expect(courseDefault.endpoint).toBe(documented('GET', coursePaths.course));
     expect(coverDefault.endpoint).toContain(documented('GET', coursePaths.cover));
     expect(playbackDefault.endpoint).toBe(documented('POST', coursePaths.playback));
-    expect(videoPiece.endpoint).toBe(documented('GET', coursePaths.video));
+    expect(videoStream.endpoint).toBe(documented('GET', coursePaths.video));
     for (const fixture of [progressDefault, progressCompleted]) {
       expect(fixture.endpoint).toContain(documented('PUT', coursePaths.progress));
       expect(fixture.endpoint).toContain(documented('PUT', coursePaths.completion));

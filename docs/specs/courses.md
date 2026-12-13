@@ -75,14 +75,14 @@ For admins. «Gestão» gains the tile «Cursos» (how many published, how many 
 ## Serving the video
 
 ```
-<video> ──▶ /academy/lessons/<id>/video ──▶ og-lab-be ──▶ Drive files.get?alt=media (one piece)
+<video> ──▶ /academy/lessons/<id>/video ──▶ og-lab-be ──▶ Drive files.get?alt=media (the same range)
 ```
 
 - **The browser never sees Drive**: no link, file id or Google address in any answer to a member.
 - **Playback cookie.** A `<video>` cannot send the access token, so the app first asks `POST /academy/lessons/{id}/playback`, which runs every check and sets a cookie: `HttpOnly`, `Secure`, `SameSite=Strict`, `Path=/academy/lessons`, four hours, signed with its own key over the environment, the account, the session and the expiry. The address holds only the lesson's id, so a copied address opens nothing for anyone else. Only the video route accepts the cookie, and the video route accepts nothing else.
-- **Every piece is checked**: the signature, the open session and active account (`access_context`), the pending password, the access decision and that the course is published. Closing the session stops the video at the next piece.
-- **Every piece is short**: an answer is a 206 with at most 2 MiB (to be confirmed by the measurement below), whatever range the browser asked for. Only `Content-Type: video/mp4`, `Content-Length`, `Content-Range`, `Accept-Ranges` and our own security headers go out, never Drive's. The deadline covers the headers; a browser that leaves aborts the Drive request.
-- **When a piece fails**, the player asks for playback once more and goes on from the same second; a second failure shows the unavailable message.
+- **The video is one continuous stream** (owner, 2026-12-13): an answer goes from the first byte the browser asked for to the last, or to the end of the file, at the pace it plays. A lesson watched straight through is usually one request, and each jump one more. Only `Content-Type: video/mp4`, `Content-Length`, `Content-Range`, `Accept-Ranges` and our own security headers go out, never Drive's. The deadline covers the headers; a browser that leaves aborts the Drive request.
+- **Every request is checked**: the signature, the open session and active account (`access_context`), the pending password, the access decision and that the course is published. An answer already running goes on to its end: who loses the access mid-lesson may finish that one, and opens no other.
+- **When the stream fails**, the player asks for playback once more and goes on from the same second; a second failure shows the unavailable message.
 - **Only the file id is stored**, taken from the pasted link by a strict parser. The server calls a fixed Google host, follows no redirect and never fetches an address a person typed. Shared drives are supported; a shortcut is refused.
 - **The Google credential** is a service account with the read-only Drive scope, its key a secret of og-lab-be alone. The token address is fixed in code, the key's own `token_uri` is ignored. The access token is kept in memory until it expires (recorded as a decision), never as a pending promise. It reads only what was shared with it.
 - **Per environment.** The Drive key and the cookie key are variables of each environment, different in each. Without them the playback and check routes answer 503 and the management screen says that videos are not set up. **The pilot sets the beta ones only.**
@@ -95,7 +95,7 @@ For admins. «Gestão» gains the tile «Cursos» (how many published, how many 
 |---|---|---|
 | Google blocks a file seen too often, for about a day; the limit is not published | The unavailable message | Count these refusals in «Dados»; repeated ones are the signal to move to R2 |
 | Cloudflare may limit a site that serves video from outside its paid services | The whole site could suffer, production included: both environments share one account | Nothing is cached; **ask Cloudflare before turning the beta on**. Going to production with this source needs the owner's word again |
-| The free plan allows 10 ms of CPU per request and 100 000 requests a day, shared by beta and production; a piece costs two requests | Video stops, and so may the rest | Measure with one real file first, locally and then on beta: CPU per piece, requests per lesson, in Chrome, Firefox and Safari |
+| The free plan allows 10 ms of CPU per request and 100 000 requests a day, shared by beta and production; an answer of video costs two requests | Video stops, and so may the rest | The Workers pass the stream on without reading it. Read on beta, with one real file: CPU per answer and requests per lesson, in Chrome, Firefox and Safari |
 
 ## The cover
 
@@ -120,7 +120,7 @@ This is the first image OG Lab receives from a person ([decisions.md](../decisio
 | `GET /academy/courses/{id}` | The course, its lessons and the member's progress in each |
 | `GET /academy/courses/{id}/cover` | The cover photo |
 | `POST /academy/lessons/{id}/playback` | The playback cookie and the video's address |
-| `GET /academy/lessons/{id}/video` | One piece of the video |
+| `GET /academy/lessons/{id}/video` | The video, from any point |
 | `PUT /academy/lessons/{id}/progress` | Position and stretches played |
 | `PUT /academy/lessons/{id}/completion` | «Concluir aula» and undoing it |
 | `GET`, `POST /admin/courses`; `PATCH`, `DELETE /admin/courses/{id}` | Courses, the cover included |
@@ -138,41 +138,3 @@ Exams, certificates, extra material, filters and search, comments, downloads, ca
 1. Which Google account owns the files and creates the service account.
 2. Whether `view` on the Academia OG stays open to every member on the basic plan (today's rule, kept meanwhile) or a course may ask for a level or plan.
 3. Cloudflare's answer about the pilot.
-
-## Pipeline
-
-| # | Stage | Repository | Skill | Result |
-|---|---|---|---|---|
-| 1 | Spec, prototype and their review | fe | `product-specialist`, `code-reviewer` | Done 2026-12-12 |
-| 2 | Player | fe | `react-specialist` | Done 2026-12-12: 33 tests |
-| 3 | Contract: fixtures, README, validators, mocks | fe | `oglab-contract-change` | Done 2026-12-12 |
-| 4 | Member screens: Academia, course, lesson | fe | `react-specialist`, `oglab-ui` | Done 2026-12-12; routed and in the menu |
-| 5 | Management screens | fe | `react-specialist`, `oglab-ui` | Done 2026-12-12: 109 test files, 1640 tests; `test:layout` still to run (needs Chrome) |
-| 6 | Database | be, `be-academia-courses` | `oglab-db-migration` | Done 2026-12-12: `4392d2b`. `supabase test db` on the owner's stack: 540 of 544; the 4 failures are in two files this branch does not touch and match local rows of earlier work, still to confirm on a clean database (CI) |
-| 7 | Services and routes, Drive client, cookie, cover | be | none | Done 2026-12-12: `f081cf0` to `8b57999`; 98 suites, 2556 tests, 100 % coverage |
-| 8 | Local run of both sides; one real file | both | `run` | Done 2026-12-12 by HTTP, through the app's proxy, with a stand-in for Google serving the owner's own MP4s: create, cover, lessons by link, order, publish, play (the bytes equal the original), progress, completion, delete. In a local `workerd` a piece took about 11 ms of CPU; `4545bce` and `b6c777e` (blocks of 256 KiB) took it to about 5.5 ms. Both Worker dry runs pass. Not tried: Google's real answers, and the player in a browser |
-| 9 | One review of both diffs, with the UI and accessibility audits; fixes; full gates | both | `code-reviewer`, `/code-review`, `ui-ux-specialist`, `accessibility-specialist` | Done 2026-12-12, over fe `626b31a..ce3af59` and be `ee79222..311d60f`; see «Review» below |
-| 10 | The owner's validation on the local stack | | | |
-
-### Review (2026-12-12)
-
-`code-reviewer`: no Blocker, no High, 4 Medium, 12 Low. `/code-review`: 15 findings in og-lab-fe, 5 in og-lab-be. All fixed after their failing tests (13 in og-lab-be; 9 and 8 in og-lab-fe), and read by no reviewer afterwards, except for what is listed here.
-
-- **Fixed in og-lab-be** (`41dbe42` to `bf4c34d`): a video that stalls or is cut midway ends and is recorded as 502; a reader who leaves is no failure; HEAD is 405; a cover's body is read only for an admitted admin; H.264 profiles no browser plays are refused; 90 pieces a minute and 2,400 an hour; a report waits for an edit or a removal of its lesson.
-- **Fixed in og-lab-fe** (`b648076` to `682bd3a`): A1, A2, A3 and U1 below; sound and speed kept after «Tentar novamente»; the picture in full screen on a phone; the last report of a tab that closes; a late report that undid «Concluir aula»; a course saved without the photo still being prepared; the cover that never loaded; the second check of a link; the limit of 200 lessons; the course's text in a low window; a malformed address; «Continuar curso» at the lesson the Academia OG names; transparent photos.
-- **Not fixed**: the order of some commits of stages 6 and 7, which brought test and code together. The 30 seconds of tolerance renew at each report, which only misleads the member's own progress.
-- **Answered by the owner** (2026-12-12): the Academia OG, live class included, appears only in beta for now; in production it stays «Em breve» (`src/app/academiaRelease.ts`).
-- **Gates**: og-lab-be `npm run pipeline`, 98 suites, 2569 tests, 100 % coverage; both Worker dry runs; `supabase test db`, 544 tests with the same 4 failures of stage 6. og-lab-fe `npm run check`: 1656 and 246 tests. The whole flow of stage 8 again by HTTP, all right. The check of the codec accepted the 216 real MP4s at hand. The race between a report and a removal was tried by hand with two connections; no pgTAP test covers it, since it needs committed rows.
-- **Not run**: `test:layout` (no Chrome on this Linux), the Docker build, the `jq` filter of `deploy-cloudflare.yml`, Google's real answers, and any screen in a browser.
-
-### Interface and accessibility audit (2026-12-12, by reading the code; no screen was seen rendered)
-
-| # | Severity | Where | Finding | Fix |
-|---|---|---|---|---|
-| A1 | High, WCAG 4.1.3 AA | `LessonPlayer.tsx`, the end of the video | «Fim da aula» shows over the picture and is never announced | Say it in the player's `role="status"` |
-| A2 | High, WCAG 4.1.2 A | `LessonPlayer.tsx`, «Tela cheia» | The button keeps its name in full screen, where it leaves it | «Sair da tela cheia» while in full screen |
-| A3 | Medium, WCAG 2.4.3 A to confirm in a browser | `LessonPlayer.tsx`, `unavailable` | The controls turn `invisible`; one that had the focus loses it to the page | Move the focus to the player when it was inside |
-| U1 | Medium | `TileBackLink`, `TileMessage`, in `features/academia` | Gestão uses them too: shared parts belong in `src/components/` | Move them |
-| A4 | Known, WCAG 1.2.2 A | The lessons | No captions in v1, as «Out of v1» says | Owner's decision, first to add |
-
-Pitfalls for the next stages: a Content-Security-Policy failure shows only in the built app, not in `npm run dev`; the course admin routes are mounted before `createAdminRouter`; new secrets also go in og-lab-be's `deploy-cloudflare.yml`; `/academy` has no write guard yet and its new writes need one.
