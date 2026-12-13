@@ -3,10 +3,10 @@ import { fileURLToPath } from 'node:url';
 
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { msw } from 'msw/vite';
 import { type ConfigEnv, type ProxyOptions, loadEnv } from 'vite';
 import { type ViteUserConfig, defineConfig } from 'vitest/config';
 
+import { mockWorkerPlugin } from './config/mockWorkerScript.ts';
 import { checkedLiveRoomOrigin, publicEnvGuard, publicEnvPrefix } from './config/publicEnv.ts';
 import { devServerHeaders, hostingHeadersPlugin, securityHeaders } from './config/securityHeaders.ts';
 import { apiPathPattern } from './src/lib/apiPaths.ts';
@@ -58,8 +58,7 @@ export function appViteConfig({ command, mode }: ConfigEnv): ViteUserConfig {
       tailwindcss(),
       // Build only: dist/_headers, the headers hosting sends, from the same room origin.
       hostingHeadersPlugin(roomOrigin),
-      // Serves the mock Service Worker script in development only; builds never ship it.
-      { ...msw({ mode: 'worker-only' }), apply: 'serve' },
+      mockWorkerPlugin(),
     ],
     server: {
       host: appHost,
