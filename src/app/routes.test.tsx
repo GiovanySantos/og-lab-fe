@@ -8,7 +8,7 @@ import { apiPathPattern } from '../lib/apiPaths';
 import { expectFocusedPageTitle } from '../test/pageTitle';
 import { renderRoute } from '../test/renderRoute';
 import { createFakeAuthClient, createTestAuthClient, testUser } from '../test/testAuthClient';
-import { routes } from './routes';
+import { appRoutes } from './routes';
 
 /** Every path the router knows, joined with its parents'. */
 function routePaths(children: readonly RouteObject[], parent = ''): string[] {
@@ -26,7 +26,7 @@ const greeting = 'Início';
 describe('the app routes and the backend', () => {
   it('have no path the dev proxy and the Worker send to og-lab-be', () => {
     const proxied = new RegExp(apiPathPattern);
-    const paths = routePaths(routes);
+    const paths = routePaths(appRoutes(true));
 
     expect(paths).toContain('/gestao/pessoas');
     expect(paths).toContain('/academia/cursos/:courseId/aulas/:lessonId');
@@ -239,6 +239,29 @@ describe('the session guard', () => {
 
     expect(await screen.findByLabelText('E-mail')).toBeInTheDocument();
     expect(screen.queryByText(/Sua sessão expirou|Você saiu/)).not.toBeInTheDocument();
+  });
+});
+
+describe('the Academia OG where it is not released', () => {
+  it('is «Em breve» in the menu, in its place', async () => {
+    renderRoute('/', { academia: false });
+    await expectFocusedPageTitle(greeting);
+    const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
+    const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
+
+    expect(items[1]).toHaveTextContent('Academia OGEm breve');
+    expect(within(navigation).queryByRole('link', { name: 'Academia OG' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/academia',
+    '/academia/cursos/0b6f5a52-5f0e-4a53-9d3c-2f1f6f7a1c01',
+    '/academia/cursos/0b6f5a52-5f0e-4a53-9d3c-2f1f6f7a1c01/aulas/1a000001-1111-4111-8111-000000000001',
+    '/academia/aula-ao-vivo/1a000001-1111-4111-8111-000000000001',
+  ])('has no page at %s', async (path) => {
+    renderRoute(path, { academia: false });
+
+    await expectFocusedPageTitle('Página não encontrada');
   });
 });
 
