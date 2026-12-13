@@ -15,3 +15,8 @@ export const schedulePagePath = `${academiaPath}/agenda`;
 export function scheduledClassPath(classId: string): string {
   return `${schedulePagePath}/${encodeURIComponent(classId)}`;
 }
+
+/** Where a class's own teacher opens its room. */
+export function classRoomPath(classId: string): string {
+  return `${scheduledClassPath(classId)}/sala`;
+}

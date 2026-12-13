@@ -102,6 +102,10 @@ const academiaRoutes: RouteObject[] = [
         path: ':classId?',
         lazy: async () => ({ Component: (await import('../features/academia/schedule/SchedulePage')).SchedulePage }),
       },
+      {
+        path: ':classId/sala',
+        lazy: async () => ({ Component: (await import('../features/academia/schedule/ClassRoomPage')).ClassRoomPage }),
+      },
       { path: '*', element: <NotFoundPage /> },
     ],
   },

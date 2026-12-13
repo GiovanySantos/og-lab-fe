@@ -1,10 +1,15 @@
+import { useId } from 'react';
+
 import { Button } from '../../../components/Button';
 import { ButtonLink } from '../../../components/ButtonLink';
 import { liveClassPagePath } from '../../live/livePaths';
+import { classRoomPath } from '../academiaPaths';
 import { formatLiveDate } from '../formatLiveDate';
+import { opensFromText } from './classRoomView';
 import { LiveStatusChip } from './LiveStatusChip';
 import type { ScheduledClass, Teacher } from './scheduleContract';
-import { lengthText, teacherName } from './scheduleRules';
+import { lengthText, roomOpensAt, teacherName } from './scheduleRules';
+import { useReached } from './useReached';
 
 interface ScheduledClassPanelProps {
   readonly liveClass: ScheduledClass;
@@ -44,6 +49,7 @@ export function ScheduledClassPanel({
         {zoomEmail !== undefined && <Fact term="Conta no Zoom">{zoomEmail}</Fact>}
       </dl>
       <div className="flex flex-wrap gap-2.5">
+        {liveClass.isMine && <StartAction liveClass={liveClass} zoomReady={zoomReady} />}
         <ButtonLink variant="secondary" to={liveClassPagePath(liveClass.id)}>
           Ver página da aula
         </ButtonLink>
@@ -61,8 +67,40 @@ export function ScheduledClassPanel({
       {liveClass.status === 'live' && (
         <p className="rounded-pill bg-plant-black/40 px-4 py-3 text-sm">
           A aula já começou: não dá mais para editar nem cancelar.
+          {liveClass.isMine && ' Para terminar, entre na sala e escolha encerrar para todos.'}
         </p>
       )}
+    </>
+  );
+}
+
+interface StartActionProps {
+  readonly liveClass: ScheduledClass;
+  readonly zoomReady: boolean;
+}
+
+/**
+ * «Iniciar aula», only for the class's own teacher: it leads to the page that opens the room,
+ * from 15 minutes before the start. Until then it is off and says from when.
+ */
+function StartAction({ liveClass: { id, startsAt, status }, zoomReady }: StartActionProps) {
+  const noteId = useId();
+  const reached = useReached(Date.parse(roomOpensAt(startsAt)));
+  const open = reached || status === 'live';
+
+  if (open && zoomReady) {
+    return <ButtonLink to={classRoomPath(id)}>Iniciar aula</ButtonLink>;
+  }
+  return (
+    <>
+      {!open && (
+        <p id={noteId} className="basis-full">
+          {opensFromText(startsAt)}
+        </p>
+      )}
+      <Button unavailable aria-describedby={open ? undefined : noteId}>
+        Iniciar aula
+      </Button>
     </>
   );
 }

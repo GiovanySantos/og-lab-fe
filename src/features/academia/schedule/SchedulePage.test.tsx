@@ -14,7 +14,7 @@ import { expectStableLayout, layoutShape } from '../../../test/layoutStability';
 import { expectFocusedPageTitle } from '../../../test/pageTitle';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
-import { scheduledClassPath } from '../academiaPaths';
+import { classRoomPath, scheduledClassPath } from '../academiaPaths';
 import { schedulePaths } from './scheduleApi';
 import { defaultStart, startsAtOf } from './scheduleRules';
 // Loaded up front, so the lazy route resolves at once.
@@ -194,6 +194,35 @@ describe('the chosen class', () => {
     expect(panel().getByText('Bruno Lima')).toBeInTheDocument();
     expect(panel().getByText('aulas.bruno@example.com')).toBeInTheDocument();
     expect(panel().getByRole('button', { name: 'Cancelar aula' })).toBeEnabled();
+  });
+
+  it('is opened only by its own teacher, from 15 minutes before the start', async () => {
+    const { user } = await open('admin', scheduledClassPath(liveId));
+    // Ana's class, seen by an admin.
+    expect(panel().queryByText('Iniciar aula')).not.toBeInTheDocument();
+
+    await user.click(within(list()).getByRole('link', { name: /História e cultura/ }));
+    const start = panel().getByRole('button', { name: 'Iniciar aula' });
+    expect(start).toBeDisabled();
+    expect(start).toHaveAccessibleDescription(/^Você pode iniciar a partir de \d{1,2} \w{3} · \d{1,2}h\d{2}\.$/);
+  });
+
+  it('leads its teacher to the room, and says how the class ends', async () => {
+    await open('teacher', scheduledClassPath(liveId));
+
+    expect(panel().getByRole('link', { name: 'Iniciar aula' })).toHaveAttribute('href', classRoomPath(liveId));
+    expect(
+      panel().getByText(
+        'A aula já começou: não dá mais para editar nem cancelar. Para terminar, entre na sala e escolha encerrar para todos.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('cannot be opened while Zoom is not set up', async () => {
+    use('not-set-up');
+    await open('teacher', scheduledClassPath(liveId));
+
+    expect(panel().getByRole('button', { name: 'Iniciar aula' })).toBeDisabled();
   });
 
   it('may have no teacher', async () => {
