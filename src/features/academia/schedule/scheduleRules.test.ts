@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { defaultStart, lengthText, startError, startFieldsOf, startsAtOf, teacherName } from './scheduleRules';
+import { defaultStart, lengthText, roomOpensAt, startError, startFieldsOf, startsAtOf, teacherName } from './scheduleRules';
 
 const now = Date.parse('2026-12-13T14:00:00-03:00');
 
@@ -33,6 +33,14 @@ describe('the start of a class', () => {
     ['a minute past 180 days', { date: '2027-06-11', time: '14:01' }, 'Escolha uma data nos próximos 180 dias.'],
   ])('answers for %s', (_case, fields, message) => {
     expect(startError(fields, now)).toBe(message);
+  });
+
+  it.each([
+    ['2026-11-12T19:00:00-03:00', '2026-11-12T18:45:00-03:00'],
+    ['2026-11-12T00:10:00-03:00', '2026-11-11T23:55:00-03:00'],
+    ['2027-01-01T00:00:00+02:00', '2026-12-31T23:45:00+02:00'],
+  ])('%s lets its teacher in from %s, in the same offset', (startsAt, opensAt) => {
+    expect(roomOpensAt(startsAt)).toBe(opensAt);
   });
 });
 
