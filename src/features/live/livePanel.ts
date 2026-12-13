@@ -2,7 +2,9 @@ import type { ButtonVariant } from '../../components/Button';
 import type { StatusTone } from '../../components/StatusBadge';
 import type { LiveClass } from '../academia/api/academyContract';
 import { formatLiveDate } from '../academia/formatLiveDate';
-import type { JoinRefusal, LiveAttempt, RoomFailure, RoomPresence } from './useLiveRoom';
+import type { JoinRefusal } from './joinEntrance';
+import type { RoomPresence } from './meetingClient';
+import type { LiveAttempt, RoomFailure } from './useLiveRoom';
 
 /** What a button does: `join` sends a join, and an alert's `retry-join` too, after moving focus. */
 export type PanelActionKind = 'join' | 'retry-join' | 'check-again' | 'retry-list';
@@ -181,6 +183,8 @@ function describeFailure(live: LivePanelView, reason: RoomFailure): LivePanelVie
     case 'room':
       return { ...live, alert: { text: 'Não foi possível abrir a sala da aula neste navegador.', action: retryJoin } };
     case 'join-failed':
+    case 'other-meeting-running':
+      // The room never says the second one of a member.
       return { ...live, alert: { text: 'A sala da aula recusou a entrada. Tente de novo.', action: retryJoin } };
     case 'expired':
       return { ...live, alert: { text: 'O acesso à sala expirou. Entre de novo.', action: null }, action: joinAgain };

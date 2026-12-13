@@ -8,6 +8,7 @@ import type { LiveClass } from '../academia/api/academyContract';
 import { useLiveClasses } from '../academia/api/academyQueries';
 import { formatLiveDate } from '../academia/formatLiveDate';
 import { inertOutside } from './inertOutside';
+import { joinEntrance } from './joinEntrance';
 import type { MeetingView } from './meetingClient';
 import { type ListCheck, type PanelActionKind, describeLivePanel } from './livePanel';
 import { LiveRoomBand } from './LiveRoomBand';
@@ -62,7 +63,7 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   const [check, setCheck] = useState<ListCheck>('idle');
   const [lastSeen, setLastSeen] = useState<LiveClass | undefined>(undefined);
   const { attempt, join, retry, exit, reset } = useLiveRoom({
-    classId,
+    entrance: joinEntrance(classId),
     refreshList: () => {
       void refetch();
     },
