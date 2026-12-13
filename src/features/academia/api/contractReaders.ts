@@ -90,6 +90,50 @@ export function readOptionalText(value: unknown, path: string): string {
   return value.trim();
 }
 
+const isoDateTimeWithOffset =
+  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?[+-]\d{2}:\d{2}$/;
+
+/**
+ * A class's local time with its ±hh:mm offset. UTC "Z" is rejected (owner, 2026-11-26), so the
+ * screen never shows a UTC time as local.
+ */
+export function readLocalDateTime(value: unknown, path: string): string {
+  const dateTime = readString(value, path);
+
+  if (!isExistingDateTime(dateTime)) {
+    fail(path, 'an existing ISO 8601 date-time with a ±hh:mm offset');
+  }
+  return dateTime;
+}
+
+/** Rejects well-formed but impossible values such as 30 Feb or 24:00. */
+function isExistingDateTime(value: string): boolean {
+  const match = isoDateTimeWithOffset.exec(value);
+
+  if (match === null || Number.isNaN(Date.parse(value))) {
+    return false;
+  }
+
+  const [, year, month, day, hour, minute, second = '00'] = match;
+  // Date.UTC rolls an impossible field over (30 Feb becomes 2 Mar), so the
+  // round trip no longer matches the wall-clock date and time that were sent.
+  const wallClock = new Date(
+    Date.UTC(
+      Number(year),
+      Number(month) - 1,
+      Number(day),
+      Number(hour),
+      Number(minute),
+      Number(second),
+    ),
+  );
+
+  return (
+    !Number.isNaN(wallClock.getTime()) &&
+    wallClock.toISOString().slice(0, 16) === value.slice(0, 16)
+  );
+}
+
 export function readNullable<T>(value: unknown, path: string, read: (value: unknown, path: string) => T): T | null {
   return value === null ? null : read(value, path);
 }

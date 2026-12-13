@@ -3,6 +3,7 @@ import {
   readBoolean,
   readInteger,
   readList,
+  readLocalDateTime,
   readNullable,
   readOneOf,
   readOptionalText,
@@ -88,11 +89,7 @@ const courseProgressStatuses: readonly CourseProgressStatus[] = [
   'inProgress',
   'completed',
 ];
-const liveClassStatuses: readonly LiveClassStatus[] = ['live', 'scheduled'];
-// The server sends each class's local time with its ±hh:mm offset; UTC "Z" is
-// rejected (owner, 2026-11-26), so the screen never shows a UTC time as local.
-const isoDateTimeWithOffset =
-  /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d+)?)?[+-]\d{2}:\d{2}$/;
+export const liveClassStatuses: readonly LiveClassStatus[] = ['live', 'scheduled'];
 
 export function parseCoursesResponse(data: unknown): CoursesResponse {
   const body = readRecord(data, 'body');
@@ -204,44 +201,11 @@ function parseLesson(value: unknown, path: string): Lesson {
 
 function parseLiveClass(value: unknown, path: string): LiveClass {
   const liveClass = readRecord(value, path);
-  const startsAt = readString(liveClass['startsAt'], `${path}.startsAt`);
-
-  if (!isExistingDateTime(startsAt)) {
-    fail(`${path}.startsAt`, 'an existing ISO 8601 date-time with a ±hh:mm offset');
-  }
 
   return {
     id: readString(liveClass['id'], `${path}.id`),
     title: readText(liveClass['title'], `${path}.title`),
-    startsAt,
+    startsAt: readLocalDateTime(liveClass['startsAt'], `${path}.startsAt`),
     status: readOneOf(liveClass['status'], liveClassStatuses, `${path}.status`),
   };
-}
-
-/** Rejects well-formed but impossible values such as 30 Feb or 24:00. */
-function isExistingDateTime(value: string): boolean {
-  const match = isoDateTimeWithOffset.exec(value);
-
-  if (match === null || Number.isNaN(Date.parse(value))) {
-    return false;
-  }
-
-  const [, year, month, day, hour, minute, second = '00'] = match;
-  // Date.UTC rolls an impossible field over (30 Feb becomes 2 Mar), so the
-  // round trip no longer matches the wall-clock date and time that were sent.
-  const wallClock = new Date(
-    Date.UTC(
-      Number(year),
-      Number(month) - 1,
-      Number(day),
-      Number(hour),
-      Number(minute),
-      Number(second),
-    ),
-  );
-
-  return (
-    !Number.isNaN(wallClock.getTime()) &&
-    wallClock.toISOString().slice(0, 16) === value.slice(0, 16)
-  );
 }
