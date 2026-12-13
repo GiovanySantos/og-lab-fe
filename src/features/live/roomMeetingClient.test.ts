@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import startDefault from '../../../contracts/academy/v1/live-class-schedule.start.json';
 import joinDefault from '../../../contracts/live/v1/join.default.json';
 import { frameFocusAttribute, trackInputModality } from './frameFocusRing';
 import type { MeetingClient, MeetingJoinRequest, MeetingStatus } from './meetingClient';
@@ -101,6 +102,28 @@ describe('createRoomMeetingClient', () => {
 
     client.leave();
     expect(host).not.toHaveAttribute(frameFocusAttribute);
+  });
+
+  it("posts a teacher's start under its own type, once, and hears that another class is running", () => {
+    const client = createRoomMeetingClient({ roomOrigin, host });
+    const statuses: MeetingStatus[] = [];
+
+    client.onStatus((status) => statuses.push(status));
+    client.join({ view: 'client', start: startDefault.body.start }, { focus: true });
+
+    const posts = vi.spyOn(roomWindow(), 'postMessage').mockImplementation(() => undefined);
+
+    deliver({ type: 'ready' });
+
+    expect(posts).toHaveBeenCalledExactlyOnceWith(
+      { type: 'start', view: 'client', start: startDefault.body.start },
+      roomOrigin,
+    );
+
+    deliver({ type: 'status', value: 'other-meeting-running' });
+
+    expect(statuses).toEqual(['other-meeting-running']);
+    expect(host.querySelector('iframe')).toBeNull();
   });
 
   it("puts nothing in the frame's address: no query, no fragment, no payload", () => {

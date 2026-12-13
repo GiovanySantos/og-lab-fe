@@ -11,6 +11,7 @@ import {
   securityHeaders,
   trustedTypesDirectives,
 } from './securityHeaders';
+import { permissionsPolicyFor } from './baseHeaders';
 
 const room = 'https://room.oglab.example';
 
@@ -71,7 +72,7 @@ describe('the app security headers (spec E4)', () => {
     expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
     expect(headers['Cross-Origin-Resource-Policy']).toBe('same-origin');
     expect(headers['Permissions-Policy']).toBe(
-      'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+      `camera=(self "${room}"), microphone=(self "${room}"), geolocation=(), display-capture=(self "${room}"), payment=(), usb=()`,
     );
     expect(headers).not.toHaveProperty('Cross-Origin-Embedder-Policy');
     expect(headers['X-Robots-Tag']).toBe('noindex, nofollow, noarchive, nosnippet, noimageindex');
@@ -84,6 +85,16 @@ describe('the app security headers (spec E4)', () => {
 
   it('refuses a room origin that could add a directive, as appCsp does', () => {
     expect(() => securityHeaders('https://room.oglab.example; script-src *')).toThrow('A CSP source must be one origin');
+    expect(() => permissionsPolicyFor('https://room.oglab.example" *')).toThrow('must be one origin');
+  });
+
+  it('delegates no camera, microphone or screen without a room', () => {
+    for (const headers of [securityHeaders(null), devServerHeaders(null)]) {
+      expect(headers['Permissions-Policy']).toBe(
+        'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+      );
+    }
+    expect(hostingHeadersFile(room)).toContain(`  Permissions-Policy: camera=(self "${room}"),`);
   });
 
   it("frames nothing with no room origin, and never falls back to the room's dev server", () => {

@@ -161,6 +161,24 @@ describe('the hosting headers audit (dist/_headers)', () => {
     expect(auditHostingHeaders('dist', [{ fileName: '_headers', text }]).join('\n')).toContain(problem);
   });
 
+  it('finds a camera, a microphone or a screen delegated to anything but the framed room', () => {
+    const room = 'https://room.oglab.example';
+    const audit = (text: string) => auditHostingHeaders('dist', [{ fileName: '_headers', text }]);
+    const delegated = (origin: string) => hostingHeadersFile(null).replace('camera=()', `camera=(self "${origin}")`);
+
+    // Nothing is framed, so nothing is delegated either.
+    expect(audit(delegated(room))).toEqual(['dist/_headers: a Permissions-Policy that does not turn camera off']);
+    expect(audit(hostingHeadersFile(room).replace(`microphone=(self "${room}")`, 'microphone=*'))).toEqual([
+      'dist/_headers: a Permissions-Policy that does not turn microphone off',
+    ]);
+    expect(
+      audit(hostingHeadersFile(room).replace(`display-capture=(self "${room}")`, 'display-capture=(self "https://evil.example")')),
+    ).toEqual(['dist/_headers: a Permissions-Policy that does not turn display-capture off']);
+    expect(audit(hostingHeadersFile(room).replace('geolocation=()', `geolocation=(self "${room}")`))).toEqual([
+      'dist/_headers: a Permissions-Policy that does not turn geolocation off',
+    ]);
+  });
+
   it('finds a COEP, in the app or in the room', () => {
     const app = hostingHeadersFile(null).replace('/*\n', '/*\n  Cross-Origin-Embedder-Policy: require-corp\n');
     const room = roomHeadersFile('https://app.oglab.example').replace(
