@@ -1,13 +1,23 @@
 import { robotsDirective } from './crawlers.ts';
 
+/** The powerful features no page of the app's origin may use, nor delegate to a frame. */
+export const permissionsPolicy = permissionsPolicyFor(null);
+
 /**
- * The powerful features no page of the app's origin may use, nor delegate to a frame. The app
- * itself never needs them; once the live class is turned on, the room (on its own origin) needs
- * the camera, the microphone and the screen, so this becomes `camera=(self "<room origin>")`,
- * `microphone=(self "<room origin>")` and `display-capture=(self "<room origin>")`, together
- * with the iframe's `allow` attribute (docs/decisions.md, 2026-12-08).
+ * The same for a document that may frame the room: the camera, the microphone and the screen go
+ * to exactly the room's origin, where the live class runs, together with the iframe's `allow`
+ * attribute (docs/decisions.md, 2026-12-08 and 2026-12-13). A browser delegates only what the
+ * page itself holds, hence `self`. Without a room they go to nobody.
  */
-export const permissionsPolicy = 'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()';
+export function permissionsPolicyFor(roomOrigin: string | null): string {
+  if (roomOrigin !== null && /[\s;,'"*()]/.test(roomOrigin)) {
+    throw new Error('A delegated origin must be one origin, with no separator, quote or wildcard.');
+  }
+
+  const room = roomOrigin === null ? '()' : `(self "${roomOrigin}")`;
+
+  return `camera=${room}, microphone=${room}, geolocation=(), display-capture=${room}, payment=(), usb=()`;
+}
 
 /**
  * What every response of the app's origin carries besides its CSP (spec E4, M7, T15), and the

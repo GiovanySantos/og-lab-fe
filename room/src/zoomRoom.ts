@@ -1,6 +1,6 @@
 import type { SuspensionViewType, SuspensionViewValue } from '@zoom/meetingsdk/embedded';
 
-import { type JoinPayload, type JoinRequest, type RoomStatus, isRecord } from './handshake';
+import { type RoomRequest, type RoomStatus, isRecord } from './handshake';
 import { isFinalRoomStatus } from './roomEnd';
 
 export interface ZoomRoomOptions {
@@ -16,12 +16,18 @@ export interface ZoomRoomOptions {
 }
 
 export interface ZoomRoom {
-  readonly join: (request: JoinRequest) => Promise<void>;
+  readonly join: (request: RoomRequest) => Promise<void>;
   readonly leave: () => Promise<void>;
 }
 
 /** Zoom's error 3705, an expired signature; 3099 and every other code are a refusal. */
 const signatureExpired = 3705;
+
+/** A teacher's host key out of time (confirm): a new start asks for another. */
+const hostKeyExpired = 3623;
+
+/** Zoom opens one meeting per host at a time (confirm). */
+const otherMeetingRunning: readonly (number | null)[] = [3000, 3711];
 
 /** The closest language Zoom ships to pt-BR; pt-BR overrides are a follow-up (spec, production gate). */
 const zoomLanguage = 'pt-PT';
@@ -61,13 +67,41 @@ export const refusalGraceMs = 1_000;
 
 /** What a loaded view offers once `init` has passed. */
 interface ViewSession {
-  readonly join: (join: JoinPayload) => Promise<void>;
+  readonly join: (entry: ZoomEntry) => Promise<void>;
   readonly leave: () => Promise<void>;
 }
 
 interface ViewContext {
   readonly options: ZoomRoomOptions;
   readonly status: (status: RoomStatus) => void;
+  /** Zoom's refusal as a status; a teacher's has meanings of its own. */
+  readonly refusalOf: (error: unknown) => RoomStatus;
+}
+
+/** What both views take in `join`, besides the passcode, which each names its own way. */
+interface ZoomEntry {
+  readonly passcode: string;
+  readonly fields: {
+    readonly meetingNumber: string;
+    readonly signature: string;
+    readonly userName: string;
+    readonly userEmail?: string;
+    readonly tk?: string;
+    readonly zak?: string;
+  };
+}
+
+/** A member enters with their registrant's e-mail and token; a teacher with the host's key. */
+function entryOf(request: RoomRequest): ZoomEntry {
+  if ('start' in request) {
+    const { passcode, ...fields } = request.start;
+
+    return { passcode, fields };
+  }
+
+  const { passcode, registrantToken, ...fields } = request.join;
+
+  return { passcode, fields: { ...fields, tk: registrantToken } };
 }
 
 /**
@@ -97,11 +131,12 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
     options.report(next);
   };
 
-  const context: ViewContext = { options, status };
-
-  const start = async (request: JoinRequest): Promise<void> => {
+  const start = async (request: RoomRequest): Promise<void> => {
     status('connecting');
     options.clearStorage();
+
+    const refusalOf = 'start' in request ? startRefusalOf : joinRefusalOf;
+    const context: ViewContext = { options, status, refusalOf };
 
     let view: ViewSession;
 
@@ -118,7 +153,7 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
     }
     session = view;
     try {
-      await view.join(request.join);
+      await view.join(entryOf(request));
     } catch (error) {
       status(refusalOf(error));
     }
@@ -152,7 +187,7 @@ export function createZoomRoom(options: ZoomRoomOptions): ZoomRoom {
   };
 }
 
-async function loadComponentView({ options, status }: ViewContext): Promise<ViewSession> {
+async function loadComponentView({ options, status, refusalOf }: ViewContext): Promise<ViewSession> {
   const { default: ZoomMtgEmbedded } = await import('@zoom/meetingsdk/embedded');
   const client = ZoomMtgEmbedded.createClient();
   let inMeeting = false;
@@ -231,15 +266,8 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
   syncLanguage();
 
   return {
-    async join(join) {
-      await client.join({
-        meetingNumber: join.meetingNumber,
-        password: join.passcode,
-        signature: join.signature,
-        userName: join.userName,
-        userEmail: join.userEmail,
-        tk: join.registrantToken,
-      });
+    async join({ passcode, fields }) {
+      await client.join({ ...fields, password: passcode });
       inMeeting = true;
       syncLanguage();
       presence();
@@ -255,7 +283,7 @@ async function loadComponentView({ options, status }: ViewContext): Promise<View
   };
 }
 
-async function loadClientView({ options, status }: ViewContext): Promise<ViewSession> {
+async function loadClientView({ options, status, refusalOf }: ViewContext): Promise<ViewSession> {
   const { ZoomMtg } = await import('@zoom/meetingsdk');
   let inWaitingRoom = false;
   let inMeeting = false;
@@ -360,15 +388,11 @@ async function loadClientView({ options, status }: ViewContext): Promise<ViewSes
   });
 
   return {
-    async join(join) {
+    async join({ passcode, fields }) {
       await Promise.resolve(
         ZoomMtg.join({
-          meetingNumber: join.meetingNumber,
-          passWord: join.passcode,
-          signature: join.signature,
-          userName: join.userName,
-          userEmail: join.userEmail,
-          tk: join.registrantToken,
+          ...fields,
+          passWord: passcode,
           // Zoom's own events say when the person is in; only a refusal needs the callback.
           success: () => undefined,
           error: refuse,
@@ -411,8 +435,17 @@ function currentUser(client: { readonly getCurrentUser: () => ZoomUser | null })
 }
 
 /** Zoom's error 3705 is an expired signature; 3099 and every other refusal fail the join. */
-function refusalOf(error: unknown): 'expired' | 'join-failed' {
+function joinRefusalOf(error: unknown): RoomStatus {
   return errorCodeOf(error) === signatureExpired ? 'expired' : 'join-failed';
+}
+
+function startRefusalOf(error: unknown): RoomStatus {
+  const code = errorCodeOf(error);
+
+  if (otherMeetingRunning.includes(code)) {
+    return 'other-meeting-running';
+  }
+  return code === hostKeyExpired ? 'expired' : joinRefusalOf(error);
 }
 
 interface VideoSize {

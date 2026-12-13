@@ -37,8 +37,8 @@ type RoomMessage = { readonly type: 'ready' } | { readonly type: 'status'; reado
 /**
  * The app's side of the handshake with the room document (spec L5, M2, M4), and the only
  * module that uses the room's origin. It listens before it sets the frame's `src`, hears only
- * the room's origin from the frame's own window, posts `join` once on the first `ready` and
- * drops its reference to the payload, and owns both deadlines. A `ready` after the `join`
+ * the room's origin from the frame's own window, posts the `join`, or a teacher's `start`, once
+ * on the first `ready` and drops its reference to the payload, and owns both deadlines. A `ready` after it
  * means the room reloaded, which counts as `closed`. After the single final status the frame
  * is removed and every later message, a second `closed` from `left.html` included, is ignored.
  */
@@ -100,7 +100,11 @@ export function createRoomMeetingClient(options: RoomMeetingClientOptions): Meet
     }
     pending = null;
     clearTimeout(readyTimer);
-    post({ type: 'join', view: request.view, join: request.join });
+    post(
+      'start' in request
+        ? { type: 'start', view: request.view, start: request.start }
+        : { type: 'join', view: request.view, join: request.join },
+    );
     joinSent = true;
     connectTimer = setTimeout(() => {
       finish('load-failed');

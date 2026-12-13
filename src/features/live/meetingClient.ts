@@ -1,4 +1,4 @@
-import type { LiveJoin } from './liveContract';
+import type { LiveJoin, LiveStart } from './liveContract';
 
 /** `client` is Zoom's full-screen Client View (phones and tablets), `component` the embedded one. */
 export type MeetingView = 'component' | 'client';
@@ -12,7 +12,9 @@ export type MeetingStatus =
   | 'closed'
   | 'load-failed'
   | 'join-failed'
-  | 'expired';
+  | 'expired'
+  /** Only a teacher's start: Zoom holds another meeting of theirs open. */
+  | 'other-meeting-running';
 
 export const meetingStatuses: readonly MeetingStatus[] = [
   'connecting',
@@ -23,21 +25,30 @@ export const meetingStatuses: readonly MeetingStatus[] = [
   'load-failed',
   'join-failed',
   'expired',
+  'other-meeting-running',
 ];
 
-export type FinalMeetingStatus = Extract<MeetingStatus, 'closed' | 'load-failed' | 'join-failed' | 'expired'>;
+/** Where the room stands while it is open; the other statuses are final. */
+export type RoomPresence = Extract<MeetingStatus, 'connecting' | 'waiting' | 'connected' | 'reconnecting'>;
 
-const finalStatuses: readonly MeetingStatus[] = ['closed', 'load-failed', 'join-failed', 'expired'];
+export type FinalMeetingStatus = Exclude<MeetingStatus, RoomPresence>;
+
+const finalStatuses: readonly MeetingStatus[] = [
+  'closed',
+  'load-failed',
+  'join-failed',
+  'expired',
+  'other-meeting-running',
+];
 
 export function isFinalStatus(status: MeetingStatus): status is FinalMeetingStatus {
   return finalStatuses.includes(status);
 }
 
-export interface MeetingJoinRequest {
-  readonly view: MeetingView;
-  /** The join body as the API sent it; the client hands it on and keeps no reference. */
-  readonly join: LiveJoin;
-}
+/** A member's entry or the teacher's, as the API sent it; nobody but the room keeps a reference. */
+export type MeetingEntry = { readonly join: LiveJoin } | { readonly start: LiveStart };
+
+export type MeetingJoinRequest = MeetingEntry & { readonly view: MeetingView };
 
 export interface MeetingJoinOptions {
   /**

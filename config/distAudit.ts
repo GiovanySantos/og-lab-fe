@@ -207,11 +207,19 @@ function auditSharedHeaders(name: string, headers: ReadonlyMap<string, string>):
 /** Every powerful feature the app's Permissions-Policy turns off (config/baseHeaders.ts). */
 const appDeniedFeatures = ['camera', 'microphone', 'geolocation', 'display-capture', 'payment', 'usb'];
 
+/** Those the live class needs, which go to the room's origin alone. */
+const roomFeatures = ['camera', 'microphone', 'display-capture'];
+
+/** The one origin the app's CSP frames, or `null` when it frames nothing. */
+function framedOrigin(csp: string): string | null {
+  return /(?:^|;\s*)frame-src (https?:\/\/[^\s;]+)(?:;|$)/.exec(csp)?.[1] ?? null;
+}
+
 /**
  * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
  * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
  * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
- * the powerful features off, no referrer, and a Content-Security-Policy that frames nothing
+ * the powerful features off, or gives the room the three it needs, no referrer, and a Content-Security-Policy that frames nothing
  * into the app and enforces Trusted Types, and HSTS with `includeSubDomains`; `/definir-senha`,
  * whose address carries an e-mailed token, must never be cached, with or without a trailing
  * slash; and «Esqueci minha senha» must swap the CSP for its own, which lets in Turnstile and
@@ -254,8 +262,12 @@ export function auditHostingHeaders(label: string, files: readonly BuiltFile[]):
   for (const path of [forgotPasswordPath, `${forgotPasswordPath}/*`]) {
     problems.push(...auditRecoveryHeaders(name, file.text, path));
   }
+  const room = framedOrigin(csp);
+
   for (const feature of appDeniedFeatures) {
-    if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=()`)) {
+    const delegated = room !== null && roomFeatures.includes(feature) && permissions.includes(`${feature}=(self "${room}")`);
+
+    if (headers.has('Permissions-Policy') && !delegated && !permissions.includes(`${feature}=()`)) {
       problems.push(`${name}: a Permissions-Policy that does not turn ${feature} off`);
     }
   }
