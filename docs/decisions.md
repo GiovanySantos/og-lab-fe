@@ -894,3 +894,14 @@ Decided by: owner (approved the plan's decision 3, «dias ativos»), Tech Lead (
 - **Where the signals come from.** og-lab-be marks an active day when the app reads `/access/me` (the date alone) and records a view when a diary is marked read or a live class is joined. The app sends nothing new: no event, tracker or beacon.
 - **The numbers start with the deploy.** Neither signal is backfilled, so active members, retention and members at risk count from the backend's deploy on.
 
+## 2026-12-14: Discussões, the forums of the Discord, as a shared discussions engine
+
+Decided by: owner (approved the plan and screens version B on 2026-12-13; confirmed the twelve topics and the per-account limits on 2026-12-14), Tech Lead (how). Recorded in [specs/discussions.md](specs/discussions.md) and [`contracts/discussions/v1/`](../contracts/discussions/v1/README.md).
+
+- **Discussion versus tab.** A discussion is a Discord forum post: a title, an author, an opening message, open or resolved, maybe locked, created by any member inside a fixed forum. A Comunidade tab stays a fixed, endless feed created by the staff.
+- **Topics, not fifteen forums.** «Dúvidas» is one forum with the twelve «Dúvidas Gerais» channels as topics (1 to 3 per discussion); only what has access of its own is a separate forum: «Breeders, chunckers e crossers», from Crosser. Forums and topics are fixed, created by migrations.
+- **Access by page.** Each forum is a catalogue page `discussoes.<forum>`; the area `discussoes` gains `create-space`, and its rules open view, reply and create to `novato` on `basic`, moderation to Moderador. A forum without access is hidden.
+- **Moderation removes, never deletes**, with a reason and an audit row; suspensions stay with admins. Reports reach «Denúncias» with their source in a later phase.
+- **One engine.** Política, Biblioteca, Curadoria and the Grupo da T.I. get their forums later on the same contract shape, each on a page of its own area.
+- **Limits.** 5 new discussions an hour and 30 messages a minute per account, with Diários's.
+
