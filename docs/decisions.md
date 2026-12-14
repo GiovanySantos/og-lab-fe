@@ -934,3 +934,7 @@ Decided by: owner (plan, 2026-12-13, phase 6), Tech Lead (how). og-lab-be serves
 ## 2026-12-14: Discussões, the API prefix on the app's origin
 
 `/discussions` joins the paths that belong to og-lab-be on the app's own origin: `apiPathPattern` (the Vite dev proxy) and `assets.run_worker_first` (the hosting Worker) list it. Phase 6 published the area without it, so on beta every Discussões call got the app's `index.html` instead of the API, and the page showed «Não foi possível carregar as discussões.». The app route stays `/discussoes`, which the prefix does not match.
+
+## 2026-12-14: Parceiros moves to the sixth place of the menu
+
+Decided by: owner. The main navigation now lists, in order: Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais, Política, Biblioteca (`src/app/shell/navigation.ts`). Parceiros is still "Em breve" until its area is built; only its place changes.
