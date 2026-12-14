@@ -62,7 +62,7 @@ export function SignalsTile({ summary, usage, range, className = '' }: SignalsTi
 
 function Signal({ name, value, note }: { readonly name: string; readonly value: string; readonly note: string }) {
   return (
-    <div className="flex min-w-0 flex-col rounded-[1.375rem] bg-plant-black/25 px-4 py-2.5">
+    <div className="flex min-w-0 flex-col rounded-pill bg-plant-black/25 px-4 py-2.5">
       <dt className="text-sm font-semibold">{name}</dt>
       <dd className="text-2xl font-bold">{value}</dd>
       <dd className="text-sm">{note}</dd>

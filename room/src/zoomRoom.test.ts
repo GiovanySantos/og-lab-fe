@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { RoomStatus, RoomView } from './handshake';
 import { clearSdkStorage } from './sdkStorage';
-import { testJoin, testSecrets } from './test/testJoin';
+import { testJoin, testSecrets, testStart } from './test/testJoin';
 import { createZoomRoom, refusalGraceMs } from './zoomRoom';
 
 type Listener = (payload: unknown) => void;
@@ -104,8 +104,9 @@ function setUp() {
     },
   });
   const join = (view: RoomView) => room.join({ view, join: testJoin });
+  const start = (view: RoomView) => room.join({ view, start: testStart });
 
-  return { room, root, chatAnchor, statuses, join };
+  return { room, root, chatAnchor, statuses, join, start };
 }
 
 /** Every key and value in both storages, with base64 values decoded as the SDK writes them. */
@@ -822,6 +823,75 @@ describe('Client View', () => {
     expect(sdk.zoomMtg.leaveMeeting).toHaveBeenCalledExactlyOnceWith({});
     expect(statuses).toEqual(['connecting', 'closed']);
     expectNoSdkTrace();
+  });
+});
+
+describe("a teacher's start", () => {
+  it('opens the meeting in Component View with the host key, and no registrant of a member', async () => {
+    const { statuses, start } = setUp();
+
+    await start('component');
+
+    expect(sdk.client.join).toHaveBeenCalledExactlyOnceWith({
+      meetingNumber: testStart.meetingNumber,
+      password: testStart.passcode,
+      signature: testStart.signature,
+      userName: testStart.userName,
+      zak: testStart.zak,
+    });
+    expect(statuses).toEqual(['connecting', 'connected']);
+  });
+
+  it('opens the meeting in Client View with the host key too', async () => {
+    const { start } = setUp();
+
+    await start('client');
+
+    expect(withCallbacks(sdk.zoomMtg.join.mock.calls[0]?.[0])).toEqual({
+      meetingNumber: testStart.meetingNumber,
+      passWord: testStart.passcode,
+      signature: testStart.signature,
+      userName: testStart.userName,
+      zak: testStart.zak,
+    });
+  });
+
+  it.each([
+    ['another meeting of theirs running (3000)', 3000, 'other-meeting-running'],
+    ['another meeting of theirs running (3711)', 3711, 'other-meeting-running'],
+    ['an expired host key (3623)', 3623, 'expired'],
+    ['an expired signature (3705)', 3705, 'expired'],
+    ['any other code', 4020, 'join-failed'],
+  ] as const)('turns a start refused with %s into its status, in both views, and clears the SDK keys', async (_case, errorCode, expected) => {
+    const component = setUp();
+
+    sdk.client.join.mockImplementationOnce(() => {
+      sessionStorage.setItem('WEB_CLIENT_ZAK', testStart.zak);
+      return Promise.reject(zoomError({ errorCode }));
+    });
+    await component.start('component');
+    expect(component.statuses).toEqual(['connecting', expected]);
+    expectNoSdkTrace();
+
+    const client = setUp();
+
+    sdk.zoomMtg.join.mockImplementationOnce((options) => {
+      sessionStorage.setItem('WEB_CLIENT_ZAK', testStart.zak);
+      callBack(options, 'error', { errorCode });
+      return Promise.resolve();
+    });
+    await client.start('client');
+    expect(client.statuses).toEqual(['connecting', expected]);
+    expectNoSdkTrace();
+  });
+
+  it("gives those codes no such meaning for a member, who holds no meeting", async () => {
+    const { statuses, join } = setUp();
+
+    sdk.client.join.mockImplementationOnce(() => Promise.reject(zoomError({ errorCode: 3000 })));
+    await join('component');
+
+    expect(statuses).toEqual(['connecting', 'join-failed']);
   });
 });
 

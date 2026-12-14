@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { renderAcademiaRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 // Loaded up front, so the lazy route of «Cargos» resolves at once.
 import '../../features/gestao/people/PeoplePage';
 import { testUser } from '../../test/testAuthClient';
@@ -22,7 +22,7 @@ const menuAreas = [
 const unbuiltAreas = menuAreas.filter((area) => !['Academia OG', 'Início', 'Discussões', 'Diários'].includes(area));
 
 function renderTopBar() {
-  const rendered = renderAcademiaRoute('/academia');
+  const rendered = renderRoute('/academia');
   const banner = screen.getByRole('banner');
   return { ...rendered, banner, menu: within(banner).getByRole('navigation', { name: 'Principal' }) };
 }
@@ -136,7 +136,7 @@ describe('TopBar', () => {
 
   it('shows «Gestão» and «Dados» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
-    renderAcademiaRoute('/gestao/pessoas', { session: 'admin' });
+    renderRoute('/gestao/pessoas', { session: 'admin' });
     await expectFocusedPageTitle('Pessoas');
     const menu = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const gestao = within(menu).getByRole('link', { name: 'Gestão' });

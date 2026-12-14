@@ -41,6 +41,18 @@ export const noStaffAccessMessage = 'Sua conta não tem acesso à gestão.';
 /** A 409 `stale.json` on a role-set write: the screen refetches and says this. */
 export const staleMessage = 'Os cargos mudaram enquanto você editava. Confira e salve de novo.';
 
+const invalidMessage = 'Confira os dados e tente de novo.';
+const rateLimitedMessage = 'Muitas ações seguidas. Aguarde um minuto e tente de novo.';
+const unavailableMessage = 'Não foi possível concluir agora. Tente de novo em instantes.';
+
+/** What any staff request can fail with, whatever it does. */
+export const commonFailureMessages: readonly string[] = [
+  noStaffAccessMessage,
+  invalidMessage,
+  rateLimitedMessage,
+  unavailableMessage,
+];
+
 const refusalMessages: Readonly<Record<AdminRefusal, string>> = {
   forbidden: noStaffAccessMessage,
   notFound: 'Não encontramos este item. A lista foi atualizada.',
@@ -70,10 +82,10 @@ export function adminFailureMessage(
     return overrides[refusal] ?? refusalMessages[refusal];
   }
   if (error instanceof HttpError && error.status === 400) {
-    return 'Confira os dados e tente de novo.';
+    return invalidMessage;
   }
   if (error instanceof HttpError && error.status === 429) {
-    return 'Muitas ações seguidas. Aguarde um minuto e tente de novo.';
+    return rateLimitedMessage;
   }
-  return 'Não foi possível concluir agora. Tente de novo em instantes.';
+  return unavailableMessage;
 }

@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router';
 
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
+import { Segmented } from '../../components/Segmented';
 import {
   dataKeys,
   useAvailability,
@@ -21,7 +22,6 @@ import { RoutesTile } from './saude/RoutesTile';
 import { SignalsTile } from './saude/SignalsTile';
 import { TrafficTile } from './saude/TrafficTile';
 import { UsageTile } from './saude/UsageTile';
-import { Segmented } from './Segmented';
 
 const environmentOptions = [
   { value: 'prod', label: 'Produção' },

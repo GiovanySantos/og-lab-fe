@@ -10,7 +10,7 @@ import { academyHandlers } from '../../mocks/academyHandlers';
 import { fixtureResponse, mockCookie } from '../../mocks/sessionHandlers';
 import { issueShortLivedTokens, recordRequests } from '../../test/authMocks';
 import { findTokenLeaks, spyOnEveryLeak, trackLocations } from '../../test/leakChecks';
-import { renderAcademiaRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { type AuthClient, sessionPaths } from './authClient';
@@ -49,11 +49,11 @@ async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (clie
   const leaks = spyOnEveryLeak();
   const refreshes = recordRequests(sessionPaths.refresh);
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });
-  const first = renderAcademiaRoute('/academia', { authClient: wrap(createTestAuthClient()) });
+  const first = renderRoute('/academia', { authClient: wrap(createTestAuthClient()) });
   const firstLocations = trackLocations(first.router);
 
   await signIn(user);
-  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  expect(await screen.findByRole('list', { name: 'Cursos' })).toBeInTheDocument();
   // The first one is the boot's restore, which found no cookie.
   expect(refreshes).toHaveLength(1);
 
@@ -66,9 +66,9 @@ async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (clie
 
   // A reload: a new app and a new client, and only the mock's cookie jar survives.
   cleanup();
-  const second = renderAcademiaRoute('/academia', { authClient: wrap(createTestAuthClient()), startReason: 'expired' });
+  const second = renderRoute('/academia', { authClient: wrap(createTestAuthClient()), startReason: 'expired' });
   const secondLocations = trackLocations(second.router);
-  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  expect(await screen.findByRole('list', { name: 'Cursos' })).toBeInTheDocument();
   expect(refreshes).toHaveLength(3);
 
   await user.click(signOutButton());
@@ -108,9 +108,9 @@ describe('session flow: «Sair» (criterion 16)', () => {
   it('keeps the session and says so when the server does not confirm', async () => {
     const user = userEvent.setup();
     server.use(http.post(sessionPaths.logout, () => fixtureResponse(unavailable)));
-    const { router } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
+    const { router } = renderRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('list', { name: 'Cursos' });
 
     await user.click(signOutButton());
 
@@ -120,7 +120,7 @@ describe('session flow: «Sair» (criterion 16)', () => {
     expect(signOutButton()).toHaveTextContent('Sair');
     expect(signOutButton()).toHaveFocus();
     expect(router.state.location.pathname).toBe('/academia');
-    expect(screen.getAllByRole('article')).not.toHaveLength(0);
+    expect(screen.getByRole('list', { name: 'Cursos' })).toBeInTheDocument();
   });
 
   it('reads «Saindo…» while the request runs, then lands on /entrar with the notice and an empty cache', async () => {
@@ -134,9 +134,9 @@ describe('session flow: «Sair» (criterion 16)', () => {
         return new HttpResponse(null, { status: 204, headers: { 'Cache-Control': 'no-store' } });
       }),
     );
-    const { router, queryClient } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('list', { name: 'Cursos' });
 
     await user.click(signOutButton());
     expect(signOutButton()).toHaveTextContent('Saindo…');
@@ -151,7 +151,7 @@ describe('session flow: «Sair» (criterion 16)', () => {
 describe('session flow: a lost session', () => {
   it('ends the session on a 401 the refresh cannot fix and returns to the same page after signing in', async () => {
     const user = userEvent.setup();
-    const { router, queryClient } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
     server.use(...academyHandlers({ courses: 'default', liveClasses: 'default', session: 'expired' }));
 
     await signIn(user);
@@ -166,16 +166,16 @@ describe('session flow: a lost session', () => {
     server.resetHandlers();
     await signIn(user);
 
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('list', { name: 'Cursos' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
   });
 
   it('signs the tab out when a refresh brings another account, and never shows its data (M10, criterion 18)', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     const user = userEvent.setup();
-    const { router, queryClient } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
+    const { router, queryClient } = renderRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('list', { name: 'Cursos' });
     const otherAccountReads: string[] = [];
     server.use(
       http.post(sessionPaths.refresh, () =>

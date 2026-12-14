@@ -152,7 +152,7 @@ export function NoticeSummaryButton({ notice, onOpen }: { readonly notice: Notic
       onClick={() => {
         onOpen(notice.id);
       }}
-      className="flex min-h-23 w-full cursor-pointer flex-col gap-1 rounded-[1.375rem] border border-transparent bg-plant-black/45 px-4 py-3 text-left hover:bg-plant-black/70"
+      className="flex min-h-23 w-full cursor-pointer flex-col gap-1 rounded-pill border border-transparent bg-plant-black/45 px-4 py-3 text-left hover:bg-plant-black/70"
     >
       <span className="flex flex-wrap items-baseline justify-between gap-x-2">
         <span id={titleId} className="min-w-0 font-semibold wrap-break-word">

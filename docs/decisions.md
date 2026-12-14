@@ -894,6 +894,39 @@ Decided by: owner (approved the plan's decision 3, «dias ativos»), Tech Lead (
 - **Where the signals come from.** og-lab-be marks an active day when the app reads `/access/me` (the date alone) and records a view when a diary is marked read or a live class is joined. The app sends nothing new: no event, tracker or beacon.
 - **The numbers start with the deploy.** Neither signal is backfilled, so active members, retention and members at risk count from the backend's deploy on.
 
+## 2026-12-12: Recorded courses in the Academia OG
+
+Decided by: owner (what a course is, who manages it, the Drive pilot, what completes a lesson, the cover, the screens on the prototype), Tech Lead (how). Recorded in [specs/courses.md](specs/courses.md), [`contracts/academy/v1/`](../contracts/academy/v1/README.md) and [design-system.md](design-system.md#academia-og).
+
+- **A course is an ordered list of lessons, each registered by hand with the link of one video in Google Drive.** This replaces the catalogue read from Drive folders ("Academy data contract v1", 2026-11-26). Videos stay for signed-in people only: a file open to "anyone with the link" is refused.
+- **Only admins manage courses**, in «Gestão» › «Cursos». Mestre no longer creates content in the Academia OG (it did since 2026-12-08).
+- **The video is read from Drive on every viewing, as a pilot** for the beta. Its two risks (Google blocking a file seen too often, and Cloudflare's rules on serving video) are in the spec; production with this source needs the owner's word again. The browser never gets a Drive address: og-lab-be serves the video, and the contract does not change if the files move elsewhere.
+- **The video is one continuous stream, never cut in pieces** (owner, 2026-12-13): og-lab-be answers the whole range the browser asks for. In `npm run dev` and `dev:be` the mock Service Worker leaves that request alone (`config/mockWorkerScript.ts`): one it sends again loses its `Range`, and the player would get the file's start for ever.
+- **A lesson is completed at 90 % of it watched, or with «Concluir aula»**, and lessons open in any order. The app only reports the stretches played; og-lab-be decides.
+- **A course may have a cover photo.** The browser makes it small; og-lab-be strips every piece of metadata, whatever the browser did, and refuses a file it cannot clean.
+- **The player is the browser's own `<video>` under our controls**, with no library: one MP4 file asks for nothing a library adds.
+- **A lesson's progress is reported one request at a time**, with `keepalive`, so the last report survives the tab that closes. The answer of a report sent before «Concluir aula» (or its undoing) was saved is ignored: it tells an older state.
+- **A course holds at most 200 lessons.** «Adicionar aula» turns off there, and og-lab-be refuses one more.
+- **The Academia OG is routed and in the menu, except in production** (owner, 2026-12-12), the live class page included. At `oglab.app.br` it stays «Em breve» and its pages do not exist, until the videos' source is approved there and the live room is published. Beta and production run the same build, so the app reads its own address (`src/app/academiaRelease.ts`). «Gestão» › «Cursos» is open to admins everywhere, and says in production that the videos are not set up. There is one route table again: `academiaRoutes`, `comingSoonNavigationAreas` and the tests' `renderAcademiaRoute` are gone. This ends "The Academia OG and the live class are not routed" (2026-12-08).
+- **`npm run dev:be` mocks no course**: og-lab-be answers every academy route.
+
+## 2026-12-13: Live classes are scheduled in the app
+
+Decided by: owner (one paid Zoom account of OG Lab, who schedules, that OG Lab creates the meeting, that the teacher gives the class inside the site, the screens on the prototype), Tech Lead (how). Recorded in [specs/live-class-scheduling.md](specs/live-class-scheduling.md), [`contracts/academy/v1/`](../contracts/academy/v1/README.md) and [design-system.md](design-system.md#academia-og).
+
+- **Admins and who has the function Mestre schedule**, in «Agenda de aulas» (`/academia/agenda`): an admin every class, a teacher only their own. Anyone else gets the not-found page, with no request. The right is `create-content` on the page `academia.aula-ao-vivo` of the access catalogue, and og-lab-be decides it again on every request.
+- **og-lab-be creates, changes and deletes the Zoom meeting**, so nobody sets a meeting up by hand. A refusal of Zoom's is told apart and said in words; an answer that never came is never said to have saved nothing.
+- **The dialog keeps the version of the class it opened with.** A change someone else made meanwhile is refused and shown, never overwritten.
+- **Times are Brasília's**, typed and shown, whatever the browser's own time zone.
+- **Who may enter a class stays in «Gestão» › «Aulas ao vivo»**, for admins: a new class is open to everyone who sees the Academia OG.
+- **The teacher gives the class inside the site** (owner, by card, 2026-12-13), at `/academia/agenda/:id/sala`, with no Zoom app and no Zoom login. He chose it knowing that the teacher's browser receives a temporary key that starts meetings in their name, and that this room has no whiteboard or polls. Only the class's own teacher opens it, an admin included, from 15 minutes before the start.
+- **The room opens only on a click**, never by itself, and a reload shows the button again: each opening asks for a new key. The answer goes straight to the room's frame, as `start`, and is kept nowhere in the app.
+- **An open room outlives the schedule.** A class that leaves the list, at its planned end for example, never closes its teacher's room, and neither does the right to schedule withdrawn meanwhile: the page goes once they leave the room. Leaving the page with the room open asks first, since it does not end the class for the members; the member's «Sair da sala» still asks nothing.
+- **A running class is ended in the site** (owner, by card, 2026-12-13): «Encerrar aula», for an admin in any class and for a teacher in their own, where «Cancelar aula» is before the start. It serves when the teacher dropped or lost the function; the room's own «Encerrar» stays. The class leaves the agenda only once Zoom confirms, so a failure is tried again. A class past its planned end is no longer in the agenda: there, only the room or Zoom's portal ends it.
+- **The agenda follows the clock.** It is read again one second after the next start or planned end, every 30 seconds while a change is late, and never by a fixed poll. An answer that arrives after the person left the page updates the list and takes nobody back.
+- **«Cancelar aula» works without Zoom**, as in og-lab-be, where the database goes first; everything else in the agenda needs Zoom and is off without it.
+- **The camera, the microphone and screen capture are delegated to exactly the room's origin**, only in a build that has one (`permissionsPolicyFor`, `config/baseHeaders.ts`), as foreseen on 2026-12-08. Without a room they go to nobody. og-lab-be's answers through the Worker delegate nothing either way: they are data, not pages that frame the room.
+
 ## 2026-12-14: Discussões, the forums of the Discord, as a shared discussions engine
 
 Decided by: owner (approved the plan and screens version B on 2026-12-13; confirmed the twelve topics and the per-account limits on 2026-12-14), Tech Lead (how). Recorded in [specs/discussions.md](specs/discussions.md) and [`contracts/discussions/v1/`](../contracts/discussions/v1/README.md).

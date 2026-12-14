@@ -1,11 +1,11 @@
-import { type RefObject, useId, useLayoutEffect, useRef } from 'react';
+import { type RefObject, useId } from 'react';
 
 import { Button } from '../../components/Button';
 import { Panel } from '../../components/Panel';
 import { ErrorMessage } from '../../components/QueryStates';
 import { StatusBadge } from '../../components/StatusBadge';
 import type { LivePanelView, PanelActionKind } from './livePanel';
-import { focusIsLost } from './useLiveRoom';
+import { useFocusAfterAction } from './useFocusAfterAction';
 
 interface LiveRoomPanelProps {
   readonly view: LivePanelView;
@@ -26,20 +26,8 @@ export function LiveRoomPanel({ view, headingRef, actionRef, onAction, className
   const noteId = useId();
   const { alert, action, badge, note, roomOpen } = view;
   const alertAction = alert?.action ?? null;
-  const hasAction = action !== null;
-  const hadAction = useRef(hasAction);
 
-  // The panel's button went away (a refusal, state 3, a class that ended…) and took focus with
-  // it: focus goes to the h2, never to <body>. Opening the room is not such a case, since the
-  // frame takes focus next (CR-M1, A11Y-M1).
-  useLayoutEffect(() => {
-    const dropped = hadAction.current && !hasAction;
-
-    hadAction.current = hasAction;
-    if (dropped && !roomOpen && focusIsLost()) {
-      headingRef.current?.focus();
-    }
-  }, [hasAction, roomOpen, headingRef]);
+  useFocusAfterAction(action !== null, roomOpen, headingRef);
 
   const layout = roomOpen
     ? 'flex flex-wrap items-center gap-x-4 gap-y-2 py-3'

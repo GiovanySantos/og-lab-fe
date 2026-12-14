@@ -250,7 +250,7 @@ function ClassFieldset({ liveClass, roles, selected, firstRef, onChange }: Class
   const ruleId = useId();
 
   return (
-    <fieldset aria-describedby={ruleId} className="flex min-w-0 flex-col gap-1 rounded-[1.375rem] bg-plant-black/32 px-4 pt-3 pb-3">
+    <fieldset aria-describedby={ruleId} className="flex min-w-0 flex-col gap-1 rounded-pill bg-plant-black/32 px-4 pt-3 pb-3">
       <legend className="float-left w-full font-semibold wrap-break-word">{classLabel(liveClass)}</legend>
       <RoleCheckboxes
         legend="Cargos que dão acesso"

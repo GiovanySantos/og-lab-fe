@@ -6,7 +6,14 @@ import {
 } from './meetingClient';
 
 /** What the fake reports after the join, for `?meeting=` in development. */
-export type FakeMeetingScript = 'default' | 'waiting' | 'load-fail' | 'join-fail' | 'expired' | 'closed';
+export type FakeMeetingScript =
+  | 'default'
+  | 'waiting'
+  | 'load-fail'
+  | 'join-fail'
+  | 'expired'
+  | 'other-meeting'
+  | 'closed';
 
 const scripts: Readonly<Record<FakeMeetingScript, readonly MeetingStatus[]>> = {
   default: ['connecting', 'connected'],
@@ -14,6 +21,7 @@ const scripts: Readonly<Record<FakeMeetingScript, readonly MeetingStatus[]>> = {
   'load-fail': ['connecting', 'load-failed'],
   'join-fail': ['connecting', 'join-failed'],
   expired: ['connecting', 'waiting', 'expired'],
+  'other-meeting': ['connecting', 'other-meeting-running'],
   closed: ['connecting', 'connected', 'closed'],
 };
 

@@ -120,12 +120,12 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
               submit();
             }
           }}
-          className={`min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] px-4.5 py-2.5 leading-6 ${fieldFillClasses}`}
+          className={`min-h-11 min-w-0 flex-1 resize-none rounded-pill px-4.5 py-2.5 leading-6 ${fieldFillClasses}`}
         />
         <button
           type="submit"
           aria-label="Enviar"
-          className="inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold text-plant-black hover:bg-botanical-green"
+          className="inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-pill border border-transparent bg-success-green px-4 text-button font-semibold text-plant-black hover:bg-botanical-green"
         >
           <DiaryIcon name="send" />
           <span aria-hidden="true" className="max-md:hidden">
@@ -136,7 +136,7 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
       <p
         id={lineId}
         data-composer-line=""
-        className={`pl-4.5 text-[0.8125rem] empty:hidden ${error === undefined ? 'text-green-gray' : 'font-semibold text-og-gold'}`}
+        className={`pl-4.5 text-note empty:hidden ${error === undefined ? 'text-green-gray' : 'font-semibold text-og-gold'}`}
       >
         {line}
       </p>

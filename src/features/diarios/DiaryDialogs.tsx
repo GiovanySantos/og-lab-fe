@@ -167,7 +167,7 @@ function DiaryForm({
             {strains.map((strain) => (
               <li
                 key={strain}
-                className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-[1.375rem] border border-transparent bg-plant-black/45 py-1 pr-1 pl-4"
+                className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-pill border border-transparent bg-plant-black/45 py-1 pr-1 pl-4"
               >
                 <span className="wrap-anywhere">{strain}</span>
                 <button
@@ -203,7 +203,7 @@ function DiaryForm({
               setCandidate(event.currentTarget.value);
             }}
             onKeyDown={handleStrainKey}
-            className={`min-h-11 min-w-0 flex-[1_1_12rem] rounded-[1.375rem] px-4 ${fieldFillClasses}`}
+            className={`min-h-11 min-w-0 flex-[1_1_12rem] rounded-pill px-4 ${fieldFillClasses}`}
           />
           <Button variant="secondary" onClick={handleAdd}>
             Adicionar
@@ -226,7 +226,7 @@ function DiaryForm({
       {settingsOf !== undefined && (
         <>
           <div aria-hidden={!isPublic} className={`flex flex-col gap-2 ${isPublic ? '' : 'invisible'}`}>
-            <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-2.5 text-sm wrap-anywhere">{link}</p>
+            <p className="rounded-pill bg-plant-black/45 px-4 py-2.5 text-sm wrap-anywhere">{link}</p>
             <Button
               variant="secondary"
               tabIndex={isPublic ? undefined : -1}

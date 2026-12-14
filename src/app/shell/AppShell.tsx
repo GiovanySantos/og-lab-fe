@@ -6,7 +6,7 @@ import { ShellContainer } from './ShellContainer';
 import { TopBar } from './TopBar';
 
 interface AppShellProps {
-  /** The menu areas, in order: the published one with every area "Em breve", or the Academia OG's. */
+  /** The menu areas, in order. */
   readonly areas: readonly NavigationArea[];
   /** The side menu's last group, such as «Gestão» and «Sair»; nothing when omitted. */
   readonly sessionSlot?: ReactNode;

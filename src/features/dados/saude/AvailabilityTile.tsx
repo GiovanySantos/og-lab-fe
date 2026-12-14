@@ -52,7 +52,7 @@ function Target({ target, data }: { readonly target: TargetAvailability; readonl
   const failed = cells.filter((cell) => cell.up < cell.probes).length;
 
   return (
-    <div className="flex flex-col gap-1 rounded-[1.375rem] bg-plant-black/25 px-4 py-2">
+    <div className="flex flex-col gap-1 rounded-pill bg-plant-black/25 px-4 py-2">
       <p className="flex items-baseline justify-between gap-2">
         <span className="font-semibold">{targetLabel(target.target)}</span>
         <span className="font-bold tabular-nums">{formatShare(target.up, target.probes)}</span>

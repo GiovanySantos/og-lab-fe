@@ -1,10 +1,11 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import unavailable from '../../../contracts/admin/v1/unavailable.json';
 import forbidden from '../../../contracts/diaries/v1/forbidden.json';
+import { academiaReleased } from '../../app/academiaRelease';
 import { buttonClasses } from '../../components/buttonClasses';
 import { type ReportsScenario, diariesHandlers, mockMessageExists, resetMockDiaries } from '../../mocks/diariesHandlers';
 import { mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
@@ -15,6 +16,15 @@ import { server } from '../../test/server';
 import { adminPaths } from './api/adminApi';
 // Loaded up front, so the route's lazy import resolves at once.
 import './GestaoHomePage';
+
+vi.mock('../../app/academiaRelease', async (original) => ({
+  ...(await original<typeof import('../../app/academiaRelease')>()),
+  academiaReleased: vi.fn(() => true),
+}));
+
+afterEach(() => {
+  vi.mocked(academiaReleased).mockReturnValue(true);
+});
 
 const turmaId = '5c8e2f47-1a3b-4d6e-9f80-7b1c2d3e4f50';
 const mentoriaId = 'a7d3e9b1-4c2f-4a8e-b5d6-0e1f2a3b4c5d';
@@ -28,7 +38,7 @@ async function openPanel(path = '/gestao') {
   const user = userEvent.setup();
   const rendered = renderRoute(path, { session: 'admin' });
   await within(await screen.findByRole('list', { name: 'Contas' })).findByRole('button', { name: /^Ana Souza/ });
-  await within(tile('Aulas ao vivo')).findByRole('button', { name: /^Editar acesso/ });
+  await within(tile('Aulas ao vivo')).findByRole('button', { name: 'Acesso às aulas ao vivo' });
   await within(tile('Denúncias')).findByRole('list', { name: 'Mensagens denunciadas' });
   return { ...rendered, user };
 }
@@ -53,8 +63,23 @@ function addAccounts(count: number) {
   }
 }
 
+describe('/gestao: the way to the agenda', () => {
+  it('is in «Aulas ao vivo», only where the Academia OG is released', async () => {
+    await openPanel();
+    expect(within(tile('Aulas ao vivo')).getByRole('link', { name: 'Agenda' })).toHaveAttribute(
+      'href',
+      '/academia/agenda',
+    );
+    cleanup();
+
+    vi.mocked(academiaReleased).mockReturnValue(false);
+    await openPanel();
+    expect(within(tile('Aulas ao vivo')).queryByRole('link', { name: 'Agenda' })).not.toBeInTheDocument();
+  });
+});
+
 describe('/gestao: the panel', () => {
-  it('has the h1 «Gestão» for screen readers only, and the four tiles', async () => {
+  it('has the h1 «Gestão» for screen readers only, and the five tiles', async () => {
     await openPanel();
 
     const title = screen.getByRole('heading', { level: 1, name: 'Gestão' });
@@ -67,6 +92,7 @@ describe('/gestao: the panel', () => {
       'Pessoas',
       'Denúncias',
       'Cargos',
+      'Cursos',
       'Aulas ao vivo',
     ]);
     expect(screen.queryByRole('navigation', { name: 'Gestão' })).not.toBeInTheDocument();
@@ -90,7 +116,7 @@ describe('/gestao: the panel', () => {
     });
   });
 
-  it('reads the four lists, and nothing else of /admin', async () => {
+  it('reads the five lists, and nothing else of /admin', async () => {
     const seen: string[] = [];
     server.use(
       http.all('/admin/*', ({ request }) => {
@@ -101,6 +127,7 @@ describe('/gestao: the panel', () => {
 
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
+      'GET /admin/courses',
       'GET /admin/live-classes',
       'GET /admin/reports',
       'GET /admin/roles',
@@ -500,7 +527,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     const writes = recordRequests(`${adminPaths.liveClasses}/:id/roles`);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     expect(dialog).toHaveClass('max-w-[40rem]');
     expect(group(dialog, 'História e cultura')).toHaveAccessibleDescription('Só para: Turma 2026.');
@@ -524,12 +551,12 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     const writes = recordRequests(`${adminPaths.liveClasses}/:id/roles`);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(writes).toEqual([]);
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog');
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -539,7 +566,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
   it('asks before opening a class to every active account', async () => {
     const { user } = await openPanel();
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Turma 2026' }));
     expect(group(dialog, 'História e cultura')).toHaveAccessibleDescription('Aberta a todas as contas ativas.');
@@ -563,7 +590,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
   it('keeps the dialog open naming a class that failed, the others saved, and shows a stale class\'s current set', async () => {
     const { user } = await openPanel();
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     // Another admin opens «Genética e pesquisa» to «Turma 2026» alone meanwhile.
     const genetics = mockLiveClasses().find((liveClass) => liveClass.title === 'Genética e pesquisa');
@@ -588,7 +615,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     const { user } = await openPanel();
     server.use(http.put(`${adminPaths.liveClasses}/:id/roles`, () => fixtureResponse(unavailable)));
 
-    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: /^Editar acesso/ }));
+    await user.click(within(tile('Aulas ao vivo')).getByRole('button', { name: 'Acesso às aulas ao vivo' }));
     const dialog = screen.getByRole('dialog', { name: 'Acesso às aulas ao vivo' });
     await user.click(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' }));
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -601,7 +628,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     expect(within(group(dialog, 'História e cultura')).getByRole('checkbox', { name: 'Mentoria' })).toBeChecked();
   });
 
-  it('says when there is no class, with no «Editar acesso»… until the lists arrive', async () => {
+  it('says when there is no class, with no «Acesso ›» until the lists arrive', async () => {
     mockLiveClasses().splice(0, mockLiveClasses().length);
     await openPanelWithoutClasses();
 
@@ -623,7 +650,7 @@ describe('/gestao: «Aulas ao vivo»', () => {
     expect(await within(classes).findByText('Não foi possível carregar as aulas ao vivo.')).toBeInTheDocument();
     await user.click(within(classes).getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await within(tile('Aulas ao vivo')).findByRole('button', { name: /^Editar acesso/ })).toBeInTheDocument();
+    expect(await within(tile('Aulas ao vivo')).findByRole('button', { name: 'Acesso às aulas ao vivo' })).toBeInTheDocument();
   });
 });
 

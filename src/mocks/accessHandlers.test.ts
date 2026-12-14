@@ -113,7 +113,6 @@ describe('the access mocks', () => {
     expect(rules.map((entry) => `${entry.targetId}.${entry.action}`)).toEqual([
       'inicio.view',
       'academia.view',
-      'academia.create-content',
       'academia.moderate',
       'discussoes.view',
       'discussoes.participate',
@@ -122,6 +121,7 @@ describe('the access mocks', () => {
       'diarios.view',
       'diarios.participate',
       'diarios.create-space',
+      'academia.aula-ao-vivo.create-content',
       'parceiros.empreendedores.create-space',
       'discussoes.breeders.view',
       'discussoes.breeders.participate',

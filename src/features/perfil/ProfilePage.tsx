@@ -488,7 +488,7 @@ interface FormFooterProps {
 
 // The request alert, a filled pill like the tile's other inner elements (no border, owner,
 // 2026-12-11); and the status line. Both `text-sm`, so the line's room stays small.
-const footerAlertClasses = 'self-start rounded-[1.375rem] bg-alert-surface px-3 py-1 text-sm text-off-white';
+const footerAlertClasses = 'self-start rounded-pill bg-alert-surface px-3 py-1 text-sm text-off-white';
 const footerStatusClasses = 'self-start text-sm';
 // The footer: the message line and the buttons share a row when the tile is wide enough, the
 // line first; on a narrow tile the buttons wrap under it.
@@ -578,7 +578,7 @@ function ChipLabel({ text }: { readonly text: string }) {
 // Filled, no border (owner, 2026-12-11): the checked chip is darker and semibold, and its radio
 // shows the choice, so it never rests on colour alone.
 const pronounChipClasses =
-  'flex min-h-11 items-center gap-2 rounded-[1.375rem] border border-transparent bg-plant-black/25 px-4';
+  'flex min-h-11 items-center gap-2 rounded-pill border border-transparent bg-plant-black/25 px-4';
 
 /** A field's room while the profile loads: its label, a still bar for the input and its error's room. */
 function FieldPlaceholder({

@@ -23,6 +23,8 @@ export interface RequestOptions<T> {
   readonly parse: (data: unknown) => T;
   readonly signal: AbortSignal;
   readonly timeoutMs?: number | undefined;
+  /** The request goes on when the page closes; the browser limits its body to 64 KB. */
+  readonly keepalive?: boolean | undefined;
 }
 
 /**
@@ -36,7 +38,7 @@ export interface RequestOptions<T> {
  * covers getting the token too. It is never retried here.
  */
 export async function requestJson<T>(method: HttpMethod, path: string, options: RequestOptions<T>): Promise<T> {
-  const { signal, parse, timeoutMs = requestTimeoutMs } = options;
+  const { signal, parse, body, keepalive = false, timeoutMs = requestTimeoutMs } = options;
   const url = new URL(path, window.location.origin);
 
   if (url.origin !== apiOrigin()) {
@@ -67,7 +69,7 @@ export async function requestJson<T>(method: HttpMethod, path: string, options: 
       throw new NoSessionError(`${path}: no session, request not sent`);
     }
 
-    const response = await send(method, url, path, { token, body: options.body }, controller.signal);
+    const response = await send(method, url, path, { token, body, keepalive }, controller.signal);
 
     if (response.ok) {
       const data: unknown = response.status === 202 || response.status === 204 ? null : await response.json();
@@ -140,13 +142,14 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 interface Outgoing {
   readonly token: string;
   readonly body: unknown;
+  readonly keepalive: boolean;
 }
 
 async function send(
   method: HttpMethod,
   url: URL,
   path: string,
-  { token, body }: Outgoing,
+  { token, body, keepalive }: Outgoing,
   signal: AbortSignal,
 ): Promise<Response> {
   const headers: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${token}` };
@@ -161,6 +164,7 @@ async function send(
       body: body === undefined ? null : JSON.stringify(body),
       credentials: 'same-origin',
       cache: 'no-store',
+      keepalive,
       signal,
     });
   } catch (error) {

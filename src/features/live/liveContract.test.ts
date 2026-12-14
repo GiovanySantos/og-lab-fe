@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
+import startDefault from '../../../contracts/academy/v1/live-class-schedule.start.json';
 import joinDefault from '../../../contracts/live/v1/join.default.json';
 import joinForbidden from '../../../contracts/live/v1/join.forbidden.json';
 import joinNotFound from '../../../contracts/live/v1/join.not-found.json';
 import joinNotLive from '../../../contracts/live/v1/join.not-live.json';
 import joinRateLimited from '../../../contracts/live/v1/join.rate-limited.json';
 import joinUnavailable from '../../../contracts/live/v1/join.unavailable.json';
-import { JoinContractError, type LiveJoin, parseJoinResponse } from './liveContract';
+import { JoinContractError, type LiveJoin, type LiveStart, parseJoinResponse, parseStartResponse } from './liveContract';
 
 const validJoin: LiveJoin = joinDefault.body.join;
 const joinKeys = Object.keys(validJoin);
@@ -111,5 +112,44 @@ describe('parseJoinResponse', () => {
     for (const value of [...Object.values(joinDefault.body.join), 'k3P9wz-secret']) {
       expect(message).not.toContain(value);
     }
+  });
+});
+
+describe('parseStartResponse', () => {
+  const validStart: LiveStart = startDefault.body.start;
+  const startKeys = Object.keys(validStart);
+
+  it('accepts live-class-schedule.start.json and keeps every value as sent', () => {
+    expect(startDefault.status).toBe(200);
+    expect(startDefault.headers['Cache-Control']).toBe('no-store');
+    expect(parseStartResponse(startDefault.body)).toEqual(validStart);
+  });
+
+  it.each(startKeys)('rejects a start without %s, or with it blank', (key) => {
+    const without = Object.fromEntries(Object.entries(validStart).filter(([name]) => name !== key));
+
+    expect(() => parseStartResponse({ start: without })).toThrow(JoinContractError);
+    expect(() => parseStartResponse({ start: { ...validStart, [key]: ' ' } })).toThrow(JoinContractError);
+    expect(() => parseStartResponse({ start: { ...validStart, [key]: 845123790 } })).toThrow(JoinContractError);
+  });
+
+  it.each([
+    ['a member’s join', joinDefault.body],
+    ['the host’s address', { start: { ...validStart, startUrl: 'https://zoom.example/s/1' } }],
+    ['an extra key beside start', { start: validStart, expiresAt: 1 }],
+    ['a meeting number that is not digits', { start: { ...validStart, meetingNumber: '812/345' } }],
+  ])('rejects %s', (_case, body) => {
+    expect(() => parseStartResponse(body)).toThrow(JoinContractError);
+  });
+
+  it('never takes a start for a join', () => {
+    expect(() => parseJoinResponse({ join: validStart })).toThrow(JoinContractError);
+    expect(() => parseJoinResponse({ join: { ...validJoin, zak: validStart.zak } })).toThrow(JoinContractError);
+  });
+
+  it('names the field in its message, never a value', () => {
+    const message = messageOf(() => parseStartResponse({ start: { ...validStart, meetingNumber: 'x' } }));
+
+    expect(message).toBe('body.start.meetingNumber: expected digits only, 9 or more');
   });
 });

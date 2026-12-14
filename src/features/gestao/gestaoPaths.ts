@@ -5,14 +5,20 @@
 export const gestaoPath = '/gestao';
 
 /**
- * The panel (`/gestao`) and the two full screens it leads to. «Cargos» and «Acesso às aulas ao
+ * The panel (`/gestao`) and the full screens it leads to. «Cargos» and «Acesso às aulas ao
  * vivo» are the panel's dialogs since 2026-12-11; their old paths lead back to the panel.
  */
 export const gestaoPaths = {
   home: gestaoPath,
   people: '/gestao/pessoas',
   reports: '/gestao/denuncias',
+  courses: '/gestao/cursos',
 } as const;
+
+/** One course of «Cursos», open beside the list from `md`, a screen of its own below. */
+export function adminCoursePath(courseId: string): string {
+  return `${gestaoPaths.courses}/${encodeURIComponent(courseId)}`;
+}
 
 /** One reported message of «Denúncias», open beside the list from `md`, a screen of its own below. */
 export function reportPath(messageId: string): string {

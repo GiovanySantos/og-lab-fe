@@ -4,7 +4,7 @@ import { forgotPasswordPath, setPasswordPath } from '../src/features/auth/authPa
 import { turnstileOrigin, turnstilePolicyName } from '../src/lib/turnstile.ts';
 
 import { appCsp } from './appCsp.ts';
-import { fixedSecurityHeaders, strictTransportSecurity } from './baseHeaders.ts';
+import { fixedSecurityHeaders, permissionsPolicyFor, strictTransportSecurity } from './baseHeaders.ts';
 
 /**
  * Trusted Types with no policy at all: no string reaches an HTML or script sink (`innerHTML`,
@@ -71,7 +71,7 @@ export { strictTransportSecurity };
  * so its CSP is the whole of E4.
  */
 export function securityHeaders(roomOrigin: string | null): Record<string, string> {
-  return { 'Content-Security-Policy': builtAppCsp(roomOrigin), ...fixedSecurityHeaders };
+  return documentHeaders(builtAppCsp(roomOrigin), roomOrigin);
 }
 
 /**
@@ -86,7 +86,16 @@ export function devServerCsp(roomOrigin: string | null): string {
 
 /** The dev server's headers: the same, with `devServerCsp`. */
 export function devServerHeaders(roomOrigin: string | null): Record<string, string> {
-  return { 'Content-Security-Policy': devServerCsp(roomOrigin), ...fixedSecurityHeaders };
+  return documentHeaders(devServerCsp(roomOrigin), roomOrigin);
+}
+
+/** A page that may frame the room also delegates the camera, the microphone and the screen to it. */
+function documentHeaders(csp: string, roomOrigin: string | null): Record<string, string> {
+  return {
+    'Content-Security-Policy': csp,
+    ...fixedSecurityHeaders,
+    'Permissions-Policy': permissionsPolicyFor(roomOrigin),
+  };
 }
 
 /**

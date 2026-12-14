@@ -13,28 +13,21 @@ export interface NavigationArea {
 /** The home page, the shell's index route; «Início» in the menu. */
 export const homePath = '/';
 
-/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09 and 2026-12-14). */
-export const navigationAreas: readonly NavigationArea[] = [
-  { label: 'Início', to: homePath, icon: 'home' },
-  { label: 'Academia OG', to: '/academia', icon: 'academy' },
-  { label: 'Discussões', to: discussoesPath, icon: 'discussions' },
-  { label: 'Diários', to: diariesPath, icon: 'diaries' },
-  { label: 'Comunidade', to: null, icon: 'community' },
-  { label: 'Parceiros', to: null, icon: 'partners' },
-  { label: 'Canais', to: null, icon: 'channels' },
-  { label: 'Política', to: null, icon: 'politics' },
-  { label: 'Biblioteca', to: null, icon: 'library' },
-];
-
-/** The areas the published app links to: the home page, Discussões and Diários. */
-const publishedPaths: readonly string[] = [homePath, discussoesPath, diariesPath];
-
 /**
- * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10, 2026-12-11 and
- * 2026-12-14): the same areas in the same order, every one "Em breve" except «Início», which
- * links to the home page, «Discussões» and «Diários».
+ * The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09,
+ * 2026-12-12 and 2026-12-14): the built areas are links, every other one "Em breve", as the
+ * Academia OG where it is not released (`academiaReleased`).
  */
-export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
-  ...area,
-  to: area.to !== null && publishedPaths.includes(area.to) ? area.to : null,
-}));
+export function navigationAreas(academia: boolean): readonly NavigationArea[] {
+  return [
+    { label: 'Início', to: homePath, icon: 'home' },
+    { label: 'Academia OG', to: academia ? '/academia' : null, icon: 'academy' },
+    { label: 'Discussões', to: discussoesPath, icon: 'discussions' },
+    { label: 'Diários', to: diariesPath, icon: 'diaries' },
+    { label: 'Comunidade', to: null, icon: 'community' },
+    { label: 'Parceiros', to: null, icon: 'partners' },
+    { label: 'Canais', to: null, icon: 'channels' },
+    { label: 'Política', to: null, icon: 'politics' },
+    { label: 'Biblioteca', to: null, icon: 'library' },
+  ];
+}

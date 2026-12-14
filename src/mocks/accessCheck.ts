@@ -1,15 +1,11 @@
 import { HttpResponse } from 'msw';
 
-import coursesError from '../../contracts/academy/v1/courses.error.json';
 import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import { bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
-/**
- * What the backend's `authenticate` decides for a Bearer, as the mocks need it; `unavailable`
- * when it could not be asked, which refuses the request without ending the session.
- */
-export type AccessVerdict = 'allowed' | 'unauthorized' | 'passwordChangeRequired' | 'unavailable';
+/** What the backend's `authenticate` decides for a Bearer, as the mocks need it. */
+export type AccessVerdict = 'allowed' | 'unauthorized' | 'passwordChangeRequired';
 
 export type AccessCheck = (token: string) => AccessVerdict | Promise<AccessVerdict>;
 
@@ -31,7 +27,7 @@ export function unauthorizedResponse() {
 /**
  * The answer that refuses this request before any route work, or `null` to let it through:
  * 401 without a live token (or in the `expired` scenario), 403 `password-change-required.json`
- * while the account must change its password, 503 when the check itself failed.
+ * while the account must change its password.
  */
 export async function refuseRequest(request: Request, expired: boolean, check: AccessCheck): Promise<Response | null> {
   const token = bearerToken(request);
@@ -48,5 +44,5 @@ export async function refuseRequest(request: Request, expired: boolean, check: A
   if (verdict === 'passwordChangeRequired') {
     return fixtureResponse(passwordChangeRequired);
   }
-  return verdict === 'unavailable' ? fixtureResponse(coursesError) : null;
+  return null;
 }

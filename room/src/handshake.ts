@@ -15,6 +15,26 @@ export interface JoinRequest {
   readonly join: JoinPayload;
 }
 
+/**
+ * The `start` object of `live-class-schedule.start.json` (contracts/academy/v1): the teacher's
+ * own entry. `zak` is Zoom's key of the meeting's host and opens any meeting of that user.
+ */
+export interface StartPayload {
+  readonly meetingNumber: string;
+  readonly passcode: string;
+  readonly signature: string;
+  readonly userName: string;
+  readonly zak: string;
+}
+
+export interface StartRequest {
+  readonly view: RoomView;
+  readonly start: StartPayload;
+}
+
+/** One entry per document: a member's or the teacher's. */
+export type RoomRequest = JoinRequest | StartRequest;
+
 /** What the room reports; none of them carries data. */
 export type RoomStatus =
   | 'connecting'
@@ -24,7 +44,9 @@ export type RoomStatus =
   | 'closed'
   | 'load-failed'
   | 'join-failed'
-  | 'expired';
+  | 'expired'
+  /** Only for a teacher: Zoom holds another meeting of theirs open. */
+  | 'other-meeting-running';
 
 /** The part of a `message` event the room reads. */
 export interface RoomMessageEvent {
@@ -49,7 +71,7 @@ export interface HandshakeOptions {
   readonly appOrigin: string;
   readonly self: MessageTarget;
   readonly parent: MessagePeer;
-  readonly onJoin: (request: JoinRequest) => void;
+  readonly onJoin: (request: RoomRequest) => void;
   readonly onLeave: () => void;
 }
 
@@ -74,7 +96,7 @@ export function statusMessage(value: RoomStatus): StatusMessage {
 /**
  * The room's side of the handshake (spec L5, M2): it listens before it posts `ready`,
  * accepts messages only from the app's origin and window, hands on the first well-formed
- * `join` and the first `leave`, and ignores everything else.
+ * `join` or `start`, never both, and the first `leave`, and ignores everything else.
  */
 export function startHandshake(options: HandshakeOptions): RoomHandshake {
   const { appOrigin, parent } = options;
@@ -96,7 +118,7 @@ export function startHandshake(options: HandshakeOptions): RoomHandshake {
       return;
     }
 
-    const request = parseJoinRequest(event.data);
+    const request = parseJoinRequest(event.data) ?? parseStartRequest(event.data);
 
     if (request !== null) {
       joined = true;
@@ -117,7 +139,7 @@ export function startHandshake(options: HandshakeOptions): RoomHandshake {
   };
 }
 
-const messageKeys: readonly string[] = ['type', 'view', 'join'];
+const startKeys: readonly (keyof StartPayload)[] = ['meetingNumber', 'passcode', 'signature', 'userName', 'zak'];
 
 const joinKeys: readonly (keyof JoinPayload)[] = [
   'meetingNumber',
@@ -136,36 +158,71 @@ const joinKeys: readonly (keyof JoinPayload)[] = [
  * values are never trimmed.
  */
 export function parseJoinRequest(data: unknown): JoinRequest | null {
-  if (!isRecord(data) || data['type'] !== 'join' || !hasExactKeys(data, messageKeys)) {
+  const message = readMessage(data, 'join', joinKeys);
+
+  if (message === null) {
+    return null;
+  }
+
+  const { view, payload } = message;
+  const entry = readEntry(payload);
+  const userEmail = text(payload, 'userEmail');
+  const registrantToken = text(payload, 'registrantToken');
+
+  return entry === null || userEmail === null || registrantToken === null
+    ? null
+    : { view, join: { ...entry, userEmail, registrantToken } };
+}
+
+/** `{ type: 'start', view, start }`, as strict as the join: `start` holds exactly its five keys. */
+export function parseStartRequest(data: unknown): StartRequest | null {
+  const message = readMessage(data, 'start', startKeys);
+
+  if (message === null) {
+    return null;
+  }
+
+  const entry = readEntry(message.payload);
+  const zak = text(message.payload, 'zak');
+
+  return entry === null || zak === null ? null : { view: message.view, start: { ...entry, zak } };
+}
+
+interface EntryMessage {
+  readonly view: RoomView;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
+
+/** The message `{ type, view, [type] }`, whose payload holds exactly `keys`. */
+function readMessage(data: unknown, type: 'join' | 'start', keys: readonly string[]): EntryMessage | null {
+  if (!isRecord(data) || data['type'] !== type || !hasExactKeys(data, ['type', 'view', type])) {
     return null;
   }
 
   const view = data['view'];
-  const join = data['join'];
+  const payload = data[type];
 
-  if ((view !== 'component' && view !== 'client') || !isRecord(join) || !hasExactKeys(join, joinKeys)) {
-    return null;
-  }
+  return (view === 'component' || view === 'client') && isRecord(payload) && hasExactKeys(payload, keys)
+    ? { view, payload }
+    : null;
+}
 
-  const meetingNumber = text(join, 'meetingNumber');
-  const passcode = text(join, 'passcode');
-  const signature = text(join, 'signature');
-  const userName = text(join, 'userName');
-  const userEmail = text(join, 'userEmail');
-  const registrantToken = text(join, 'registrantToken');
+/** What both entries hold. */
+function readEntry(
+  payload: Readonly<Record<string, unknown>>,
+): Pick<JoinPayload, 'meetingNumber' | 'passcode' | 'signature' | 'userName'> | null {
+  const meetingNumber = text(payload, 'meetingNumber');
+  const passcode = text(payload, 'passcode');
+  const signature = text(payload, 'signature');
+  const userName = text(payload, 'userName');
 
-  if (
-    meetingNumber === null ||
+  return meetingNumber === null ||
     !/^\d{9,}$/.test(meetingNumber) ||
     passcode === null ||
     signature === null ||
-    userName === null ||
-    userEmail === null ||
-    registrantToken === null
-  ) {
-    return null;
-  }
-  return { view, join: { meetingNumber, passcode, signature, userName, userEmail, registrantToken } };
+    userName === null
+    ? null
+    : { meetingNumber, passcode, signature, userName };
 }
 
 function hasExactKeys(record: Readonly<Record<string, unknown>>, keys: readonly string[]): boolean {

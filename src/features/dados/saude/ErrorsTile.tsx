@@ -81,7 +81,7 @@ export function ErrorsTile({ errors, clientErrors, className = '' }: ErrorsTileP
 
 function BrowserGroup({ group }: { readonly group: ClientErrorGroup }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-[1.375rem] bg-tile-dark/14 px-4 py-2">
+    <div className="flex flex-col gap-0.5 rounded-pill bg-tile-dark/14 px-4 py-2">
       <p className="flex items-baseline justify-between gap-2">
         <span className="font-semibold break-all">
           {group.errorClass}
@@ -99,7 +99,7 @@ function BrowserGroup({ group }: { readonly group: ClientErrorGroup }) {
 
 function Group({ group }: { readonly group: ErrorGroup }) {
   return (
-    <div className="flex flex-col gap-0.5 rounded-[1.375rem] bg-tile-dark/14 px-4 py-2">
+    <div className="flex flex-col gap-0.5 rounded-pill bg-tile-dark/14 px-4 py-2">
       <p className="flex items-baseline justify-between gap-2">
         <span className="font-semibold break-all">{group.errorClass === '' ? 'Resposta 5xx sem exceção' : group.errorClass}</span>
         <span className="text-sm whitespace-nowrap tabular-nums">{group.count === 1 ? '1 vez' : `${formatCount(group.count)} vezes`}</span>

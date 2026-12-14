@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useParams } from 'react-router';
 
 import { PageHeader } from '../../components/PageHeader';
@@ -7,22 +7,17 @@ import { panelClasses } from '../../components/panelClasses';
 import type { LiveClass } from '../academia/api/academyContract';
 import { useLiveClasses } from '../academia/api/academyQueries';
 import { formatLiveDate } from '../academia/formatLiveDate';
-import { inertOutside } from './inertOutside';
+import { joinEntrance } from './joinEntrance';
 import type { MeetingView } from './meetingClient';
 import { type ListCheck, type PanelActionKind, describeLivePanel } from './livePanel';
 import { LiveRoomBand } from './LiveRoomBand';
 import { LiveRoomPanel } from './LiveRoomPanel';
+import { clientHostClasses, clientLayerClasses, frameRing, useInertOutside } from './roomFrame';
 import { useLiveRoom } from './useLiveRoom';
-
-// The kit's ring, on the host since the frame cannot draw it, and no engine matches
-// iframe:focus-visible (T9): the room client marks the host while focus that came from the
-// keyboard is in the frame (frameFocusRing.ts). Client View draws it inside the screen's edge.
-const focusRing = 'data-frame-focus-visible:outline-2 data-frame-focus-visible:outline-og-gold';
 
 const layerClasses: Readonly<Record<MeetingView, string>> = {
   component: 'lg:col-span-3',
-  // On a phone or tablet the band and Zoom's Client View cover the viewport.
-  client: 'fixed inset-0 z-50 flex flex-col bg-plant-black',
+  client: clientLayerClasses,
 };
 
 const hostClasses: Readonly<Record<MeetingView, string>> = {
@@ -31,8 +26,8 @@ const hostClasses: Readonly<Record<MeetingView, string>> = {
   // stay on screen in a laptop's 625 to 660 px (UX-R N1). The 4 px left at each end keep the
   // ring outside its edge on screen. Below lg the room stacks the chat under the video and
   // needs the height.
-  component: `${panelClasses('action')} overflow-hidden h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 lg:min-h-80 ${focusRing} data-frame-focus-visible:outline-offset-2`,
-  client: `min-h-0 flex-1 ${focusRing} data-frame-focus-visible:-outline-offset-2`,
+  component: `${panelClasses('action')} overflow-hidden h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 lg:min-h-80 ${frameRing} data-frame-focus-visible:outline-offset-2`,
+  client: clientHostClasses,
 };
 
 /**
@@ -62,7 +57,7 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   const [check, setCheck] = useState<ListCheck>('idle');
   const [lastSeen, setLastSeen] = useState<LiveClass | undefined>(undefined);
   const { attempt, join, retry, exit, reset } = useLiveRoom({
-    classId,
+    entrance: joinEntrance(classId),
     refreshList: () => {
       void refetch();
     },
@@ -89,14 +84,7 @@ function LiveClassContent({ classId }: LiveClassContentProps) {
   const title = shown?.title ?? 'Aula ao vivo';
   const subtitle = shown === undefined ? '' : `Aula ao vivo · ${formatLiveDate(shown.startsAt)}`;
 
-  // Client View is modal: the rest of the page is inert while it is open, the band and the
-  // frame outside it. A layout effect, so its cleanup runs inside the commit that closes the
-  // room, before focus moves to the h2.
-  useLayoutEffect(() => {
-    const layer = layerRef.current;
-
-    return clientRoom && layer !== null ? inertOutside(layer) : undefined;
-  }, [clientRoom]);
+  useInertOutside(layerRef, clientRoom);
 
   const runAction = (kind: PanelActionKind): void => {
     if (kind === 'join') {

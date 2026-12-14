@@ -62,7 +62,7 @@ export function RolesTile({ roles, newRoleRef, onCreate, onOpen, className = '' 
                 onClick={() => {
                   onOpen(role);
                 }}
-                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-plant-black/32 px-3.5 text-left text-sm font-semibold -outline-offset-2 hover:bg-off-white/8"
+                className="inline-flex min-h-11 max-w-full cursor-pointer items-center gap-2 rounded-pill border border-transparent bg-plant-black/32 px-3.5 text-left text-sm font-semibold -outline-offset-2 hover:bg-off-white/8"
               >
                 <span className="wrap-anywhere">{role.name}</span>
                 <span className="font-normal whitespace-nowrap text-green-gray">{peopleCount(role.accountCount)}</span>

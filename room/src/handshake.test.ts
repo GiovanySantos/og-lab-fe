@@ -2,13 +2,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   type HandshakeOptions,
-  type JoinRequest,
   type MessageTarget,
   type RoomMessageEvent,
+  type RoomRequest,
   parseJoinRequest,
+  parseStartRequest,
   startHandshake,
 } from './handshake';
-import { testJoin } from './test/testJoin';
+import { testJoin, testStart } from './test/testJoin';
 
 const appOrigin = 'https://app.oglab.example';
 
@@ -30,7 +31,7 @@ function setUp(overrides: Partial<HandshakeOptions> = {}) {
       order.push('post');
     }),
   };
-  const onJoin = vi.fn<(request: JoinRequest) => void>();
+  const onJoin = vi.fn<(request: RoomRequest) => void>();
   const onLeave = vi.fn(() => undefined);
   const handshake = startHandshake({ appOrigin, self, parent, onJoin, onLeave, ...overrides });
 
@@ -50,6 +51,7 @@ function setUp(overrides: Partial<HandshakeOptions> = {}) {
 }
 
 const joinMessage = { type: 'join', view: 'component', join: testJoin };
+const startMessage = { type: 'start', view: 'component', start: testStart };
 
 describe('startHandshake', () => {
   it('listens before it posts ready, to the exact app origin', () => {
@@ -96,6 +98,28 @@ describe('startHandshake', () => {
 
     expect(onJoin).toHaveBeenCalledOnce();
     expect(onJoin).toHaveBeenCalledWith({ view: 'component', join: testJoin });
+  });
+
+  it("hands on a teacher's start, from the app alone", () => {
+    const { send, onJoin } = setUp();
+
+    send(startMessage, { origin: 'https://evil.example' });
+    expect(onJoin).not.toHaveBeenCalled();
+
+    send(startMessage);
+    expect(onJoin).toHaveBeenCalledExactlyOnceWith({ view: 'component', start: testStart });
+  });
+
+  it.each([
+    ['a start after a join', joinMessage, startMessage],
+    ['a join after a start', startMessage, joinMessage],
+  ])('takes one entry per document: never %s', (_case, first, second) => {
+    const { send, onJoin } = setUp();
+
+    send(first);
+    send(second);
+
+    expect(onJoin).toHaveBeenCalledOnce();
   });
 
   it('ignores malformed messages and still takes a later well-formed join', () => {
@@ -147,6 +171,31 @@ describe('startHandshake', () => {
 
     expect(listeners.size).toBe(0);
     expect(onJoin).not.toHaveBeenCalled();
+  });
+});
+
+describe('parseStartRequest', () => {
+  it('reads exactly the five keys', () => {
+    expect(parseStartRequest({ ...startMessage, view: 'client' })).toEqual({ view: 'client', start: testStart });
+  });
+
+  it.each([
+    ['a join', joinMessage],
+    ['a start under the type of a join', { ...startMessage, type: 'join' }],
+    ['an unknown view', { ...startMessage, view: 'mobile' }],
+    ['no start object', { type: 'start', view: 'client' }],
+    ['an extra key in the message', { ...startMessage, join: testJoin }],
+    ['an extra key in the start', { ...startMessage, start: { ...testStart, registrantToken: 'x' } }],
+    ['a blank host key', { ...startMessage, start: { ...testStart, zak: ' ' } }],
+    ['no host key', { ...startMessage, start: { ...testStart, zak: undefined } }],
+    ['a numeric meeting number', { ...startMessage, start: { ...testStart, meetingNumber: 987654321012 } }],
+    ['a meeting number of 8 digits', { ...startMessage, start: { ...testStart, meetingNumber: '98765432' } }],
+  ])('rejects %s', (_case, data) => {
+    expect(parseStartRequest(data)).toBeNull();
+  });
+
+  it("a member's join never carries a host key", () => {
+    expect(parseJoinRequest({ ...joinMessage, join: { ...testJoin, zak: testStart.zak } })).toBeNull();
   });
 });
 

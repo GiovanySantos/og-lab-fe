@@ -1,5 +1,6 @@
 import { NavLink } from 'react-router';
 
+import { segmentClasses, segmentedClasses } from '../../components/segmentedClasses';
 import { dadosPaths } from './dadosPaths';
 
 const tabs = [
@@ -15,14 +16,12 @@ const tabs = [
 export function DadosTabs() {
   return (
     <nav aria-label="Dados" className="flex-none">
-      <ul className="inline-flex gap-0.5 rounded-[1.375rem] bg-plant-black/35 p-0.75">
+      <ul className={segmentedClasses}>
         {tabs.map(({ to, label }) => (
           <li key={to}>
             <NavLink
               to={to}
-              className={({ isActive }) =>
-                `grid h-9.5 items-center rounded-[1.1875rem] border border-transparent px-4 font-medium whitespace-nowrap ${isActive ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[Highlight]' : 'hover:bg-off-white/10'}`
-              }
+              className={({ isActive }) => `px-4 ${segmentClasses(isActive)}`}
             >
               {label}
             </NavLink>

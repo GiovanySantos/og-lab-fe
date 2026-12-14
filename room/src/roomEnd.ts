@@ -5,6 +5,7 @@ const finalStatuses: ReadonlySet<RoomStatus> = new Set<RoomStatus>([
   'load-failed',
   'join-failed',
   'expired',
+  'other-meeting-running',
 ]);
 
 /** A status after which the room reports nothing more. */

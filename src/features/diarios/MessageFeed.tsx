@@ -153,7 +153,7 @@ function MessageRow({
   const hasActions = message.canEdit || message.canDelete || message.canReport;
 
   return (
-    <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
+    <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-pill -outline-offset-2 max-md:pr-1">
       <MessageBubble message={message} />
       {hasActions && (
         <div className="flex flex-none gap-1 rounded-[1.125rem] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:absolute max-md:top-0.5 max-md:right-1 max-md:bg-forest-green [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-focus-within:pointer-events-auto forced-colors:opacity-100">

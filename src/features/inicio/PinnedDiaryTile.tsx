@@ -65,7 +65,7 @@ export function PinnedDiaryTile({ className }: { readonly className: string }) {
 
 /** A still placeholder line on the gold tile, where `TilePlaceholder`'s light fill would not show. */
 function GoldPlaceholder({ className }: { readonly className: string }) {
-  return <span aria-hidden="true" className={`block rounded-[1.375rem] bg-tile-dark/12 ${className}`} />;
+  return <span aria-hidden="true" className={`block rounded-pill bg-tile-dark/12 ${className}`} />;
 }
 
 /** The two columns from `md` (proposal A, owner, 2026-12-11): the diary on the left, the last message on the right. */
@@ -73,7 +73,7 @@ const columns = 'grid min-h-0 flex-1 grid-rows-[auto_minmax(0,1fr)] gap-4 md:gri
 
 /** The last message's dark bubble, as tall as the tile from `md`. */
 const bubble =
-  'flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-[1.375rem] bg-tile-dark/88 px-4 py-3.5 text-off-white max-md:min-h-36';
+  'flex min-h-0 flex-col gap-1.5 overflow-hidden rounded-pill bg-tile-dark/88 px-4 py-3.5 text-off-white max-md:min-h-36';
 
 /** The loaded layout, still: the name, the nickname and a chip on the left, the message's bubble on the right. */
 function PinnedPlaceholder() {
@@ -138,7 +138,7 @@ function LastMessage({ id, diaryId }: { readonly id: string; readonly diaryId: s
     <span id={id} className={bubble}>
       <span className="text-xs font-semibold text-og-gold">Última mensagem</span>
       {feed.isPending ? (
-        <span aria-hidden="true" className="block h-12 rounded-[1.375rem] bg-off-white/12" />
+        <span aria-hidden="true" className="block h-12 rounded-pill bg-off-white/12" />
       ) : feed.isError ? (
         <span className="text-sm">Não foi possível carregar a última mensagem.</span>
       ) : last === undefined ? (

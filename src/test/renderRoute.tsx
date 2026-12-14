@@ -1,9 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { type RouteObject, RouterProvider, createMemoryRouter } from 'react-router';
+import { RouterProvider, createMemoryRouter } from 'react-router';
 
 import { mutationDefaults, queryDefaults } from '../app/queryClient';
-import { academiaRoutes, routes } from '../app/routes';
+import { appRoutes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import type { SessionState, SignedOutReason } from '../features/auth/sessionState';
@@ -23,8 +23,8 @@ interface RenderRouteOptions {
   readonly startReason?: SignedOutReason;
   /** The live page's meeting client; none by default, like an app without a room origin. */
   readonly meetingClient?: MeetingClientFactory | null;
-  /** The route table: the published app's by default. */
-  readonly routeTable?: RouteObject[];
+  /** The Academia OG is released here, as everywhere but production. */
+  readonly academia?: boolean;
 }
 
 function initialStateOf(session: 'signedIn' | 'admin' | 'signedOut', startReason: SignedOutReason): SessionState {
@@ -35,15 +35,15 @@ function initialStateOf(session: 'signedIn' | 'admin' | 'signedOut', startReason
 }
 
 /**
- * Renders the app's real routes (the published table unless `routeTable` says otherwise) at `path`, with a fresh query cache and no retries. By
+ * Renders the app's real routes at `path`, with a fresh query cache and no retries. By
  * default the person is signed in through a fake client, so screen tests stay synchronous.
  */
 export function renderRoute(path: string, options: RenderRouteOptions = {}) {
-  const { session = 'signedIn', startReason = 'initial', meetingClient = null, routeTable = routes } = options;
+  const { session = 'signedIn', startReason = 'initial', meetingClient = null, academia = true } = options;
   const person = session === 'signedOut' ? null : session === 'admin' ? 'admin' : 'student';
   const authClient = options.authClient ?? createFakeAuthClient(person);
   const initialState = options.authClient === undefined ? initialStateOf(session, startReason) : undefined;
-  const router = createMemoryRouter(routeTable, { initialEntries: [path] });
+  const router = createMemoryRouter(appRoutes(academia), { initialEntries: [path] });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { ...queryDefaults, retry: false }, mutations: mutationDefaults },
   });
@@ -61,12 +61,4 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
   );
 
   return { router, queryClient, authClient };
-}
-
-/**
- * `renderRoute` with the Academia OG and the live class routed (`academiaRoutes`): that area is
- * built but not published yet, and its tests, and the auth flows that land in it, run here.
- */
-export function renderAcademiaRoute(path: string, options: Omit<RenderRouteOptions, 'routeTable'> = {}) {
-  return renderRoute(path, { ...options, routeTable: academiaRoutes });
 }

@@ -1,6 +1,7 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
+import { RequireSchedule } from '../features/academia/schedule/RequireSchedule';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -18,7 +19,7 @@ import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
-import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
+import { navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
 /** «Gestão», for admins only; anyone else gets the not-found page, with no request. */
@@ -44,6 +45,10 @@ const gestaoRoute: RouteObject = {
     {
       path: 'denuncias/:messageId?',
       lazy: async () => ({ Component: (await import('../features/gestao/reports/ReportsPage')).ReportsPage }),
+    },
+    {
+      path: 'cursos/:courseId?',
+      lazy: async () => ({ Component: (await import('../features/gestao/courses/CoursesAdminPage')).CoursesAdminPage }),
     },
     { path: '*', element: <NotFoundPage /> },
   ],
@@ -107,9 +112,37 @@ const discussoesRoute: RouteObject = {
   ],
 };
 
-/** The Academia OG and its live class page, built but not routed in the app yet. */
-const academiaAreaRoutes: RouteObject[] = [
+/** The Academia OG: its first screen and, each its own chunk, a course, a lesson, the agenda and the live class page. */
+const academiaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
+  {
+    path: 'academia/cursos/:courseId',
+    lazy: async () => ({ Component: (await import('../features/academia/CourseDetailPage')).CourseDetailPage }),
+  },
+  {
+    path: 'academia/cursos/:courseId/aulas/:lessonId',
+    lazy: async () => ({ Component: (await import('../features/academia/LessonPage')).LessonPage }),
+  },
+  {
+    // «Agenda de aulas», only for who may schedule; anyone else gets the not-found page, with no request.
+    path: 'academia/agenda',
+    element: (
+      <RequireSchedule fallback={<NotFoundPage />}>
+        <Outlet />
+      </RequireSchedule>
+    ),
+    children: [
+      {
+        path: ':classId?',
+        lazy: async () => ({ Component: (await import('../features/academia/schedule/SchedulePage')).SchedulePage }),
+      },
+      {
+        path: ':classId/sala',
+        lazy: async () => ({ Component: (await import('../features/academia/schedule/ClassRoomPage')).ClassRoomPage }),
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
   {
     path: liveClassRoute,
     // Its own chunk: only a person who opens a class loads the live page.
@@ -121,12 +154,14 @@ const academiaAreaRoutes: RouteObject[] = [
 ];
 
 /**
- * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
- * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile`, `/home`, `/diaries` or `/discussions`, which the dev proxy and the hosting Worker send to og-lab-be
- * (`apiPathPattern`; `routes.test.tsx` holds it).
+ * The app's routes: the sign-in, «Esqueci minha senha», «Definir senha», the forced password change
+ * and, behind the session, the shell with the home page, «Perfil», Discussões, Diários, the
+ * Academia OG (decisions, 2026-12-12), only where `academia` says it is released, and, for admins,
+ * «Gestão» and «Dados». Every path is the app's own: none starts with `/session`, `/admin`,
+ * `/academy`, `/profile`, `/home`, `/diaries` or `/discussions`, which the dev proxy and the
+ * hosting Worker send to og-lab-be (`apiPathPattern`; `routes.test.tsx` holds it).
  */
-function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
+export function appRoutes(academia: boolean): RouteObject[] {
   return [
     // The public routes: the sign-in and the two pages of the e-mailed links.
     { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
@@ -146,7 +181,12 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<NicknameGate />} />
+          <AppShell
+            areas={navigationAreas(academia)}
+            sessionSlot={<SessionUser />}
+            accountSlot={<AccountMenu />}
+            overlay={<NicknameGate />}
+          />
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,
@@ -158,7 +198,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
           // Its own chunk: only a member who opens Diários loads it.
           lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
         },
-        ...areaRoutes,
+        ...(academia ? academiaRoutes : []),
         discussoesRoute,
         gestaoRoute,
         dadosRoute,
@@ -167,17 +207,3 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     },
   ];
 }
-
-/**
- * The app as published (decisions, 2026-12-08, 2026-12-10 and 2026-12-14): sign-in, the home
- * page, «Perfil», Discussões, Diários, «Gestão» and «Dados» for admins, and in the menu «Início»,
- * «Discussões» and «Diários» as links and every other area "Em breve". No
- * Academia OG and no live class route.
- */
-export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);
-
-/**
- * The same app with the Academia OG and the live class routed and in the menu: what the app
- * becomes when that area ships. Only the tests render it, so the area's code stays proven.
- */
-export const academiaRoutes: RouteObject[] = appRoutes(navigationAreas, academiaAreaRoutes);

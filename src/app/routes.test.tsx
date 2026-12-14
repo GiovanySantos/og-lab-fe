@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RestoreResult } from '../features/auth/authClient';
 import { apiPathPattern } from '../lib/apiPaths';
 import { expectFocusedPageTitle } from '../test/pageTitle';
-import { renderAcademiaRoute, renderRoute } from '../test/renderRoute';
+import { renderRoute } from '../test/renderRoute';
 import { createFakeAuthClient, createTestAuthClient, testUser } from '../test/testAuthClient';
-import { academiaRoutes, routes } from './routes';
+import { appRoutes } from './routes';
 
 /** Every path the router knows, joined with its parents'. */
 function routePaths(children: readonly RouteObject[], parent = ''): string[] {
@@ -24,22 +24,13 @@ const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunid
 const greeting = 'Início';
 
 describe('the app routes and the backend', () => {
-  it.each([
-    ['published', routes],
-    ['Academia OG', academiaRoutes],
-  ])('the %s table has no path the dev proxy and the Worker send to og-lab-be', (_name, table) => {
+  it('have no path the dev proxy and the Worker send to og-lab-be', () => {
     const proxied = new RegExp(apiPathPattern);
-    const paths = routePaths(table);
+    const paths = routePaths(appRoutes(true));
 
     expect(paths).toContain('/gestao/pessoas');
+    expect(paths).toContain('/academia/cursos/:courseId/aulas/:lessonId');
     expect(paths.filter((path) => proxied.test(path))).toEqual([]);
-  });
-
-  it('routes no Academia OG and no live class in the published app', () => {
-    const paths = routePaths(routes);
-
-    expect(paths.filter((path) => path.startsWith('/academia'))).toEqual([]);
-    expect(routePaths(academiaRoutes)).toContain('/academia');
   });
 });
 
@@ -49,7 +40,7 @@ async function signIn(user: UserEvent) {
   await user.click(screen.getByRole('button', { name: 'Entrar' }));
 }
 
-describe('the published app, signed in', () => {
+describe('the app, signed in', () => {
   it('greets by name on the home page, with its h1 focused', async () => {
     const { router } = renderRoute('/');
 
@@ -58,22 +49,24 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Discussões» and «Diários», and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, «Academia OG», «Discussões» and «Diários», and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
     const home = within(navigation).getByRole('link', { name: 'Início' });
 
+    const academia = within(navigation).getByRole('link', { name: 'Academia OG' });
     const discussions = within(navigation).getByRole('link', { name: 'Discussões' });
     const diaries = within(navigation).getByRole('link', { name: 'Diários' });
-    const linked = ['Início', 'Discussões', 'Diários'];
+    const linked = ['Início', 'Academia OG', 'Discussões', 'Diários'];
 
     expect(items.map((item) => item.textContent)).toEqual(
       menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 3);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 4);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, academia, discussions, diaries]);
+    expect(academia).toHaveAttribute('href', '/academia');
     expect(discussions).toHaveAttribute('href', '/discussoes');
     expect(diaries).toHaveAttribute('href', '/diarios');
     expect(diaries).not.toHaveAttribute('aria-current');
@@ -126,7 +119,7 @@ describe('the published app, signed in', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo');
   });
 
-  it.each(['/academia', '/academia/aula-ao-vivo/lvc_4h7q1r', '/endereco-inexistente'])(
+  it.each(['/academia/cursos', '/endereco-inexistente'])(
     'shows the not-found page for %s, leading back to the home page',
     async (path) => {
       const user = userEvent.setup();
@@ -252,9 +245,32 @@ describe('the session guard', () => {
   });
 });
 
-describe('the Academia OG routes, built but not published', () => {
+describe('the Academia OG where it is not released', () => {
+  it('is «Em breve» in the menu, in its place', async () => {
+    renderRoute('/', { academia: false });
+    await expectFocusedPageTitle(greeting);
+    const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
+    const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
+
+    expect(items[1]).toHaveTextContent('Academia OGEm breve');
+    expect(within(navigation).queryByRole('link', { name: 'Academia OG' })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    '/academia',
+    '/academia/cursos/0b6f5a52-5f0e-4a53-9d3c-2f1f6f7a1c01',
+    '/academia/cursos/0b6f5a52-5f0e-4a53-9d3c-2f1f6f7a1c01/aulas/1a000001-1111-4111-8111-000000000001',
+    '/academia/aula-ao-vivo/1a000001-1111-4111-8111-000000000001',
+  ])('has no page at %s', async (path) => {
+    renderRoute(path, { academia: false });
+
+    await expectFocusedPageTitle('Página não encontrada');
+  });
+});
+
+describe('the Academia OG routes', () => {
   it('sends a signed-in person who opens /entrar?voltar=/academia… on to that page', async () => {
-    const { router } = renderAcademiaRoute('/entrar?voltar=%2Facademia%3Fcourses%3Dempty');
+    const { router } = renderRoute('/entrar?voltar=%2Facademia%3Fcourses%3Dempty');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
@@ -264,12 +280,12 @@ describe('the Academia OG routes, built but not published', () => {
 
   it('returns to the page in voltar after signing in, replacing the login page', async () => {
     const user = userEvent.setup();
-    const { router } = renderAcademiaRoute('/academia?courses=empty', { session: 'signedOut' });
+    const { router } = renderRoute('/academia?courses=empty', { session: 'signedOut' });
 
     await signIn(user);
 
     // Test handlers ignore the dev scenarios, so the default courses come back.
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('list', { name: 'Cursos' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
     expect(router.state.historyAction).toBe('REPLACE');
@@ -278,21 +294,21 @@ describe('the Academia OG routes, built but not published', () => {
 
   it('clears the cached queries on «Sair», so Back shows nothing of the old session', async () => {
     const user = userEvent.setup();
-    const { router, queryClient } = renderAcademiaRoute('/academia');
-    await screen.findAllByRole('article');
+    const { router, queryClient } = renderRoute('/academia');
+    await screen.findByRole('list', { name: 'Cursos' });
 
     await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
     await screen.findByText('Você saiu da sua conta.');
     await router.navigate(-1);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(screen.queryByRole('list', { name: 'Cursos' })).not.toBeInTheDocument();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
   it('after a reload of a private page, shows the expired notice and returns there', async () => {
     const user = userEvent.setup();
-    const { router } = renderAcademiaRoute('/academia?courses=empty', {
+    const { router } = renderRoute('/academia?courses=empty', {
       authClient: createTestAuthClient(),
       startReason: 'expired',
     });
@@ -302,7 +318,7 @@ describe('the Academia OG routes, built but not published', () => {
 
     await signIn(user);
 
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('list', { name: 'Cursos' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
   });

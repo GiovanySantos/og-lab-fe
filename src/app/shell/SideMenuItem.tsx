@@ -10,7 +10,7 @@ import { MenuIcon, type MenuIconName } from './MenuIcon';
  * scroll never clips it.
  */
 const itemBase =
-  'flex min-h-14 min-w-15.5 flex-none flex-col items-center justify-center rounded-[1.25rem] px-1 py-0.5 text-center font-medium focus-visible:-outline-offset-2 md:min-h-11 md:w-full md:min-w-0 md:flex-row md:justify-start md:gap-2.5 md:rounded-[1.375rem] md:p-0 md:text-left';
+  'flex min-h-14 min-w-15.5 flex-none flex-col items-center justify-center rounded-[1.25rem] px-1 py-0.5 text-center font-medium focus-visible:-outline-offset-2 md:min-h-11 md:w-full md:min-w-0 md:flex-row md:justify-start md:gap-2.5 md:rounded-pill md:p-0 md:text-left';
 
 /** A link or a button of the menu, at rest. */
 export const menuActionClasses = `${itemBase} cursor-pointer text-off-white hover:bg-off-white/10`;

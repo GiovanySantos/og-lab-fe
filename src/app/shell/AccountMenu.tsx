@@ -88,7 +88,7 @@ export function AccountMenu() {
         onClick={() => {
           setOpen((wasOpen) => !wasOpen);
         }}
-        className={`flex size-11 flex-none cursor-pointer items-center justify-center rounded-full border bg-tile-green text-[0.9375rem] font-bold text-off-white hover:bg-tile-deep-green ${onProfile ? 'border-og-gold ring-2 ring-og-gold/45' : 'border-transparent'}`}
+        className={`flex size-11 flex-none cursor-pointer items-center justify-center rounded-full border bg-tile-green text-item font-bold text-off-white hover:bg-tile-deep-green ${onProfile ? 'border-og-gold ring-2 ring-og-gold/45' : 'border-transparent'}`}
       >
         <span aria-hidden="true">{initials}</span>
       </button>

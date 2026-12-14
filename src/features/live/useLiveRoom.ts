@@ -2,26 +2,31 @@ import { type RefObject, useLayoutEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { HttpError } from '../../lib/http';
-import type { LiveJoin } from './liveContract';
-import { type MeetingClient, type MeetingStatus, type MeetingView, isFinalStatus } from './meetingClient';
+import type { JoinRefusal } from './joinEntrance';
+import {
+  type MeetingClient,
+  type MeetingEntry,
+  type MeetingStatus,
+  type MeetingView,
+  type RoomPresence,
+  isFinalStatus,
+} from './meetingClient';
 import { useMeetingClientFactory } from './meetingClientContext';
 import { pickMeetingView } from './meetingView';
 import { revealRoom } from './revealRoom';
-import { useJoinLiveClass } from './useJoinLiveClass';
+import { type RoomEntrance, useRoomEntry } from './roomEntrance';
 
-export type RoomPresence = Exclude<MeetingStatus, 'closed' | 'load-failed' | 'join-failed' | 'expired'>;
+/** `room` is state 9; `join-failed` and `expired` are state 10, and the last is only a teacher's. */
+export type RoomFailure = 'room' | 'join-failed' | 'expired' | 'other-meeting-running';
 
-/** Why the API refused the join (state 7); a 404 is `not-found` and a 401 goes to the session. */
-export type JoinRefusal = 'forbidden' | 'not-open' | 'rate-limited' | 'unavailable';
-
-/** `room` is state 9; `join-failed` and `expired` are state 10. */
-export type RoomFailure = 'room' | 'join-failed' | 'expired';
-
-/** Where the person's attempt to join stands; the class list decides the rest. */
-export type LiveAttempt =
+/**
+ * Where the person's attempt to enter stands; the class list decides the rest. `refused` is the
+ * API's refusal, where a 404 is `not-found` and a 401 goes to the session.
+ */
+export type LiveAttempt<Refusal extends string = JoinRefusal> =
   | { readonly kind: 'idle' }
   | { readonly kind: 'sending' }
-  | { readonly kind: 'refused'; readonly reason: JoinRefusal }
+  | { readonly kind: 'refused'; readonly reason: Refusal }
   | { readonly kind: 'not-found' }
   | { readonly kind: 'room'; readonly view: MeetingView; readonly presence: RoomPresence }
   | { readonly kind: 'failed'; readonly reason: RoomFailure }
@@ -34,9 +39,9 @@ interface Session {
   readonly host: HTMLElement;
 }
 
-export interface LiveRoomOptions {
-  readonly classId: string;
-  /** Reads the class list again: after a 409, and once the room closes. */
+export interface LiveRoomOptions<Refusal extends string> {
+  readonly entrance: RoomEntrance<Refusal>;
+  /** Reads the class list again: after a refusal that outdates it, and once the room closes. */
   readonly refreshList: () => void;
   /** Where the meeting client mounts the frame. */
   readonly hostRef: RefObject<HTMLElement | null>;
@@ -52,15 +57,21 @@ export function focusIsLost(): boolean {
 }
 
 /**
- * One join attempt at a time: the click picks the view, builds the meeting client around the
- * frame host and sends the join; the answer goes straight to the client, whose statuses drive
+ * One attempt at a time: the click picks the view, builds the meeting client around the
+ * frame host and asks for the entry; the answer goes straight to the client, whose statuses drive
  * the page. Leaving the page aborts a pending join and leaves the room once, before React
  * removes the frame (a layout effect's cleanup runs before its DOM goes).
  */
-export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionRef }: LiveRoomOptions) {
+export function useLiveRoom<Refusal extends string>({
+  entrance,
+  refreshList,
+  hostRef,
+  headingRef,
+  actionRef,
+}: LiveRoomOptions<Refusal>) {
   const factory = useMeetingClientFactory();
   const sessionRef = useRef<Session | null>(null);
-  const [attempt, setAttempt] = useState<LiveAttempt>({ kind: 'idle' });
+  const [attempt, setAttempt] = useState<LiveAttempt<Refusal>>({ kind: 'idle' });
 
   const endSession = (): void => {
     const session = sessionRef.current;
@@ -70,7 +81,7 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     session?.client.dispose();
   };
 
-  const handOff = (join: LiveJoin): void => {
+  const handOff = (entry: MeetingEntry): void => {
     const session = sessionRef.current;
 
     if (session === null) {
@@ -91,7 +102,7 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     flushSync(() => {
       setAttempt({ kind: 'room', view: session.view, presence: 'connecting' });
     });
-    session.client.join({ view: session.view, join }, { focus });
+    session.client.join({ view: session.view, ...entry }, { focus });
     // Once per entry, and only with focus: whoever moved elsewhere keeps their view too. Client
     // View already covers the viewport.
     if (focus && session.view === 'component') {
@@ -99,14 +110,14 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     }
   };
 
-  const mutation = useJoinLiveClass(handOff);
+  const mutation = useRoomEntry(handOff);
 
   /**
    * The room is gone: the frame is removed, then the new state is committed at once, so the
    * Client View band and the page's `inert` are gone too before focus moves. Focus goes to the
    * panel's h2 whenever it dropped to the page, never to <body>.
    */
-  const closeRoom = (next: LiveAttempt): void => {
+  const closeRoom = (next: LiveAttempt<Refusal>): void => {
     endSession();
     flushSync(() => {
       setAttempt(next);
@@ -134,29 +145,31 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     );
   };
 
-  const onJoinError = (session: Session, error: Error): void => {
+  const onEntryError = (session: Session, error: Error): void => {
     if (sessionRef.current !== session) {
       return;
     }
     endSession();
 
-    const refusal = refusalOf(error);
+    const status = error instanceof HttpError ? error.status : undefined;
 
-    if (refusal === 'signed-out') {
+    if (status === 401) {
       // The 401 runs one refresh of the session: either it ends and the guard takes the person
-      // to /entrar, or the token is renewed and «Entrar na aula» is there to try again.
+      // to /entrar, or the token is renewed and the button is there to try again.
       setAttempt({ kind: 'idle' });
-    } else if (refusal === 'not-found') {
+    } else if (status === 404) {
       setAttempt({ kind: 'not-found' });
     } else {
-      setAttempt({ kind: 'refused', reason: refusal });
-      if (refusal === 'not-open') {
+      const reason = entrance.refusalOf(error);
+
+      setAttempt({ kind: 'refused', reason });
+      if (entrance.outdates(reason)) {
         refreshList();
       }
     }
   };
 
-  /** Sends one join; a second activation while one is under way does nothing. */
+  /** Asks to enter once; a second activation while one is under way does nothing. */
   const join = (): void => {
     if (sessionRef.current !== null) {
       return;
@@ -178,10 +191,10 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
     });
     setAttempt({ kind: 'sending' });
     mutation.mutate(
-      { classId, signal: session.controller.signal },
+      { request: entrance.request, signal: session.controller.signal },
       {
         onError: (error) => {
-          onJoinError(session, error);
+          onEntryError(session, error);
         },
       },
     );
@@ -216,24 +229,4 @@ export function useLiveRoom({ classId, refreshList, hostRef, headingRef, actionR
   );
 
   return { attempt, join, retry, exit, reset };
-}
-
-function refusalOf(error: Error): JoinRefusal | 'not-found' | 'signed-out' {
-  if (!(error instanceof HttpError)) {
-    return 'unavailable';
-  }
-  switch (error.status) {
-    case 401:
-      return 'signed-out';
-    case 403:
-      return 'forbidden';
-    case 404:
-      return 'not-found';
-    case 409:
-      return 'not-open';
-    case 429:
-      return 'rate-limited';
-    default:
-      return 'unavailable';
-  }
 }

@@ -104,7 +104,7 @@ function Breakdown({ title, rows, empty = '' }: BreakdownProps) {
   const id = useId();
 
   return (
-    <div className="flex flex-col gap-1 rounded-[1.375rem] bg-plant-black/25 px-4 py-2.5">
+    <div className="flex flex-col gap-1 rounded-pill bg-plant-black/25 px-4 py-2.5">
       <h3 id={id} className="font-semibold">
         {title}
       </h3>
