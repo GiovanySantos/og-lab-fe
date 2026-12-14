@@ -76,9 +76,8 @@ const dadosRoute: RouteObject = {
 
 /**
  * Discussões (docs/specs/discussions.md): the topics' mosaic, a forum's or a topic's list and a
- * discussion, each its own chunk. Built against the mocks and routed only by the development
- * server until og-lab-be serves `/discussions` (plan phase 6); the menu keeps «Em breve». One
- * toast area serves the whole area, so a notice survives the way back from a discussion that was
+ * discussion, each its own chunk, against og-lab-be's `/discussions` (plan phase 6,
+ * decisions 2026-12-14), with «Discussões» in the menu. One toast area serves the whole area, so a notice survives the way back from a discussion that was
  * deleted or removed.
  */
 const discussoesRoute: RouteObject = {
@@ -160,7 +159,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
           lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
         },
         ...areaRoutes,
-        ...(import.meta.env.DEV ? [discussoesRoute] : []),
+        discussoesRoute,
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },
@@ -170,9 +169,9 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 }
 
 /**
- * The app as published (decisions, 2026-12-08 and 2026-12-10): sign-in, the home page, «Perfil»,
- * Diários, «Gestão» and «Dados» for admins, and in the menu «Início» and «Diários» as links and every other
- * area "Em breve". No
+ * The app as published (decisions, 2026-12-08, 2026-12-10 and 2026-12-14): sign-in, the home
+ * page, «Perfil», Discussões, Diários, «Gestão» and «Dados» for admins, and in the menu «Início»,
+ * «Discussões» and «Diários» as links and every other area "Em breve". No
  * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);

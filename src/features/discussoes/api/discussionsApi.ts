@@ -81,6 +81,14 @@ export function useDiscussionList(query: DiscussionQuery, enabled = true) {
   });
 }
 
+/** The reader's pinned discussions, the most recently pinned first (Início, «Feeds fixados»). */
+export function usePinnedDiscussions() {
+  return useQuery({
+    queryKey: discussionKeys.pinned,
+    queryFn: ({ signal }) => discussionsApi.pinned(signal),
+  });
+}
+
 export function useDiscussion(id: string) {
   return useQuery({
     queryKey: discussionKeys.discussion(id),

@@ -1,4 +1,5 @@
 import { diariesPath } from '../../features/diarios/diaryPaths';
+import { discussoesPath } from '../../features/discussoes/discussoesPaths';
 import type { MenuIconName } from './MenuIcon';
 
 export interface NavigationArea {
@@ -16,7 +17,7 @@ export const homePath = '/';
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
-  { label: 'Discussões', to: null, icon: 'discussions' },
+  { label: 'Discussões', to: discussoesPath, icon: 'discussions' },
   { label: 'Diários', to: diariesPath, icon: 'diaries' },
   { label: 'Comunidade', to: null, icon: 'community' },
   { label: 'Canais', to: null, icon: 'channels' },
@@ -25,13 +26,13 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Parceiros', to: null, icon: 'partners' },
 ];
 
-/** The areas the published app links to: the home page and Diários. */
-const publishedPaths: readonly string[] = [homePath, diariesPath];
+/** The areas the published app links to: the home page, Discussões and Diários. */
+const publishedPaths: readonly string[] = [homePath, discussoesPath, diariesPath];
 
 /**
- * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10 and 2026-12-11): the same
- * areas in the same order, every one "Em breve" except «Início», which links to the home page,
- * and «Diários».
+ * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10, 2026-12-11 and
+ * 2026-12-14): the same areas in the same order, every one "Em breve" except «Início», which
+ * links to the home page, «Discussões» and «Diários».
  */
 export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
   ...area,
