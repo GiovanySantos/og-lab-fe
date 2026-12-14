@@ -930,3 +930,7 @@ Decided by: owner (plan, 2026-12-13, phase 6), Tech Lead (how). og-lab-be serves
 - **Routed and linked.** The `/discussoes` routes leave the development-only gate of phase 4 and are part of the published app; «Discussões» becomes a link in the menu, between «Academia OG» and «Diários». This entry replaces that part of «Discussões, the screens against the mocks».
 - **«Feeds fixados» reads the pinned discussions** (`GET /discussions/pinned`), most recently pinned first, as pill links «Discussões · título · fórum» with the gold dot for news; Comunidade's pinned tabs join them with that area's contract. An account Discussões is closed to (`forbidden`) reads «Nenhum feed fixado.», as with nothing pinned; any other failure says so and offers «Tentar novamente».
 - **Production waits for the owner.** The app reaches beta through `dev`; og-lab-be's migrations reach the beta and production databases, and «Deploy main» runs, only with the owner's OK (plan phase 7).
+
+## 2026-12-14: Discussões, the API prefix on the app's origin
+
+`/discussions` joins the paths that belong to og-lab-be on the app's own origin: `apiPathPattern` (the Vite dev proxy) and `assets.run_worker_first` (the hosting Worker) list it. Phase 6 published the area without it, so on beta every Discussões call got the app's `index.html` instead of the API, and the page showed «Não foi possível carregar as discussões.». The app route stays `/discussoes`, which the prefix does not match.

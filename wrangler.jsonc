@@ -39,6 +39,8 @@
       "/home/*",
       "/diaries",
       "/diaries/*",
+      "/discussions",
+      "/discussions/*",
       "/access",
       "/access/*",
       "/telemetry",
