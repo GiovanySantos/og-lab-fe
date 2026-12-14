@@ -13,17 +13,17 @@ export interface NavigationArea {
 /** The home page, the shell's index route; «Início» in the menu. */
 export const homePath = '/';
 
-/** The area map approved by the owner, in menu order (decisions, 2026-12-06 and 2026-12-09). */
+/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09 and 2026-12-14). */
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
   { label: 'Discussões', to: discussoesPath, icon: 'discussions' },
   { label: 'Diários', to: diariesPath, icon: 'diaries' },
   { label: 'Comunidade', to: null, icon: 'community' },
+  { label: 'Parceiros', to: null, icon: 'partners' },
   { label: 'Canais', to: null, icon: 'channels' },
   { label: 'Política', to: null, icon: 'politics' },
   { label: 'Biblioteca', to: null, icon: 'library' },
-  { label: 'Parceiros', to: null, icon: 'partners' },
 ];
 
 /** The areas the published app links to: the home page, Discussões and Diários. */
