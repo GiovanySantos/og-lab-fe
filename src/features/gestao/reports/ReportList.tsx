@@ -6,7 +6,7 @@ import { Tile } from '../../../components/Tile';
 import { BodyState } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { reportPath } from '../gestaoPaths';
-import { formatReportInstant, reportCount } from './reportFormat';
+import { formatReportInstant, reportCount, reportPlace } from './reportFormat';
 import type { useReports } from './reportsApi';
 import { type ReportEntry, isReportRefusal } from './reportsContract';
 
@@ -20,7 +20,7 @@ interface ReportListProps {
 
 /**
  * The open reports, the most recently reported first: each row the message's text cut at two
- * lines, «@apelido · diário · dd/mm/aaaa HH:MM» and its number of reports, the whole row a link
+ * lines, «@apelido · diário (or fórum › discussão) · dd/mm/aaaa HH:MM» and its number of reports, the whole row a link
  * to the message. From `md` it takes the five left columns and scrolls inside.
  */
 export function ReportList({ reports, selectedId, titleRef, className = '' }: ReportListProps) {
@@ -65,7 +65,7 @@ export function ReportList({ reports, selectedId, titleRef, className = '' }: Re
             role="status"
             icon={<DiaryIcon name="flag" />}
             title="Nenhuma denúncia aberta."
-            hint="As mensagens que os membros denunciarem nos diários vão aparecer aqui."
+            hint="As mensagens que os membros denunciarem nos diários e nas discussões vão aparecer aqui."
           />
         ) : (
           <ul aria-label="Mensagens denunciadas" className="flex flex-col gap-2 md:pr-1">
@@ -93,7 +93,7 @@ function ReportRow({ entry, selected }: { readonly entry: ReportEntry; readonly 
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="line-clamp-2 wrap-anywhere">{entry.text}</span>{' '}
         <span className="text-sm wrap-break-word">
-          @{entry.author.nickname} · {entry.diary.title} ·{' '}
+          @{entry.author.nickname} · {reportPlace(entry).name} ·{' '}
           <time dateTime={entry.sentAt} className="whitespace-nowrap">
             {formatReportInstant(entry.sentAt)}
           </time>

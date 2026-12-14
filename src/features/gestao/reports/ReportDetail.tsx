@@ -4,7 +4,7 @@ import { Tile } from '../../../components/Tile';
 import { BodyState, DiaryHeader, MessageBubble } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { gestaoPaths } from '../gestaoPaths';
-import { formatReportInstant } from './reportFormat';
+import { formatReportInstant, reportPlace } from './reportFormat';
 import type { ReportEntry } from './reportsContract';
 import { useReportActions } from './useReportActions';
 
@@ -29,7 +29,8 @@ const backToList = { to: gestaoPaths.reports, label: 'Denúncias' } as const;
 /**
  * The reported message (docs/specs/diaries.md, «Reports and moderation»): its bubble, the diary,
  * the author, when it was sent, the first report, the number of reports and who reported it,
- * and the actions «Ignorar», «Excluir mensagem» and «Suspender @apelido». An author who is an
+ * and the actions «Ignorar», «Excluir mensagem» (for a discussion's, «Remover mensagem» or
+ * «Remover discussão») and «Suspender @apelido». An author who is an
  * admin cannot be suspended: a short note stands in place of that button.
  */
 export function ReportDetail({ entry, loading, missing, standalone, onResolved, onGone, className = '' }: ReportDetailProps) {
@@ -84,10 +85,15 @@ function LoadedDetail({ entry, titleId, back, onResolved, onGone }: LoadedDetail
   );
 }
 
-/** The reported message's bubble, then «Diário», «Autor», the dates, the count and who reported it. */
+/**
+ * The reported message's bubble, then «Diário» or «Discussão» (with «Abertura» for the message
+ * that opened it), «Autor», the dates, the count and who reported it.
+ */
 export function ReportFacts({ entry }: { readonly entry: ReportEntry }) {
+  const place = reportPlace(entry);
   const facts: readonly (readonly [string, string])[] = [
-    ['Diário', entry.diary.title],
+    [place.term, place.name],
+    ...(entry.isOpening ? [['Mensagem', 'Abertura da discussão'] as const] : []),
     ['Autor', `@${entry.author.nickname}`],
     ['Enviada em', formatReportInstant(entry.sentAt)],
     ['Primeira denúncia', formatReportInstant(entry.firstReportedAt)],

@@ -103,6 +103,9 @@ describe('SideMenu', () => {
     expectOpen(menu, true);
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Discussões' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('link', { name: 'Diários' })).toHaveFocus();
 
     await user.tab();
@@ -140,11 +143,11 @@ describe('SideMenu', () => {
 
   it('toggles on a tap on touch, and closes on a tap outside it', async () => {
     const { menu, user } = renderMenu();
-    const discussions = within(menu).getByText('Discussões');
+    const community = within(menu).getByText('Comunidade');
 
-    await tap(user, discussions);
+    await tap(user, community);
     expectOpen(menu, true);
-    await tap(user, discussions);
+    await tap(user, community);
     expectOpen(menu, false);
 
     await tap(user, menu);
@@ -166,7 +169,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Discussões'));
+    await tap(user, within(menu).getByText('Comunidade'));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);

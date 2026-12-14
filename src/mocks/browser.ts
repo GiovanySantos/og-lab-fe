@@ -12,6 +12,7 @@ import {
   readReportsScenario,
   resetMockDiaries,
 } from './diariesHandlers';
+import { readDiscussionsScenario, resetMockDiscussions } from './discussionsHandlers';
 import { readNoticesScenario, readRulesScenario, resetMockHome } from './homeHandlers';
 import { readMeetingScenario } from './liveHandlers';
 import { type MockAccount, findMockAccountByEmail, mockAccounts, resetMockDirectory } from './mockDirectory';
@@ -42,6 +43,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
     readPinnedScenario(params.get('pinned')),
     readReportsScenario(params.get('reports')),
   );
+  resetMockDiscussions(readDiscussionsScenario(params.get('discussions')));
 
   const worker = setupWorker(...devHandlers(params, mode));
 

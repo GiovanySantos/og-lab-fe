@@ -2,14 +2,8 @@ import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
 import { DiariesContractError, isInstant } from '../../diarios/api/diaryFields';
 
-/**
- * A reported message in the admins' queue (`contracts/diaries/v1/`, «Report entry»): its current
- * text, its diary, its author (with the account id the suspension names, and whether the author
- * is an admin, who cannot be suspended), and its open reports.
- */
-export interface ReportEntry {
+interface ReportEntryBase {
   readonly messageId: string;
-  readonly diary: { readonly id: string; readonly title: string };
   readonly author: { readonly accountId: string; readonly nickname: string; readonly isAdmin: boolean };
   readonly text: string;
   readonly sentAt: string;
@@ -19,12 +13,44 @@ export interface ReportEntry {
   readonly reporters: readonly string[];
 }
 
+/** The discussion a reported message belongs to, with its forum. */
+export interface ReportedDiscussion {
+  readonly id: string;
+  readonly title: string;
+  readonly forum: { readonly id: string; readonly name: string };
+}
+
+/**
+ * A reported message in the admins' queue (`contracts/diaries/v1/`, «Report entry»): its current
+ * text, where it was sent (a diary, or a discussion and its forum, and whether it opened that
+ * discussion), its author (with the account id the suspension names, and whether the author is
+ * an admin, who cannot be suspended), and its open reports.
+ */
+export type ReportEntry = ReportEntryBase &
+  (
+    | {
+        readonly source: 'diary';
+        readonly diary: { readonly id: string; readonly title: string };
+        readonly discussion: null;
+        readonly isOpening: false;
+      }
+    | {
+        readonly source: 'discussion';
+        readonly diary: null;
+        readonly discussion: ReportedDiscussion;
+        readonly isOpening: boolean;
+      }
+  );
+
 /** «7 dias», «30 dias» or «Sem prazo» (`banned`). */
 export type SuspensionDuration = '7d' | '30d' | 'none';
 
 const entryKeys = [
   'messageId',
+  'source',
   'diary',
+  'discussion',
+  'isOpening',
   'author',
   'text',
   'sentAt',
@@ -33,18 +59,37 @@ const entryKeys = [
   'reporters',
 ] as const;
 
+function parseDiary(value: unknown): { readonly id: string; readonly title: string } {
+  if (!hasExactKeys(value, ['id', 'title']) || typeof value['id'] !== 'string' || typeof value['title'] !== 'string') {
+    throw new DiariesContractError('A report entry whose diary is not exactly a string «id» and «title»');
+  }
+  return { id: value['id'], title: value['title'] };
+}
+
+function parseDiscussion(value: unknown): ReportedDiscussion {
+  if (
+    !hasExactKeys(value, ['id', 'title', 'forum']) ||
+    typeof value['id'] !== 'string' ||
+    typeof value['title'] !== 'string' ||
+    !hasExactKeys(value['forum'], ['id', 'name']) ||
+    typeof value['forum']['id'] !== 'string' ||
+    typeof value['forum']['name'] !== 'string'
+  ) {
+    throw new DiariesContractError('A report entry whose discussion is not exactly «id», «title» and «forum»');
+  }
+  return { id: value['id'], title: value['title'], forum: { id: value['forum']['id'], name: value['forum']['name'] } };
+}
+
 function parseEntry(value: unknown): ReportEntry {
   if (!hasExactKeys(value, entryKeys)) {
-    throw new DiariesContractError('A report entry without exactly its eight keys');
+    throw new DiariesContractError('A report entry without exactly its eleven keys');
   }
 
-  const { messageId, diary, author, text, sentAt, firstReportedAt, lastReportedAt, reporters } = value;
+  const { messageId, source, diary, discussion, isOpening, author, text, sentAt, firstReportedAt, lastReportedAt, reporters } =
+    value;
 
   if (typeof messageId !== 'string' || typeof text !== 'string') {
     throw new DiariesContractError('A report entry whose message id or text is not a string');
-  }
-  if (!hasExactKeys(diary, ['id', 'title']) || typeof diary['id'] !== 'string' || typeof diary['title'] !== 'string') {
-    throw new DiariesContractError('A report entry whose diary is not exactly a string «id» and «title»');
   }
   if (
     !hasExactKeys(author, ['accountId', 'nickname', 'isAdmin']) ||
@@ -60,9 +105,9 @@ function parseEntry(value: unknown): ReportEntry {
   if (!Array.isArray(reporters) || reporters.length === 0 || !reporters.every((reporter) => typeof reporter === 'string')) {
     throw new DiariesContractError('A report entry whose reporters are not a non-empty list of nicknames');
   }
-  return {
+
+  const base: ReportEntryBase = {
     messageId,
-    diary: { id: diary['id'], title: diary['title'] },
     author: { accountId: author['accountId'], nickname: author['nickname'], isAdmin: author['isAdmin'] },
     text,
     sentAt,
@@ -70,6 +115,14 @@ function parseEntry(value: unknown): ReportEntry {
     lastReportedAt,
     reporters: reporters.filter((reporter): reporter is string => typeof reporter === 'string'),
   };
+
+  if (source === 'diary' && discussion === null && isOpening === false) {
+    return { ...base, source, diary: parseDiary(diary), discussion: null, isOpening };
+  }
+  if (source === 'discussion' && diary === null && typeof isOpening === 'boolean') {
+    return { ...base, source, diary: null, discussion: parseDiscussion(discussion), isOpening };
+  }
+  throw new DiariesContractError('A report entry whose source does not match its diary, discussion and «isOpening»');
 }
 
 /** `reports.default.json`, `reports.empty.json`. */

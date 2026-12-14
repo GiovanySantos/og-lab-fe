@@ -4,7 +4,7 @@ import { Button } from '../../../components/Button';
 import { ButtonLink } from '../../../components/ButtonLink';
 import { Tile, TileTitle } from '../../../components/Tile';
 import { gestaoPaths } from '../gestaoPaths';
-import { formatReportInstant, reportCount } from '../reports/reportFormat';
+import { formatReportInstant, reportCount, reportPlace } from '../reports/reportFormat';
 import type { useReports } from '../reports/reportsApi';
 import { type ReportEntry, isReportRefusal } from '../reports/reportsContract';
 
@@ -94,7 +94,7 @@ function ReportRow({ entry, onOpen }: { readonly entry: ReportEntry; readonly on
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
         <span className="truncate text-item font-semibold">{entry.text}</span>
         <span className="truncate text-sm">
-          @{entry.author.nickname} · {entry.diary.title} · <time dateTime={entry.sentAt}>{formatReportInstant(entry.sentAt)}</time>
+          @{entry.author.nickname} · {reportPlace(entry).name} · <time dateTime={entry.sentAt}>{formatReportInstant(entry.sentAt)}</time>
         </span>
       </span>
       <span

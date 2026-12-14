@@ -15,10 +15,12 @@ import accessSelf from '../../contracts/access/v1/self.json';
 import accessTargetIsAdmin from '../../contracts/access/v1/target-is-admin.json';
 import { diaryPaths } from '../features/diarios/api/diariesApi';
 import { reportPaths } from '../features/gestao/reports/reportsApi';
+import type { ReportEntry } from '../features/gestao/reports/reportsContract';
 import type { Diary, DiaryMessage, DiaryVisibility } from '../features/diarios/api/diariesContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirectory';
+import { type MockDiscussionReport, mockDiscussionReportQueue, mockResolveDiscussionReport } from './discussionsHandlers';
 import { mockNicknameOf } from './profileHandlers';
 import {
   type SessionScenario,
@@ -125,6 +127,8 @@ interface DiariesState {
    * The key is the reporter's account id, or `seed:<nickname>` for the seeded ones.
    */
   reports: Map<string, StoredReport>;
+  /** Whether the queue shows the fixtures' seeded reports, the discussions' included. */
+  seededQueue: boolean;
   /** The suspensions «Denúncias» set, by account id. */
   suspensions: Map<string, MockSuspension>;
   /** Each diary's `feedVersion` (contract, readings chosen 15); a diary never changed is at 0. */
@@ -206,12 +210,15 @@ const reportedMessages: readonly StoredMessage[] = [
   { id: uuid(0xe7), diaryId: uuid(0xd1), author: 'bruno', text: 'Olha o link do meu canal pra mais dicas: www.exemplo.com/canal', createdAt: '2026-12-05T11:30:00.000Z', editedAt: null },
 ];
 
+/** The fixture's diary report: the queue's discussion report is `discussionsHandlers.ts`'. */
+const diaryReport = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
+
 /** The fixture's report and two more: by nickname, with the instant of each report. */
 const seededReports: readonly { readonly messageId: string; readonly reporter: string; readonly at: string }[] = [
-  ...(reportsDefault.body.reports[0]?.reporters.map((reporter, index) => ({
-    messageId: reportsDefault.body.reports[0]?.messageId ?? '',
+  ...(diaryReport?.reporters.map((reporter, index) => ({
+    messageId: diaryReport.messageId,
     reporter,
-    at: index === 0 ? (reportsDefault.body.reports[0]?.firstReportedAt ?? '') : (reportsDefault.body.reports[0]?.lastReportedAt ?? ''),
+    at: index === 0 ? diaryReport.firstReportedAt : diaryReport.lastReportedAt,
   })) ?? []),
   { messageId: uuid(0xe6), reporter: 'aninha', at: '2026-12-06T21:40:00.000Z' },
   { messageId: uuid(0xe6), reporter: 'zion', at: '2026-12-07T08:10:00.000Z' },
@@ -284,6 +291,7 @@ function seed(
         .filter((item) => messageIds.has(item.messageId))
         .map((item) => [`seed:${item.reporter}:${item.messageId}`, item]),
     ),
+    seededQueue: reports !== 'empty',
     suspensions: new Map(),
     feedVersions: new Map(),
     messageVersions: new Map(),
@@ -366,7 +374,7 @@ function removeMessage(messageId: string): void {
 }
 
 /** The fixture's author account, for `@cobalo`, who has no account in the mock directory. */
-const fixtureAuthor = reportsDefault.body.reports[0]?.author;
+const fixtureAuthor = diaryReport?.author;
 
 /** The account behind a nickname: a directory account that holds it, else a stable fictitious id. */
 function authorAccount(nickname: string): { readonly accountId: string; readonly isAdmin: boolean } {
@@ -390,7 +398,7 @@ function reportQueue() {
     byMessage.set(report.messageId, [...(byMessage.get(report.messageId) ?? []), report]);
   }
   return [...byMessage.entries()]
-    .flatMap(([messageId, reports]) => {
+    .flatMap(([messageId, reports]): ReportEntry[] => {
       const message = state.messages.find((item) => item.id === messageId);
       const diary = state.diaries.find((item) => item.id === message?.diaryId);
 
@@ -401,7 +409,10 @@ function reportQueue() {
       return [
         {
           messageId,
+          source: 'diary',
           diary: { id: diary.id, title: diary.title },
+          discussion: null,
+          isOpening: false,
           author: { ...authorAccount(message.author), nickname: message.author },
           text: message.text,
           sentAt: message.createdAt,
@@ -411,7 +422,27 @@ function reportQueue() {
         },
       ];
     })
+    .concat(mockDiscussionReportQueue(state.seededQueue).map(discussionEntry))
     .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || a.messageId.localeCompare(b.messageId));
+}
+
+/** A discussion message's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 16). */
+function discussionEntry(report: MockDiscussionReport): ReportEntry {
+  const times = report.reports.map((item) => item.at).sort();
+
+  return {
+    messageId: report.messageId,
+    source: 'discussion',
+    diary: null,
+    discussion: report.discussion,
+    isOpening: report.isOpening,
+    author: { ...authorAccount(report.author), nickname: report.author },
+    text: report.text,
+    sentAt: report.sentAt,
+    firstReportedAt: times[0] ?? report.sentAt,
+    lastReportedAt: times.at(-1) ?? report.sentAt,
+    reporters: [...new Set(report.reports.map((item) => item.reporter))],
+  };
 }
 
 /** The public diaries of the store, for the public routes (`publicDiariesHandlers.ts`). */
@@ -702,7 +733,18 @@ export function diariesHandlers(scenarios: {
             }
             state.suspensions.set(entry.author.accountId, suspension);
           }
-          if (action === 'delete-message' || suspension?.deleteMessage === true) {
+          const remove = action === 'delete-message' || suspension?.deleteMessage === true;
+
+          if (entry.source === 'discussion') {
+            mockResolveDiscussionReport(
+              messageId,
+              remove ? 'remove' : 'ignore',
+              reader.account.id,
+              suspension?.reason ?? 'Removida em «Denúncias».',
+            );
+            return noContentResponse(noContent);
+          }
+          if (remove) {
             removeMessage(messageId);
           }
           for (const [key, report] of state.reports) {

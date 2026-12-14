@@ -18,7 +18,7 @@ function routePaths(children: readonly RouteObject[], parent = ''): string[] {
   });
 }
 
-const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Canais', 'Política', 'Biblioteca', 'Parceiros'];
+const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais', 'Política', 'Biblioteca'];
 
 // The home page's h1, visually hidden: the tiles name themselves (docs/specs/home.md).
 const greeting = 'Início';
@@ -49,7 +49,7 @@ describe('the app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Academia OG» and «Diários», and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, «Academia OG», «Discussões» and «Diários», and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
@@ -57,14 +57,17 @@ describe('the app, signed in', () => {
     const home = within(navigation).getByRole('link', { name: 'Início' });
 
     const academia = within(navigation).getByRole('link', { name: 'Academia OG' });
+    const discussions = within(navigation).getByRole('link', { name: 'Discussões' });
     const diaries = within(navigation).getByRole('link', { name: 'Diários' });
+    const linked = ['Início', 'Academia OG', 'Discussões', 'Diários'];
 
     expect(items.map((item) => item.textContent)).toEqual(
-      menuAreas.map((area) => (['Início', 'Academia OG', 'Diários'].includes(area) ? area : `${area}Em breve`)),
+      menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 3);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, academia, diaries]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 4);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, academia, discussions, diaries]);
     expect(academia).toHaveAttribute('href', '/academia');
+    expect(discussions).toHaveAttribute('href', '/discussoes');
     expect(diaries).toHaveAttribute('href', '/diarios');
     expect(diaries).not.toHaveAttribute('aria-current');
     expect(home).toHaveAttribute('href', '/');

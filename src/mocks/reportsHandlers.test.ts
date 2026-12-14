@@ -18,10 +18,14 @@ import {
   readReportsScenario,
   resetMockDiaries,
 } from './diariesHandlers';
+import { mockDiscussionRemovals, mockDiscussionReportQueue, resetMockDiscussions } from './discussionsHandlers';
 import { brunoId, findMockAccount } from './mockDirectory';
 import { issueMockSession } from './sessionHandlers';
 
-const cobaloMessage = reportsDefault.body.reports[0]?.messageId ?? '';
+const diaryEntry = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
+const discussionEntry = reportsDefault.body.reports.find((entry) => entry.source === 'discussion');
+const cobaloMessage = diaryEntry?.messageId ?? '';
+const replyMessage = discussionEntry?.messageId ?? '';
 const brunoMessage = '00000000-0000-4000-8000-0000000000e7';
 
 function adminToken(): string {
@@ -56,7 +60,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
 
   it('answers the queue to admins only, newest report first', async () => {
     const queue = await send('GET', reportPaths.list, adminToken());
-    expect(parseReports(queue.body).map((entry) => entry.author.nickname)).toEqual(['stoned', 'cobalo', 'bruno']);
+    expect(parseReports(queue.body).map((entry) => entry.author.nickname)).toEqual(['cobalo', 'stoned', 'cobalo', 'bruno']);
     expect(parseReports(queue.body).find((entry) => entry.author.nickname === 'bruno')?.author.isAdmin).toBe(true);
     expect(await send('GET', reportPaths.list, issueMockSession())).toMatchObject({ status: 403, body: forbidden.body });
     expect(await send('GET', reportPaths.list, adminToken(), undefined, 'error')).toMatchObject({ status: 503, body: unavailable.body });
@@ -67,7 +71,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
   it('includes a member’s new report, once', async () => {
     resetMockDiaries('default', 'default', 'default', 'empty');
     const ana = issueMockSession();
-    const reportUrl = `/diaries/${reportsDefault.body.reports[0]?.diary.id ?? ''}/messages/${cobaloMessage}/reports`;
+    const reportUrl = `/diaries/${diaryEntry?.diary?.id ?? ''}/messages/${cobaloMessage}/reports`;
     expect((await send('POST', reportUrl, ana)).status).toBe(204);
     expect((await send('POST', reportUrl, ana)).status).toBe(204);
     const [entry] = parseReports((await send('GET', reportPaths.list, adminToken())).body);
@@ -87,8 +91,31 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     resetMockDiaries();
     const suspension = { duration: '30d', reason: 'Spam.', deleteMessage: false };
     expect((await send('POST', reportPaths.suspend(cobaloMessage), token, suspension)).status).toBe(204);
-    expect(mockSuspensionOf(reportsDefault.body.reports[0]?.author.accountId ?? '')).toEqual(suspension);
+    expect(mockSuspensionOf(diaryEntry?.author.accountId ?? '')).toEqual(suspension);
     expect(mockMessageExists(cobaloMessage)).toBe(true);
+  });
+
+  it('resolves a discussion message’s reports in the discussions’ store', async () => {
+    const token = adminToken();
+    expect((await send('POST', reportPaths.ignore(replyMessage), token)).status).toBe(204);
+    expect(mockDiscussionReportQueue()).toEqual([]);
+
+    resetMockDiscussions();
+    expect((await send('POST', reportPaths.deleteMessage(replyMessage), token)).status).toBe(204);
+    expect(mockDiscussionRemovals()).toEqual([{ targetId: replyMessage, by: brunoId, reason: 'Removida em «Denúncias».' }]);
+
+    resetMockDiscussions();
+    resetMockDiaries();
+    const suspension = { duration: '7d', reason: 'Desinformação.', deleteMessage: true };
+    expect((await send('POST', reportPaths.suspend(replyMessage), token, suspension)).status).toBe(204);
+    expect(mockDiscussionRemovals()).toEqual([{ targetId: replyMessage, by: brunoId, reason: 'Desinformação.' }]);
+    expect(mockSuspensionOf(discussionEntry?.author.accountId ?? '')).toEqual(suspension);
+  });
+
+  it('leaves out the seeded discussion reports in the empty queue', async () => {
+    resetMockDiaries('default', 'default', 'default', 'empty');
+    expect(parseReports((await send('GET', reportPaths.list, adminToken())).body)).toEqual([]);
+    expect(mockDiscussionReportQueue(false)).toEqual([]);
   });
 
   it('refuses a malformed suspension, an admin author and the admin themself', async () => {

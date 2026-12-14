@@ -15,6 +15,7 @@ import { NicknameGate } from '../features/perfil/NicknameGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
+import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
@@ -78,6 +79,39 @@ const dadosRoute: RouteObject = {
   ],
 };
 
+/**
+ * Discussões (docs/specs/discussions.md): the topics' mosaic, a forum's or a topic's list and a
+ * discussion, each its own chunk, against og-lab-be's `/discussions` (plan phase 6,
+ * decisions 2026-12-14), with «Discussões» in the menu. One toast area serves the whole area, so a notice survives the way back from a discussion that was
+ * deleted or removed.
+ */
+const discussoesRoute: RouteObject = {
+  path: 'discussoes',
+  element: (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  ),
+  children: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (await import('../features/discussoes/DiscussionsHomePage')).DiscussionsHomePage,
+      }),
+    },
+    {
+      path: 'd/:id',
+      lazy: async () => ({ Component: (await import('../features/discussoes/DiscussionPage')).DiscussionPage }),
+    },
+    {
+      path: ':forum/:topic?',
+      lazy: async () => ({
+        Component: (await import('../features/discussoes/DiscussionListPage')).DiscussionListPage,
+      }),
+    },
+  ],
+};
+
 /** The Academia OG: its first screen and, each its own chunk, a course, a lesson, the agenda and the live class page. */
 const academiaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -121,11 +155,11 @@ const academiaRoutes: RouteObject[] = [
 
 /**
  * The app's routes: the sign-in, «Esqueci minha senha», «Definir senha», the forced password change
- * and, behind the session, the shell with the home page, «Perfil», Diários, the Academia OG
- * (decisions, 2026-12-12), only where `academia` says it is released, and, for admins, «Gestão»
- * and «Dados». Every path is the app's own: none starts with `/session`, `/admin`, `/academy`,
- * `/profile`, `/home` or `/diaries`, which the dev proxy and the hosting Worker send to og-lab-be
- * (`apiPathPattern`; `routes.test.tsx` holds it).
+ * and, behind the session, the shell with the home page, «Perfil», Discussões, Diários, the
+ * Academia OG (decisions, 2026-12-12), only where `academia` says it is released, and, for admins,
+ * «Gestão» and «Dados». Every path is the app's own: none starts with `/session`, `/admin`,
+ * `/academy`, `/profile`, `/home`, `/diaries` or `/discussions`, which the dev proxy and the
+ * hosting Worker send to og-lab-be (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 export function appRoutes(academia: boolean): RouteObject[] {
   return [
@@ -165,6 +199,7 @@ export function appRoutes(academia: boolean): RouteObject[] {
           lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
         },
         ...(academia ? academiaRoutes : []),
+        discussoesRoute,
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },

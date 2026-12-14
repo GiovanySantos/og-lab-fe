@@ -926,3 +926,48 @@ Decided by: owner (one paid Zoom account of OG Lab, who schedules, that OG Lab c
 - **The agenda follows the clock.** It is read again one second after the next start or planned end, every 30 seconds while a change is late, and never by a fixed poll. An answer that arrives after the person left the page updates the list and takes nobody back.
 - **«Cancelar aula» works without Zoom**, as in og-lab-be, where the database goes first; everything else in the agenda needs Zoom and is off without it.
 - **The camera, the microphone and screen capture are delegated to exactly the room's origin**, only in a build that has one (`permissionsPolicyFor`, `config/baseHeaders.ts`), as foreseen on 2026-12-08. Without a room they go to nobody. og-lab-be's answers through the Worker delegate nothing either way: they are data, not pages that frame the room.
+
+## 2026-12-14: Discussões, the forums of the Discord, as a shared discussions engine
+
+Decided by: owner (approved the plan and screens version B on 2026-12-13; confirmed the twelve topics and the per-account limits on 2026-12-14), Tech Lead (how). Recorded in [specs/discussions.md](specs/discussions.md) and [`contracts/discussions/v1/`](../contracts/discussions/v1/README.md).
+
+- **Discussion versus tab.** A discussion is a Discord forum post: a title, an author, an opening message, open or resolved, maybe locked, created by any member inside a fixed forum. A Comunidade tab stays a fixed, endless feed created by the staff.
+- **Topics, not fifteen forums.** «Dúvidas» is one forum with the twelve «Dúvidas Gerais» channels as topics (1 to 3 per discussion); only what has access of its own is a separate forum: «Breeders, chunckers e crossers», from Crosser. Forums and topics are fixed, created by migrations.
+- **Access by page.** Each forum is a catalogue page `discussoes.<forum>`; the area `discussoes` gains `create-space`, and its rules open view, reply and create to `novato` on `basic`, moderation to Moderador. A forum without access is hidden.
+- **Moderation removes, never deletes**, with a reason and an audit row; suspensions stay with admins. Reports reach «Denúncias» with their source in a later phase.
+- **One engine.** Política, Biblioteca, Curadoria and the Grupo da T.I. get their forums later on the same contract shape, each on a page of its own area.
+- **Limits.** 5 new discussions an hour and 30 messages a minute per account, with Diários's.
+
+## 2026-12-14: Discussões, the screens against the mocks
+
+Decided by: owner (screens version B, 2026-12-13), Tech Lead (how). Plan phase 4; recorded in [specs/discussions.md](specs/discussions.md).
+
+- **Routes.** `/discussoes` (the topics' mosaic), `/discussoes/:forum` and `/discussoes/:forum/:topic` (a forum's or a topic's list) and `/discussoes/d/:id` (a discussion), each its own chunk. They are routed **only by the development server** (`import.meta.env.DEV`) until og-lab-be serves `/discussions` (phase 6): the published app answers the not-found page there, and the menu keeps «Discussões» as «Em breve».
+- **Dates as in Diários.** The canvas writes «há 12 min»; the lists show the day of the last activity as dd/mm/aaaa, the app's rule for dates since 2026-12-11.
+- **The answer.** The author marks a reply as the answer from the reply's own actions («Marcar como resposta»), which also resolves the discussion; «Marcar resolvida» in «Sobre» resolves it with no answer, and «Reabrir» opens it again.
+- **Moderation in the app** (the «Moderação» block of the canvas) comes in phase 5, with og-lab-be's moderation routes.
+
+## 2026-12-14: Discussões, phase 5: moderation in place and reports in «Denúncias»
+
+Decided by: owner (plan and screens version B, 2026-12-13), Tech Lead (how). Plan phase 5; recorded in [specs/discussions.md](specs/discussions.md) and [specs/diaries.md](specs/diaries.md).
+
+- **One queue.** Reports of discussion messages join the admins' queue of «Gestão» › «Denúncias» through a diaries v1 amendment, not a second queue: the report entry gained `source` (`diary` or `discussion`), the discussion and its forum, and `isOpening` ([`contracts/diaries/v1/`](../contracts/diaries/v1/README.md), readings chosen 16). The queue stays admin-only, as the plan says; a queue for moderators can come later if the volume asks for it.
+- **The same actions, in the discussion's words.** On a discussion message «Excluir mensagem» becomes «Remover mensagem»: the moderation's removal, recorded with the reason «Removida em «Denúncias».» (or the suspension's own reason when «Remover a mensagem também» is checked), so the feed shows «Mensagem removida pela moderação.» as for any removal. A reported opening message offers «Remover discussão», which removes the whole discussion, since the opening message is removed only with it. The facts say «Discussão» with `forum › title` in place of «Diário».
+- **«Moderação» on the discussion.** A holder of `moderate` sees a «Moderação» tile under «Sobre» («Só quem modera vê este bloco.») with «Destacar no fórum» / «Remover destaque», «Trancar discussão» / «Destrancar discussão», «Mover para outro fórum» (a dialog listing the other forums the moderator sees; the topics are cleared) and «Remover discussão» (a required «Motivo», 1 to 500 characters, the suspension's rule). Each save sends the `updatedAt` it read; a stale one reads the discussion again and says so. A reply's actions gain «Remover», with the same «Motivo»; the opening message has none.
+- **One toast area for Discussões.** The area's routes share one toast provider, so «Discussão apagada.» and «Discussão removida.» survive the way back to the forum or topic.
+
+## 2026-12-14: Discussões, phase 6: in the published app and in «Feeds fixados»
+
+Decided by: owner (plan, 2026-12-13, phase 6), Tech Lead (how). og-lab-be serves `/discussions` (og-lab-be PRs #43 and #45); recorded in [specs/discussions.md](specs/discussions.md) and [specs/home.md](specs/home.md).
+
+- **Routed and linked.** The `/discussoes` routes leave the development-only gate of phase 4 and are part of the published app; «Discussões» becomes a link in the menu, between «Academia OG» and «Diários». This entry replaces that part of «Discussões, the screens against the mocks».
+- **«Feeds fixados» reads the pinned discussions** (`GET /discussions/pinned`), most recently pinned first, as pill links «Discussões · título · fórum» with the gold dot for news; Comunidade's pinned tabs join them with that area's contract. An account Discussões is closed to (`forbidden`) reads «Nenhum feed fixado.», as with nothing pinned; any other failure says so and offers «Tentar novamente».
+- **Production waits for the owner.** The app reaches beta through `dev`; og-lab-be's migrations reach the beta and production databases, and «Deploy main» runs, only with the owner's OK (plan phase 7).
+
+## 2026-12-14: Discussões, the API prefix on the app's origin
+
+`/discussions` joins the paths that belong to og-lab-be on the app's own origin: `apiPathPattern` (the Vite dev proxy) and `assets.run_worker_first` (the hosting Worker) list it. Phase 6 published the area without it, so on beta every Discussões call got the app's `index.html` instead of the API, and the page showed «Não foi possível carregar as discussões.». The app route stays `/discussoes`, which the prefix does not match.
+
+## 2026-12-14: Parceiros moves to the sixth place of the menu
+
+Decided by: owner. The main navigation now lists, in order: Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais, Política, Biblioteca (`src/app/shell/navigation.ts`). Parceiros is still "Em breve" until its area is built; only its place changes.

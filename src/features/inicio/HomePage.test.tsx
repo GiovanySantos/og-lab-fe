@@ -7,6 +7,8 @@ import rateLimited from '../../../contracts/home/v1/rate-limited.json';
 import rulesPending from '../../../contracts/home/v1/rules.pending.json';
 import unavailable from '../../../contracts/home/v1/unavailable.json';
 import profileInvalid from '../../../contracts/profile/v1/invalid-input.json';
+import discussionsForbidden from '../../../contracts/discussions/v1/forbidden.json';
+import { discussionPaths } from '../discussoes/api/discussionPaths';
 import { mockNotices, publishMockRules, removeMockNotice, resetMockHome } from '../../mocks/homeHandlers';
 import { resetMockProfiles } from '../../mocks/profileHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
@@ -30,15 +32,16 @@ async function openNoticeDialog(user: ReturnType<typeof userEvent.setup>, title:
 }
 
 describe('Início in mosaic', () => {
-  it('greets by pronoun and shows the four tiles, the empty feeds of the first delivery included', async () => {
+  it('greets by pronoun and shows the four tiles', async () => {
     renderRoute('/');
 
     expect(await screen.findByText('Seja bem-vinda, Ana!')).toBeInTheDocument();
     expect(screen.getByText('Bom te ver de novo por aqui.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Início' })).toHaveFocus();
-    expect(within(tile('Feeds fixados')).getByText('Nenhum feed fixado.')).toBeInTheDocument();
+    // Ana has «Folhas amarelando na 3ª semana de flora» pinned in the mock.
+    expect(await within(tile('Feeds fixados')).findByRole('link', { name: /Folhas amarelando/ })).toBeInTheDocument();
 
-    // Ana has «Northern Lights no armário» pinned in the mock.
+    // And «Northern Lights no armário».
     expect(await screen.findByRole('link', { name: 'Diário fixado Northern Lights no armário' })).toBeInTheDocument();
     expect(document.title).toBe('Início · OGLAB');
   });
@@ -537,3 +540,38 @@ describe('Início keeps every tile and dialog the same size', () => {
   });
 });
 
+describe('Início, «Feeds fixados»', () => {
+  it('links each pinned discussion with its area, title and forum, and the dot when it has news', async () => {
+    renderRoute('/');
+    const feeds = await within(tile('Feeds fixados')).findByRole('list', { name: 'Feeds fixados' });
+    const [link] = within(feeds).getAllByRole('link');
+
+    expect(link).toHaveTextContent('Discussões · Folhas amarelando na 3ª semana de flora · Dúvidas');
+    expect(link).toHaveAttribute('href', '/discussoes/d/5d1a7c3e-2b4f-4a6d-8e9f-0a1b2c3d4e51');
+  });
+
+  it('reads «Nenhum feed fixado.» with nothing pinned', async () => {
+    server.use(http.get(discussionPaths.pinned, () => Response.json({ discussions: [] })));
+    renderRoute('/');
+    expect(await within(tile('Feeds fixados')).findByText('Nenhum feed fixado.')).toBeInTheDocument();
+  });
+
+  it('reads «Nenhum feed fixado.» for an account Discussões is closed to', async () => {
+    server.use(http.get(discussionPaths.pinned, () => fixtureResponse(discussionsForbidden)));
+    renderRoute('/');
+    expect(await within(tile('Feeds fixados')).findByText('Nenhum feed fixado.')).toBeInTheDocument();
+  });
+
+  it('says when the pinned feeds failed, and reads them again', async () => {
+    const user = userEvent.setup();
+    server.use(http.get(discussionPaths.pinned, () => Response.json({ error: 'Service unavailable.' }, { status: 503 })));
+    renderRoute('/');
+
+    const feeds = tile('Feeds fixados');
+    expect(within(feeds).getByText('Carregando os feeds fixados…')).toBeInTheDocument();
+    expect(await within(feeds).findByText('Não foi possível carregar os feeds fixados.')).toBeInTheDocument();
+    server.resetHandlers();
+    await user.click(within(feeds).getByRole('button', { name: 'Tentar novamente' }));
+    expect(await within(feeds).findByRole('link', { name: /Folhas amarelando/ })).toBeInTheDocument();
+  });
+});

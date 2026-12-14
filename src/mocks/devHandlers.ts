@@ -11,6 +11,7 @@ import {
   readMessagesScenario,
   readReportsScenario,
 } from './diariesHandlers';
+import { discussionsHandlers, readDiscussionWriteScenario, readDiscussionsScenario } from './discussionsHandlers';
 import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiariesHandlers';
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
@@ -28,7 +29,7 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home and diaries mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home, diaries and discussions mocks
  * from the contracts. With `be`, og-lab-be answers every API route through the dev proxy, and the
  * scenario parameters have no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
@@ -73,6 +74,11 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
       messages: readMessagesScenario(params.get('messages')),
       writes: readDiaryWriteScenario(params.get('diaryWrites')),
       reports: readReportsScenario(params.get('reports')),
+      session,
+    }),
+    ...discussionsHandlers({
+      discussions: readDiscussionsScenario(params.get('discussions')),
+      writes: readDiscussionWriteScenario(params.get('discussionWrites')),
       session,
     }),
   ];

@@ -4,11 +4,12 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/toastContext';
 import { DeleteReportedMessageDialog, SuspendDialog } from './ReportDialogs';
+import { reportRemoval } from './reportFormat';
 import { reportsApi } from './reportsApi';
 import { type ReportEntry, isReportRefusal, reportFailureMessage } from './reportsContract';
 
 /**
- * A report's actions, «Ignorar», «Excluir mensagem» and «Suspender @apelido» (an admin author
+ * A report's actions, «Ignorar», «Excluir mensagem» (or «Remover …» for a discussion's) and «Suspender @apelido» (an admin author
  * gets a note in place of the last), and the dialogs the last two open: the screen places the
  * buttons and renders the dialogs beside, never inside, another dialog. A refusal of «Ignorar»
  * is a toast.
@@ -28,7 +29,7 @@ export function useReportActions(
   const ignore = useMutation({
     mutationFn: () => reportsApi.ignore(entry.messageId),
     onSuccess: () => {
-      done('Denúncias ignoradas. A mensagem continua no diário.');
+      done(`Denúncias ignoradas. A mensagem continua ${entry.source === 'diary' ? 'no diário' : 'na discussão'}.`);
     },
     onError: (error) => {
       showToast(reportFailureMessage(error));
@@ -56,7 +57,7 @@ export function useReportActions(
           setDialog('delete');
         }}
       >
-        Excluir mensagem
+        {reportRemoval(entry).action}
       </Button>
       {entry.author.isAdmin ? (
         <p className="text-sm text-green-gray">@{entry.author.nickname} tem o cargo admin: a suspensão não se aplica.</p>
