@@ -41,6 +41,22 @@
           ]
         },
         {
+          "id": "discussoes",
+          "actions": [
+            "view",
+            "participate",
+            "create-space"
+          ]
+        },
+        {
+          "id": "discussoes.duvidas",
+          "actions": [
+            "view",
+            "participate",
+            "create-space"
+          ]
+        },
+        {
           "id": "diarios",
           "actions": [
             "view",

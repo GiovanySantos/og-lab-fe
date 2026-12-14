@@ -115,9 +115,16 @@ describe('the access mocks', () => {
       'academia.view',
       'academia.create-content',
       'academia.moderate',
+      'discussoes.view',
+      'discussoes.participate',
+      'discussoes.create-space',
+      'discussoes.moderate',
       'diarios.view',
       'diarios.participate',
       'diarios.create-space',
+      'discussoes.breeders.view',
+      'discussoes.breeders.participate',
+      'discussoes.breeders.create-space',
       'parceiros.empreendedores.create-space',
     ]);
 
@@ -164,7 +171,9 @@ describe('the access mocks', () => {
 
     expect(await check('academia.aula-ao-vivo', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'academia' });
     expect(await check('diarios', 'view')).toEqual({ allowed: true, layer: 'override-allow', ruleTargetId: 'diarios' });
-    expect(await check('discussoes', 'view')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
+    expect(await check('comunidade', 'view')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
+    expect(await check('discussoes.duvidas', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'discussoes' });
+    expect(await check('discussoes.breeders', 'view')).toEqual({ allowed: false, layer: 'page-rule', ruleTargetId: 'discussoes.breeders' });
     expect(await check('academia', 'moderate')).toEqual({ allowed: false, layer: 'area-rule', ruleTargetId: 'academia' });
     expect(await check('academia', 'moderate', brunoId)).toEqual({ allowed: true, layer: 'admin', ruleTargetId: null });
     expect(await check('academia', 'view', carlaId)).toEqual({ allowed: false, layer: 'inactive', ruleTargetId: null });
