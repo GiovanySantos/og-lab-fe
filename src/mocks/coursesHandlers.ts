@@ -25,6 +25,7 @@ import { hasExactKeys, isRecord } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import * as store from './coursesStore';
 import { isMockAdmin } from './mockDirectory';
+import { routePattern as at } from './routePattern';
 import {
   type ContractFixture,
   type SessionScenario,
@@ -71,11 +72,6 @@ function json(body: unknown, status = 200) {
     status,
     headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
   });
-}
-
-/** A route's pattern from its path builder, which escapes the `:` of `:id`. */
-function at(path: (id: string) => string): string {
-  return path(':id').replace('%3A', ':');
 }
 
 const refusals: Readonly<Record<store.CourseRefusal, ContractFixture>> = { notFound, courseEmpty, lastLesson, stale };

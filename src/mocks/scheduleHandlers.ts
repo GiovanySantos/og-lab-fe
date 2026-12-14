@@ -24,6 +24,7 @@ import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
 import { isMockAdmin } from './mockDirectory';
+import { routePattern } from './routePattern';
 import * as store from './scheduleStore';
 import {
   type ContractFixture,
@@ -134,7 +135,7 @@ export function scheduleHandlers({ schedule, session = 'default' }: ScheduleScen
     guarded((call) =>
       schedule === 'zoom-error' || schedule === 'not-set-up' ? fixtureResponse(zoomUnavailable) : route(call),
     );
-  const oneClass = schedulePaths.liveClass(':id').replace('%3A', ':');
+  const oneClass = routePattern(schedulePaths.liveClass);
 
   return [
     http.get(
