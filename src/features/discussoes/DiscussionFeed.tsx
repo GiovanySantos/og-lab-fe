@@ -15,10 +15,14 @@ import { type Discussion, type DiscussionMessage, isDiscussionRefusal } from './
 import {
   DeleteDiscussionMessageDialog,
   EditDiscussionMessageDialog,
+  RemoveDiscussionMessageDialog,
   ReportDiscussionMessageDialog,
 } from './DiscussionMessageDialogs';
 
-type MessageAction = { readonly kind: 'edit' | 'delete' | 'report'; readonly message: DiscussionMessage };
+type MessageAction = {
+  readonly kind: 'edit' | 'delete' | 'report' | 'remove';
+  readonly message: DiscussionMessage;
+};
 
 interface DiscussionFeedProps {
   readonly discussion: Discussion;
@@ -53,7 +57,9 @@ export function DiscussionFeed({ discussion, onAnswer, onArrived }: DiscussionFe
     fetchChanges: (since, signal) => discussionsApi.changes(discussion.id, since, signal),
     isGone: (error) => isDiscussionRefusal(error, 'notFound'),
     onGone: () => {
-      void queryClient.invalidateQueries({ queryKey: discussionKeys.discussion(discussion.id) });
+      void queryClient.invalidateQueries({
+        queryKey: discussionKeys.discussion(discussion.id),
+      });
     },
     onArrived: (count) => {
       setArrived(count);
@@ -152,6 +158,14 @@ export function DiscussionFeed({ discussion, onAnswer, onArrived }: DiscussionFe
       {action?.kind === 'report' && (
         <ReportDiscussionMessageDialog discussionId={discussion.id} message={action.message} onClose={close} />
       )}
+      {action?.kind === 'remove' && (
+        <RemoveDiscussionMessageDialog
+          discussionId={discussion.id}
+          message={action.message}
+          onClose={close}
+          returnFocusRef={regionRef}
+        />
+      )}
     </div>
   );
 }
@@ -177,7 +191,7 @@ function MessageRow({ message, isAnswer, canAnswer, onAction, onAnswer }: Messag
       </p>
     );
   }
-  const hasActions = message.canEdit || message.canDelete || message.canReport || canAnswer;
+  const hasActions = message.canEdit || message.canDelete || message.canReport || message.canRemove || canAnswer;
 
   return (
     <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
@@ -248,6 +262,17 @@ function MessageRow({ message, isAnswer, canAnswer, onAction, onAnswer }: Messag
               icon={<DiaryIcon name="flag" size={20} />}
               onClick={() => {
                 onAction({ kind: 'report', message });
+              }}
+            />
+          )}
+          {message.canRemove && (
+            <IconButton
+              size="sm"
+              tooltip="above"
+              label="Remover"
+              icon={<DiaryIcon name="ban" size={20} />}
+              onClick={() => {
+                onAction({ kind: 'remove', message });
               }}
             />
           )}

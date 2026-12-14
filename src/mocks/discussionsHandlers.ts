@@ -14,6 +14,7 @@ import pinsFull from '../../contracts/discussions/v1/pins-full.json';
 import rateLimited from '../../contracts/discussions/v1/rate-limited.json';
 import stale from '../../contracts/discussions/v1/stale.json';
 import unavailable from '../../contracts/discussions/v1/unavailable.json';
+import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import type { AccessAction } from '../features/access/accessContract';
 import { discussionPaths } from '../features/discussoes/api/discussionPaths';
 import type { Discussion, DiscussionMessage, DiscussionStatus, Forum } from '../features/discussoes/api/discussionsContract';
@@ -84,8 +85,8 @@ interface State {
   reads: Map<string, string>;
   /** Each account's pinned discussions, the most recent last. */
   pins: Map<string, string[]>;
-  /** Open reports, as `${accountId}:${messageId}`. */
-  reports: Set<string>;
+  /** Open reports, by `${reporterKey}:${messageId}`: the reporter's account id, or `seed:<nickname>`. */
+  reports: Map<string, { readonly messageId: string; readonly reporter: string; readonly at: string }>;
   feedVersions: Map<string, number>;
   messageVersions: Map<string, number>;
   deletions: { readonly discussionId: string; readonly messageId: string; readonly version: number }[];
@@ -152,7 +153,7 @@ function seed(scenario: DiscussionsScenario): State {
     messages: [],
     reads: new Map(),
     pins: new Map(),
-    reports: new Set(),
+    reports: new Map(),
     feedVersions: new Map(),
     messageVersions: new Map(),
     deletions: [],
@@ -238,6 +239,14 @@ function seed(scenario: DiscussionsScenario): State {
   for (const discussion of state.discussions) {
     if (discussion.answerMessageId !== null && !state.messages.some((item) => item.id === discussion.answerMessageId)) {
       discussion.answerMessageId = state.messages.find((item) => item.discussionId === discussion.id && !item.isOpening)?.id ?? null;
+    }
+  }
+  // The report of `contracts/diaries/v1/reports.default.json` on @cobalo's reply.
+  for (const entry of reportsDefault.body.reports) {
+    if (entry.source === 'discussion' && state.messages.some((item) => item.id === entry.messageId)) {
+      for (const reporter of entry.reporters) {
+        state.reports.set(`seed:${reporter}:${entry.messageId}`, { messageId: entry.messageId, reporter, at: entry.lastReportedAt });
+      }
     }
   }
   state.pins.set(anaId, [first]);
@@ -447,8 +456,8 @@ function deleteMessage(message: StoredMessage): void {
 }
 
 function closeReports(messageId: string): void {
-  for (const key of state.reports) {
-    if (key.endsWith(`:${messageId}`)) {
+  for (const [key, report] of state.reports) {
+    if (report.messageId === messageId) {
       state.reports.delete(key);
     }
   }
@@ -1102,7 +1111,8 @@ export function discussionsHandlers(scenarios: {
         if (message.author === reader.nickname || message.removal !== null || !can(reader, discussion.forumId, 'participate')) {
           return fixtureResponse(forbidden);
         }
-        state.reports.add(`${reader.account.id}:${message.id}`);
+        const key = `${reader.account.id}:${message.id}`;
+        state.reports.set(key, state.reports.get(key) ?? { messageId: message.id, reporter: reader.nickname ?? '', at: new Date().toISOString() });
         return noContentResponse(noContent);
       }),
     ),
@@ -1135,4 +1145,80 @@ export function mockReplyAs(discussionId: string, author: string, text: string):
   state.messages.push(message);
   touchMessage(message);
   return message.id;
+}
+
+/** A discussion message with open reports, as the admins' queue reads it (`diariesHandlers.ts`). */
+export interface MockDiscussionReport {
+  readonly messageId: string;
+  readonly discussion: { readonly id: string; readonly title: string; readonly forum: { readonly id: string; readonly name: string } };
+  readonly isOpening: boolean;
+  readonly author: string;
+  readonly text: string;
+  readonly sentAt: string;
+  readonly reports: readonly { readonly reporter: string; readonly at: string }[];
+}
+
+/**
+ * The discussion messages with open reports, in a discussion that is not removed; without the
+ * fixture's seeded reports when `seeded` is false (the queue's «empty» scenario).
+ */
+export function mockDiscussionReportQueue(seeded = true): readonly MockDiscussionReport[] {
+  const byMessage = new Map<string, { readonly reporter: string; readonly at: string }[]>();
+
+  for (const [key, report] of state.reports) {
+    if (!seeded && key.startsWith('seed:')) {
+      continue;
+    }
+    byMessage.set(report.messageId, [...(byMessage.get(report.messageId) ?? []), report]);
+  }
+  return [...byMessage.entries()].flatMap(([messageId, reports]) => {
+    const message = state.messages.find((item) => item.id === messageId);
+    const discussion = state.discussions.find((item) => item.id === message?.discussionId && !item.removed);
+    const forum = forumOf(discussion?.forumId ?? '');
+
+    return message === undefined || discussion === undefined || forum === undefined || message.removal !== null
+      ? []
+      : [
+          {
+            messageId,
+            discussion: { id: discussion.id, title: discussion.title, forum: { id: forum.id, name: forum.name } },
+            isOpening: message.isOpening,
+            author: message.author,
+            text: message.text,
+            sentAt: message.createdAt,
+            reports,
+          },
+        ];
+  });
+}
+
+/**
+ * Resolves a reported discussion message from the queue (`contracts/diaries/v1/`, readings chosen
+ * 16): `ignore` closes its reports; `remove` is the moderation's removal, with `reason`, and on the
+ * opening message removes the discussion. `false` when the message has no open report.
+ */
+export function mockResolveDiscussionReport(messageId: string, action: 'ignore' | 'remove', by: string, reason: string): boolean {
+  const entry = mockDiscussionReportQueue().find((item) => item.messageId === messageId);
+  const message = state.messages.find((item) => item.id === messageId);
+  const discussion = state.discussions.find((item) => item.id === message?.discussionId);
+
+  if (entry === undefined || message === undefined || discussion === undefined) {
+    return false;
+  }
+  if (action === 'remove' && message.isOpening) {
+    discussion.removed = true;
+    state.removals.push({ targetId: discussion.id, by, reason });
+    for (const item of state.messages.filter((candidate) => candidate.discussionId === discussion.id)) {
+      closeReports(item.id);
+    }
+    return true;
+  }
+  if (action === 'remove') {
+    message.removal = { by, reason };
+    state.removals.push({ targetId: message.id, by, reason });
+    touchMessage(message);
+    clearAnswer(message.id);
+  }
+  closeReports(message.id);
+  return true;
 }

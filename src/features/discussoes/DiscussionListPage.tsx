@@ -4,7 +4,6 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
 import { Tile, TilePlaceholder } from '../../components/Tile';
-import { ToastProvider } from '../../components/Toast';
 import { useDebouncedSearch } from '../../lib/useDebounced';
 import { useReachEdge } from '../../lib/useReachEdge';
 import { BodyState, DiarySearchField } from '../diarios/diaryParts';
@@ -38,7 +37,7 @@ export function DiscussionListPage() {
   const name = topic?.name ?? forum?.name;
 
   return (
-    <ToastProvider>
+    <>
       <title>{name === undefined ? 'Discussões · OGLAB' : `${name} · Discussões · OGLAB`}</title>
       <PageTitle className="sr-only" focusPath={`${forumId ?? ''}/${topicId ?? ''}`}>
         {name ?? 'Discussões'}
@@ -82,7 +81,7 @@ export function DiscussionListPage() {
       ) : (
         <ForumList key={`${forum.id}/${topic?.id ?? ''}`} forum={forum} topicId={topic?.id} forums={forums.data ?? []} />
       )}
-    </ToastProvider>
+    </>
   );
 }
 

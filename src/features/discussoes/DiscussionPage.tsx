@@ -7,7 +7,6 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { IconButton } from '../../components/IconButton';
 import { PageTitle } from '../../components/PageTitle';
 import { Tile } from '../../components/Tile';
-import { ToastProvider } from '../../components/Toast';
 import { useToast } from '../../components/toastContext';
 import { HttpError } from '../../lib/http';
 import { formatDiaryDay } from '../diarios/api/diaryDates';
@@ -23,6 +22,7 @@ import {
 } from './api/discussionsContract';
 import { DiscussionComposer } from './DiscussionComposer';
 import { DiscussionFeed } from './DiscussionFeed';
+import { ModerationTile } from './DiscussionModeration';
 import { replyCount } from './discussionText';
 import { discussoesPath, forumPath, topicPath } from './discussoesPaths';
 
@@ -32,8 +32,9 @@ const failureMessages: readonly string[] = Object.values(discussionFailureTexts)
  * A discussion (canvas `DiscussoesBDiscussao`, `DiscussoesBDiscussaoCelular`): the way back to its
  * forum and first topic, the title and the feed with the reply box, and beside it «Sobre»: the
  * forum, who opened it, the replies, the topics, «Fixar no Início» and, for its author,
- * «Marcar resolvida» or «Reabrir». Locked, the reply box gives way to «Discussão trancada pela
- * moderação.». Below `md` «Sobre» comes under the feed.
+ * «Marcar resolvida» or «Reabrir», and under it, for a holder of `moderate`, «Moderação». Locked,
+ * the reply box gives way to «Discussão trancada pela moderação.». Below `md` both come under the
+ * feed.
  */
 export function DiscussionPage() {
   const { id = '' } = useParams();
@@ -41,7 +42,7 @@ export function DiscussionPage() {
   const title = discussion.data?.title;
 
   return (
-    <ToastProvider>
+    <>
       <title>{title === undefined ? 'Discussões · OGLAB' : `${title} · Discussões · OGLAB`}</title>
       <PageTitle className="sr-only" focusPath={id}>
         {title ?? 'Discussão'}
@@ -80,7 +81,7 @@ export function DiscussionPage() {
       ) : (
         <LoadedDiscussion key={discussion.data.id} discussion={discussion.data} />
       )}
-    </ToastProvider>
+    </>
   );
 }
 
@@ -139,8 +140,14 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
 
   const back =
     firstTopic === undefined
-      ? { to: forumPath(discussion.forum.id), label: `‹ ${discussion.forum.name}` }
-      : { to: topicPath(discussion.forum.id, firstTopic.id), label: `‹ ${discussion.forum.name} › ${firstTopic.name}` };
+      ? {
+          to: forumPath(discussion.forum.id),
+          label: `‹ ${discussion.forum.name}`,
+        }
+      : {
+          to: topicPath(discussion.forum.id, firstTopic.id),
+          label: `‹ ${discussion.forum.name} › ${firstTopic.name}`,
+        };
 
   return (
     <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
@@ -174,69 +181,82 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
           </p>
         )}
       </Tile>
-      <Tile tone="deep-green" labelledBy={aboutId} className="gap-1.5 md:col-span-4 md:min-h-0 md:scroll-inside">
-        <div className="flex items-center justify-between gap-2">
-          <h2 id={aboutId} className="text-card-title font-bold">
-            Sobre
-          </h2>
-          <IconButton
-            label="Fixar no Início"
-            icon={<DiaryIcon name="pin" />}
-            pressed={discussion.pinned}
-            onClick={() => {
-              if (!pin.isPending) {
-                pin.mutate(!discussion.pinned);
-              }
-            }}
-          />
-        </div>
-        <dl className="flex flex-col gap-1.5">
-          <AboutRow label="Fórum" value={discussion.forum.name} />
-          <AboutRow label="Aberta por" value={`@${discussion.author.nickname}`} />
-          <AboutRow
-            label="Respostas"
-            value={`${replyCount(discussion.replyCount)} · aberta em ${formatDiaryDay(discussion.createdAt)}`}
-          />
-          {discussion.status === 'resolved' && <AboutRow label="Situação" value="Resolvida" />}
-        </dl>
-        {discussion.topics.length > 0 && (
-          <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
-            {discussion.topics.map((topic) => (
-              <li key={topic.id}>
-                <Chip>{topic.name}</Chip>
-              </li>
-            ))}
-          </ul>
-        )}
-        <div className="mt-2 flex flex-wrap gap-2">
-          {discussion.can.resolve && (
-            <Button
-              variant={discussion.status === 'resolved' ? 'secondary' : 'primary'}
-              className="gap-2"
+      <div className="flex flex-col gap-2.5 md:col-span-4 md:min-h-0">
+        <Tile tone="deep-green" labelledBy={aboutId} className="gap-1.5 md:min-h-0 md:flex-1 md:scroll-inside">
+          <div className="flex items-center justify-between gap-2">
+            <h2 id={aboutId} className="text-card-title font-bold">
+              Sobre
+            </h2>
+            <IconButton
+              label="Fixar no Início"
+              icon={<DiaryIcon name="pin" />}
+              pressed={discussion.pinned}
               onClick={() => {
-                if (!status.isPending) {
-                  status.mutate({ resolved: discussion.status !== 'resolved', answer: null });
+                if (!pin.isPending) {
+                  pin.mutate(!discussion.pinned);
                 }
               }}
-            >
-              <DiaryIcon name="check" />
-              {discussion.status === 'resolved' ? 'Reabrir' : 'Marcar resolvida'}
-            </Button>
+            />
+          </div>
+          <dl className="flex flex-col gap-1.5">
+            <AboutRow label="Fórum" value={discussion.forum.name} />
+            <AboutRow label="Aberta por" value={`@${discussion.author.nickname}`} />
+            <AboutRow
+              label="Respostas"
+              value={`${replyCount(discussion.replyCount)} · aberta em ${formatDiaryDay(discussion.createdAt)}`}
+            />
+            {discussion.status === 'resolved' && <AboutRow label="Situação" value="Resolvida" />}
+          </dl>
+          {discussion.topics.length > 0 && (
+            <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
+              {discussion.topics.map((topic) => (
+                <li key={topic.id}>
+                  <Chip>{topic.name}</Chip>
+                </li>
+              ))}
+            </ul>
           )}
-          {discussion.can.delete && (
-            <Button
-              variant="danger"
-              className="gap-2"
-              onClick={() => {
-                setDeleting(true);
-              }}
-            >
-              <DiaryIcon name="trash" />
-              Apagar discussão
-            </Button>
-          )}
-        </div>
-      </Tile>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {discussion.can.resolve && (
+              <Button
+                variant={discussion.status === 'resolved' ? 'secondary' : 'primary'}
+                className="gap-2"
+                onClick={() => {
+                  if (!status.isPending) {
+                    status.mutate({
+                      resolved: discussion.status !== 'resolved',
+                      answer: null,
+                    });
+                  }
+                }}
+              >
+                <DiaryIcon name="check" />
+                {discussion.status === 'resolved' ? 'Reabrir' : 'Marcar resolvida'}
+              </Button>
+            )}
+            {discussion.can.delete && (
+              <Button
+                variant="danger"
+                className="gap-2"
+                onClick={() => {
+                  setDeleting(true);
+                }}
+              >
+                <DiaryIcon name="trash" />
+                Apagar discussão
+              </Button>
+            )}
+          </div>
+        </Tile>
+        {discussion.can.moderate && (
+          <ModerationTile
+            discussion={discussion}
+            onRemoved={() => {
+              void navigate(back.to, { replace: true });
+            }}
+          />
+        )}
+      </div>
       {deleting && (
         <DeleteDiscussionDialog
           discussion={discussion}
