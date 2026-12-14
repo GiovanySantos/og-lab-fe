@@ -6,6 +6,7 @@ import { adminHandlers } from '../mocks/adminHandlers';
 import { captchaHandlers } from '../mocks/captchaHandlers';
 import { dataHandlers } from '../mocks/dataHandlers';
 import { diariesHandlers } from '../mocks/diariesHandlers';
+import { discussionsHandlers } from '../mocks/discussionsHandlers';
 import { homeHandlers } from '../mocks/homeHandlers';
 import { liveHandlers } from '../mocks/liveHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
@@ -25,4 +26,5 @@ export const server = setupServer(
   // Before the member routes, whose `/diaries/:id` would take `/diaries/public`.
   ...publicDiariesHandlers(),
   ...diariesHandlers({ diaries: 'default' }),
+  ...discussionsHandlers({ discussions: 'default' }),
 );
