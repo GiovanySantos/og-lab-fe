@@ -14,6 +14,7 @@ import { NicknameGate } from '../features/perfil/NicknameGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
+import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
 import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
@@ -76,10 +77,17 @@ const dadosRoute: RouteObject = {
 /**
  * Discussões (docs/specs/discussions.md): the topics' mosaic, a forum's or a topic's list and a
  * discussion, each its own chunk. Built against the mocks and routed only by the development
- * server until og-lab-be serves `/discussions` (plan phase 6); the menu keeps «Em breve».
+ * server until og-lab-be serves `/discussions` (plan phase 6); the menu keeps «Em breve». One
+ * toast area serves the whole area, so a notice survives the way back from a discussion that was
+ * deleted or removed.
  */
 const discussoesRoute: RouteObject = {
   path: 'discussoes',
+  element: (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  ),
   children: [
     {
       index: true,

@@ -4,6 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import reportsDefault from '../../../../contracts/diaries/v1/reports.default.json';
+import { mockDiscussionReportQueue, mockDiscussionRemovals } from '../../../mocks/discussionsHandlers';
 import {
   type DiaryWriteScenario,
   type ReportsScenario,
@@ -18,9 +19,12 @@ import { server } from '../../../test/server';
 import { reportPath } from '../gestaoPaths';
 import { reportPaths } from './reportsApi';
 
-const cobaloMessage = reportsDefault.body.reports[0]?.messageId ?? '';
-const cobaloAccount = reportsDefault.body.reports[0]?.author.accountId ?? '';
-/** @stoned's message in «Zion: solo vivo», the newest reported. */
+const diaryEntry = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
+const cobaloMessage = diaryEntry?.messageId ?? '';
+const cobaloAccount = diaryEntry?.author.accountId ?? '';
+/** @cobalo's reply in «Folhas amarelando na 3ª semana de flora», the newest reported. */
+const replyMessage = reportsDefault.body.reports.find((entry) => entry.source === 'discussion')?.messageId ?? '';
+/** @stoned's message in «Zion: solo vivo», the newest reported in a diary. */
 const stonedMessage = '00000000-0000-4000-8000-0000000000e6';
 /** @bruno's message, an admin's. */
 const brunoMessage = '00000000-0000-4000-8000-0000000000e7';
@@ -62,16 +66,20 @@ describe('«Gestão» › «Denúncias»', () => {
 
     const rows = within(screen.getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      reportPath(replyMessage),
       reportPath(stonedMessage),
       reportPath(cobaloMessage),
       reportPath(brunoMessage),
     ]);
     expect(rows[0]).toHaveAccessibleName(
+      'Tá na semana 3 de flora mesmo? Se for só nas de baixo pode ser só a planta puxando nitrogênio. @cobalo · Dúvidas › Folhas amarelando na 3ª semana de flora · 13/12/2026 06:31, 1 denúncia',
+    );
+    expect(rows[1]).toHaveAccessibleName(
       'Vendo sementes, chama no privado que eu passo o contato. @stoned · Zion: solo vivo · 06/12/2026 18:14, 3 denúncias',
     );
-    expect(within(listTile()).getByText('3 abertas')).toBeInTheDocument();
+    expect(within(listTile()).getByText('4 abertas')).toBeInTheDocument();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(reportPath(stonedMessage));
+      expect(router.state.location.pathname).toBe(reportPath(replyMessage));
     });
     // The row is marked once the route's render settles, which can follow the location by a tick on a slow runner.
     await waitFor(() => {
@@ -106,6 +114,40 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(within(detail).getByRole('button', { name: 'Suspender @cobalo' })).toBeInTheDocument();
   });
 
+  it('shows a discussion message with its forum and discussion, and removes it with the moderation’s reason', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(replyMessage));
+    const detail = detailTile();
+
+    expect(within(detail).getAllByRole('term').map((item) => item.textContent)).toEqual([
+      'Discussão',
+      'Autor',
+      'Enviada em',
+      'Primeira denúncia',
+      'Denúncias',
+      'Denunciada por',
+    ]);
+    expect(within(detail).getAllByRole('definition')[0]).toHaveTextContent('Dúvidas › Folhas amarelando na 3ª semana de flora');
+
+    await user.click(within(detail).getByRole('button', { name: 'Remover mensagem' }));
+    const dialog = screen.getByRole('dialog', { name: 'Remover mensagem?' });
+    expect(dialog).toHaveTextContent('passa a aparecer como «Mensagem removida pela moderação.»');
+    await user.click(within(dialog).getByRole('button', { name: 'Remover mensagem' }));
+
+    expect(await screen.findByText('Mensagem removida.')).toBeInTheDocument();
+    expect(mockDiscussionReportQueue()).toEqual([]);
+    expect(mockDiscussionRemovals()).toContainEqual(expect.objectContaining({ targetId: replyMessage, reason: 'Removida em «Denúncias».' }));
+  });
+
+  it('ignores a discussion message’s reports with its own words', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(replyMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Ignorar' }));
+    expect(await screen.findByText('Denúncias ignoradas. A mensagem continua na discussão.')).toBeInTheDocument();
+    expect(mockDiscussionReportQueue()).toEqual([]);
+  });
+
   it('offers no suspension for an admin’s message, with a note', async () => {
     await openQueue(reportPath(brunoMessage));
     const detail = detailTile();
@@ -124,7 +166,7 @@ describe('«Gestão» › «Denúncias»', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(reportPath(cobaloMessage));
     });
-    expect(within(listTile()).getByText('2 abertas')).toBeInTheDocument();
+    expect(within(listTile()).getByText('3 abertas')).toBeInTheDocument();
     expect(mockMessageExists(stonedMessage)).toBe(true);
     expect(listTile().querySelector('h2')).toHaveFocus();
   });

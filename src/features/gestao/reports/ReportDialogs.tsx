@@ -7,7 +7,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog';
 import { FormDialog } from '../../../components/FormDialog';
 import { TextAreaField } from '../../../components/TextAreaField';
 import { reportFirstInvalid, useFieldAlert } from '../../../components/useFieldAlert';
-import { suspendedMessage } from './reportFormat';
+import { reportRemoval, suspendedMessage } from './reportFormat';
 import { reportsApi } from './reportsApi';
 import {
   type ReportEntry,
@@ -29,12 +29,16 @@ interface ReportDialogProps {
   readonly onGone: () => void;
 }
 
-/** «Excluir mensagem?»: the message leaves its diary for good, and its reports close. */
+/**
+ * «Excluir mensagem?» for a diary message, which leaves for good; «Remover mensagem?» or «Remover
+ * discussão?» for a discussion's, which the moderation's removal keeps. Its reports close.
+ */
 export function DeleteReportedMessageDialog({ entry, onCancel, onDone, onGone }: ReportDialogProps) {
+  const texts = reportRemoval(entry);
   const remove = useMutation({
     mutationFn: () => reportsApi.deleteMessage(entry.messageId),
     onSuccess: () => {
-      onDone('Mensagem excluída.');
+      onDone(texts.done);
     },
     onError: (error) => {
       if (isReportRefusal(error, 'notFound')) {
@@ -45,10 +49,10 @@ export function DeleteReportedMessageDialog({ entry, onCancel, onDone, onGone }:
 
   return (
     <ConfirmDialog
-      title="Excluir mensagem?"
-      message={`A mensagem de @${entry.author.nickname} sai do diário «${entry.diary.title}» para sempre, e as denúncias dela são fechadas.`}
-      confirmLabel="Excluir mensagem"
-      pendingLabel="Excluindo…"
+      title={texts.question}
+      message={texts.consequence}
+      confirmLabel={texts.action}
+      pendingLabel={texts.pending}
       tone="danger"
       pending={remove.isPending}
       error={remove.isError ? reportFailureMessage(remove.error) : undefined}
@@ -76,19 +80,21 @@ interface Suspension {
 /**
  * «Suspender @apelido» (docs/specs/diaries.md, «Reports and moderation»): 7 days, 30 days or no
  * end («Sem prazo», a ban), a required «Motivo» that is recorded, and «Excluir a mensagem
- * também». The reports close; the message stays unless that box is checked.
+ * também» («Remover …» for a discussion's). The reports close; the message stays unless that box
+ * is checked.
  */
 export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogProps) {
   const reasonRef = useRef<HTMLTextAreaElement>(null);
   const noteId = useId();
   const [reasonFieldError, setReasonFieldError] = useState<string | undefined>(undefined);
   const fieldAlert = useFieldAlert();
+  const removal = reportRemoval(entry);
 
   const suspend = useMutation({
     mutationFn: (suspension: Suspension) =>
       reportsApi.suspend(entry.messageId, suspension.duration, suspension.reason, suspension.deleteMessage),
     onSuccess: (_answer, suspension) => {
-      onDone(suspendedMessage(entry.author.nickname, suspension.duration, suspension.deleteMessage));
+      onDone(suspendedMessage(entry.author.nickname, suspension.duration, suspension.deleteMessage ? removal.alsoDone : null));
     },
     onError: (error) => {
       if (isReportRefusal(error, 'notFound')) {
@@ -155,7 +161,7 @@ export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogP
         errorMessages={reasonMessages}
         sizeClassName="min-h-24"
       />
-      <CheckboxField label="Excluir a mensagem também" name="deleteMessage" />
+      <CheckboxField label={removal.alsoLabel} name="deleteMessage" />
     </FormDialog>
   );
 }

@@ -1,6 +1,6 @@
 # Discussões (v1)
 
-- Date: 2026-12-14. Status: contract written ([`contracts/discussions/v1/`](../../contracts/discussions/v1/README.md)), with its validator (`src/features/discussoes/api/discussionsContract.ts`) and the MSW mocks (`src/mocks/discussionsHandlers.ts`); the screens are built against the mocks under `src/features/discussoes/` and routed by the development server only (decisions, 2026-12-14). og-lab-be's routes, the moderation block and the release come in the next phases of the plan.
+- Date: 2026-12-14. Status: contract written ([`contracts/discussions/v1/`](../../contracts/discussions/v1/README.md)), with its validator (`src/features/discussoes/api/discussionsContract.ts`) and the MSW mocks (`src/mocks/discussionsHandlers.ts`); the screens are built against the mocks under `src/features/discussoes/` and routed by the development server only (decisions, 2026-12-14). the «Moderação» block and the reports in «Gestão» › «Denúncias» are built too (plan phase 5, decisions 2026-12-14). Wiring the app to og-lab-be and the release come in the next phases of the plan.
 - Sources: the [«Discussões» plan](https://claude.ai/artifact/SRZCg3ARAxgnB31yZgrnz1) approved by the owner on 2026-12-13, and version **B, «Mosaico de temas»**, of the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) (boards `DiscussoesB`, `DiscussoesBTema`, `DiscussoesBDiscussao`, `DiscussoesBNova` and their `Celular` boards), chosen on 2026-12-13, without the «‹ Dúvidas» button on the topic screen. The canvas holds the layout; this spec states behaviour.
 - Look: the mosaic ([design-system.md](../design-system.md#mosaic)).
 
@@ -53,8 +53,9 @@ Início: «Feeds fixados» shows the member's pinned discussions, up to 10 pinne
 ## Moderation
 
 - In place, on the discussion: lock and unlock, feature at the top of its forum, move to another forum (needs `moderate` on both; the topics are cleared), remove the discussion or a message, always with a reason.
+- **The «Moderação» tile**, under «Sobre» and shown to a holder of `moderate` only, says «Só quem modera vê este bloco.» and holds «Destacar no fórum» (then «Remover destaque»), «Trancar discussão» (then «Destrancar discussão»), «Mover para outro fórum» and «Remover discussão». Moving opens a dialog with the other forums; removing asks for a «Motivo» (1 to 500 characters) and goes back to the forum or topic with «Discussão removida.». A reply's actions gain «Remover», with the same «Motivo»; it then shows «Mensagem removida pela moderação.».
 - **A removal deletes nothing**: it hides the discussion from everyone, or shows the message as removed, and og-lab-be keeps who, when and why in the audit log. An author deleting their own message is still final, as in Diários.
-- **Reports** of discussion messages are stored from v1; they join «Gestão» › «Denúncias», marked with their source, in plan phase 5 (contract, readings chosen 12).
+- **Reports** of discussion messages join «Gestão» › «Denúncias», marked with their source (contract, readings chosen 12; [diaries.md](diaries.md), «Reports and moderation»). There, removing a reported reply is the moderation's removal, and removing a reported opening message removes the discussion.
 
 ## Limits
 

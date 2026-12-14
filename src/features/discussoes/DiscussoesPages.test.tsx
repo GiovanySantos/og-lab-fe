@@ -1,11 +1,13 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   type DiscussionWriteScenario,
   type DiscussionsScenario,
   discussionsHandlers,
+  mockDiscussionRemovals,
   resetMockDiscussions,
 } from '../../mocks/discussionsHandlers';
 import { renderRoute } from '../../test/renderRoute';
@@ -365,6 +367,7 @@ describe('Discussões, a discussion', () => {
     const confirm = await screen.findByRole('dialog', { name: 'Apagar esta discussão?' });
     await user.click(within(confirm).getByRole('button', { name: 'Apagar' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Extração' })).toBeInTheDocument();
+    expect(await screen.findByText('Discussão apagada.')).toBeInTheDocument();
   });
 
   it('answers an unknown discussion as missing', async () => {
@@ -386,5 +389,152 @@ describe('Discussões, a discussion', () => {
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Tripes no fundo das folhas, e agora?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: '‹ Dúvidas › Pragas' })).toBeInTheDocument();
+  });
+});
+
+describe('Discussões, the moderation in place', () => {
+  function moderation() {
+    return screen.getByRole('region', { name: 'Moderação' });
+  }
+
+  async function openAsModerator(id = folhas) {
+    const view = renderRoute(discussionPath(id), { session: 'admin' });
+    await screen.findByRole('region', { name: 'Moderação' });
+    return view;
+  }
+
+  it('is shown to a holder of «moderate» only, with its note', async () => {
+    await openAsModerator();
+    expect(moderation()).toHaveTextContent('Só quem modera vê este bloco.');
+    expect(within(moderation()).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Destacar no fórum',
+      'Trancar discussão',
+      'Mover para outro fórum',
+      'Remover discussão',
+    ]);
+  });
+
+  it('is not shown to a member', async () => {
+    renderRoute(discussionPath(folhas));
+
+    await screen.findByRole('region', { name: 'Sobre' });
+    expect(screen.queryByRole('region', { name: 'Moderação' })).not.toBeInTheDocument();
+  });
+
+  it('features and locks the discussion, and undoes both', async () => {
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    await user.click(within(moderation()).getByRole('button', { name: 'Destacar no fórum' }));
+    expect(await screen.findByText('Discussão destacada no fórum.')).toBeInTheDocument();
+    await user.click(await within(moderation()).findByRole('button', { name: 'Remover destaque' }));
+    expect(await screen.findByText('Destaque removido.')).toBeInTheDocument();
+
+    await user.click(await within(moderation()).findByRole('button', { name: 'Trancar discussão' }));
+    expect(await screen.findByText('Discussão trancada.')).toBeInTheDocument();
+    // A moderator still replies in a locked discussion, so the lock shows in place of the box.
+    expect(await screen.findByText('Discussão trancada pela moderação.')).toBeInTheDocument();
+    await user.click(await within(moderation()).findByRole('button', { name: 'Destrancar discussão' }));
+    expect(await screen.findByText('Discussão destrancada.')).toBeInTheDocument();
+  });
+
+  it('moves the discussion to another forum, its topics cleared', async () => {
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    await user.click(within(moderation()).getByRole('button', { name: 'Mover para outro fórum' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mover para outro fórum' });
+    expect(dialog).toHaveTextContent('Os temas saem, porque cada fórum tem os seus.');
+    const breeders = within(dialog).getByRole('radio', { name: 'Breeders, chunckers e crossers' });
+    expect(breeders).toBeChecked();
+    expect(breeders).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Mover' }));
+
+    expect(await screen.findByText('Discussão movida para «Breeders, chunckers e crossers».')).toBeInTheDocument();
+    const about = screen.getByRole('region', { name: 'Sobre' });
+    expect(within(about).getByText('Breeders, chunckers e crossers')).toBeInTheDocument();
+    expect(within(about).queryByRole('list', { name: 'Temas' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('shows a refused move in its dialog', async () => {
+    useScenarios('default', 'forbidden');
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    await user.click(within(moderation()).getByRole('button', { name: 'Mover para outro fórum' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mover para outro fórum' });
+    await user.click(within(dialog).getByRole('button', { name: 'Mover' }));
+    expect(await within(dialog).findByText('Sua conta não pode fazer isso em Discussões.')).toBeInTheDocument();
+  });
+
+  it('reads the discussion again when it changed meanwhile', async () => {
+    useScenarios('default', 'stale');
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    await user.click(within(moderation()).getByRole('button', { name: 'Trancar discussão' }));
+    expect(
+      await screen.findByText('Esta discussão mudou em outra aba. Os dados foram atualizados: confira e salve de novo.'),
+    ).toBeInTheDocument();
+  });
+
+  it('removes the discussion with a required reason, and goes back to its topic', async () => {
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    await user.click(within(moderation()).getByRole('button', { name: 'Remover discussão' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remover discussão?' });
+    const reason = within(dialog).getByRole('textbox', { name: 'Motivo' });
+    expect(reason).toHaveFocus();
+    await user.click(within(dialog).getByRole('button', { name: 'Remover discussão' }));
+    expect(await within(dialog).findByText('Escreva o motivo.')).toBeInTheDocument();
+    expect(mockDiscussionRemovals()).toEqual([]);
+
+    await user.type(reason, ' Duplicada. ');
+    await user.click(within(dialog).getByRole('button', { name: 'Remover discussão' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Orgânico' })).toBeInTheDocument();
+    expect(await screen.findByText('Discussão removida.')).toBeInTheDocument();
+    expect(mockDiscussionRemovals()).toEqual([{ targetId: folhas, by: 'bruno', reason: 'Duplicada.' }]);
+  });
+
+  it('removes a reply with a reason, leaving its place in the feed', async () => {
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    const feed = screen.getByRole('region', { name: 'Mensagens' });
+    const opening = messageRow(await within(feed).findByText(/As de baixo começaram/));
+    expect(within(opening).queryByRole('button', { name: 'Remover' })).not.toBeInTheDocument();
+    const reply = messageRow(within(feed).getByText(/Tá na semana 3/));
+    await user.click(within(reply).getByRole('button', { name: 'Remover' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remover mensagem?' });
+    expect(dialog).toHaveTextContent('A mensagem de @cobalo passa a aparecer como «Mensagem removida pela moderação.» para todos.');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo' }), 'Fora do tema.');
+    await user.click(within(dialog).getByRole('button', { name: 'Remover mensagem' }));
+
+    expect(await screen.findByText('Mensagem removida.')).toBeInTheDocument();
+    expect(within(feed).queryByText(/Tá na semana 3/)).not.toBeInTheDocument();
+    expect(within(feed).getAllByText('Mensagem removida pela moderação.')).toHaveLength(2);
+  });
+
+  it('reads the feed again when the message is already gone', async () => {
+    const user = userEvent.setup();
+    await openAsModerator();
+
+    const feed = screen.getByRole('region', { name: 'Mensagens' });
+    const reply = messageRow(await within(feed).findByText(/Tá na semana 3/));
+    await user.click(within(reply).getByRole('button', { name: 'Remover' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remover mensagem?' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo' }), 'Fora do tema.');
+    // Another moderator removes it meanwhile.
+    useScenarios('default');
+    resetMockDiscussions();
+    server.use(
+      http.post('/discussions/:id/messages/:messageId/removal', () => HttpResponse.json({ error: 'Not found.' }, { status: 404 })),
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Remover mensagem' }));
+    expect(
+      await within(dialog).findByText('Esta discussão não existe mais ou você não tem acesso a ela.'),
+    ).toBeInTheDocument();
   });
 });

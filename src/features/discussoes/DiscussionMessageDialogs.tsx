@@ -8,6 +8,7 @@ import { TextAreaField } from '../../components/TextAreaField';
 import { useToast } from '../../components/toastContext';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import { discussionKeys, discussionsApi, updateFeed } from './api/discussionsApi';
+import { ReasonDialog } from './DiscussionModeration';
 import {
   type DiscussionMessage,
   cleanText,
@@ -88,12 +89,16 @@ export function DeleteDiscussionMessageDialog({
   message,
   onClose,
   returnFocusRef,
-}: MessageDialogProps & { readonly returnFocusRef?: RefObject<HTMLElement | null> }) {
+}: MessageDialogProps & {
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
+}) {
   const queryClient = useQueryClient();
   const showToast = useToast();
   const drop = () => {
     updateFeed(queryClient, discussionId, (messages) => messages.filter((item) => item.id !== message.id));
-    void queryClient.invalidateQueries({ queryKey: discussionKeys.discussion(discussionId) });
+    void queryClient.invalidateQueries({
+      queryKey: discussionKeys.discussion(discussionId),
+    });
   };
 
   const remove = useMutation({
@@ -154,6 +159,62 @@ export function ReportDiscussionMessageDialog({ discussionId, message, onClose }
         report.mutate();
       }}
       onCancel={onClose}
+    />
+  );
+}
+
+/**
+ * «Remover mensagem?»: the moderation's removal, with its «Motivo». The message stays in the
+ * feed as «Mensagem removida pela moderação.» (contract, readings chosen 9).
+ */
+export function RemoveDiscussionMessageDialog({
+  discussionId,
+  message,
+  onClose,
+  returnFocusRef,
+}: MessageDialogProps & {
+  readonly returnFocusRef?: RefObject<HTMLElement | null>;
+}) {
+  const queryClient = useQueryClient();
+  const showToast = useToast();
+
+  return (
+    <ReasonDialog
+      title="Remover mensagem?"
+      message={`A mensagem de @${message.author.nickname} passa a aparecer como «Mensagem removida pela moderação.» para todos. O motivo fica registrado.`}
+      submitLabel="Remover mensagem"
+      remove={(reason) => discussionsApi.removeMessage(discussionId, message.id, reason)}
+      onRemoved={() => {
+        updateFeed(queryClient, discussionId, (messages) =>
+          messages.map((item) =>
+            item.id === message.id
+              ? {
+                  ...item,
+                  text: null,
+                  removed: true,
+                  canEdit: false,
+                  canDelete: false,
+                  canReport: false,
+                  canRemove: false,
+                }
+              : item,
+          ),
+        );
+        void queryClient.invalidateQueries({
+          queryKey: discussionKeys.discussion(discussionId),
+        });
+        onClose();
+        showToast('Mensagem removida.');
+      }}
+      onFailed={(error) => {
+        if (isDiscussionRefusal(error, 'notFound')) {
+          void queryClient.invalidateQueries({
+            queryKey: discussionKeys.messages(discussionId),
+          });
+        }
+      }}
+      onCancel={onClose}
+      returnFocusRef={returnFocusRef}
     />
   );
 }

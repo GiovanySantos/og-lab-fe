@@ -126,6 +126,13 @@ export interface DiscussionDraft {
   readonly text: string;
 }
 
+/** The moderation flags and forum a `PUT .../moderation` saves, the current values for what stays. */
+export interface DiscussionModeration {
+  readonly locked: boolean;
+  readonly featured: boolean;
+  readonly forumId: string;
+}
+
 export const discussionsApi = {
   read: (id: string, signal: AbortSignal): Promise<Discussion> =>
     requestJson('GET', discussionPaths.discussion(id), { parse: parseDiscussionBody, signal }),
@@ -161,6 +168,25 @@ export const discussionsApi = {
     }),
   deleteMessage: (id: string, messageId: string): Promise<null> =>
     requestJson('DELETE', discussionPaths.message(id, messageId), { parse: parseNoContent, signal: writeSignal() }),
+  moderate: (discussion: Discussion, change: Partial<DiscussionModeration>): Promise<Discussion> =>
+    requestJson('PUT', discussionPaths.moderation(discussion.id), {
+      body: {
+        locked: change.locked ?? discussion.locked,
+        featured: change.featured ?? discussion.featured,
+        forumId: change.forumId ?? discussion.forum.id,
+        expectedUpdatedAt: discussion.updatedAt,
+      },
+      parse: parseDiscussionBody,
+      signal: writeSignal(),
+    }),
+  removeByModeration: (id: string, reason: string): Promise<null> =>
+    requestJson('POST', discussionPaths.removal(id), { body: { reason }, parse: parseNoContent, signal: writeSignal() }),
+  removeMessage: (id: string, messageId: string, reason: string): Promise<null> =>
+    requestJson('POST', discussionPaths.messageRemoval(id, messageId), {
+      body: { reason },
+      parse: parseNoContent,
+      signal: writeSignal(),
+    }),
   report: (id: string, messageId: string): Promise<null> =>
     requestJson('POST', discussionPaths.reports(id, messageId), { parse: parseNoContent, signal: writeSignal() }),
 };
