@@ -49,7 +49,7 @@
           ]
         },
         {
-          "id": "discussoes.duvidas",
+          "id": "diarios",
           "actions": [
             "view",
             "participate",
@@ -57,7 +57,7 @@
           ]
         },
         {
-          "id": "diarios",
+          "id": "discussoes.duvidas",
           "actions": [
             "view",
             "participate",

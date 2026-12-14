@@ -125,6 +125,16 @@
         }
       },
       {
+        "targetId": "parceiros.empreendedores",
+        "action": "create-space",
+        "rule": {
+          "levelAndPlan": null,
+          "roleIds": [
+            "00000000-0000-4000-8000-000000000305"
+          ]
+        }
+      },
+      {
         "targetId": "discussoes.breeders",
         "action": "view",
         "rule": {
@@ -155,16 +165,6 @@
             "minPlanId": "basic"
           },
           "roleIds": []
-        }
-      },
-      {
-        "targetId": "parceiros.empreendedores",
-        "action": "create-space",
-        "rule": {
-          "levelAndPlan": null,
-          "roleIds": [
-            "00000000-0000-4000-8000-000000000305"
-          ]
         }
       }
     ]

@@ -122,10 +122,10 @@ describe('the access mocks', () => {
       'diarios.view',
       'diarios.participate',
       'diarios.create-space',
+      'parceiros.empreendedores.create-space',
       'discussoes.breeders.view',
       'discussoes.breeders.participate',
       'discussoes.breeders.create-space',
-      'parceiros.empreendedores.create-space',
     ]);
 
     expect(parseRuleBody(await json(request('PUT', path, token, { rule: null, expectedRule: rule })))).toEqual({ targetId: 'diarios', action: 'participate', rule: null });
