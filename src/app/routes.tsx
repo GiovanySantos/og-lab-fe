@@ -73,6 +73,33 @@ const dadosRoute: RouteObject = {
   ],
 };
 
+/**
+ * Discussões (docs/specs/discussions.md): the topics' mosaic, a forum's or a topic's list and a
+ * discussion, each its own chunk. Built against the mocks and routed only by the development
+ * server until og-lab-be serves `/discussions` (plan phase 6); the menu keeps «Em breve».
+ */
+const discussoesRoute: RouteObject = {
+  path: 'discussoes',
+  children: [
+    {
+      index: true,
+      lazy: async () => ({
+        Component: (await import('../features/discussoes/DiscussionsHomePage')).DiscussionsHomePage,
+      }),
+    },
+    {
+      path: 'd/:id',
+      lazy: async () => ({ Component: (await import('../features/discussoes/DiscussionPage')).DiscussionPage }),
+    },
+    {
+      path: ':forum/:topic?',
+      lazy: async () => ({
+        Component: (await import('../features/discussoes/DiscussionListPage')).DiscussionListPage,
+      }),
+    },
+  ],
+};
+
 /** The Academia OG and its live class page, built but not routed in the app yet. */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -125,6 +152,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
           lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
         },
         ...areaRoutes,
+        ...(import.meta.env.DEV ? [discussoesRoute] : []),
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },

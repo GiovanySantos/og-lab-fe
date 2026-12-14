@@ -905,3 +905,11 @@ Decided by: owner (approved the plan and screens version B on 2026-12-13; confir
 - **One engine.** Política, Biblioteca, Curadoria and the Grupo da T.I. get their forums later on the same contract shape, each on a page of its own area.
 - **Limits.** 5 new discussions an hour and 30 messages a minute per account, with Diários's.
 
+## 2026-12-14: Discussões, the screens against the mocks
+
+Decided by: owner (screens version B, 2026-12-13), Tech Lead (how). Plan phase 4; recorded in [specs/discussions.md](specs/discussions.md).
+
+- **Routes.** `/discussoes` (the topics' mosaic), `/discussoes/:forum` and `/discussoes/:forum/:topic` (a forum's or a topic's list) and `/discussoes/d/:id` (a discussion), each its own chunk. They are routed **only by the development server** (`import.meta.env.DEV`) until og-lab-be serves `/discussions` (phase 6): the published app answers the not-found page there, and the menu keeps «Discussões» as «Em breve».
+- **Dates as in Diários.** The canvas writes «há 12 min»; the lists show the day of the last activity as dd/mm/aaaa, the app's rule for dates since 2026-12-11.
+- **The answer.** The author marks a reply as the answer from the reply's own actions («Marcar como resposta»), which also resolves the discussion; «Marcar resolvida» in «Sobre» resolves it with no answer, and «Reabrir» opens it again.
+- **Moderation in the app** (the «Moderação» block of the canvas) comes in phase 5, with og-lab-be's moderation routes.
