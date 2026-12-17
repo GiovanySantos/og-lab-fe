@@ -948,3 +948,11 @@ Decided by: owner (chose direction C and approved the screens C1, P1, E2 and M1 
 - **Every change is reviewed.** The owner edits a draft in place and sends it; the moderation approves or refuses with a reason, and may pause a space with a reason. Members see only what was approved. Decisions and pauses write audit rows; suspending an owner stays with admins.
 - **No photos until image storage exists.** `imageUrl` and `photoUrl` are `null` in v1 and the app shows a placeholder; the storage round adds them, with og-lab-be stripping every photo's metadata.
 - **Reports** («Reportar um problema com o parceiro») are stored from v1 and join «Denúncias» in a later round.
+
+## 2026-12-17: Parceiros, the members' screens against the mocks
+
+Decided by: owner (the boards C1 and P1 and their phone versions), Tech Lead (how). Recorded in [specs/partners.md](specs/partners.md) and the design system's «Parceiros».
+
+- **Routed by the development server only.** The members' pages (`/parceiros`, `/parceiros/secao/:section`, `/parceiros/busca`, `/parceiros/cupons`, `/parceiros/:id`) are built against the mocks and routed only when `import.meta.env.DEV`, as Discussões's were before og-lab-be served them; «Parceiros» stays «Em breve» in the menu, and `/partners` joins the dev proxy and the hosting Worker with the release.
+- **A section's list, the search and the coupons are pages of their own**, which C1's «Ver todos ›» links and its search lead to; the boards draw only the entrance and the partner's page.
+- **A report is one line.** The contract takes a report's text without line breaks, so the line breaks a member types in «O que aconteceu?» become spaces before the text is checked and sent, instead of an error about a character.
