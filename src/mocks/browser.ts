@@ -15,6 +15,7 @@ import { readDiscussionsScenario, resetMockDiscussions } from './discussionsHand
 import { readNoticesScenario, readRulesScenario, resetMockHome } from './homeHandlers';
 import { readMeetingScenario } from './liveHandlers';
 import { type MockAccount, findMockAccountByEmail, mockAccounts, resetMockDirectory } from './mockDirectory';
+import { readPartnersScenario, resetMockPartners } from './partnersHandlers';
 import { type MockLinkType, onMockMail, restoreMockLink } from './mockMailbox';
 import { readProfileScenario, resetMockProfiles } from './profileHandlers';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
@@ -40,6 +41,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
     readReportsScenario(params.get('reports')),
   );
   resetMockDiscussions(readDiscussionsScenario(params.get('discussions')));
+  resetMockPartners(readPartnersScenario(params.get('partners')));
 
   const worker = setupWorker(...devHandlers(params, mode));
 

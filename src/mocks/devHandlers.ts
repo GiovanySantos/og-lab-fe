@@ -12,6 +12,7 @@ import {
   readReportsScenario,
 } from './diariesHandlers';
 import { discussionsHandlers, readDiscussionWriteScenario, readDiscussionsScenario } from './discussionsHandlers';
+import { partnersHandlers, readPartnerWriteScenario, readPartnersScenario } from './partnersHandlers';
 import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiariesHandlers';
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
@@ -28,11 +29,11 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home, diaries and discussions mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home, diaries, discussions and partners mocks
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions` and `discussionWrites` parameters then have
+ * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `partners` and `partnerWrites` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -80,6 +81,11 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...discussionsHandlers({
       discussions: readDiscussionsScenario(params.get('discussions')),
       writes: readDiscussionWriteScenario(params.get('discussionWrites')),
+      session,
+    }),
+    ...partnersHandlers({
+      partners: readPartnersScenario(params.get('partners')),
+      writes: readPartnerWriteScenario(params.get('partnerWrites')),
       session,
     }),
   ];

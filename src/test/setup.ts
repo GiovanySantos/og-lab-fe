@@ -8,6 +8,7 @@ import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockDiscussions } from '../mocks/discussionsHandlers';
 import { resetMockHome } from '../mocks/homeHandlers';
 import { resetMockDirectory } from '../mocks/mockDirectory';
+import { resetMockPartners } from '../mocks/partnersHandlers';
 import { resetMockProfiles } from '../mocks/profileHandlers';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
@@ -39,6 +40,7 @@ afterEach(async () => {
   resetMockHome();
   resetMockDiaries();
   resetMockDiscussions();
+  resetMockPartners();
 
   const unexpected = unhandledRequests.splice(0);
   if (unexpected.length > 0) {

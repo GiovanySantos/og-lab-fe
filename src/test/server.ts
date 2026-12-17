@@ -9,6 +9,7 @@ import { diariesHandlers } from '../mocks/diariesHandlers';
 import { discussionsHandlers } from '../mocks/discussionsHandlers';
 import { homeHandlers } from '../mocks/homeHandlers';
 import { liveHandlers } from '../mocks/liveHandlers';
+import { partnersHandlers } from '../mocks/partnersHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
 import { publicDiariesHandlers } from '../mocks/publicDiariesHandlers';
 import { sessionHandlers } from '../mocks/sessionHandlers';
@@ -27,4 +28,5 @@ export const server = setupServer(
   ...publicDiariesHandlers(),
   ...diariesHandlers({ diaries: 'default' }),
   ...discussionsHandlers({ discussions: 'default' }),
+  ...partnersHandlers({ partners: 'default' }),
 );

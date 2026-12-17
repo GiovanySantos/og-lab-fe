@@ -1,0 +1,64 @@
+# Parceiros (v1)
+
+- Date: 2026-12-17. Status: contract written ([`contracts/partners/v1/`](../../contracts/partners/v1/README.md)), with its validator (`src/features/parceiros/api/partnersContract.ts`) and the MSW mocks (`src/mocks/partnersHandlers.ts`). The screens, the reports in «Gestão» › «Denúncias», og-lab-be's routes and the release follow in later rounds; until then «Parceiros» stays «Em breve» in the menu.
+- Sources: the «Parceiros» plan (direction C) and the screens the owner approved one at a time on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) between 2026-12-14 and 2026-12-17: **C1** (the entrance), **P1** (a partner's page, with the showcase), **E2** (editing in place) and **M1** (the moderation's queue and detail), each with its `Celular` board. The canvas holds the layout; this spec states behaviour.
+
+## What a partner space is
+
+A space is a partner's page inside OG Lab: who they are, how to reach them, the coupons they give members, and a **showcase** of products. It is not a shop: products have a photo, a name and a description, **no price and no sale** (owner, 2026-12-14). Nothing is bought through the app; the links take the member to the partner.
+
+- **Profile**: name (2 to 60 characters), headline (2 to 80), description (1 to 600, line breaks kept), location and delivery (up to 60 each, optional), up to 5 tags, and an image.
+- **Links**: up to 4, each a label and an `https://` address, opened in a new tab.
+- **Coupons**: up to 10, each a whole percentage from 1 to 100, a code (3 to 20 capital letters and digits), what it covers, and an optional last day. An expired coupon leaves the members' pages on its own and stays in the owner's draft until removed.
+- **Showcase**: up to 30 products, in the owner's order, shown as a carousel with every product and no «Ver todos» (owner, 2026-12-14).
+- **Photos**: there is no image storage yet, so the image and every product photo are a placeholder and the contract sends `null`. When storage exists, the contract gains the URLs, and og-lab-be strips every photo of all its metadata before storing it, as every photo in OG Lab.
+
+## Sections
+
+Fixed, created by og-lab-be's migrations with the catalogue pages:
+
+| Section | Page | Who keeps a space | Weight on the entrance (C1) |
+|---|---|---|---|
+| «Parceiros OG Lab» | `parceiros.oficiais` | the «Parceiro OG Lab» function | two cards, a little larger |
+| «Empreendedores» | `parceiros.empreendedores` | the «Empreendedor» function | a list |
+| «Criadores de conteúdo» | `parceiros.criadores` | the «Criador de conteúdo» function | larger, beside «Cupons» |
+
+An account keeps at most one space per section. The functions are given by admins in «Gestão», as every function.
+
+## Access
+
+| Action | Target | What it opens | Seeded rule |
+|---|---|---|---|
+| `view` | `parceiros` (and so each section page) | the entrance, the lists, a partner's page, «Reportar um problema com o parceiro» | `novato` on `basic` |
+| `create-space` | `parceiros.<section>` | keeping a space in that section | the section's function |
+| `moderate` | `parceiros` | the review queue, approving, refusing, pausing | the Moderador function |
+
+Every route decides again on the server; the app only reflects `GET /access/me` and each body's `can` flags. Admins pass everything.
+
+## Review
+
+Every change goes through the moderation before members see it (owner, 2026-12-14):
+
+1. The owner edits a **draft** in place (E2). Saving keeps the draft; the published page stays as it was.
+2. «Enviar para revisão» sends the draft: it waits in the moderation's queue. Saving again while it waits takes it back out of the queue.
+3. The moderation (M1) sees the queue, oldest first, with what each sending changes (new space, profile, links, coupons and products added, changed or removed) and the published and proposed versions side by side. It **approves** (the draft is published) or **refuses with a reason** (the owner sees the reason; the published page stays).
+4. «Descartar» drops the draft back to the published page; a space never published is deleted.
+
+The moderation may also **pause** a space with a reason, hiding it from members until it is unpaused; the owner sees the pause and its reason, never who decided. Each decision and pause writes an audit row. Suspending an owner stays with admins.
+
+## Screens
+
+| Screen | Board | Notes |
+|---|---|---|
+| Parceiros | `ParceirosC1`, `ParceirosC1Celular` | «Parceiros OG Lab» with two cards, «Criadores de conteúdo» and «Cupons» (the best coupons with their code and percentage) larger, «Empreendedores» as a list; a search. |
+| Parceiro | `ParceiroP1`, `ParceiroP1Celular` | The profile card, the coupons, the showcase carousel with every product, the links; «Reportar um problema com o parceiro» as a small button in the card's bottom-right corner. |
+| Meu espaço | `ParceiroE2`, `ParceiroE2Celular` | The partner's own page, edited in place, with the review state and «Enviar para revisão». |
+| Moderação | `ModeracaoM1`, `ModeracaoM1Celular` | The queue with the filters «Para revisar», «Pausados» and «Todos» with their counts, and the detail with what changed and what did not, «Aprovar», «Recusar com motivo» and «Pausar parceiro». |
+
+## Reports
+
+«Reportar um problema com o parceiro» sends a short text (a coupon that does not work, a broken link). One open report per member and space. Reports are stored from v1 and reach «Gestão» › «Denúncias», marked with their source, in a later round, as Discussões's did.
+
+## Out of v1
+
+Image storage and real photos, prices and sales, reviews or ratings by members, coupon redemption tracking, a partner's analytics, notifications, and creating a section from a screen.
