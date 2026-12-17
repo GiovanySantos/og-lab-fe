@@ -938,3 +938,13 @@ Decided by: owner (plan, 2026-12-13, phase 6), Tech Lead (how). og-lab-be serves
 ## 2026-12-14: Parceiros moves to the sixth place of the menu
 
 Decided by: owner. The main navigation now lists, in order: Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais, Política, Biblioteca (`src/app/shell/navigation.ts`). Parceiros is still "Em breve" until its area is built; only its place changes.
+
+## 2026-12-17: Parceiros, a reviewed showcase of partners, coupons and products
+
+Decided by: owner (chose direction C and approved the screens C1, P1, E2 and M1 and their phone versions between 2026-12-14 and 2026-12-17; set the showcase and review rules on 2026-12-14), Tech Lead (how). Recorded in [specs/partners.md](specs/partners.md) and [`contracts/partners/v1/`](../contracts/partners/v1/README.md).
+
+- **Three fixed sections, each a catalogue page.** «Parceiros OG Lab» (`parceiros.oficiais`), «Empreendedores» (`parceiros.empreendedores`) and «Criadores de conteúdo» (`parceiros.criadores`). Every member views them; `create-space` on a section goes to its function (Parceiro OG Lab, Empreendedor, Criador de conteúdo), and `moderate` on `parceiros` to Moderador. One space per account and section.
+- **A showcase, not a shop.** Products have a photo, a name and a description, with no price and no sale; the showcase is a carousel of every product. Coupons show their code and percentage and expire on their own.
+- **Every change is reviewed.** The owner edits a draft in place and sends it; the moderation approves or refuses with a reason, and may pause a space with a reason. Members see only what was approved. Decisions and pauses write audit rows; suspending an owner stays with admins.
+- **No photos until image storage exists.** `imageUrl` and `photoUrl` are `null` in v1 and the app shows a placeholder; the storage round adds them, with og-lab-be stripping every photo's metadata.
+- **Reports** («Reportar um problema com o parceiro») are stored from v1 and join «Denúncias» in a later round.
