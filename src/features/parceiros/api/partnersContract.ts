@@ -655,6 +655,7 @@ export const partnerRefusals = {
   notFound: { status: 404, error: 'Not found.' },
   forbidden: { status: 403, error: 'This request cannot use partners.' },
   stale: { status: 409, error: 'The partner space changed since it was read.' },
+  nicknameRequired: { status: 409, error: 'This account needs a nickname first.' },
   spaceExists: { status: 409, error: 'This account already has a space in this section.' },
   nothingToSubmit: { status: 409, error: 'There are no changes to submit.' },
   notPending: { status: 409, error: 'The partner space has nothing waiting for review.' },
@@ -672,6 +673,7 @@ export const partnerFailureTexts = {
   notFound: 'Este parceiro não existe mais ou você não tem acesso a ele.',
   forbidden: 'Sua conta não pode fazer isso em Parceiros.',
   stale: 'Este espaço mudou em outra aba. Os dados foram atualizados: confira e salve de novo.',
+  nicknameRequired: 'Escolha seu @apelido no Início antes de criar um espaço.',
   spaceExists: 'Você já tem um espaço nesta seção.',
   nothingToSubmit: 'Não há alterações para enviar à moderação.',
   notPending: 'Este espaço não está mais aguardando revisão.',
@@ -680,7 +682,7 @@ export const partnerFailureTexts = {
   unavailable: 'Não foi possível concluir agora. Tente de novo em instantes.',
 } as const;
 
-const refusalOrder: readonly PartnerRefusal[] = ['notFound', 'forbidden', 'stale', 'spaceExists', 'nothingToSubmit', 'notPending'];
+const refusalOrder: readonly PartnerRefusal[] = ['notFound', 'forbidden', 'stale', 'nicknameRequired', 'spaceExists', 'nothingToSubmit', 'notPending'];
 
 /** The pt-BR text for a failed partners request. */
 export function partnerFailureMessage(error: unknown): string {

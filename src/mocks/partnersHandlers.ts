@@ -4,6 +4,7 @@ import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import couponsDefault from '../../contracts/partners/v1/coupons.default.json';
 import forbidden from '../../contracts/partners/v1/forbidden.json';
 import invalidInput from '../../contracts/partners/v1/invalid-input.json';
+import nicknameRequired from '../../contracts/partners/v1/nickname-required.json';
 import noContent from '../../contracts/partners/v1/no-content.json';
 import notFound from '../../contracts/partners/v1/not-found.json';
 import notPending from '../../contracts/partners/v1/not-pending.json';
@@ -743,6 +744,9 @@ export function partnersHandlers(scenarios: {
         if (!canCreate(reader, sectionId)) {
           return fixtureResponse(forbidden);
         }
+        if (reader.nickname === null) {
+          return fixtureResponse(nicknameRequired);
+        }
         if (state.spaces.some((space) => space.sectionId === sectionId && isOwner(space, reader))) {
           return fixtureResponse(spaceExists);
         }
@@ -752,7 +756,7 @@ export function partnersHandlers(scenarios: {
           id: mockId(),
           sectionId,
           ownerId: reader.account.id,
-          owner: reader.nickname ?? reader.account.id,
+          owner: reader.nickname,
           published: null,
           publishedAt: null,
           draft: content,

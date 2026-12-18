@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import forbidden from '../../contracts/partners/v1/forbidden.json';
 import invalidInput from '../../contracts/partners/v1/invalid-input.json';
+import nicknameRequired from '../../contracts/partners/v1/nickname-required.json';
 import notFound from '../../contracts/partners/v1/not-found.json';
 import notPending from '../../contracts/partners/v1/not-pending.json';
 import nothingToSubmit from '../../contracts/partners/v1/nothing-to-submit.json';
@@ -38,6 +39,7 @@ import {
   readPartnersScenario,
   resetMockPartners,
 } from './partnersHandlers';
+import { resetMockProfiles } from './profileHandlers';
 import { issueMockSession } from './sessionHandlers';
 
 const growboxId = partnerDefault.body.partner.id;
@@ -235,6 +237,9 @@ describe('the partners mock against contracts/partners/v1', () => {
     expect(await answer(request('POST', partnerPaths.mine, token, { ...draft, content: { ...draft.content, imageUrl: null } }))).toEqual(refusedWith(invalidInput));
     expect(await answer(request('POST', partnerPaths.mine, token, '{'))).toEqual(refusedWith(invalidInput));
     expect(await answer(request('POST', partnerPaths.mine, token, { ...draft, content: { ...draft.content, description: 'a'.repeat(70_000) } }))).toEqual(refusedWith(invalidInput));
+    resetMockProfiles('new');
+    findMockAccount(anaId)?.roleIds.push('00000000-0000-4000-8000-000000000304');
+    expect(await answer(request('POST', partnerPaths.mine, token, { ...draft, section: 'oficiais' }))).toEqual(refusedWith(nicknameRequired));
   });
 
   it.each([
