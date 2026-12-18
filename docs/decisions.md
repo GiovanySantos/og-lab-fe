@@ -983,3 +983,10 @@ Decided by: Tech Lead (how), following the owner's Parceiros plan, whose last ro
 - **The API prefix on the app's origin.** `/partners` joins `apiPathPattern` (the Vite dev proxy) and `assets.run_worker_first` (the hosting Worker), in the same change, so the published area never reads the app's `index.html` in place of the API, as happened to Discussões (2026-12-14). No app route starts with `/partners`; the app's pages are `/parceiros`.
 - **The ways in from the entrance.** Above the mosaic, `MySpaceLinks` («Meu espaço: nome», «Criar meu espaço») and, for a holder of `moderate` on `parceiros`, «Moderação», as tonal pills on the page; nothing for a member without them. The tiles stay loading until `GET /partners/mine` and `GET /access/me` settle, so the row never pushes the mosaic once it shows (see the design system's «Layout stability»).
 - **Production waits for the owner.** The app reaches beta through `dev`; og-lab-be's migrations reach the beta and production databases, and «Deploy main» runs, only with the owner's OK.
+
+## 2026-12-18: A partner space needs a nickname
+
+Decided by: owner (what), Tech Lead (how); recorded in [contracts/partners/v1/](../contracts/partners/v1/README.md) (readings chosen 2) and [specs/partners.md](specs/partners.md).
+
+- **The rule.** Only an account with an `@apelido` creates a space: `POST /partners/mine` from an account without one answers `nickname-required.json` (409), after the access check and before `space-exists.json`, the guard `POST /diaries` and `POST /discussions` already have. Every member is asked for a nickname on Início at the first sign-in and can never clear it, so the guard should rarely fire; it closes the case where the moderation and «Denúncias» named an owner `sem-apelido`.
+- **The screen.** «Criar meu espaço» shows «Escolha seu @apelido no Início antes de criar um espaço.» in its form's alert, like its other refusals.

@@ -67,6 +67,8 @@ The members' pages, all under `/parceiros` (`parceirosPaths`):
 
 Above the entrance's mosaic, a row of pills leads to the other pages for whom they apply: «Meu espaço: nome» for each of the reader's spaces and «Criar meu espaço» when `canCreateIn` names a section (`GET /partners/mine`), and «Moderação» for a holder of `moderate` on `parceiros` (`GET /access/me`). A member with none of them sees no row. The mosaic's tiles stay loading until those two readings settle, so the row never pushes the mosaic once it shows.
 
+Creating a space needs an `@apelido` (owner, 2026-12-18): an account without one gets «Escolha seu @apelido no Início antes de criar um espaço.» on «Criar meu espaço» (`nickname-required.json`).
+
 A coupon's code is copied with «Copiar» and a toast says so. The links open in a new tab with `rel="noopener noreferrer"`. The partner's page offers «Editar meu espaço» when `can.edit` and «Ver na moderação» when `can.moderate`. «Reportar um problema com o parceiro» opens a dialog with «O que aconteceu?», 1 to 500 characters on one line: the line breaks a member types become spaces before the text is checked and sent.
 
 ## Reports

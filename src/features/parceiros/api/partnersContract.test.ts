@@ -5,6 +5,7 @@ import forbidden from '../../../../contracts/partners/v1/forbidden.json';
 import invalidInput from '../../../../contracts/partners/v1/invalid-input.json';
 import mineDefault from '../../../../contracts/partners/v1/mine.default.json';
 import mineNone from '../../../../contracts/partners/v1/mine.none.json';
+import nicknameRequired from '../../../../contracts/partners/v1/nickname-required.json';
 import notFound from '../../../../contracts/partners/v1/not-found.json';
 import notPending from '../../../../contracts/partners/v1/not-pending.json';
 import nothingToSubmit from '../../../../contracts/partners/v1/nothing-to-submit.json';
@@ -233,6 +234,7 @@ describe('the partners contract validator', () => {
       [partnerRefusals.notFound, notFound],
       [partnerRefusals.forbidden, forbidden],
       [partnerRefusals.stale, stale],
+      [partnerRefusals.nicknameRequired, nicknameRequired],
       [partnerRefusals.spaceExists, spaceExists],
       [partnerRefusals.nothingToSubmit, nothingToSubmit],
       [partnerRefusals.notPending, notPending],
@@ -249,6 +251,7 @@ describe('the partners contract validator', () => {
     expect(partnerFailureMessage(httpError(notFound))).toBe(partnerFailureTexts.notFound);
     expect(partnerFailureMessage(httpError(forbidden))).toBe(partnerFailureTexts.forbidden);
     expect(partnerFailureMessage(httpError(stale))).toBe(partnerFailureTexts.stale);
+    expect(partnerFailureMessage(httpError(nicknameRequired))).toBe(partnerFailureTexts.nicknameRequired);
     expect(partnerFailureMessage(httpError(spaceExists))).toBe(partnerFailureTexts.spaceExists);
     expect(partnerFailureMessage(httpError(nothingToSubmit))).toBe(partnerFailureTexts.nothingToSubmit);
     expect(partnerFailureMessage(httpError(notPending))).toBe(partnerFailureTexts.notPending);

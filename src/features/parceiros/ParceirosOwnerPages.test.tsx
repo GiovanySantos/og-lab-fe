@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import mineDefault from '../../../contracts/partners/v1/mine.default.json';
+import nicknameRequired from '../../../contracts/partners/v1/nickname-required.json';
 import spaceExists from '../../../contracts/partners/v1/space-exists.json';
 import { addOverride } from '../../mocks/accessStore';
 import { anaId, brunoId } from '../../mocks/mockDirectory';
@@ -422,6 +423,21 @@ describe('Criar meu espaço', () => {
     await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Toda semana.');
     await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
     expect(await screen.findByText('Você já tem um espaço nesta seção.')).toBeInTheDocument();
+  });
+
+  it('asks for the nickname first when the account has none', async () => {
+    setScenarios('owner');
+    letAnaCreate();
+    server.use(http.post(partnerPaths.mine, () => HttpResponse.json(nicknameRequired.body, { status: 409 })));
+    const user = userEvent.setup();
+    renderRoute(parceirosPaths.newSpace);
+
+    const form = await screen.findByRole('region', { name: 'Criar meu espaço' });
+    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Canal da Ana');
+    await user.type(within(form).getByRole('textbox', { name: 'Chamada' }), 'Vídeos.');
+    await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Toda semana.');
+    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
+    expect(await screen.findByText('Escolha seu @apelido no Início antes de criar um espaço.')).toBeInTheDocument();
   });
 
   it('offers to try again when the spaces cannot be read', async () => {
