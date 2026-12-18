@@ -633,7 +633,7 @@ describe('/gestao: «Denúncias»', () => {
     const reports = tile('Denúncias');
 
     expect(reports).toHaveClass('bg-tile-gold');
-    expect(within(reports).getByText('4 abertas')).toBeInTheDocument();
+    expect(within(reports).getByText('5 abertas')).toBeInTheDocument();
     expect(within(within(reports).getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('button')).toHaveLength(2);
     expect(within(reports).getByRole('link', { name: 'Revisar' })).toHaveAttribute('href', '/gestao/denuncias');
   });
@@ -648,7 +648,7 @@ describe('/gestao: «Denúncias»', () => {
 
     expect(await screen.findByText('Denúncias ignoradas. A mensagem continua no diário.')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(await within(tile('Denúncias')).findByText('3 abertas')).toBeInTheDocument();
+    expect(await within(tile('Denúncias')).findByText('4 abertas')).toBeInTheDocument();
   });
 
   it('suspends the author from the report, the suspension over the report', async () => {
@@ -711,7 +711,7 @@ describe('/gestao: «Denúncias»', () => {
     useReports('default');
     await user.click(within(reports).getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await within(tile('Denúncias')).findByText('4 abertas')).toBeInTheDocument();
+    expect(await within(tile('Denúncias')).findByText('5 abertas')).toBeInTheDocument();
   });
 
   it('says «Sua conta não tem acesso à gestão.» on a 403', async () => {

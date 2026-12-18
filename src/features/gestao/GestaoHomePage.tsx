@@ -17,7 +17,7 @@ import { LiveAccessDialog } from './liveAccess/LiveAccessDialog';
 import { type PeopleDialog, PeopleDialogs } from './people/PeopleDialogs';
 import { ReportDialog } from './reports/ReportDialog';
 import { reportKeys, useReports } from './reports/reportsApi';
-import type { ReportEntry } from './reports/reportsContract';
+import { type ReportEntry, reportId } from './reports/reportsContract';
 import { RoleDialog } from './roles/RoleDialog';
 
 /** The one dialog the panel has open, if any (M1 to M9; the confirmations open over their own dialog). */
@@ -67,10 +67,8 @@ function GestaoHome() {
     setDialog(null);
     showToast(status);
   };
-  const resolved = (messageId: string, message: string) => {
-    queryClient.setQueryData<readonly ReportEntry[]>(reportKeys.list, (entries) =>
-      entries?.filter((entry) => entry.messageId !== messageId),
-    );
+  const resolved = (id: string, message: string) => {
+    queryClient.setQueryData<readonly ReportEntry[]>(reportKeys.list, (entries) => entries?.filter((entry) => reportId(entry) !== id));
     void queryClient.invalidateQueries({ queryKey: reportKeys.list });
     done(message);
   };
@@ -156,7 +154,7 @@ function GestaoHome() {
       )}
       {dialog?.kind === 'report' && (
         <ReportDialog
-          key={dialog.entry.messageId}
+          key={reportId(dialog.entry)}
           entry={dialog.entry}
           onResolved={resolved}
           onGone={() => {

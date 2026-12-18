@@ -1,6 +1,13 @@
 import type { PartnerSectionId } from './api/partnersContract';
 
 /**
+ * Whether the app routes `/parceiros`: the development server only, until og-lab-be serves
+ * `/partners` and the release (docs/specs/partners.md). Screens elsewhere that lead into Parceiros,
+ * such as «Gestão» › «Denúncias», link there only while it is routed.
+ */
+export const parceirosRouted: boolean = import.meta.env.DEV;
+
+/**
  * Parceiros (docs/specs/partners.md, «Screens»): the app's own pages, under `/parceiros`, never
  * `/partners`, which goes to og-lab-be. The base object is shared with the owner's and the
  * moderation's screens; the member-only extras follow it.

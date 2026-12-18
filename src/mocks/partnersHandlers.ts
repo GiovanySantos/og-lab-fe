@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw';
 
+import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import couponsDefault from '../../contracts/partners/v1/coupons.default.json';
 import forbidden from '../../contracts/partners/v1/forbidden.json';
 import invalidInput from '../../contracts/partners/v1/invalid-input.json';
@@ -15,6 +16,7 @@ import spaceExists from '../../contracts/partners/v1/space-exists.json';
 import stale from '../../contracts/partners/v1/stale.json';
 import unavailable from '../../contracts/partners/v1/unavailable.json';
 import type { AccessAction } from '../features/access/accessContract';
+import { type ReportedPartner, parseReports } from '../features/gestao/reports/reportsContract';
 import { partnerPaths } from '../features/parceiros/api/partnerPaths';
 import {
   type CouponListing,
@@ -109,7 +111,7 @@ export interface MockPartnerAuditRow {
 
 interface State {
   spaces: StoredSpace[];
-  /** Open reports, by `${accountId}:${partnerId}`. */
+  /** Open reports, by `${accountId}:${partnerId}`, or `seed:${nickname}:${partnerId}` for the seeded ones. */
   reports: Map<string, StoredReport>;
   audit: MockPartnerAuditRow[];
   nextId: number;
@@ -121,6 +123,7 @@ const fixtureOwners: Readonly<Record<string, string>> = {
   'Lâmpada Certa': 'lampadacerta',
   '@canal.do.cultivo': 'canal.do.cultivo',
   'Marcenaria Raiz': 'marcenaria.raiz',
+  'Tabacaria Ponto': 'tabacaria.ponto',
 };
 /** How many published spaces each section has in `overview.default.json`. */
 const sectionSizes: Readonly<Record<PartnerSectionId, number>> = { oficiais: 6, empreendedores: 14, criadores: 8 };
@@ -258,6 +261,19 @@ function seed(scenario: PartnersScenario): State {
     vidro.pauseReason = 'Links fora do ar desde o dia 12.';
     vidro.pausedAt = '2026-12-13T10:00:00.000Z';
     vidro.updatedAt = vidro.pausedAt;
+  }
+  // The partner report of `contracts/diaries/v1/reports.default.json`, on Tabacaria Ponto.
+  for (const entry of parseReports(reportsDefault.body)) {
+    if (entry.source === 'partner' && state.spaces.some((space) => space.id === entry.partner.id)) {
+      for (const report of entry.reports) {
+        state.reports.set(`seed:${report.reporter}:${entry.partner.id}`, {
+          partnerId: entry.partner.id,
+          reporter: report.reporter,
+          text: report.text,
+          at: report.reportedAt,
+        });
+      }
+    }
   }
   return state;
 }
@@ -1024,4 +1040,70 @@ export function mockPartnerReport(accountId: string, partnerId: string): StoredR
 /** Tests: the moderation's decisions and pauses, as the audit log would hold them. */
 export function mockPartnerAudit(): readonly MockPartnerAuditRow[] {
   return state.audit;
+}
+
+/** A reported partner space, as the admins' queue shows it (`contracts/diaries/v1/`, readings chosen 17). */
+export interface MockPartnerReport {
+  readonly partner: ReportedPartner;
+  readonly owner: string;
+  /** Its open reports, oldest first. */
+  readonly reports: readonly { readonly reporter: string; readonly text: string; readonly at: string }[];
+}
+
+/**
+ * The published spaces with open reports; without the fixture's seeded reports when `seeded` is
+ * false (the queue's «empty» scenario).
+ */
+export function mockPartnerReportQueue(seeded = true): readonly MockPartnerReport[] {
+  const bySpace = new Map<string, StoredReport[]>();
+
+  for (const [key, report] of state.reports) {
+    if (!seeded && key.startsWith('seed:')) {
+      continue;
+    }
+    bySpace.set(report.partnerId, [...(bySpace.get(report.partnerId) ?? []), report]);
+  }
+  return [...bySpace.entries()].flatMap(([partnerId, reports]) => {
+    const space = state.spaces.find((item) => item.id === partnerId);
+
+    return space?.published == null
+      ? []
+      : [
+          {
+            partner: { id: space.id, name: space.published.name, section: sectionOf(space.sectionId), paused: space.paused },
+            owner: space.owner,
+            reports: reports
+              .map(({ reporter, text, at }) => ({ reporter, text, at }))
+              .sort((a, b) => a.at.localeCompare(b.at) || a.reporter.localeCompare(b.reporter)),
+          },
+        ];
+  });
+}
+
+/**
+ * Resolves a reported partner space from the queue (`contracts/diaries/v1/`, readings chosen 17):
+ * `ignore` closes its reports; `pause` also pauses it with `reason`, as the moderation's pause
+ * does, unless it is paused already. `false` when the space has no open report.
+ */
+export function mockResolvePartnerReport(partnerId: string, action: 'ignore' | 'pause', by: string, reason: string): boolean {
+  const space = state.spaces.find((item) => item.id === partnerId);
+
+  if (space === undefined || !mockPartnerReportQueue().some((item) => item.partner.id === partnerId)) {
+    return false;
+  }
+  if (action === 'pause' && !space.paused) {
+    const now = new Date().toISOString();
+
+    space.paused = true;
+    space.pauseReason = reason;
+    space.pausedAt = now;
+    space.updatedAt = now;
+    state.audit.push({ action: 'partner_paused', partnerId, by, reason });
+  }
+  for (const [key, report] of state.reports) {
+    if (report.partnerId === partnerId) {
+      state.reports.delete(key);
+    }
+  }
+  return true;
 }

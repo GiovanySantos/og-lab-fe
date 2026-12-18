@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import reportsDefault from '../../../../contracts/diaries/v1/reports.default.json';
 import { mockDiscussionReportQueue, mockDiscussionRemovals } from '../../../mocks/discussionsHandlers';
+import { mockPartnerAudit, mockPartnerReportQueue } from '../../../mocks/partnersHandlers';
 import {
   type DiaryWriteScenario,
   type ReportsScenario,
@@ -21,7 +22,9 @@ import { reportPaths } from './reportsApi';
 
 const diaryEntry = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
 const cobaloMessage = diaryEntry?.messageId ?? '';
-const cobaloAccount = diaryEntry?.author.accountId ?? '';
+const cobaloAccount = diaryEntry?.author?.accountId ?? '';
+/** Tabacaria Ponto, the reported partner space, the oldest reported. */
+const tabacaria = reportsDefault.body.reports.find((entry) => entry.source === 'partner')?.partner?.id ?? '';
 /** @cobalo's reply in «Folhas amarelando na 3ª semana de flora», the newest reported. */
 const replyMessage = reportsDefault.body.reports.find((entry) => entry.source === 'discussion')?.messageId ?? '';
 /** @stoned's message in «Zion: solo vivo», the newest reported in a diary. */
@@ -70,6 +73,7 @@ describe('«Gestão» › «Denúncias»', () => {
       reportPath(stonedMessage),
       reportPath(cobaloMessage),
       reportPath(brunoMessage),
+      reportPath(tabacaria),
     ]);
     expect(rows[0]).toHaveAccessibleName(
       'Tá na semana 3 de flora mesmo? Se for só nas de baixo pode ser só a planta puxando nitrogênio. @cobalo · Dúvidas › Folhas amarelando na 3ª semana de flora · 13/12/2026 06:31, 1 denúncia',
@@ -77,7 +81,10 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(rows[1]).toHaveAccessibleName(
       'Vendo sementes, chama no privado que eu passo o contato. @stoned · Zion: solo vivo · 06/12/2026 18:14, 3 denúncias',
     );
-    expect(within(listTile()).getByText('4 abertas')).toBeInTheDocument();
+    expect(rows[4]).toHaveAccessibleName(
+      'O link do WhatsApp leva para uma página que não existe. Tabacaria Ponto · Parceiro · Empreendedores · 04/12/2026 15:05, 2 denúncias',
+    );
+    expect(within(listTile()).getByText('5 abertas')).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(reportPath(replyMessage));
     });
@@ -148,6 +155,118 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(mockDiscussionReportQueue()).toEqual([]);
   });
 
+  it('shows a reported partner space with its source, a link to it and what each member wrote', async () => {
+    await openQueue(reportPath(tabacaria));
+    const detail = screen.getByRole('region', { name: 'Parceiro denunciado' });
+
+    expect(within(detail).getAllByRole('term').map((item) => item.textContent)).toEqual([
+      'Origem',
+      'Parceiro',
+      'Responsável',
+      'Situação',
+      'Primeira denúncia',
+      'Denúncias',
+    ]);
+    expect(within(detail).getAllByRole('definition').map((item) => item.textContent)).toEqual([
+      'Parceiro · Empreendedores',
+      'Tabacaria Ponto',
+      '@tabacaria.ponto',
+      'No ar',
+      '04/12/2026 12:20',
+      '2',
+    ]);
+    expect(within(detail).getByRole('link', { name: 'Tabacaria Ponto' })).toHaveAttribute('href', `/parceiros/${tabacaria}`);
+    const told = within(within(detail).getByRole('region', { name: 'O que os membros relataram' })).getAllByRole('listitem');
+    expect(told.map((item) => item.textContent)).toEqual([
+      '@zion · 04/12/2026 12:20O cupom PONTO10 não funciona no site: aparece como expirado.',
+      '@aninha · 04/12/2026 15:05O link do WhatsApp leva para uma página que não existe.',
+    ]);
+    expect(within(detail).getByRole('button', { name: 'Ignorar' })).toBeInTheDocument();
+    expect(within(detail).getByRole('button', { name: 'Pausar espaço' })).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: /Suspender|Excluir|Remover/ })).not.toBeInTheDocument();
+  });
+
+  it('pauses a reported partner space with a required reason of one paragraph', async () => {
+    const user = userEvent.setup();
+    const { router } = await openQueue(reportPath(tabacaria));
+
+    await user.click(within(screen.getByRole('region', { name: 'Parceiro denunciado' })).getByRole('button', { name: 'Pausar espaço' }));
+    const dialog = screen.getByRole('dialog', { name: 'Pausar espaço?' });
+    expect(dialog).toHaveTextContent('«Tabacaria Ponto» some para os membros até a moderação reativá-lo');
+    const reason = within(dialog).getByRole('textbox', { name: 'Motivo' });
+    expect(reason).toHaveFocus();
+    const before = layoutShape(dialog);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Pausar espaço' }));
+    expect(reason).toHaveAccessibleDescription(/Escreva o motivo\./);
+    await user.type(reason, 'Cupom vencido.{Enter}Links quebrados.');
+    await user.click(within(dialog).getByRole('button', { name: 'Pausar espaço' }));
+    expect(reason).toHaveAccessibleDescription(/Escreva o motivo num parágrafo só, sem quebra de linha\./);
+    expectStableLayout(dialog, before);
+    expect(mockPartnerAudit()).toEqual([]);
+
+    await user.clear(reason);
+    await user.type(reason, ' Cupom vencido e links quebrados. ');
+    await user.click(within(dialog).getByRole('button', { name: 'Pausar espaço' }));
+
+    expect(await screen.findByText('Espaço «Tabacaria Ponto» pausado. As denúncias foram fechadas.')).toBeInTheDocument();
+    expect(mockPartnerAudit()).toEqual([
+      expect.objectContaining({ action: 'partner_paused', partnerId: tabacaria, reason: 'Cupom vencido e links quebrados.' }),
+    ]);
+    expect(mockPartnerReportQueue()).toEqual([]);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(reportPath(brunoMessage));
+    });
+  });
+
+  it('ignores a partner space’s reports, and shows a refused pause in its dialog', async () => {
+    const user = userEvent.setup();
+    useScenarios({ writes: 'rate-limited' });
+    await openQueue(reportPath(tabacaria));
+
+    await user.click(within(screen.getByRole('region', { name: 'Parceiro denunciado' })).getByRole('button', { name: 'Pausar espaço' }));
+    const dialog = screen.getByRole('dialog', { name: 'Pausar espaço?' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo' }), 'Cupom vencido.');
+    await user.click(within(dialog).getByRole('button', { name: 'Pausar espaço' }));
+    expect(await within(dialog).findByText('Muitas ações seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+    useScenarios({});
+    await user.click(within(screen.getByRole('region', { name: 'Parceiro denunciado' })).getByRole('button', { name: 'Ignorar' }));
+    expect(await screen.findByText('Denúncias ignoradas. O espaço continua no ar.')).toBeInTheDocument();
+    expect(mockPartnerReportQueue()).toEqual([]);
+    expect(mockPartnerAudit()).toEqual([]);
+  });
+
+  it('says a pause that found the space resolved, and reads the queue again', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(tabacaria));
+    server.use(http.post(reportPaths.pause(tabacaria), () => HttpResponse.json({ error: 'Not found.' }, { status: 404 })));
+
+    await user.click(within(screen.getByRole('region', { name: 'Parceiro denunciado' })).getByRole('button', { name: 'Pausar espaço' }));
+    const dialog = screen.getByRole('dialog', { name: 'Pausar espaço?' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Motivo' }), 'Cupom vencido.');
+    await user.click(within(dialog).getByRole('button', { name: 'Pausar espaço' }));
+    expect(
+      await within(dialog).findByText('Esta denúncia já foi resolvida ou a mensagem foi apagada. A lista foi atualizada.'),
+    ).toBeInTheDocument();
+  });
+
+  it('offers only «Ignorar» for a space the moderation already paused', async () => {
+    const entry = reportsDefault.body.reports.find((item) => item.source === 'partner');
+    server.use(
+      http.get(reportPaths.list, () =>
+        HttpResponse.json({ reports: [{ ...entry, partner: { ...entry?.partner, paused: true } }] }, { headers: { 'Cache-Control': 'no-store' } }),
+      ),
+    );
+    await openQueue(reportPath(tabacaria));
+    const detail = screen.getByRole('region', { name: 'Parceiro denunciado' });
+
+    expect(within(detail).getByText('Pausado pela moderação')).toBeInTheDocument();
+    expect(within(detail).getByText('O espaço já está pausado: «Ignorar» fecha as denúncias.')).toBeInTheDocument();
+    expect(within(detail).queryByRole('button', { name: 'Pausar espaço' })).not.toBeInTheDocument();
+  });
+
   it('offers no suspension for an admin’s message, with a note', async () => {
     await openQueue(reportPath(brunoMessage));
     const detail = detailTile();
@@ -166,7 +285,7 @@ describe('«Gestão» › «Denúncias»', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(reportPath(cobaloMessage));
     });
-    expect(within(listTile()).getByText('3 abertas')).toBeInTheDocument();
+    expect(within(listTile()).getByText('4 abertas')).toBeInTheDocument();
     expect(mockMessageExists(stonedMessage)).toBe(true);
     expect(listTile().querySelector('h2')).toHaveFocus();
   });
@@ -308,6 +427,12 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(await screen.findByRole('region', { name: 'Denúncias abertas' })).toBeInTheDocument();
     await user.click(screen.getByRole('link', { name: /Vendo sementes/ }));
     await user.click(within(detailTile()).getByRole('link', { name: 'Denúncias' }));
+    expect(await screen.findByRole('region', { name: 'Denúncias abertas' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('link', { name: /Tabacaria Ponto/ }));
+    const partner = screen.getByRole('region', { name: 'Parceiro denunciado' });
+    expect(within(partner).getByRole('link', { name: 'Tabacaria Ponto' })).toBeInTheDocument();
+    await user.click(within(partner).getByRole('link', { name: 'Denúncias' }));
     expect(await screen.findByRole('region', { name: 'Denúncias abertas' })).toBeInTheDocument();
   });
 });

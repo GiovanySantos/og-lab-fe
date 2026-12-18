@@ -1,5 +1,5 @@
 import { formatDiaryInstant } from '../../diarios/api/diaryDates';
-import type { ReportEntry } from './reportsContract';
+import type { MessageReportEntry, PartnerReportEntry, ReportEntry } from './reportsContract';
 
 /** «07/12/2026 07:40», in Brasília time, as the diaries show dates (owner, 2026-12-11). */
 export function formatReportInstant(instant: string): string {
@@ -18,7 +18,7 @@ export function suspendedMessage(nickname: string, duration: '7d' | '30d' | 'non
 }
 
 /** Where a reported message was sent: «Diário» and its title, or «Discussão» and its forum and title. */
-export function reportPlace(entry: ReportEntry): { readonly term: string; readonly name: string } {
+export function reportPlace(entry: MessageReportEntry): { readonly term: string; readonly name: string } {
   return entry.source === 'diary'
     ? { term: 'Diário', name: entry.diary.title }
     : { term: 'Discussão', name: `${entry.discussion.forum.name} › ${entry.discussion.title}` };
@@ -29,7 +29,7 @@ export function reportPlace(entry: ReportEntry): { readonly term: string; readon
  * good; a discussion message is removed by the moderation, and an opening message takes its
  * discussion with it (`contracts/diaries/v1/`, readings chosen 16).
  */
-export function reportRemoval(entry: ReportEntry): {
+export function reportRemoval(entry: MessageReportEntry): {
   readonly action: string;
   readonly pending: string;
   readonly question: string;
@@ -71,4 +71,38 @@ export function reportRemoval(entry: ReportEntry): {
     alsoLabel: 'Remover a mensagem também',
     alsoDone: 'Mensagem removida.',
   };
+}
+
+/** Where a partner report comes from: «Parceiro · Empreendedores». */
+export function partnerSource(entry: PartnerReportEntry): string {
+  return `Parceiro · ${entry.partner.section.name}`;
+}
+
+/** The newest report of a partner space: its text leads the space's row in the lists. */
+export function newestPartnerReport(entry: PartnerReportEntry): string {
+  return entry.reports.at(-1)?.text ?? '';
+}
+
+/** The toast after «Ignorar»: what stays as it was. */
+export function ignoredMessage(entry: MessageReportEntry | PartnerReportEntry): string {
+  if (entry.source === 'partner') {
+    return `Denúncias ignoradas. O espaço continua ${entry.partner.paused ? 'pausado' : 'no ar'}.`;
+  }
+  return `Denúncias ignoradas. A mensagem continua ${entry.source === 'diary' ? 'no diário' : 'na discussão'}.`;
+}
+
+/**
+ * A queue row's words: the text it leads with (the message's, or a partner space's newest report),
+ * the line under it («@apelido · diário», «@apelido · fórum › discussão» or «nome · Parceiro ·
+ * seção») and the instant it ends with (when the message was sent, or the newest report).
+ */
+export function reportSummary(entry: ReportEntry): { readonly text: string; readonly line: string; readonly at: string } {
+  return entry.source === 'partner'
+    ? { text: newestPartnerReport(entry), line: `${entry.partner.name} · ${partnerSource(entry)}`, at: entry.lastReportedAt }
+    : { text: entry.text, line: `@${entry.author.nickname} · ${reportPlace(entry).name}`, at: entry.sentAt };
+}
+
+/** «Mensagem denunciada», or «Parceiro denunciado» for a reported partner space. */
+export function reportTitle(entry: ReportEntry): string {
+  return entry.source === 'partner' ? 'Parceiro denunciado' : 'Mensagem denunciada';
 }

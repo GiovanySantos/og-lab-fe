@@ -6,9 +6,9 @@ import { Tile } from '../../../components/Tile';
 import { BodyState } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { reportPath } from '../gestaoPaths';
-import { formatReportInstant, reportCount, reportPlace } from './reportFormat';
+import { formatReportInstant, reportCount, reportSummary } from './reportFormat';
 import type { useReports } from './reportsApi';
-import { type ReportEntry, isReportRefusal } from './reportsContract';
+import { type ReportEntry, isReportRefusal, reportId, reportTotal } from './reportsContract';
 
 interface ReportListProps {
   readonly reports: ReturnType<typeof useReports>;
@@ -20,8 +20,10 @@ interface ReportListProps {
 
 /**
  * The open reports, the most recently reported first: each row the message's text cut at two
- * lines, «@apelido · diário (or fórum › discussão) · dd/mm/aaaa HH:MM» and its number of reports, the whole row a link
- * to the message. From `md` it takes the five left columns and scrolls inside.
+ * lines, «@apelido · diário (or fórum › discussão) · dd/mm/aaaa HH:MM» and its number of reports,
+ * the whole row a link to the message. A reported partner space's row leads with its newest
+ * report's text, then «nome · Parceiro · seção · dd/mm/aaaa HH:MM» (the newest report). From `md`
+ * it takes the five left columns and scrolls inside.
  */
 export function ReportList({ reports, selectedId, titleRef, className = '' }: ReportListProps) {
   const titleId = useId();
@@ -65,13 +67,13 @@ export function ReportList({ reports, selectedId, titleRef, className = '' }: Re
             role="status"
             icon={<DiaryIcon name="flag" />}
             title="Nenhuma denúncia aberta."
-            hint="As mensagens que os membros denunciarem nos diários e nas discussões vão aparecer aqui."
+            hint="O que os membros denunciarem nos diários, nas discussões e nos parceiros vai aparecer aqui."
           />
         ) : (
           <ul aria-label="Mensagens denunciadas" className="flex flex-col gap-2 md:pr-1">
             {entries.map((entry) => (
-              <li key={entry.messageId}>
-                <ReportRow entry={entry} selected={entry.messageId === selectedId} />
+              <li key={reportId(entry)}>
+                <ReportRow entry={entry} selected={reportId(entry) === selectedId} />
               </li>
             ))}
           </ul>
@@ -82,20 +84,21 @@ export function ReportList({ reports, selectedId, titleRef, className = '' }: Re
 }
 
 function ReportRow({ entry, selected }: { readonly entry: ReportEntry; readonly selected: boolean }) {
-  const count = entry.reporters.length;
+  const count = reportTotal(entry);
+  const summary = reportSummary(entry);
 
   return (
     <Link
-      to={reportPath(entry.messageId)}
+      to={reportPath(reportId(entry))}
       aria-current={selected ? 'page' : undefined}
       className={`flex min-h-18 items-center gap-3 rounded-[1.375rem] border border-transparent py-3 pr-3 pl-4 -outline-offset-2 ${selected ? 'bg-off-white/14 forced-colors:border-2 forced-colors:border-[Highlight]' : 'bg-plant-black/28 hover:bg-plant-black/44'}`}
     >
       <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="line-clamp-2 wrap-anywhere">{entry.text}</span>{' '}
+        <span className="line-clamp-2 wrap-anywhere">{summary.text}</span>{' '}
         <span className="text-sm wrap-break-word">
-          @{entry.author.nickname} · {reportPlace(entry).name} ·{' '}
-          <time dateTime={entry.sentAt} className="whitespace-nowrap">
-            {formatReportInstant(entry.sentAt)}
+          {summary.line} ·{' '}
+          <time dateTime={summary.at} className="whitespace-nowrap">
+            {formatReportInstant(summary.at)}
           </time>
         </span>
       </span>

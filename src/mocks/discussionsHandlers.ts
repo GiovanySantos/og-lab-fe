@@ -18,6 +18,7 @@ import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import type { AccessAction } from '../features/access/accessContract';
 import { discussionPaths } from '../features/discussoes/api/discussionPaths';
 import type { Discussion, DiscussionMessage, DiscussionStatus, Forum } from '../features/discussoes/api/discussionsContract';
+import { parseReports } from '../features/gestao/reports/reportsContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
@@ -242,7 +243,7 @@ function seed(scenario: DiscussionsScenario): State {
     }
   }
   // The report of `contracts/diaries/v1/reports.default.json` on @cobalo's reply.
-  for (const entry of reportsDefault.body.reports) {
+  for (const entry of parseReports(reportsDefault.body)) {
     if (entry.source === 'discussion' && state.messages.some((item) => item.id === entry.messageId)) {
       for (const reporter of entry.reporters) {
         state.reports.set(`seed:${reporter}:${entry.messageId}`, { messageId: entry.messageId, reporter, at: entry.lastReportedAt });

@@ -9,7 +9,7 @@ import notFound from '../../contracts/diaries/v1/not-found.json';
 import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import unavailable from '../../contracts/diaries/v1/unavailable.json';
 import { reportPaths } from '../features/gestao/reports/reportsApi';
-import { parseReports } from '../features/gestao/reports/reportsContract';
+import { parseReports, reportId } from '../features/gestao/reports/reportsContract';
 import {
   type ReportsScenario,
   diariesHandlers,
@@ -19,11 +19,15 @@ import {
   resetMockDiaries,
 } from './diariesHandlers';
 import { mockDiscussionRemovals, mockDiscussionReportQueue, resetMockDiscussions } from './discussionsHandlers';
+import { mockPartnerAudit, mockPartnerReportQueue, partnersHandlers, resetMockPartners } from './partnersHandlers';
 import { brunoId, findMockAccount } from './mockDirectory';
 import { issueMockSession } from './sessionHandlers';
 
-const diaryEntry = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
-const discussionEntry = reportsDefault.body.reports.find((entry) => entry.source === 'discussion');
+const fixture = parseReports(reportsDefault.body);
+const diaryEntry = fixture.flatMap((entry) => (entry.source === 'diary' ? [entry] : []))[0];
+const discussionEntry = fixture.flatMap((entry) => (entry.source === 'discussion' ? [entry] : []))[0];
+const partnerEntry = fixture.flatMap((entry) => (entry.source === 'partner' ? [entry] : []))[0];
+const tabacaria = partnerEntry?.partner.id ?? '';
 const cobaloMessage = diaryEntry?.messageId ?? '';
 const replyMessage = discussionEntry?.messageId ?? '';
 const brunoMessage = '00000000-0000-4000-8000-0000000000e7';
@@ -60,8 +64,16 @@ describe('the report queue mock against contracts/diaries/v1', () => {
 
   it('answers the queue to admins only, newest report first', async () => {
     const queue = await send('GET', reportPaths.list, adminToken());
-    expect(parseReports(queue.body).map((entry) => entry.author.nickname)).toEqual(['cobalo', 'stoned', 'cobalo', 'bruno']);
-    expect(parseReports(queue.body).find((entry) => entry.author.nickname === 'bruno')?.author.isAdmin).toBe(true);
+    const entries = parseReports(queue.body);
+    expect(entries.map((entry) => (entry.source === 'partner' ? entry.partner.name : entry.author.nickname))).toEqual([
+      'cobalo',
+      'stoned',
+      'cobalo',
+      'bruno',
+      'Tabacaria Ponto',
+    ]);
+    expect(entries.flatMap((entry) => (entry.source !== 'partner' && entry.author.nickname === 'bruno' ? [entry.author.isAdmin] : []))).toEqual([true]);
+    expect(entries.at(-1)).toEqual(partnerEntry);
     expect(await send('GET', reportPaths.list, issueMockSession())).toMatchObject({ status: 403, body: forbidden.body });
     expect(await send('GET', reportPaths.list, adminToken(), undefined, 'error')).toMatchObject({ status: 503, body: unavailable.body });
     resetMockDiaries('default', 'default', 'default', 'empty');
@@ -71,11 +83,11 @@ describe('the report queue mock against contracts/diaries/v1', () => {
   it('includes a member’s new report, once', async () => {
     resetMockDiaries('default', 'default', 'default', 'empty');
     const ana = issueMockSession();
-    const reportUrl = `/diaries/${diaryEntry?.diary?.id ?? ''}/messages/${cobaloMessage}/reports`;
+    const reportUrl = `/diaries/${diaryEntry?.diary.id ?? ''}/messages/${cobaloMessage}/reports`;
     expect((await send('POST', reportUrl, ana)).status).toBe(204);
     expect((await send('POST', reportUrl, ana)).status).toBe(204);
     const [entry] = parseReports((await send('GET', reportPaths.list, adminToken())).body);
-    expect(entry?.reporters).toEqual(['aninha']);
+    expect(entry?.source === 'diary' && entry.reporters).toEqual(['aninha']);
   });
 
   it('ignores, deletes and suspends, each closing the reports', async () => {
@@ -112,10 +124,62 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     expect(mockSuspensionOf(discussionEntry?.author.accountId ?? '')).toEqual(suspension);
   });
 
-  it('leaves out the seeded discussion reports in the empty queue', async () => {
+  it('leaves out the seeded discussion and partner reports in the empty queue', async () => {
     resetMockDiaries('default', 'default', 'default', 'empty');
     expect(parseReports((await send('GET', reportPaths.list, adminToken())).body)).toEqual([]);
     expect(mockDiscussionReportQueue(false)).toEqual([]);
+    expect(mockPartnerReportQueue(false)).toEqual([]);
+  });
+
+  it('ignores and pauses a reported partner space in the partners’ store', async () => {
+    const token = adminToken();
+    expect((await send('POST', reportPaths.ignore(tabacaria), token)).status).toBe(204);
+    expect(mockPartnerReportQueue()).toEqual([]);
+    expect(mockPartnerAudit()).toEqual([]);
+    expect(await send('POST', reportPaths.ignore(tabacaria), token)).toMatchObject({ status: 404, body: notFound.body });
+
+    resetMockPartners();
+    expect((await send('POST', reportPaths.pause(tabacaria), token, { reason: 'Cupom e links quebrados.' })).status).toBe(204);
+    expect(mockPartnerReportQueue()).toEqual([]);
+    expect(mockPartnerAudit()).toEqual([{ action: 'partner_paused', partnerId: tabacaria, by: 'bruno', reason: 'Cupom e links quebrados.' }]);
+    expect(await send('POST', reportPaths.pause(tabacaria), token, { reason: 'De novo.' })).toMatchObject({ status: 404, body: notFound.body });
+  });
+
+  it('refuses the message actions on a partner space, and «pause» on a message', async () => {
+    const token = adminToken();
+    expect(await send('POST', reportPaths.deleteMessage(tabacaria), token)).toMatchObject({ status: 404, body: notFound.body });
+    expect(
+      await send('POST', reportPaths.suspend(tabacaria), token, { duration: '7d', reason: 'x', deleteMessage: false }),
+    ).toMatchObject({ status: 404, body: notFound.body });
+    expect(await send('POST', reportPaths.pause(cobaloMessage), token, { reason: 'x' })).toMatchObject({ status: 404, body: notFound.body });
+    for (const body of [{ reason: ' ' }, { reason: 'a\nb' }, { reason: 'x', paused: true }, undefined]) {
+      expect(await send('POST', reportPaths.pause(tabacaria), token, body)).toMatchObject({ status: 400, body: invalidInput.body });
+    }
+    expect(mockPartnerReportQueue().map((item) => item.partner.id)).toEqual([tabacaria]);
+  });
+
+  it('lists a member’s new partner report beside the seeded ones, and a paused space leaves the members’ reach', async () => {
+    const token = adminToken();
+    const ana = issueMockSession();
+    const partners = partnersHandlers({ partners: 'default' });
+    const reportOn = async (id: string) => {
+      const response = await getResponse(
+        partners,
+        new Request(new URL(`/partners/${id}/reports`, window.location.origin), {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${ana}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: 'Cupom não funciona.' }),
+        }),
+      );
+      return response?.status;
+    };
+
+    expect(await reportOn(tabacaria)).toBe(204);
+    const [entry] = parseReports((await send('GET', reportPaths.list, token)).body).filter((item) => reportId(item) === tabacaria);
+    expect(entry?.source === 'partner' && entry.reports.map((item) => item.reporter)).toEqual(['zion', 'aninha', 'aninha']);
+    expect((await send('POST', reportPaths.pause(tabacaria), token, { reason: 'Primeira pausa.' })).status).toBe(204);
+    expect(await reportOn(tabacaria)).toBe(404);
+    expect(mockPartnerAudit()).toHaveLength(1);
   });
 
   it('refuses a malformed suspension, an admin author and the admin themself', async () => {

@@ -1,6 +1,6 @@
 # Parceiros (v1)
 
-- Date: 2026-12-17. Status: contract written ([`contracts/partners/v1/`](../../contracts/partners/v1/README.md)), with its validator (`src/features/parceiros/api/partnersContract.ts`) and the MSW mocks (`src/mocks/partnersHandlers.ts`). The members' screens (C1, P1, a section's list, the search and the coupons), the owner's «Meu espaço» and «Criar meu espaço», and the moderation's queue and detail are built against the mocks and routed by the development server only (`src/features/parceiros/`). The reports in «Gestão» › «Denúncias», og-lab-be's routes and the release follow in later rounds; until then «Parceiros» stays «Em breve» in the menu.
+- Date: 2026-12-17. Status: contract written ([`contracts/partners/v1/`](../../contracts/partners/v1/README.md)), with its validator (`src/features/parceiros/api/partnersContract.ts`) and the MSW mocks (`src/mocks/partnersHandlers.ts`). The members' screens (C1, P1, a section's list, the search and the coupons), the owner's «Meu espaço» and «Criar meu espaço», and the moderation's queue and detail are built against the mocks and routed by the development server only (`src/features/parceiros/`). The reports reach «Gestão» › «Denúncias» (decisions, 2026-12-18). og-lab-be's routes and the release follow in later rounds; until then «Parceiros» stays «Em breve» in the menu.
 - Sources: the «Parceiros» plan (direction C) and the screens the owner approved one at a time on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) between 2026-12-14 and 2026-12-17: **C1** (the entrance), **P1** (a partner's page, with the showcase), **E2** (editing in place) and **M1** (the moderation's queue and detail), each with its `Celular` board. The canvas holds the layout; this spec states behaviour.
 
 ## What a partner space is
@@ -69,7 +69,15 @@ A coupon's code is copied with «Copiar» and a toast says so. The links open in
 
 ## Reports
 
-«Reportar um problema com o parceiro» sends a short text (a coupon that does not work, a broken link). One open report per member and space. Reports are stored from v1 and reach «Gestão» › «Denúncias», marked with their source, in a later round, as Discussões's did.
+«Reportar um problema com o parceiro» sends a short text (a coupon that does not work, a broken link). One open report per member and space; once an admin resolves it, the member may report the space again.
+
+From 2026-12-18 the reports are in «Gestão» › «Denúncias» (admins only), beside the messages of Diários and Discussões ([`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md), readings chosen 17; [diaries.md](diaries.md), «Reports and moderation»):
+
+- **One entry per space** with open reports, among the messages by its newest report. Its row leads with that report's text and reads «Tabacaria Ponto · Parceiro · Empreendedores · dd/mm/aaaa HH:MM».
+- **«Parceiro denunciado»** shows «Origem» («Parceiro · seção»), «Parceiro» (the name, a link to the partner's page while Parceiros is routed), «Responsável» (`@apelido`), «Situação» («No ar» or «Pausado pela moderação»), «Primeira denúncia», «Denúncias», and «O que os membros relataram»: each report's `@apelido`, time and text, oldest first.
+- **Ignorar** closes the space's reports and leaves it as it is («Denúncias ignoradas. O espaço continua no ar.»).
+- **Pausar espaço** asks for a «Motivo» (1 to 500 characters, one paragraph) and is the moderation's pause: members stop seeing the space, the owner sees the reason and never who paused it, `partner_paused` is recorded with the admin, and the reports close («Espaço «nome» pausado. As denúncias foram fechadas.»). A space already paused offers «Ignorar» alone, with a note. Unpausing stays in «Moderação».
+- A partner report names no message and no author: there is no delete and no suspension from it. Suspending an owner is done in «Gestão» › «Pessoas».
 
 ## Out of v1
 

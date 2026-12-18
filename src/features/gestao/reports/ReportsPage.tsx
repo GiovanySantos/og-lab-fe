@@ -10,7 +10,7 @@ import { gestaoPaths, reportPath } from '../gestaoPaths';
 import { ReportDetail } from './ReportDetail';
 import { ReportList } from './ReportList';
 import { reportKeys, useReports } from './reportsApi';
-import type { ReportEntry } from './reportsContract';
+import { type ReportEntry, reportId } from './reportsContract';
 
 /** The side-by-side layout, from `md` (48rem), as Diários. */
 const wideQuery = '(min-width: 48rem)';
@@ -40,25 +40,25 @@ function Reports() {
   const listTitleRef = useRef<HTMLHeadingElement>(null);
   const entries = reports.data ?? [];
   const first = entries[0];
-  const open = entries.find((entry) => entry.messageId === messageId);
+  const open = entries.find((entry) => reportId(entry) === messageId);
 
   // From `md`, `/gestao/denuncias` shows the first report beside the list.
   useEffect(() => {
     if (wide && messageId === undefined && first !== undefined) {
-      void navigate(reportPath(first.messageId), { replace: true });
+      void navigate(reportPath(reportId(first)), { replace: true });
     }
   }, [wide, messageId, first, navigate]);
 
   const resolved = (id: string, message: string) => {
-    const remaining = entries.filter((entry) => entry.messageId !== id);
-    const index = entries.findIndex((entry) => entry.messageId === id);
+    const remaining = entries.filter((entry) => reportId(entry) !== id);
+    const index = entries.findIndex((entry) => reportId(entry) === id);
     const next = remaining[Math.min(Math.max(index, 0), remaining.length - 1)];
 
     queryClient.setQueryData<readonly ReportEntry[]>(reportKeys.list, remaining);
     void queryClient.invalidateQueries({ queryKey: reportKeys.list });
     showToast(message);
     // From `md` the next report opens and focus waits on the list's heading; on a phone, back to the list.
-    void navigate(wide && next !== undefined ? reportPath(next.messageId) : gestaoPaths.reports, { replace: true });
+    void navigate(wide && next !== undefined ? reportPath(reportId(next)) : gestaoPaths.reports, { replace: true });
     if (wide) {
       listTitleRef.current?.focus();
     }
@@ -72,7 +72,7 @@ function Reports() {
       <title>Denúncias · Gestão · OGLAB</title>
       <GestaoHeader
         title="Denúncias"
-        subtitle="Mensagens denunciadas nos diários, da denúncia mais recente à mais antiga."
+        subtitle="Denúncias dos diários, das discussões e dos parceiros, da mais recente à mais antiga."
         focusPath={wide ? gestaoPaths.reports : (messageId ?? gestaoPaths.reports)}
       />
       <div className="mt-6 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] short:mt-3">

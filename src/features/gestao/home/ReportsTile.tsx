@@ -4,9 +4,9 @@ import { Button } from '../../../components/Button';
 import { ButtonLink } from '../../../components/ButtonLink';
 import { Tile, TileTitle } from '../../../components/Tile';
 import { gestaoPaths } from '../gestaoPaths';
-import { formatReportInstant, reportCount, reportPlace } from '../reports/reportFormat';
+import { formatReportInstant, reportCount, reportSummary } from '../reports/reportFormat';
 import type { useReports } from '../reports/reportsApi';
-import { type ReportEntry, isReportRefusal } from '../reports/reportsContract';
+import { type ReportEntry, isReportRefusal, reportId, reportTotal } from '../reports/reportsContract';
 
 interface ReportsTileProps {
   readonly reports: ReturnType<typeof useReports>;
@@ -20,8 +20,8 @@ const shownReports = 2;
 
 /**
  * «Denúncias»: gold while any report is open, so it is seen first; the dark tile otherwise. «N
- * abertas», «Revisar ›» to the «Denúncias» screen, and the two most recently reported messages,
- * each a button that opens it over the panel.
+ * abertas» (messages and partner spaces alike), «Revisar ›» to the «Denúncias» screen, and the two
+ * most recently reported, each a button that opens it over the panel.
  */
 export function ReportsTile({ reports, onOpen, className = '' }: ReportsTileProps) {
   const titleId = useId();
@@ -66,7 +66,7 @@ export function ReportsTile({ reports, onOpen, className = '' }: ReportsTileProp
       ) : open ? (
         <ul aria-label="Mensagens denunciadas" className="flex flex-col gap-1.5">
           {entries.slice(0, shownReports).map((entry) => (
-            <li key={entry.messageId}>
+            <li key={reportId(entry)}>
               <ReportRow entry={entry} onOpen={onOpen} />
             </li>
           ))}
@@ -81,7 +81,8 @@ export function ReportsTile({ reports, onOpen, className = '' }: ReportsTileProp
 }
 
 function ReportRow({ entry, onOpen }: { readonly entry: ReportEntry; readonly onOpen: (entry: ReportEntry) => void }) {
-  const count = entry.reporters.length;
+  const count = reportTotal(entry);
+  const summary = reportSummary(entry);
 
   return (
     <button
@@ -92,9 +93,9 @@ function ReportRow({ entry, onOpen }: { readonly entry: ReportEntry; readonly on
       className="flex min-h-11 w-full cursor-pointer items-center gap-3 rounded-[1.375rem] border border-transparent bg-tile-dark/14 py-2 pr-3 pl-4 text-left -outline-offset-2 hover:bg-tile-dark/24"
     >
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="truncate text-[0.9375rem] font-semibold">{entry.text}</span>
+        <span className="truncate text-[0.9375rem] font-semibold">{summary.text}</span>
         <span className="truncate text-sm">
-          @{entry.author.nickname} · {reportPlace(entry).name} · <time dateTime={entry.sentAt}>{formatReportInstant(entry.sentAt)}</time>
+          {summary.line} · <time dateTime={summary.at}>{formatReportInstant(summary.at)}</time>
         </span>
       </span>
       <span

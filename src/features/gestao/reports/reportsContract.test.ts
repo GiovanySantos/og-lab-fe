@@ -11,8 +11,20 @@ import reportsEmpty from '../../../../contracts/diaries/v1/reports.empty.json';
 import unavailable from '../../../../contracts/diaries/v1/unavailable.json';
 import { HttpError } from '../../../lib/httpErrors';
 import { DiariesContractError } from '../../diarios/api/diaryFields';
-import { formatReportInstant, reportCount, reportPlace, reportRemoval, suspendedMessage } from './reportFormat';
 import {
+  formatReportInstant,
+  ignoredMessage,
+  newestPartnerReport,
+  partnerSource,
+  reportCount,
+  reportPlace,
+  reportRemoval,
+  reportSummary,
+  suspendedMessage,
+} from './reportFormat';
+import {
+  type MessageReportEntry,
+  type PartnerReportEntry,
   isReportRefusal,
   parseNoContent,
   parseReports,
@@ -20,15 +32,26 @@ import {
   reasonMessages,
   reportFailureMessage,
   reportFailureMessages,
+  reportId,
   reportRefusals,
+  reportTotal,
 } from './reportsContract';
+
+/** The fixture's entries, typed by the validator: a discussion reply, a diary message and a partner space. */
+function fixtureEntries(): { readonly reply: MessageReportEntry; readonly diary: MessageReportEntry; readonly partner: PartnerReportEntry } {
+  const [reply, diary, partner] = parseReports(reportsDefault.body);
+  if (reply?.source !== 'discussion' || diary?.source !== 'diary' || partner?.source !== 'partner') {
+    throw new Error('The fixture lost its entries');
+  }
+  return { reply, diary, partner };
+}
 
 const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
   new HttpError(fixture.status, fixture.body.error);
 
 describe('the admins’ report queue of contracts/diaries/v1', () => {
   it('reads the fixtures', () => {
-    const [discussion, diary] = parseReports(reportsDefault.body);
+    const { reply: discussion, diary, partner } = fixtureEntries();
     expect(discussion).toMatchObject({
       source: 'discussion',
       diary: null,
@@ -37,8 +60,26 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
       reporters: ['zion'],
     });
     expect(diary).toMatchObject({ source: 'diary', discussion: null, isOpening: false });
-    expect(diary?.author).toEqual({ accountId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', nickname: 'cobalo', isAdmin: false });
-    expect(diary?.reporters).toEqual(['aninha', 'zion']);
+    expect(diary.author).toEqual({ accountId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', nickname: 'cobalo', isAdmin: false });
+    expect(diary.reporters).toEqual(['aninha', 'zion']);
+    expect(partner).toEqual({
+      source: 'partner',
+      partner: {
+        id: '7a1c0e2f-3b4d-4e5f-8a6b-0c1d2e3f4a07',
+        name: 'Tabacaria Ponto',
+        section: { id: 'empreendedores', name: 'Empreendedores' },
+        paused: false,
+      },
+      owner: { nickname: 'tabacaria.ponto' },
+      firstReportedAt: '2026-12-04T15:20:00.000Z',
+      lastReportedAt: '2026-12-04T18:05:00.000Z',
+      reports: [
+        { reporter: 'zion', text: 'O cupom PONTO10 não funciona no site: aparece como expirado.', reportedAt: '2026-12-04T15:20:00.000Z' },
+        { reporter: 'aninha', text: 'O link do WhatsApp leva para uma página que não existe.', reportedAt: '2026-12-04T18:05:00.000Z' },
+      ],
+    });
+    expect([discussion, diary, partner].map(reportId)).toEqual([discussion.messageId, diary.messageId, partner.partner.id]);
+    expect([discussion, diary, partner].map(reportTotal)).toEqual([1, 2, 2]);
     expect(parseReports(reportsEmpty.body)).toEqual([]);
     expect(parseNoContent(null)).toBeNull();
   });
@@ -72,6 +113,34 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
     expect(off({ reporters: [] })).toThrow(DiariesContractError);
     expect(() => parseReports({})).toThrow(DiariesContractError);
     expect(() => parseNoContent({})).toThrow(DiariesContractError);
+  });
+
+  it('refuses a partner entry that says more or less than the contract', () => {
+    const entry = reportsDefault.body.reports.find((item) => item.source === 'partner');
+    const off = (change: object) => () => parseReports({ reports: [{ ...entry, ...change }] });
+    const section = { id: 'empreendedores', name: 'Empreendedores' };
+    const partner = { id: 'x', name: 'y', section, paused: false };
+    const report = { reporter: 'zion', text: 'Cupom vencido.', reportedAt: '2026-12-04T15:20:00.000Z' };
+
+    expect(off({ partner: { ...partner, paused: true } })).not.toThrow();
+    expect(off({ messageId: 'x' })).toThrow(DiariesContractError);
+    expect(off({ partner: { id: 'x', name: 'y', section } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, id: 1 } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, name: 2 } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, paused: 'no' } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, section: { id: 'x' } } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, section: { id: 3, name: 'w' } } })).toThrow(DiariesContractError);
+    expect(off({ partner: { ...partner, section: { id: 'z', name: 4 } } })).toThrow(DiariesContractError);
+    expect(off({ owner: { nickname: 'x', accountId: 'y' } })).toThrow(DiariesContractError);
+    expect(off({ owner: { nickname: 5 } })).toThrow(DiariesContractError);
+    expect(off({ firstReportedAt: 'ontem' })).toThrow(DiariesContractError);
+    expect(off({ lastReportedAt: null })).toThrow(DiariesContractError);
+    expect(off({ reports: [] })).toThrow(DiariesContractError);
+    expect(off({ reports: 'zion' })).toThrow(DiariesContractError);
+    expect(off({ reports: [{ reporter: 'zion', text: 'x' }] })).toThrow(DiariesContractError);
+    expect(off({ reports: [{ ...report, reporter: 6 }] })).toThrow(DiariesContractError);
+    expect(off({ reports: [{ ...report, text: null }] })).toThrow(DiariesContractError);
+    expect(off({ reports: [{ ...report, reportedAt: 'ontem' }] })).toThrow(DiariesContractError);
   });
 
   it('pins the refusals it tells apart to the fixtures', () => {
@@ -108,9 +177,9 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
   });
 
   it('names where a message was sent and what removing it does', () => {
-    const [reply, diary] = parseReports(reportsDefault.body);
-    if (reply?.source !== 'discussion' || diary === undefined) {
-      throw new Error('The fixture lost its entries');
+    const { reply, diary } = fixtureEntries();
+    if (reply.source !== 'discussion') {
+      throw new Error('The fixture lost its reply');
     }
     const opening = { ...reply, isOpening: true };
 
@@ -122,5 +191,23 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
     expect(reportRemoval(reply).consequence).toContain('«Mensagem removida pela moderação.»');
     expect(reportRemoval(opening)).toMatchObject({ action: 'Remover discussão', alsoDone: 'Discussão removida.' });
     expect(reportRemoval(opening).consequence).toContain('sai de «Dúvidas»');
+  });
+
+  it('words a partner report: its source, its row and what «Ignorar» keeps', () => {
+    const { reply, diary, partner } = fixtureEntries();
+
+    expect(partnerSource(partner)).toBe('Parceiro · Empreendedores');
+    expect(newestPartnerReport(partner)).toBe('O link do WhatsApp leva para uma página que não existe.');
+    expect(newestPartnerReport({ ...partner, reports: [] })).toBe('');
+    expect(reportSummary(partner)).toEqual({
+      text: 'O link do WhatsApp leva para uma página que não existe.',
+      line: 'Tabacaria Ponto · Parceiro · Empreendedores',
+      at: '2026-12-04T18:05:00.000Z',
+    });
+    expect(reportSummary(diary)).toEqual({ text: diary.text, line: '@cobalo · Northern Lights no armário', at: diary.sentAt });
+    expect(ignoredMessage(partner)).toBe('Denúncias ignoradas. O espaço continua no ar.');
+    expect(ignoredMessage({ ...partner, partner: { ...partner.partner, paused: true } })).toBe('Denúncias ignoradas. O espaço continua pausado.');
+    expect(ignoredMessage(diary)).toBe('Denúncias ignoradas. A mensagem continua no diário.');
+    expect(ignoredMessage(reply)).toBe('Denúncias ignoradas. A mensagem continua na discussão.');
   });
 });

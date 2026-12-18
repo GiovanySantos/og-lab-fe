@@ -3,16 +3,17 @@ import { type ReactNode, useState } from 'react';
 
 import { Button } from '../../../components/Button';
 import { useToast } from '../../../components/toastContext';
-import { DeleteReportedMessageDialog, SuspendDialog } from './ReportDialogs';
-import { reportRemoval } from './reportFormat';
+import { DeleteReportedMessageDialog, PausePartnerDialog, SuspendDialog } from './ReportDialogs';
+import { ignoredMessage, reportRemoval } from './reportFormat';
 import { reportsApi } from './reportsApi';
-import { type ReportEntry, isReportRefusal, reportFailureMessage } from './reportsContract';
+import { type ReportEntry, isReportRefusal, reportFailureMessage, reportId } from './reportsContract';
 
 /**
  * A report's actions, «Ignorar», «Excluir mensagem» (or «Remover …» for a discussion's) and «Suspender @apelido» (an admin author
  * gets a note in place of the last), and the dialogs the last two open: the screen places the
- * buttons and renders the dialogs beside, never inside, another dialog. A refusal of «Ignorar»
- * is a toast.
+ * buttons and renders the dialogs beside, never inside, another dialog. A reported partner space
+ * has «Ignorar» and «Pausar espaço» (a note in its place when the space is already paused). A
+ * refusal of «Ignorar» is a toast.
  */
 export function useReportActions(
   entry: ReportEntry,
@@ -20,16 +21,17 @@ export function useReportActions(
   onGone: () => void,
 ): { readonly actions: ReactNode; readonly dialogs: ReactNode } {
   const showToast = useToast();
-  const [dialog, setDialog] = useState<'delete' | 'suspend' | null>(null);
+  const [dialog, setDialog] = useState<'delete' | 'suspend' | 'pause' | null>(null);
+  const id = reportId(entry);
   const done = (message: string) => {
     setDialog(null);
-    onResolved(entry.messageId, message);
+    onResolved(id, message);
   };
 
   const ignore = useMutation({
-    mutationFn: () => reportsApi.ignore(entry.messageId),
+    mutationFn: () => reportsApi.ignore(id),
     onSuccess: () => {
-      done(`Denúncias ignoradas. A mensagem continua ${entry.source === 'diary' ? 'no diário' : 'na discussão'}.`);
+      done(ignoredMessage(entry));
     },
     onError: (error) => {
       showToast(reportFailureMessage(error));
@@ -39,18 +41,48 @@ export function useReportActions(
     },
   });
 
+  const ignoreButton = (
+    <Button
+      variant="secondary"
+      onClick={() => {
+        if (!ignore.isPending) {
+          ignore.mutate();
+        }
+      }}
+    >
+      {ignore.isPending ? 'Ignorando…' : 'Ignorar'}
+    </Button>
+  );
+  const close = () => {
+    setDialog(null);
+  };
+
+  if (entry.source === 'partner') {
+    return {
+      actions: (
+        <>
+          {ignoreButton}
+          {entry.partner.paused ? (
+            <p className="text-sm text-green-gray">O espaço já está pausado: «Ignorar» fecha as denúncias.</p>
+          ) : (
+            <Button
+              variant="danger"
+              onClick={() => {
+                setDialog('pause');
+              }}
+            >
+              Pausar espaço
+            </Button>
+          )}
+        </>
+      ),
+      dialogs: dialog === 'pause' ? <PausePartnerDialog entry={entry} onCancel={close} onDone={done} onGone={onGone} /> : null,
+    };
+  }
+
   const actions = (
     <>
-      <Button
-        variant="secondary"
-        onClick={() => {
-          if (!ignore.isPending) {
-            ignore.mutate();
-          }
-        }}
-      >
-        {ignore.isPending ? 'Ignorando…' : 'Ignorar'}
-      </Button>
+      {ignoreButton}
       <Button
         variant="danger"
         onClick={() => {
@@ -73,9 +105,6 @@ export function useReportActions(
       )}
     </>
   );
-  const close = () => {
-    setDialog(null);
-  };
   const dialogs =
     dialog === 'delete' ? (
       <DeleteReportedMessageDialog entry={entry} onCancel={close} onDone={done} onGone={onGone} />
