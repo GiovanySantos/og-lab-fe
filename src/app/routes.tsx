@@ -109,10 +109,11 @@ const discussoesRoute: RouteObject = {
 
 /**
  * Parceiros (docs/specs/partners.md): the members' screens (the entrance, a section's list or the
- * search, the coupons and a partner's page), each its own chunk. Built against the mocks and
- * routed only by the development server until og-lab-be serves `/partners`; the menu keeps
- * «Em breve». The router ranks a static segment above `:id`, so the owner's and the moderation's
- * pages (`meu-espaco/:id`, `novo-espaco`, `moderacao`) never fall to a partner's page.
+ * search, the coupons and a partner's page), the owner's «Meu espaço» and «Criar meu espaço», and
+ * the moderation's queue and detail, each its own chunk. Built against the mocks and routed only by
+ * the development server until og-lab-be serves `/partners`; the menu keeps «Em breve». The router
+ * ranks a static segment above `:id`, so `meu-espaco/:id`, `novo-espaco` and `moderacao` never fall
+ * to a partner's page. One toast area serves the whole area.
  */
 const parceirosRoute: RouteObject = {
   path: 'parceiros',
@@ -141,6 +142,18 @@ const parceirosRoute: RouteObject = {
     {
       path: ':id',
       lazy: async () => ({ Component: (await import('../features/parceiros/PartnerPage')).PartnerPage }),
+    },
+    {
+      path: 'meu-espaco/:id',
+      lazy: async () => ({ Component: (await import('../features/parceiros/MySpacePage')).MySpacePage }),
+    },
+    {
+      path: 'novo-espaco',
+      lazy: async () => ({ Component: (await import('../features/parceiros/NewSpacePage')).NewSpacePage }),
+    },
+    {
+      path: 'moderacao/:id?',
+      lazy: async () => ({ Component: (await import('../features/parceiros/ModerationPage')).ModerationPage }),
     },
   ],
 };
