@@ -108,10 +108,12 @@ const discussoesRoute: RouteObject = {
 };
 
 /**
- * Parceiros (docs/specs/partners.md): the owner's «Meu espaço», «Criar meu espaço» and the
- * moderation's queue and detail, each its own chunk. Built against the mocks and routed only by
- * the development server until og-lab-be serves `/partners`; the menu keeps «Em breve» (round 4).
- * One toast area serves the whole area, so a notice survives the way from a deleted space.
+ * Parceiros (docs/specs/partners.md): the members' screens (the entrance, a section's list or the
+ * search, the coupons and a partner's page), the owner's «Meu espaço» and «Criar meu espaço», and
+ * the moderation's queue and detail, each its own chunk. Built against the mocks and routed only by
+ * the development server until og-lab-be serves `/partners`; the menu keeps «Em breve». The router
+ * ranks a static segment above `:id`, so `meu-espaco/:id`, `novo-espaco` and `moderacao` never fall
+ * to a partner's page. One toast area serves the whole area.
  */
 const parceirosRoute: RouteObject = {
   path: 'parceiros',
@@ -121,6 +123,26 @@ const parceirosRoute: RouteObject = {
     </ToastProvider>
   ),
   children: [
+    {
+      index: true,
+      lazy: async () => ({ Component: (await import('../features/parceiros/ParceirosHomePage')).ParceirosHomePage }),
+    },
+    {
+      path: 'cupons',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerCouponsPage')).PartnerCouponsPage }),
+    },
+    {
+      path: 'busca',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerListPage')).PartnerListPage }),
+    },
+    {
+      path: 'secao/:section',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerListPage')).PartnerListPage }),
+    },
+    {
+      path: ':id',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerPage')).PartnerPage }),
+    },
     {
       path: 'meu-espaco/:id',
       lazy: async () => ({ Component: (await import('../features/parceiros/MySpacePage')).MySpacePage }),
