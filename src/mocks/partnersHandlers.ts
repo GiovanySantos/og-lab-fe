@@ -535,15 +535,18 @@ function readContent(value: unknown, known: ReadonlySet<string>): PartnerContent
     return !valid || scope === null || id === null || (validUntil !== null && !isDay(validUntil)) ? null : { id, percent, code, scope, validUntil };
   });
   const products = readList(value['products'], partnerLimits.products, (product): PartnerProduct | null => {
-    if (!hasKeys(product, ['id', 'name', 'description'])) {
+    if (!hasKeys(product, ['id', 'name', 'description', 'url'])) {
       return null;
     }
 
     const productName = cleanOne(product['name'], partnerLimits.productName);
     const productDescription = cleanOne(product['description'], partnerLimits.productDescription);
+    const url = product['url'] === null ? null : readLink({ label: 'url', url: product['url'] })?.url;
     const id = idOf(product['id']);
 
-    return productName === null || productDescription === null || id === null ? null : { id, name: productName, description: productDescription, photoUrl: null };
+    return productName === null || productDescription === null || url === undefined || id === null
+      ? null
+      : { id, name: productName, description: productDescription, url, photoUrl: null };
   });
 
   if (name === null || headline === null || description === null || location === null || delivery === null) {

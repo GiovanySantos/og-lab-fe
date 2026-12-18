@@ -1,8 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
-import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
 import mineDefault from '../../../contracts/partners/v1/mine.default.json';
@@ -11,13 +9,13 @@ import spaceExists from '../../../contracts/partners/v1/space-exists.json';
 import { addOverride } from '../../mocks/accessStore';
 import { anaId, brunoId } from '../../mocks/mockDirectory';
 import { type PartnerWriteScenario, type PartnersScenario, partnersHandlers, resetMockPartners } from '../../mocks/partnersHandlers';
-import { connectSession } from '../../lib/session';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
-import { createFakeAuthClient } from '../../test/testAuthClient';
 import { partnerPaths } from './api/partnerPaths';
-import { MySpaceLinks } from './NewSpacePage';
+import { type PartnerContentInput, type PartnerSectionId, partnerSectionIds } from './api/partnersContract';
 import { parceirosPaths } from './parceirosPaths';
+import { sectionProfiles, sendingNeeds } from './sectionProfiles';
+import { needsMessage } from './SpaceEditor';
 import { couponLine, formatDay, initialsOf, timeAgo, todayInSaoPaulo } from './spaceText';
 import { dayError, splitTags, tagMessages, tagsError } from './spaceFields';
 
@@ -36,7 +34,7 @@ function letAnaCreate() {
 async function openGrowbox() {
   setScenarios('owner');
   const view = renderRoute(parceirosPaths.mySpace(growbox));
-  expect(await screen.findByRole('heading', { level: 1, name: 'Editando meu espaço' })).toBeInTheDocument();
+  expect(await screen.findByRole('heading', { level: 1, name: 'Editando: espaço de Parceiro OG Lab' })).toBeInTheDocument();
   return view;
 }
 
@@ -47,7 +45,7 @@ describe('the partners paths and texts', () => {
     expect(parceirosPaths.home).toBe('/parceiros');
     expect(parceirosPaths.partner('a b')).toBe('/parceiros/a%20b');
     expect(parceirosPaths.mySpace('a/b')).toBe('/parceiros/meu-espaco/a%2Fb');
-    expect(parceirosPaths.newSpace).toBe('/parceiros/novo-espaco');
+    expect(parceirosPaths.newSpace('criadores')).toBe('/parceiros/novo-espaco/criadores');
     expect(parceirosPaths.moderation).toBe('/parceiros/moderacao');
     expect(parceirosPaths.review('x')).toBe('/parceiros/moderacao/x');
   });
@@ -90,11 +88,11 @@ describe('Meu espaço, the owner editing in place', () => {
     await openGrowbox();
 
     expect(screen.getByText('Aguardando revisão')).toBeInTheDocument();
-    expect(field('Nome')).toHaveValue('Growbox Sul');
-    expect(field('Onde (opcional)')).toHaveValue('Porto Alegre, RS');
+    expect(field('Nome da marca')).toHaveValue('Growbox Sul');
+    expect(field('Cidade (opcional)')).toHaveValue('Porto Alegre, RS');
     expect(field('Etiquetas (opcional)')).toHaveValue('Espaço de cultivo, Iluminação, Ventilação');
     expect(field('Nome do link 1')).toHaveValue('Site');
-    const coupons = screen.getByRole('region', { name: 'Cupons' });
+    const coupons = screen.getByRole('region', { name: 'Cupom da comunidade' });
     expect(within(coupons).getByText('TENDA15')).toBeInTheDocument();
     expect(within(coupons).getByRole('button', { name: 'Editar cupom OGLAB10' })).toBeInTheDocument();
     const showcase = screen.getByRole('region', { name: 'Vitrine' });
@@ -107,13 +105,13 @@ describe('Meu espaço, the owner editing in place', () => {
     const user = userEvent.setup();
     await openGrowbox();
 
-    await user.clear(field('Chamada'));
-    await user.type(field('Chamada'), 'Tendas e kits para indoor.');
+    await user.clear(field('O que a marca oferece'));
+    await user.type(field('O que a marca oferece'), 'Tendas e kits para indoor.');
     expect(screen.getByText('Alterações não salvas')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('Rascunho salvo. Ele saiu da fila de revisão: envie de novo quando estiver pronto.')).toBeInTheDocument();
     expect(await screen.findByText('Publicado · rascunho com alterações não enviadas')).toBeInTheDocument();
-    expect(field('Chamada')).toHaveValue('Tendas e kits para indoor.');
+    expect(field('O que a marca oferece')).toHaveValue('Tendas e kits para indoor.');
 
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('Rascunho salvo. Envie para revisão quando estiver pronto.')).toBeInTheDocument();
@@ -127,10 +125,10 @@ describe('Meu espaço, the owner editing in place', () => {
     const user = userEvent.setup();
     await openGrowbox();
 
-    await user.type(field('Descrição'), ' Atendemos aos sábados.');
+    await user.type(field('Conte mais sobre a marca'), ' Atendemos aos sábados.');
     await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
     expect(await screen.findByText('Enviado para revisão. A versão publicada segue no ar até a moderação aprovar.')).toBeInTheDocument();
-    expect(field('Descrição')).toHaveValue(
+    expect(field('Conte mais sobre a marca')).toHaveValue(
       'Tendas, exaustores e kits completos para indoor. Montamos com você por chat e enviamos em embalagem discreta. Atendemos aos sábados.',
     );
   });
@@ -139,7 +137,7 @@ describe('Meu espaço, the owner editing in place', () => {
     const user = userEvent.setup();
     await openGrowbox();
 
-    await user.clear(field('Nome'));
+    await user.clear(field('Nome da marca'));
     await user.clear(field('Etiquetas (opcional)'));
     await user.type(field('Etiquetas (opcional)'), 'a');
     await user.clear(field('Endereço do link 1'));
@@ -147,12 +145,12 @@ describe('Meu espaço, the owner editing in place', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(await screen.findByText('Preencha este campo.')).toBeInTheDocument();
-    expect(field('Nome')).toHaveFocus();
-    expect(field('Nome')).toHaveAttribute('aria-invalid', 'true');
+    expect(field('Nome da marca')).toHaveFocus();
+    expect(field('Nome da marca')).toHaveAttribute('aria-invalid', 'true');
     expect(screen.getByText(tagMessages[1])).toBeInTheDocument();
     expect(screen.getByText('Use um endereço completo que comece com https://.')).toBeInTheDocument();
 
-    await user.type(field('Nome'), 'Growbox Sul');
+    await user.type(field('Nome da marca'), 'Growbox Sul');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(field('Etiquetas (opcional)')).toHaveFocus();
     // The field that already has focus has its error read by the alert region.
@@ -160,24 +158,36 @@ describe('Meu espaço, the owner editing in place', () => {
     expect(field('Etiquetas (opcional)')).toHaveFocus();
   });
 
-  it('adds and removes links up to the limit', async () => {
+  it('adds links by their usual names or by another, up to the limit, and removes them', async () => {
     const user = userEvent.setup();
     await openGrowbox();
+    const adding = () => screen.getByRole('group', { name: 'Adicionar link' });
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar link' }));
-    expect(screen.getByText('Limite de 4 links.')).toBeInTheDocument();
+    // «Site», «Instagram» and «WhatsApp» are taken: only «Outro link» is offered.
+    expect(within(adding()).getAllByRole('button').map((button) => button.textContent)).toEqual(['Outro link']);
+    await user.click(within(adding()).getByRole('button', { name: 'Outro link' }));
+    expect(field('Nome do link 4')).toHaveFocus();
     await user.type(field('Nome do link 4'), 'Loja');
     await user.type(field('Endereço do link 4'), 'https://loja.example');
+    await user.click(within(adding()).getByRole('button', { name: 'Outro link' }));
+    await user.click(within(adding()).getByRole('button', { name: 'Outro link' }));
+    expect(screen.getByText('Limite de 6 links.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Adicionar link' })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Remover o link 6' }));
+    await user.click(screen.getByRole('button', { name: 'Remover o link 5' }));
     await user.click(screen.getByRole('button', { name: 'Remover o link 1' }));
     expect(field('Nome do link 1')).toHaveValue('Instagram');
     expect(field('Nome do link 3')).toHaveValue('Loja');
-    expect(screen.getByRole('button', { name: 'Adicionar link' })).toBeInTheDocument();
+    await user.click(within(adding()).getByRole('button', { name: 'Site' }));
+    expect(field('Nome do link 4')).toHaveValue('Site');
+    expect(field('Endereço do link 4')).toHaveFocus();
   });
 
   it('adds, edits and removes a coupon in the draft', async () => {
     const user = userEvent.setup();
     await openGrowbox();
-    const coupons = screen.getByRole('region', { name: 'Cupons' });
+    const coupons = screen.getByRole('region', { name: 'Cupom da comunidade' });
 
     await user.click(within(coupons).getByRole('button', { name: 'Novo cupom' }));
     let dialog = await screen.findByRole('dialog', { name: 'Novo cupom' });
@@ -267,8 +277,8 @@ describe('Meu espaço, the owner editing in place', () => {
     await openGrowbox();
     server.use(...partnersHandlers({ partners: 'owner', writes: 'stale' }));
 
-    await user.clear(field('Nome'));
-    await user.type(field('Nome'), 'Growbox');
+    await user.clear(field('Nome da marca'));
+    await user.type(field('Nome da marca'), 'Growbox');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
     expect(await screen.findByText('Este espaço mudou em outra aba. Os dados foram atualizados: confira e salve de novo.')).toBeInTheDocument();
   });
@@ -296,7 +306,7 @@ describe('Meu espaço, the owner editing in place', () => {
     expect(await screen.findByText('Rascunho descartado. O espaço voltou à versão publicada.')).toBeInTheDocument();
     expect(await screen.findByText('Publicado')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Descartar' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Cupons' })).queryByText('TENDA15')).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Cupom da comunidade' })).queryByText('TENDA15')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
     expect(await screen.findByText('Não há alterações para enviar à moderação.')).toBeInTheDocument();
@@ -332,7 +342,7 @@ describe('Meu espaço, the owner editing in place', () => {
     renderRoute(parceirosPaths.mySpace('00000000-0000-4000-8000-00000000ffff'));
 
     expect(await screen.findByText('Este parceiro não existe mais ou você não tem acesso a ele.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Ver meus espaços' })).toHaveAttribute('href', parceirosPaths.newSpace);
+    expect(screen.getByRole('link', { name: 'Voltar para Parceiros' })).toHaveAttribute('href', parceirosPaths.home);
   });
 
   it('offers to try again when the space cannot be read', async () => {
@@ -343,154 +353,218 @@ describe('Meu espaço, the owner editing in place', () => {
     expect(await screen.findByText('Não foi possível carregar seu espaço.')).toBeInTheDocument();
     setScenarios('owner');
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Editando meu espaço' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Editando: espaço de Parceiro OG Lab' })).toBeInTheDocument();
   });
 });
 
 describe('Criar meu espaço', () => {
-  it('tells a member without a partner function that they cannot create one', async () => {
-    renderRoute(parceirosPaths.newSpace);
-
-    expect(await screen.findByText('Sua conta ainda não pode criar um espaço em Parceiros.')).toBeInTheDocument();
-    expect(screen.getByText('Você ainda não tem um espaço.')).toBeInTheDocument();
-  });
-
-  it('lists the owner’s spaces when every section is taken', async () => {
-    setScenarios('owner');
-    renderRoute(parceirosPaths.newSpace);
-
-    expect(await screen.findByText('Você já tem um espaço em cada seção em que pode criar.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Growbox Sul/ })).toHaveAttribute('href', parceirosPaths.mySpace(growbox));
-  });
-
-  it('creates a space as a draft, opens the editor and deletes it when discarded', async () => {
+  const newCreator = async () => {
     setScenarios('owner');
     letAnaCreate();
+    const view = renderRoute(parceirosPaths.newSpace('criadores'));
+    expect(await screen.findByText('Novo espaço, ainda não salvo')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Seu espaço de Criador de conteúdo' })).toBeInTheDocument();
+    return view;
+  };
+
+  const fillCreator = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.type(field('Nome no Parceiros'), 'Canal da Ana');
+    await user.type(field('Sobre o que você fala'), 'Vídeos de cultivo orgânico.');
+    await user.type(field('Conte mais sobre o seu conteúdo'), 'Um vídeo novo toda semana.');
+  };
+
+  it('tells a member without the section’s function that they cannot create one there', async () => {
+    renderRoute(parceirosPaths.newSpace('criadores'));
+
+    expect(await screen.findByText('Sua conta ainda não pode criar um espaço de criador.')).toBeInTheDocument();
+    expect(screen.getByText('Este espaço é de quem tem a função «Criador de conteúdo», dada por um admin.')).toBeInTheDocument();
+  });
+
+  it('goes back to the entrance from a path without a section, or with one that is not', async () => {
+    const { router } = renderRoute('/parceiros/novo-espaco');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(parceirosPaths.home);
+    });
+    await router.navigate('/parceiros/novo-espaco/lojas');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(parceirosPaths.home);
+    });
+  });
+
+  it('opens the space the reader already keeps in the section', async () => {
+    setScenarios('owner');
+    const { router } = renderRoute(parceirosPaths.newSpace('oficiais'));
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Editando: espaço de Parceiro OG Lab' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(parceirosPaths.mySpace(growbox));
+  });
+
+  it('shows the creators’ own form, its preview and what a sending needs', async () => {
     const user = userEvent.setup();
-    const { router } = renderRoute(parceirosPaths.newSpace);
+    await newCreator();
 
-    const form = await screen.findByRole('region', { name: 'Criar meu espaço' });
-    expect(within(form).getByRole('radio', { name: /Criadores de conteúdo/ })).toBeChecked();
-    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
-    expect(await within(form).findAllByText('Preencha este campo.')).toHaveLength(3);
-    expect(within(form).getByRole('textbox', { name: 'Nome' })).toHaveFocus();
+    expect(screen.queryByRole('textbox', { name: 'Cidade (opcional)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Cupons' })).not.toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Em destaque' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Apagar espaço' })).not.toBeInTheDocument();
+    const needs = screen.getByRole('list', { name: 'O que um envio precisa' });
+    expect(within(needs).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+      'Nome: falta',
+      'Sobre o que você fala: falta',
+      'Descrição: falta',
+      'Um canal: falta',
+    ]);
+    const preview = screen.getByRole('region', { name: 'Como os membros vão ver' });
+    expect(within(preview).getByText('Seu nome aqui')).toBeInTheDocument();
 
-    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Canal da Ana');
-    await user.type(within(form).getByRole('textbox', { name: 'Chamada' }), 'Vídeos de cultivo orgânico.');
-    await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Um vídeo novo toda semana.');
-    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
+    await fillCreator(user);
+    expect(within(preview).getByText('Canal da Ana')).toBeInTheDocument();
+    expect(within(preview).getByText('Vídeos de cultivo orgânico.')).toBeInTheDocument();
+    expect(within(needs).getByText('Nome')).toHaveTextContent('Nome: pronto');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Editando meu espaço' })).toBeInTheDocument();
-    expect(await screen.findByText('Espaço criado. Complete o que quiser e envie para revisão.')).toBeInTheDocument();
+    const suggestion = within(screen.getByRole('group', { name: 'Sugestões' })).getByRole('button', { name: 'Orgânico' });
+    await user.click(suggestion);
+    expect(suggestion).toHaveAttribute('aria-pressed', 'true');
+    expect(field('Temas (opcional)')).toHaveValue('Orgânico');
+    expect(within(within(preview).getByRole('list', { name: 'Etiquetas e links' })).getByText('Orgânico')).toBeInTheDocument();
+    await user.click(suggestion);
+    expect(suggestion).toHaveAttribute('aria-pressed', 'false');
+    expect(field('Temas (opcional)')).toHaveValue('');
+  });
+
+  it('goes one part at a time on a phone', async () => {
+    const user = userEvent.setup();
+    await newCreator();
+    const parts = screen.getByRole('navigation', { name: 'Partes do formulário' });
+
+    expect(within(parts).getByText('Parte 1 de 3: Sobre')).toBeInTheDocument();
+    expect(within(parts).queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
+    await user.click(within(parts).getByRole('button', { name: 'Continuar' }));
+    expect(within(parts).getByText('Parte 2 de 3: Onde você publica')).toBeInTheDocument();
+    await user.click(within(parts).getByRole('button', { name: 'Continuar' }));
+    expect(within(parts).getByText('Parte 3 de 3: Em destaque')).toBeInTheDocument();
+    expect(within(parts).queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument();
+    await user.click(within(parts).getByRole('button', { name: 'Voltar' }));
+    expect(within(parts).getByText('Parte 2 de 3: Onde você publica')).toBeInTheDocument();
+  });
+
+  it('adds a highlight with its link', async () => {
+    const user = userEvent.setup();
+    await newCreator();
+    const highlights = screen.getByRole('region', { name: 'Em destaque' });
+
+    expect(within(highlights).getByText('Nada em destaque ainda. Mostre aos membros um vídeo, um episódio ou uma série.')).toBeInTheDocument();
+    await user.click(within(highlights).getByRole('button', { name: 'Adicionar destaque' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar destaque' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Série: do clone à colheita');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'http://youtube.example/serie');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(dialog).findByText('Use um endereço completo que comece com https://.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'https://youtube.example/serie');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(highlights).findByText('Série: do clone à colheita')).toBeInTheDocument();
+    expect(within(highlights).getByText('https://youtube.example/serie')).toBeInTheDocument();
+    expect(within(highlights).getByText('1 destaque')).toBeInTheDocument();
+    expect(within(highlights).queryByRole('img', { name: 'Foto do produto (provisória)' })).not.toBeInTheDocument();
+  });
+
+  it('saves a draft, which creates the space, and deletes it back to the entrance', async () => {
+    const user = userEvent.setup();
+    const { router } = await newCreator();
+
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+    expect(await screen.findAllByText('Preencha este campo.')).toHaveLength(3);
+    expect(field('Nome no Parceiros')).toHaveFocus();
+
+    await fillCreator(user);
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Editando: espaço de Criador de conteúdo' })).toBeInTheDocument();
+    expect(await screen.findByText('Rascunho salvo. Envie para revisão quando estiver pronto.')).toBeInTheDocument();
     expect(screen.getByText('Rascunho, ainda não publicado')).toBeInTheDocument();
     expect(router.state.location.pathname).toMatch(/^\/parceiros\/meu-espaco\//);
 
-    await user.click(screen.getByRole('button', { name: 'Descartar' }));
+    await user.click(screen.getByRole('button', { name: 'Apagar espaço' }));
     const dialog = await screen.findByRole('dialog', { name: 'Apagar este espaço?' });
     await user.click(within(dialog).getByRole('button', { name: 'Apagar espaço' }));
     expect(await screen.findByText('Espaço apagado.')).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(parceirosPaths.newSpace);
-    expect(await screen.findByRole('region', { name: 'Criar meu espaço' })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(parceirosPaths.home);
   });
 
-  it('sends a new space for review with the text for a first publication', async () => {
-    setScenarios('owner');
-    letAnaCreate();
+  it('asks for what a sending needs, then creates and sends the space at once', async () => {
     const user = userEvent.setup();
-    renderRoute(parceirosPaths.newSpace);
+    const { router } = await newCreator();
 
-    const form = await screen.findByRole('region', { name: 'Criar meu espaço' });
-    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Canal da Ana');
-    await user.type(within(form).getByRole('textbox', { name: 'Chamada' }), 'Vídeos de cultivo.');
-    await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Toda semana.');
-    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
-    await screen.findByRole('heading', { level: 1, name: 'Editando meu espaço' });
+    await fillCreator(user);
+    await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
+    expect(await screen.findByText(needsMessage)).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'O que um envio precisa' }).parentElement).toHaveFocus();
 
+    await user.click(within(screen.getByRole('group', { name: 'Adicionar link' })).getByRole('button', { name: 'YouTube' }));
+    expect(field('Endereço do link 1')).toHaveFocus();
+    await user.type(field('Endereço do link 1'), 'https://youtube.example/canaldaana');
     await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
     expect(await screen.findByText('Enviado para revisão. O espaço aparece para os membros quando a moderação aprovar.')).toBeInTheDocument();
+    expect(router.state.location.pathname).toMatch(/^\/parceiros\/meu-espaco\//);
+    expect(await screen.findByText('Aguardando revisão')).toBeInTheDocument();
   });
 
   it('says so when the section already has the reader’s space', async () => {
-    setScenarios('owner');
-    letAnaCreate();
-    server.use(http.post(partnerPaths.mine, () => HttpResponse.json(spaceExists.body, { status: 409 })));
     const user = userEvent.setup();
-    renderRoute(parceirosPaths.newSpace);
+    await newCreator();
+    server.use(http.post(partnerPaths.mine, () => HttpResponse.json(spaceExists.body, { status: 409 })));
 
-    const form = await screen.findByRole('region', { name: 'Criar meu espaço' });
-    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Canal da Ana');
-    await user.type(within(form).getByRole('textbox', { name: 'Chamada' }), 'Vídeos.');
-    await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Toda semana.');
-    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
+    await fillCreator(user);
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
     expect(await screen.findByText('Você já tem um espaço nesta seção.')).toBeInTheDocument();
   });
 
   it('asks for the nickname first when the account has none', async () => {
-    setScenarios('owner');
-    letAnaCreate();
-    server.use(http.post(partnerPaths.mine, () => HttpResponse.json(nicknameRequired.body, { status: 409 })));
     const user = userEvent.setup();
-    renderRoute(parceirosPaths.newSpace);
+    await newCreator();
+    server.use(http.post(partnerPaths.mine, () => HttpResponse.json(nicknameRequired.body, { status: 409 })));
 
-    const form = await screen.findByRole('region', { name: 'Criar meu espaço' });
-    await user.type(within(form).getByRole('textbox', { name: 'Nome' }), 'Canal da Ana');
-    await user.type(within(form).getByRole('textbox', { name: 'Chamada' }), 'Vídeos.');
-    await user.type(within(form).getByRole('textbox', { name: 'Descrição' }), 'Toda semana.');
-    await user.click(within(form).getByRole('button', { name: 'Criar espaço' }));
+    await fillCreator(user);
+    await user.click(screen.getByRole('button', { name: 'Salvar rascunho' }));
     expect(await screen.findByText('Escolha seu @apelido no Início antes de criar um espaço.')).toBeInTheDocument();
   });
 
   it('offers to try again when the spaces cannot be read', async () => {
     setScenarios('error');
     const user = userEvent.setup();
-    renderRoute(parceirosPaths.newSpace);
+    renderRoute(parceirosPaths.newSpace('empreendedores'));
 
     expect(await screen.findByText('Não foi possível carregar seus espaços.')).toBeInTheDocument();
     setScenarios('default');
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
-    expect(await screen.findByText('Sua conta ainda não pode criar um espaço em Parceiros.')).toBeInTheDocument();
+    expect(await screen.findByText('Sua conta ainda não pode criar um espaço de empreendedor.')).toBeInTheDocument();
   });
 });
 
-describe('the way into «Meu espaço»', () => {
-  function renderLinks() {
-    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    connectSession(createFakeAuthClient('student'));
-    return render(
-      <QueryClientProvider client={queryClient}>
-        <MemoryRouter>
-          <MySpaceLinks />
-        </MemoryRouter>
-      </QueryClientProvider>,
-    );
-  }
+describe('the sections’ own forms', () => {
+  const input: PartnerContentInput = {
+    name: 'Vidro',
+    headline: 'Peças de vidro.',
+    description: 'Feitas à mão.',
+    location: '',
+    delivery: '',
+    tags: [],
+    links: [],
+    coupons: [],
+    products: [],
+  };
 
-  it('links the owner’s space and «Criar meu espaço»', async () => {
-    resetMockPartners('owner');
-    server.use(
-      http.get(partnerPaths.mine, () =>
-        HttpResponse.json({ spaces: mineDefault.body.spaces, canCreateIn: [{ id: 'criadores', name: 'Criadores de conteúdo' }] }),
-      ),
-    );
-    renderLinks();
+  it('ask each section for its own last need', () => {
+    const last = (section: PartnerSectionId, value = input) => sendingNeeds(section, value).at(-1);
 
-    expect(await screen.findByRole('link', { name: 'Meu espaço: Growbox Sul' })).toHaveAttribute('href', parceirosPaths.mySpace(growbox));
-    expect(screen.getByRole('link', { name: 'Criar meu espaço' })).toHaveAttribute('href', parceirosPaths.newSpace);
+    expect(last('oficiais')).toEqual({ label: 'O cupom da comunidade', done: false });
+    expect(last('empreendedores')).toEqual({ label: 'Um jeito de te encontrar', done: false });
+    expect(last('criadores')).toEqual({ label: 'Um canal', done: false });
+    expect(last('empreendedores', { ...input, links: [{ label: 'Site', url: 'https://vidro.example' }] })?.done).toBe(true);
+    expect(sendingNeeds('empreendedores', input)[0]).toEqual({ label: 'Nome da marca', done: true });
   });
 
-  it('shows nothing to a member without a space or a function', async () => {
-    let read = false;
-    server.use(
-      http.get(partnerPaths.mine, () => {
-        read = true;
-        return HttpResponse.json({ spaces: [], canCreateIn: [] });
-      }),
-    );
-    const { container } = renderLinks();
-
-    await waitFor(() => {
-      expect(read).toBe(true);
-    });
-    expect(container).toBeEmptyDOMElement();
+  it('name each section’s owner on the entrance', () => {
+    expect(partnerSectionIds.map((id) => sectionProfiles[id].noun)).toEqual(['parceiro', 'empreendedor', 'criador']);
   });
 });
