@@ -319,11 +319,11 @@ export function setProgression(accountId: string, frozen: boolean, expected: boo
 }
 
 export function adjustXp(accountId: string, delta: number, reason: unknown) {
-  if (!Number.isInteger(delta) || delta === 0 || Math.abs(delta) > 1_000_000 || !isReason(reason)) {
+  if (!Number.isInteger(delta) || delta < 1 || delta > 1_000_000 || !isReason(reason)) {
     return refuse<{ readonly accountAccess: AccountAccess }>('invalidInput');
   }
   return writeAccount(accountId, (access) => {
-    access.xp = Math.max(0, access.xp + delta);
+    access.xp += delta;
     promote(access);
     return null;
   });
