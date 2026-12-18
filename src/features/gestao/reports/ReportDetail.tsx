@@ -4,7 +4,7 @@ import { TextLink } from '../../../components/TextLink';
 import { Tile } from '../../../components/Tile';
 import { BodyState, DiaryHeader, MessageBubble } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
-import { parceirosPaths, parceirosRouted } from '../../parceiros/parceirosPaths';
+import { parceirosPaths } from '../../parceiros/parceirosPaths';
 import { gestaoPaths } from '../gestaoPaths';
 import { formatReportInstant, partnerSource, reportPlace, reportTitle } from './reportFormat';
 import { type MessageReportEntry, type PartnerReportEntry, type ReportEntry, reportId } from './reportsContract';
@@ -134,7 +134,7 @@ function FactList({ facts }: { readonly facts: readonly (readonly [string, React
 
 /**
  * A reported partner space (contracts/diaries/v1/, readings chosen 17): «Origem» («Parceiro ·
- * seção»), «Parceiro» (its name, a link to its page while Parceiros is routed), «Responsável»,
+ * seção»), «Parceiro» (its name, a link to its page), «Responsável»,
  * «Situação» (on the air or paused), the first report and the count, then what each member wrote,
  * oldest first.
  */
@@ -142,10 +142,7 @@ function PartnerReportFacts({ entry }: { readonly entry: PartnerReportEntry }) {
   const headingId = useId();
   const facts: readonly (readonly [string, ReactNode])[] = [
     ['Origem', partnerSource(entry)],
-    [
-      'Parceiro',
-      parceirosRouted ? <TextLink to={parceirosPaths.partner(entry.partner.id)}>{entry.partner.name}</TextLink> : entry.partner.name,
-    ],
+    ['Parceiro', <TextLink to={parceirosPaths.partner(entry.partner.id)}>{entry.partner.name}</TextLink>],
     ['Responsável', `@${entry.owner.nickname}`],
     ['Situação', entry.partner.paused ? 'Pausado pela moderação' : 'No ar'],
     ['Primeira denúncia', formatReportInstant(entry.firstReportedAt)],

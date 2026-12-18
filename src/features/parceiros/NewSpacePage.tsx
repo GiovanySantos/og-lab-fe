@@ -30,10 +30,14 @@ import { textMessages } from './spaceFields';
 
 const failureMessages: readonly string[] = Object.values(partnerFailureTexts);
 
+/** A shortcut of the Parceiros entrance, on the page: the secondary button's tonal pill. */
+export const shortcutClasses =
+  'inline-flex min-h-11 items-center rounded-[1.375rem] border border-transparent bg-off-white/12 px-4 text-sm font-semibold hover:bg-off-white/20';
+
 /**
- * The way into «Meu espaço» from `GET /partners/mine`: a link to each of the reader's spaces and,
- * when `canCreateIn` names a section, «Criar meu espaço». Nothing while it loads, fails or has
- * nothing to offer, so a member without a partner function never sees it.
+ * The way into «Meu espaço» from `GET /partners/mine`, above the Parceiros entrance: a link to each
+ * of the reader's spaces and, when `canCreateIn` names a section, «Criar meu espaço». Nothing while
+ * it loads, fails or has nothing to offer, so a member without a partner function never sees it.
  */
 export function MySpaceLinks({ className = '' }: { readonly className?: string }) {
   const mine = useMySpaces();
@@ -47,7 +51,7 @@ export function MySpaceLinks({ className = '' }: { readonly className?: string }
         <Link
           key={space.id}
           to={parceirosPaths.mySpace(space.id)}
-          className="inline-flex min-h-11 items-center rounded-[1.375rem] border border-transparent bg-plant-black/28 px-4 text-sm font-semibold hover:bg-plant-black/44"
+          className={shortcutClasses}
         >
           Meu espaço: {space.draft.name}
         </Link>

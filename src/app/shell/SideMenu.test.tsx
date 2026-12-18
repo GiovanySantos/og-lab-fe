@@ -109,6 +109,9 @@ describe('SideMenu', () => {
     expect(within(menu).getByRole('link', { name: 'Diários' })).toHaveFocus();
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Parceiros' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
     expectOpen(menu, true);
 

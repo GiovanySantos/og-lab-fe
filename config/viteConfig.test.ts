@@ -57,21 +57,21 @@ describe('the app Vite config', () => {
     );
   });
 
-  it('sends /session, /admin, /academy, /profile, /home, /diaries and /discussions to og-lab-be by one key, as sent, with no X-Forwarded-*', () => {
+  it('sends /session, /admin, /academy, /profile, /home, /diaries, /discussions and /partners to og-lab-be by one key, as sent, with no X-Forwarded-*', () => {
     expect(appViteConfig({ command: 'serve', mode: 'be' }).server?.proxy).toEqual({
       [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false },
     });
     expect(devApiTarget).toBe('http://127.0.0.1:3000');
   });
 
-  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1', '/diaries', '/diaries/pinned', '/diaries?scope=mine', '/discussions', '/discussions/forums', '/discussions?forum=x'])(
+  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1', '/diaries', '/diaries/pinned', '/diaries?scope=mine', '/discussions', '/discussions/forums', '/discussions?forum=x', '/partners', '/partners/overview', '/partners/reviews/1?x=1'])(
     'proxies %s',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(true);
     },
   );
 
-  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/diarios', '/diarios/1', '/diariesx', '/discussoes', '/discussoes/1', '/discussionsx', '/'])(
+  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/diarios', '/diarios/1', '/diariesx', '/discussoes', '/discussoes/1', '/discussionsx', '/parceiros', '/parceiros/meu-espaco/1', '/partnersx', '/'])(
     'leaves %s to the app',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(false);
