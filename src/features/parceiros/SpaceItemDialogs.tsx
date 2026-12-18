@@ -12,9 +12,12 @@ import {
   couponCodeError,
   couponMessages,
   couponPercentError,
+  linkUrlError,
+  linkUrlMessage,
   partnerLimits,
   partnerTextError,
 } from './api/partnersContract';
+import type { SectionProfile } from './sectionProfiles';
 import { PhotoPlaceholder } from './spaceParts';
 import { dayError, dayMessage, textMessages } from './spaceFields';
 
@@ -149,11 +152,14 @@ export function CouponDialog({
  */
 export function ProductDialog({
   product,
+  profile,
   onDone,
   onRemove,
   onCancel,
 }: {
   readonly product: ProductInput | null;
+  /** The section's words: «produto» in a showcase, «destaque» for a creator. */
+  readonly profile: Pick<SectionProfile, 'productNoun' | 'productsNote'>;
   readonly onDone: (product: ProductInput) => void;
   readonly onRemove: () => void;
   readonly onCancel: () => void;
@@ -161,12 +167,14 @@ export function ProductDialog({
   const noteId = useId();
   const nameRef = useRef<HTMLInputElement>(null);
   const descriptionRef = useRef<HTMLTextAreaElement>(null);
+  const urlRef = useRef<HTMLInputElement>(null);
   const fieldAlert = useFieldAlert();
   const [errors, setErrors] = useState<Readonly<Record<string, string | undefined>>>({});
+  const noun = profile.productNoun;
 
   return (
     <FormDialog
-      title={product === null ? 'Adicionar produto' : `Editar ${product.name}`}
+      title={product === null ? `Adicionar ${noun}` : `Editar ${product.name}`}
       describedBy={noteId}
       submitLabel={product === null ? 'Adicionar' : 'Aplicar'}
       pendingLabel="Aplicando…"
@@ -176,9 +184,11 @@ export function ProductDialog({
       onSubmit={(form) => {
         const name = formText(form, 'name');
         const description = formText(form, 'description');
+        const url = formText(form, 'url').trim();
         const found = {
           name: partnerTextError('productName', name),
           description: partnerTextError('productDescription', description),
+          url: url === '' ? undefined : linkUrlError(url),
         };
 
         flushSync(() => {
@@ -189,19 +199,20 @@ export function ProductDialog({
           [
             { input: nameRef.current, error: found.name },
             { input: descriptionRef.current, error: found.description },
+            { input: urlRef.current, error: found.url },
           ],
           fieldAlert.announceLater,
         );
 
         if (!invalid) {
-          onDone({ id: product?.id ?? null, name: clean(name), description: clean(description) });
+          onDone({ id: product?.id ?? null, name: clean(name), description: clean(description), url: url === '' ? null : url });
         }
       }}
     >
       <div className="flex items-center gap-3">
         <PhotoPlaceholder className="size-20" />
         <p id={noteId} className="text-sm text-green-gray">
-          A vitrine mostra o produto sem preço: nada é vendido pelo app. A foto chega numa próxima versão.
+          {profile.productsNote}
         </p>
       </div>
       <TextField
@@ -222,9 +233,20 @@ export function ProductDialog({
         errorMessages={textMessages('productDescription')}
         sizeClassName="min-h-24"
       />
+      <TextField
+        ref={urlRef}
+        label="Link (opcional)"
+        name="url"
+        type="url"
+        placeholder="https://"
+        hint="Onde os membros veem: o vídeo, o episódio ou a página."
+        defaultValue={product?.url ?? ''}
+        error={errors['url']}
+        errorMessages={[linkUrlMessage]}
+      />
       {product !== null && (
         <Button variant="danger" className="self-start" onClick={onRemove}>
-          Remover este produto
+          Remover este {noun}
         </Button>
       )}
     </FormDialog>

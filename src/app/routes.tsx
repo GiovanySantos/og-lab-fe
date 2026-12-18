@@ -148,7 +148,7 @@ const parceirosRoute: RouteObject = {
       lazy: async () => ({ Component: (await import('../features/parceiros/MySpacePage')).MySpacePage }),
     },
     {
-      path: 'novo-espaco',
+      path: 'novo-espaco/:section?',
       lazy: async () => ({ Component: (await import('../features/parceiros/NewSpacePage')).NewSpacePage }),
     },
     {

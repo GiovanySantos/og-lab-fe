@@ -42,6 +42,8 @@ export interface PartnerProduct {
   readonly id: string;
   readonly name: string;
   readonly description: string;
+  /** Where the item can be seen (a video, an episode), or `null` (2026-12-18). */
+  readonly url: string | null;
   /** Always `null` in v1: there is no image storage yet, so the app shows a placeholder. */
   readonly photoUrl: null;
 }
@@ -258,16 +260,16 @@ export function parseCoupon(value: unknown): PartnerCoupon {
 }
 
 function parseProduct(value: unknown): PartnerProduct {
-  if (!hasExactKeys(value, ['id', 'name', 'description', 'photoUrl'])) {
-    throw new PartnersContractError('A product without exactly its four keys');
+  if (!hasExactKeys(value, ['id', 'name', 'description', 'url', 'photoUrl'])) {
+    throw new PartnersContractError('A product without exactly its five keys');
   }
 
-  const { id, name, description, photoUrl } = value;
+  const { id, name, description, url, photoUrl } = value;
 
-  if (!isText(id) || !isText(name) || typeof description !== 'string' || photoUrl !== null) {
+  if (!isText(id) || !isText(name) || typeof description !== 'string' || (url !== null && !isHttpsUrl(url)) || photoUrl !== null) {
     throw new PartnersContractError('A product whose fields are off-contract, or with a photo before v2');
   }
-  return { id, name, description, photoUrl };
+  return { id, name, description, url, photoUrl };
 }
 
 const contentKeys = ['name', 'headline', 'description', 'location', 'delivery', 'tags', 'imageUrl', 'links', 'coupons', 'products'] as const;
@@ -608,6 +610,7 @@ export interface ProductInput {
   readonly id: string | null;
   readonly name: string;
   readonly description: string;
+  readonly url: string | null;
 }
 
 /** The `content` of `POST /partners/mine` and `PUT /partners/mine/{id}`. */
@@ -634,7 +637,7 @@ export function contentInput(content: PartnerContent): PartnerContentInput {
     tags: content.tags,
     links: content.links,
     coupons: content.coupons,
-    products: content.products.map(({ id, name, description }) => ({ id, name, description })),
+    products: content.products.map(({ id, name, description, url }) => ({ id, name, description, url })),
   };
 }
 
@@ -715,7 +718,7 @@ export const partnerLimits = {
   productDescription: { min: 0, max: 200 },
   reason: { min: 1, max: 500 },
   tags: 5,
-  links: 4,
+  links: 6,
   coupons: 10,
   products: 30,
 } as const;
