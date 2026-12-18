@@ -107,6 +107,35 @@ const discussoesRoute: RouteObject = {
   ],
 };
 
+/**
+ * Parceiros (docs/specs/partners.md): the owner's «Meu espaço», «Criar meu espaço» and the
+ * moderation's queue and detail, each its own chunk. Built against the mocks and routed only by
+ * the development server until og-lab-be serves `/partners`; the menu keeps «Em breve» (round 4).
+ * One toast area serves the whole area, so a notice survives the way from a deleted space.
+ */
+const parceirosRoute: RouteObject = {
+  path: 'parceiros',
+  element: (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  ),
+  children: [
+    {
+      path: 'meu-espaco/:id',
+      lazy: async () => ({ Component: (await import('../features/parceiros/MySpacePage')).MySpacePage }),
+    },
+    {
+      path: 'novo-espaco',
+      lazy: async () => ({ Component: (await import('../features/parceiros/NewSpacePage')).NewSpacePage }),
+    },
+    {
+      path: 'moderacao/:id?',
+      lazy: async () => ({ Component: (await import('../features/parceiros/ModerationPage')).ModerationPage }),
+    },
+  ],
+};
+
 /** The Academia OG and its live class page, built but not routed in the app yet. */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -160,6 +189,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         },
         ...areaRoutes,
         discussoesRoute,
+        ...(import.meta.env.DEV ? [parceirosRoute] : []),
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },
