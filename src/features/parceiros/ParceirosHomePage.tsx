@@ -3,8 +3,10 @@ import { Link, useNavigate } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { Tile, TilePlaceholder, type TileTone } from '../../components/Tile';
+import { mayAct, useMyAccess } from '../access/accessApi';
 import { BodyState } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
+import { useMySpaces } from './api/partnerOwnerApi';
 import { searchWords, usePartnersOverview } from './api/partnersApi';
 import type { CouponListing, OverviewSection, PartnerSectionId, PartnerSummary } from './api/partnersContract';
 import {
@@ -16,6 +18,7 @@ import {
   TileMore,
 } from './partnerParts';
 import { couponCount, sectionCount } from './partnerText';
+import { MySpaceLinks, shortcutClasses } from './NewSpacePage';
 import { parceirosPaths } from './parceirosPaths';
 
 /** Where each section's tile sits from `md` (canvas `ParceirosC1`), and its fill. */
@@ -32,15 +35,34 @@ const emptySection = 'Nenhum parceiro nesta seção ainda.';
  * first two partners as cards a little larger and the search; «Empreendedores» as a list down the
  * right; «Criadores de conteúdo» and «Cupons» side by side under it. From `md` the mosaic fills the
  * window with no page scroll and each list scrolls inside its tile; on a phone the tiles stack.
+ * Above the mosaic, for whom they apply, the ways into «Meu espaço», «Criar meu espaço» and
+ * «Moderação»; the tiles stay loading until those readings settle too, so the row never pushes
+ * the mosaic once it shows.
  */
 export function ParceirosHomePage() {
   const overview = usePartnersOverview();
-  const sections = overview.data?.sections;
+  const mine = useMySpaces();
+  const access = useMyAccess();
+  const settled = !mine.isPending && !access.isPending;
+  const data = settled ? overview.data : undefined;
+  const sections = data?.sections;
 
   return (
     <>
       <title>Parceiros · OGLAB</title>
       <PageTitle className="sr-only">Parceiros</PageTitle>
+      {settled && (
+        <div className="mt-6 flex flex-wrap gap-2 empty:hidden md:mt-0 md:mb-2.5">
+          <MySpaceLinks />
+          {access.data !== undefined && mayAct(access.data, 'parceiros', 'moderate') && (
+            <nav aria-label="Moderação">
+              <Link to={parceirosPaths.moderation} className={shortcutClasses}>
+                Moderação
+              </Link>
+            </nav>
+          )}
+        </div>
+      )}
       {overview.isError ? (
         <Tile tone="dark" label="Parceiros" className="mt-6 md:mt-0">
           <BodyState
@@ -78,10 +100,10 @@ export function ParceirosHomePage() {
               section.id === 'oficiais' ? <OfficialTile key={section.id} section={section} /> : <SectionTile key={section.id} section={section} />,
             )
           )}
-          {overview.data === undefined ? (
+          {data === undefined ? (
             <LoadingTile tone="deep-green" title="Cupons" place="md:col-span-4 md:col-start-5 md:row-start-2" />
           ) : (
-            <CouponsTile coupons={overview.data.coupons} count={overview.data.couponCount} />
+            <CouponsTile coupons={data.coupons} count={data.couponCount} />
           )}
         </div>
       )}

@@ -41,6 +41,8 @@
       "/diaries/*",
       "/discussions",
       "/discussions/*",
+      "/partners",
+      "/partners/*",
       "/access",
       "/access/*",
       "/telemetry",

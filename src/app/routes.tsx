@@ -10,7 +10,6 @@ import { dadosPaths } from '../features/dados/dadosPaths';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
-import { parceirosRouted } from '../features/parceiros/parceirosPaths';
 import { NicknameGate } from '../features/perfil/NicknameGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
@@ -111,10 +110,10 @@ const discussoesRoute: RouteObject = {
 /**
  * Parceiros (docs/specs/partners.md): the members' screens (the entrance, a section's list or the
  * search, the coupons and a partner's page), the owner's «Meu espaço» and «Criar meu espaço», and
- * the moderation's queue and detail, each its own chunk. Built against the mocks and routed only by
- * the development server until og-lab-be serves `/partners`; the menu keeps «Em breve». The router
- * ranks a static segment above `:id`, so `meu-espaco/:id`, `novo-espaco` and `moderacao` never fall
- * to a partner's page. One toast area serves the whole area.
+ * the moderation's queue and detail, each its own chunk, against og-lab-be's `/partners`
+ * (decisions, 2026-12-18), with «Parceiros» in the menu. The router ranks a static segment above
+ * `:id`, so `meu-espaco/:id`, `novo-espaco` and `moderacao` never fall to a partner's page. One
+ * toast area serves the whole area.
  */
 const parceirosRoute: RouteObject = {
   path: 'parceiros',
@@ -175,7 +174,7 @@ const academiaAreaRoutes: RouteObject[] = [
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile`, `/home`, `/diaries` or `/discussions`, which the dev proxy and the hosting Worker send to og-lab-be
+ * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions` or `/partners`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
@@ -212,7 +211,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         },
         ...areaRoutes,
         discussoesRoute,
-        ...(parceirosRouted ? [parceirosRoute] : []),
+        parceirosRoute,
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },
@@ -222,9 +221,10 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 }
 
 /**
- * The app as published (decisions, 2026-12-08, 2026-12-10 and 2026-12-14): sign-in, the home
- * page, «Perfil», Discussões, Diários, «Gestão» and «Dados» for admins, and in the menu «Início»,
- * «Discussões» and «Diários» as links and every other area "Em breve". No
+ * The app as published (decisions, 2026-12-08, 2026-12-10, 2026-12-14 and 2026-12-18): sign-in,
+ * the home page, «Perfil», Discussões, Diários, Parceiros, «Gestão» and «Dados» for admins, and in
+ * the menu «Início», «Discussões», «Diários» and «Parceiros» as links and every other area "Em
+ * breve". No
  * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);

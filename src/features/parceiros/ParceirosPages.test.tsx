@@ -172,6 +172,37 @@ describe('Parceiros, the entrance', () => {
     expect(screen.queryByRole('link', { name: /cupons ›/ })).not.toBeInTheDocument();
   });
 
+  it('shows a member with no space and no moderation only the mosaic', async () => {
+    renderRoute(parceirosPaths.home);
+
+    await screen.findByRole('link', { name: 'Ver todas ›' });
+    expect(screen.queryByRole('navigation', { name: 'Meu espaço' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('navigation', { name: 'Moderação' })).not.toBeInTheDocument();
+  });
+
+  it('leads an owner to «Meu espaço» from the entrance', async () => {
+    useScenarios('owner');
+    renderRoute(parceirosPaths.home);
+
+    await screen.findByRole('link', { name: 'Ver todas ›' });
+    const mySpace = screen.getByRole('navigation', { name: 'Meu espaço' });
+    expect(within(mySpace).getByRole('link', { name: /^Meu espaço: / })).toHaveAttribute('href', parceirosPaths.mySpace(growbox.id));
+    expect(screen.queryByRole('navigation', { name: 'Moderação' })).not.toBeInTheDocument();
+  });
+
+  it('leads a holder of «moderate» to «Moderação», and to «Criar meu espaço» where allowed', async () => {
+    const user = userEvent.setup();
+    renderRoute(parceirosPaths.home, { session: 'admin' });
+
+    await screen.findByRole('link', { name: 'Ver todas ›' });
+    expect(screen.getByRole('link', { name: 'Criar meu espaço' })).toHaveAttribute('href', parceirosPaths.newSpace);
+    const moderation = within(screen.getByRole('navigation', { name: 'Moderação' })).getByRole('link', { name: 'Moderação' });
+    expect(moderation).toHaveAttribute('href', parceirosPaths.moderation);
+
+    await user.click(moderation);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Moderação de parceiros' })).toBeInTheDocument();
+  });
+
   it('offers to try again when the overview fails', async () => {
     useScenarios('error');
     const user = userEvent.setup();
