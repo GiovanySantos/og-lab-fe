@@ -107,6 +107,44 @@ const discussoesRoute: RouteObject = {
   ],
 };
 
+/**
+ * Parceiros (docs/specs/partners.md): the members' screens (the entrance, a section's list or the
+ * search, the coupons and a partner's page), each its own chunk. Built against the mocks and
+ * routed only by the development server until og-lab-be serves `/partners`; the menu keeps
+ * «Em breve». The router ranks a static segment above `:id`, so the owner's and the moderation's
+ * pages (`meu-espaco/:id`, `novo-espaco`, `moderacao`) never fall to a partner's page.
+ */
+const parceirosRoute: RouteObject = {
+  path: 'parceiros',
+  element: (
+    <ToastProvider>
+      <Outlet />
+    </ToastProvider>
+  ),
+  children: [
+    {
+      index: true,
+      lazy: async () => ({ Component: (await import('../features/parceiros/ParceirosHomePage')).ParceirosHomePage }),
+    },
+    {
+      path: 'cupons',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerCouponsPage')).PartnerCouponsPage }),
+    },
+    {
+      path: 'busca',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerListPage')).PartnerListPage }),
+    },
+    {
+      path: 'secao/:section',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerListPage')).PartnerListPage }),
+    },
+    {
+      path: ':id',
+      lazy: async () => ({ Component: (await import('../features/parceiros/PartnerPage')).PartnerPage }),
+    },
+  ],
+};
+
 /** The Academia OG and its live class page, built but not routed in the app yet. */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -160,6 +198,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         },
         ...areaRoutes,
         discussoesRoute,
+        ...(import.meta.env.DEV ? [parceirosRoute] : []),
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },

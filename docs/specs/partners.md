@@ -1,6 +1,6 @@
 # Parceiros (v1)
 
-- Date: 2026-12-17. Status: contract written ([`contracts/partners/v1/`](../../contracts/partners/v1/README.md)), with its validator (`src/features/parceiros/api/partnersContract.ts`) and the MSW mocks (`src/mocks/partnersHandlers.ts`). The screens, the reports in «Gestão» › «Denúncias», og-lab-be's routes and the release follow in later rounds; until then «Parceiros» stays «Em breve» in the menu.
+- Date: 2026-12-17. Status: contract written ([`contracts/partners/v1/`](../../contracts/partners/v1/README.md)), with its validator (`src/features/parceiros/api/partnersContract.ts`) and the MSW mocks (`src/mocks/partnersHandlers.ts`). The members' screens (C1, P1, a section's list, the search and the coupons) are built against the mocks and routed by the development server only (`src/features/parceiros/`). The owner's and the moderation's screens, the reports in «Gestão» › «Denúncias», og-lab-be's routes and the release follow in later rounds; until then «Parceiros» stays «Em breve» in the menu.
 - Sources: the «Parceiros» plan (direction C) and the screens the owner approved one at a time on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) between 2026-12-14 and 2026-12-17: **C1** (the entrance), **P1** (a partner's page, with the showcase), **E2** (editing in place) and **M1** (the moderation's queue and detail), each with its `Celular` board. The canvas holds the layout; this spec states behaviour.
 
 ## What a partner space is
@@ -54,6 +54,18 @@ The moderation may also **pause** a space with a reason, hiding it from members 
 | Parceiro | `ParceiroP1`, `ParceiroP1Celular` | The profile card, the coupons, the showcase carousel with every product, the links; «Reportar um problema com o parceiro» as a small button in the card's bottom-right corner. |
 | Meu espaço | `ParceiroE2`, `ParceiroE2Celular` | The partner's own page, edited in place, with the review state and «Enviar para revisão». |
 | Moderação | `ModeracaoM1`, `ModeracaoM1Celular` | The queue with the filters «Para revisar», «Pausados» and «Todos» with their counts, and the detail with what changed and what did not, «Aprovar», «Recusar com motivo» and «Pausar parceiro». |
+
+The members' pages, all under `/parceiros` (`parceirosPaths`):
+
+| Path | Page |
+|---|---|
+| `/parceiros` | The entrance (C1); the search on the gold tile opens `/parceiros/busca?q=`. |
+| `/parceiros/secao/:section` | A section's partners by name, with its own search; the next page loads as the end comes into view. |
+| `/parceiros/busca?q=` | The search across every section the reader views. |
+| `/parceiros/cupons` | Every unexpired coupon, the highest first, with «Todas» or one section. |
+| `/parceiros/:id` | A partner's page (P1). `meu-espaco/:id`, `novo-espaco` and `moderacao` are the owner's and the moderation's pages; the router ranks those static segments above `:id`. |
+
+A coupon's code is copied with «Copiar» and a toast says so. The links open in a new tab with `rel="noopener noreferrer"`. The partner's page offers «Editar meu espaço» when `can.edit` and «Ver na moderação» when `can.moderate`. «Reportar um problema com o parceiro» opens a dialog with «O que aconteceu?», 1 to 500 characters on one line: the line breaks a member types become spaces before the text is checked and sent.
 
 ## Reports
 

@@ -445,6 +445,16 @@ The members' screens of [specs/diaries.md](specs/diaries.md), as the owner appro
 - **Início's «Diário fixado»** (proposal A, «Duas colunas», owner, 2026-12-11): the whole gold tile is one link (its name is «Diário fixado» and the diary's name, the rest its description). From `md` two columns (`1fr` and `1.15fr`, 16 px apart): on the left «Diário fixado» (14 px semibold) at the top and, at the foot, the name (20 px bold) with the dot, «por @apelido» (14 px) and the strain chips; on the right the last message in a dark bubble as tall as the tile (`tile-dark` at 88 %, 22 px radius, `off-white` text): «Última mensagem» (12 px semibold `og-gold`), the text cut at three lines and «@apelido · dd/mm/aaaa HH:MM» in `green-gray` at its foot. Below `md` the bubble goes under the diary. The empty, failed and loading states of the message sit inside the bubble, and the loading placeholder has the same two columns. Hover is the gold mixed 90 % with `off-white`, no border. Strain chips on gold are `tile-dark` at 14 % and the new-content dot is `tile-dark`, since gold would not show on gold.
 - **Dialogs.** «Novo diário» and «Configurações do diário» are `FormDialog`s: the name, «Genéticas» as removable chips with «Adicionar» (Enter adds), «Público por link»; the settings add the public link with «Copiar link», its room kept while the diary is for members only, and «Apagar diário». A stale save reloads the fields in the same open dialog with the message.
 
+## Parceiros
+
+The members' screens of [specs/partners.md](specs/partners.md), as the owner approved them (boards `ParceirosC1`, `ParceiroP1` and their `Celular` versions); `src/features/parceiros/`.
+
+- **The entrance.** From `md` a 12-column grid of two rows: «Parceiros OG Lab» on gold (eight columns, the first row) with the search and its first two partners as cards a little larger (image, name, headline, best coupon with its percentage and code); «Empreendedores» as a list down the right (dark, four columns, both rows); «Criadores de conteúdo» (green) and «Cupons» (deep green) side by side under the gold tile. Each list scrolls inside its tile; on a phone the tiles stack in that order.
+- **Images.** v1 has no image storage: `PartnerImage` draws the partner's initials in a round fill and `ProductPhoto` a square placeholder named «Foto de … (provisória)». Each takes the URL the contract will send, so storage swaps them in one place.
+- **Coupons.** In a list, a row with the percentage in `og-gold`, the partner (a link), the code and a round «Copiar cupom CÓDIGO» button; on the partner's page, an `off-white` ticket with the percentage behind a dashed rule, what it covers, the code in a dashed box, «Copiar» and «Válido até dd/mm/aaaa» or «Sem prazo». Copying says so in a toast.
+- **The partner's page.** The gold profile tile across the top (image, «Seção · lugar · entrega em …», the name, the description with its line breaks, the tags, the links as pills that open a new tab), and in its bottom-right corner a small text button «Reportar um problema com o parceiro» (with «Editar meu espaço» or «Ver na moderação» beside it when they apply). Under it «Cupons» (dark, four columns) and «Vitrine» (deep green, eight columns).
+- **The showcase carousel.** Every product, 160 px wide, in a row that scrolls sideways with scroll snapping, a focusable list «Produtos da vitrine» (the arrow keys scroll it). «Produtos anteriores» and «Próximos produtos», 44 px round, control it (`aria-controls`) and move it by 90 % of its width; at an end the button stays focusable with `aria-disabled` and a faded look, so focus never drops. No price and no «Ver todos».
+
 ## Layout stability
 
 Decided on 2026-12-10 ([decisions.md](decisions.md), «Layout stability»), after the owner saw «Pronome salvo.» make the profile's pronoun tile taller on a wide desktop. Nothing on a page changes size or jumps while it is used: saving, failing, typing, a reading that arrives, is empty or fails, a dialog that opens. Desktop and phone alike.
@@ -475,9 +485,10 @@ Nothing pulses, blinks, shimmers or moves to grab attention: the "Ao vivo" badge
 
 The side menu's pill changes width over 0.25 s as it opens and closes, in answer to the person's hover, focus or tap; under reduced motion the global rule makes it instant, and nothing waits for its end.
 
-Our movements are two scrolls, each once, in answer to the person's own action, never repeating. A scroll's `behavior` option overrides CSS, so the code sets it itself. The menu's own list jumping to the current item on a new page is not one of them: it is instant, inside the menu, and moves nothing else.
+Our movements are three scrolls, each once, in answer to the person's own action, never repeating. A scroll's `behavior` option overrides CSS, so the code sets it itself. The menu's own list jumping to the current item on a new page is not one of them: it is instant, inside the menu, and moves nothing else.
 
 - The live page's scroll to the room as it opens (see "Live class page", "Layout"): it only shows where the room went, once per entry. The code reads the media query: `instant` under reduced motion, `smooth` otherwise.
+- The showcase carousel's move on «Produtos anteriores» or «Próximos produtos» (see "Parceiros"): in answer to the button, `instant` under reduced motion, `smooth` otherwise.
 - A `MenuButton`'s scroll that brings its whole menu into view as it opens (see "MenuButton"), only as far as the nearest edge (`block: 'nearest'`) and nothing when the menu is already on screen. Always `instant`, whatever the media query: it reveals what the click just opened, and a glide would only delay the items under the fold.
 
 ## Forced colours
