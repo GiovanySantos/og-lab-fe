@@ -1,8 +1,8 @@
 import { HttpError, isContractError } from '../../../lib/httpErrors';
-import { hasExactKeys } from '../../../lib/json';
+import { hasExactKeys, isRecord } from '../../../lib/json';
 import { DiariesContractError, isInstant } from '../../diarios/api/diaryFields';
 
-interface ReportEntryBase {
+interface MessageReportBase {
   readonly messageId: string;
   readonly author: { readonly accountId: string; readonly nickname: string; readonly isAdmin: boolean };
   readonly text: string;
@@ -26,7 +26,7 @@ export interface ReportedDiscussion {
  * discussion), its author (with the account id the suspension names, and whether the author is
  * an admin, who cannot be suspended), and its open reports.
  */
-export type ReportEntry = ReportEntryBase &
+export type MessageReportEntry = MessageReportBase &
   (
     | {
         readonly source: 'diary';
@@ -41,6 +41,48 @@ export type ReportEntry = ReportEntryBase &
         readonly isOpening: boolean;
       }
   );
+
+/** The partner space a partner report entry names, and whether the moderation has paused it now. */
+export interface ReportedPartner {
+  readonly id: string;
+  readonly name: string;
+  readonly section: { readonly id: string; readonly name: string };
+  readonly paused: boolean;
+}
+
+/** One member's open report of a partner space: who, what they wrote and when. */
+export interface PartnerReportItem {
+  readonly reporter: string;
+  readonly text: string;
+  readonly reportedAt: string;
+}
+
+/**
+ * A reported partner space in the admins' queue (`contracts/diaries/v1/`, «Partner report entry»,
+ * readings chosen 17): the space, its owner's nickname, and its open reports with their texts,
+ * oldest first. It has no message and no author: «Ignorar» and «Pausar espaço» resolve it.
+ */
+export interface PartnerReportEntry {
+  readonly source: 'partner';
+  readonly partner: ReportedPartner;
+  readonly owner: { readonly nickname: string };
+  readonly firstReportedAt: string;
+  readonly lastReportedAt: string;
+  readonly reports: readonly PartnerReportItem[];
+}
+
+/** An entry of the admins' queue: a reported message (of a diary or a discussion) or a reported partner space. */
+export type ReportEntry = MessageReportEntry | PartnerReportEntry;
+
+/** The id the queue's routes and the app's address name: the message's, or the partner space's. */
+export function reportId(entry: ReportEntry): string {
+  return entry.source === 'partner' ? entry.partner.id : entry.messageId;
+}
+
+/** How many members reported it. */
+export function reportTotal(entry: ReportEntry): number {
+  return entry.source === 'partner' ? entry.reports.length : entry.reporters.length;
+}
 
 /** «7 dias», «30 dias» or «Sem prazo» (`banned`). */
 export type SuspensionDuration = '7d' | '30d' | 'none';
@@ -80,7 +122,70 @@ function parseDiscussion(value: unknown): ReportedDiscussion {
   return { id: value['id'], title: value['title'], forum: { id: value['forum']['id'], name: value['forum']['name'] } };
 }
 
+const partnerEntryKeys = ['source', 'partner', 'owner', 'firstReportedAt', 'lastReportedAt', 'reports'] as const;
+
+function parsePartner(value: unknown): ReportedPartner {
+  if (
+    !hasExactKeys(value, ['id', 'name', 'section', 'paused']) ||
+    typeof value['id'] !== 'string' ||
+    typeof value['name'] !== 'string' ||
+    typeof value['paused'] !== 'boolean' ||
+    !hasExactKeys(value['section'], ['id', 'name']) ||
+    typeof value['section']['id'] !== 'string' ||
+    typeof value['section']['name'] !== 'string'
+  ) {
+    throw new DiariesContractError('A partner report entry whose partner is not exactly «id», «name», «section» and «paused»');
+  }
+  return {
+    id: value['id'],
+    name: value['name'],
+    section: { id: value['section']['id'], name: value['section']['name'] },
+    paused: value['paused'],
+  };
+}
+
+function parsePartnerReport(value: unknown): PartnerReportItem {
+  if (
+    !hasExactKeys(value, ['reporter', 'text', 'reportedAt']) ||
+    typeof value['reporter'] !== 'string' ||
+    typeof value['text'] !== 'string' ||
+    !isInstant(value['reportedAt'])
+  ) {
+    throw new DiariesContractError('A partner report that is not exactly a «reporter», a «text» and a «reportedAt» instant');
+  }
+  return { reporter: value['reporter'], text: value['text'], reportedAt: value['reportedAt'] };
+}
+
+function parsePartnerEntry(value: unknown): PartnerReportEntry {
+  if (!hasExactKeys(value, partnerEntryKeys)) {
+    throw new DiariesContractError('A partner report entry without exactly its six keys');
+  }
+
+  const { partner, owner, firstReportedAt, lastReportedAt, reports } = value;
+
+  if (!hasExactKeys(owner, ['nickname']) || typeof owner['nickname'] !== 'string') {
+    throw new DiariesContractError('A partner report entry whose owner is not exactly a «nickname»');
+  }
+  if (!isInstant(firstReportedAt) || !isInstant(lastReportedAt)) {
+    throw new DiariesContractError('A partner report entry whose dates are not instants');
+  }
+  if (!Array.isArray(reports) || reports.length === 0) {
+    throw new DiariesContractError('A partner report entry whose reports are not a non-empty list');
+  }
+  return {
+    source: 'partner',
+    partner: parsePartner(partner),
+    owner: { nickname: owner['nickname'] },
+    firstReportedAt,
+    lastReportedAt,
+    reports: reports.map(parsePartnerReport),
+  };
+}
+
 function parseEntry(value: unknown): ReportEntry {
+  if (isRecord(value) && value['source'] === 'partner') {
+    return parsePartnerEntry(value);
+  }
   if (!hasExactKeys(value, entryKeys)) {
     throw new DiariesContractError('A report entry without exactly its eleven keys');
   }
@@ -106,7 +211,7 @@ function parseEntry(value: unknown): ReportEntry {
     throw new DiariesContractError('A report entry whose reporters are not a non-empty list of nicknames');
   }
 
-  const base: ReportEntryBase = {
+  const base: MessageReportBase = {
     messageId,
     author: { accountId: author['accountId'], nickname: author['nickname'], isAdmin: author['isAdmin'] },
     text,
@@ -181,6 +286,9 @@ export function reasonError(value: string): string | undefined {
 
 /** Already gone: another admin resolved it, or its author or the diary's owner deleted it. */
 export const reportGoneMessage = 'Esta denúncia já foi resolvida ou a mensagem foi apagada. A lista foi atualizada.';
+
+/** «Pausar espaço»'s «Motivo» is one paragraph: `reasonError` counts a line break as a forbidden character, this says it plainly. */
+export const reasonLineBreakMessage = 'Escreva o motivo num parágrafo só, sem quebra de linha.';
 
 /** Every text `reportFailureMessage` can return: the room a dialog's request alert keeps. */
 export const reportFailureMessages = [

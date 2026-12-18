@@ -1,6 +1,7 @@
 import { Button } from '../../../components/Button';
 import { Dialog } from '../../../components/Dialog';
 import { ReportFacts } from './ReportDetail';
+import { reportTitle } from './reportFormat';
 import type { ReportEntry } from './reportsContract';
 import { useReportActions } from './useReportActions';
 
@@ -16,7 +17,8 @@ interface ReportDialogProps {
 /**
  * «Mensagem denunciada» (M8), opened from a report on the panel's «Denúncias» tile: what the
  * «Denúncias» screen shows beside its list, the bubble and its facts, with the same three
- * actions in the footer; «Excluir mensagem» and «Suspender» (M9) confirm over it.
+ * actions in the footer; «Excluir mensagem» and «Suspender» (M9) confirm over it. A reported
+ * partner space is «Parceiro denunciado», with «Ignorar» and «Pausar espaço».
  */
 export function ReportDialog({ entry, onResolved, onGone, onClose }: ReportDialogProps) {
   const { actions, dialogs } = useReportActions(entry, onResolved, onGone);
@@ -24,7 +26,7 @@ export function ReportDialog({ entry, onResolved, onGone, onClose }: ReportDialo
   return (
     <>
       <Dialog
-        title="Mensagem denunciada"
+        title={reportTitle(entry)}
         size="md"
         onDismiss={onClose}
         footer={

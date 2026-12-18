@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '../../../lib/http';
 import { type ReportEntry, type SuspensionDuration, parseNoContent, parseReports } from './reportsContract';
 
+/** `messageId` names a reported message, or a reported partner space (readings chosen 17). */
 const report = (messageId: string) => `/admin/reports/${encodeURIComponent(messageId)}`;
 
 /** The admins' report queue of `contracts/diaries/v1/`, on the app's own origin. */
@@ -11,6 +12,7 @@ export const reportPaths = {
   ignore: (messageId: string) => `${report(messageId)}/ignore`,
   deleteMessage: (messageId: string) => `${report(messageId)}/delete-message`,
   suspend: (messageId: string) => `${report(messageId)}/suspend`,
+  pause: (partnerId: string) => `${report(partnerId)}/pause`,
 } as const;
 
 /** Under `['admin']`, as every staff read. */
@@ -42,6 +44,9 @@ export const reportsApi = {
       parse: parseNoContent,
       signal: writeSignal(),
     }),
+  /** Pauses a reported partner space with a reason, closing its reports (contract, readings chosen 17). */
+  pause: (partnerId: string, reason: string): Promise<null> =>
+    requestJson('POST', reportPaths.pause(partnerId), { body: { reason }, parse: parseNoContent, signal: writeSignal() }),
 };
 
 export type { ReportEntry };

@@ -10,18 +10,20 @@ import { reportFirstInvalid, useFieldAlert } from '../../../components/useFieldA
 import { reportRemoval, suspendedMessage } from './reportFormat';
 import { reportsApi } from './reportsApi';
 import {
-  type ReportEntry,
+  type MessageReportEntry,
+  type PartnerReportEntry,
   type SuspensionDuration,
   isReportRefusal,
   reasonError,
+  reasonLineBreakMessage,
   reasonMax,
   reasonMessages,
   reportFailureMessage,
   reportFailureMessages,
 } from './reportsContract';
 
-interface ReportDialogProps {
-  readonly entry: ReportEntry;
+interface ReportDialogProps<Entry = MessageReportEntry> {
+  readonly entry: Entry;
   readonly onCancel: () => void;
   /** After the server closed the reports, with the toast to show. */
   readonly onDone: (message: string) => void;
@@ -162,6 +164,74 @@ export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogP
         sizeClassName="min-h-24"
       />
       <CheckboxField label={removal.alsoLabel} name="deleteMessage" />
+    </FormDialog>
+  );
+}
+
+const pauseReasonMessages = [...reasonMessages, reasonLineBreakMessage] as const;
+
+/**
+ * «Pausar espaço» (contracts/diaries/v1/, readings chosen 17): the moderation's pause of a reported
+ * partner space, with a required «Motivo» of one paragraph (1 to 500 characters) that its owner
+ * sees, never who paused it. Members stop seeing the space and its reports close.
+ */
+export function PausePartnerDialog({ entry, onCancel, onDone, onGone }: ReportDialogProps<PartnerReportEntry>) {
+  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const noteId = useId();
+  const [reasonFieldError, setReasonFieldError] = useState<string | undefined>(undefined);
+  const fieldAlert = useFieldAlert();
+
+  const pause = useMutation({
+    mutationFn: (reason: string) => reportsApi.pause(entry.partner.id, reason),
+    onSuccess: () => {
+      onDone(`Espaço «${entry.partner.name}» pausado. As denúncias foram fechadas.`);
+    },
+    onError: (error) => {
+      if (isReportRefusal(error, 'notFound')) {
+        onGone();
+      }
+    },
+  });
+
+  return (
+    <FormDialog
+      title="Pausar espaço?"
+      describedBy={noteId}
+      submitLabel="Pausar espaço"
+      pendingLabel="Pausando…"
+      pending={pause.isPending}
+      error={pause.isError ? reportFailureMessage(pause.error) : undefined}
+      errorMessages={reportFailureMessages}
+      fieldAlert={fieldAlert.text}
+      initialFocusRef={reasonRef}
+      onCancel={onCancel}
+      onSubmit={(form) => {
+        const reasonValue = form.get('reason');
+        const reason = typeof reasonValue === 'string' ? reasonValue : '';
+        const refused = /\n/u.test(reason.trim()) ? reasonLineBreakMessage : reasonError(reason);
+
+        pause.reset();
+        flushSync(() => {
+          setReasonFieldError(refused);
+          fieldAlert.clear();
+        });
+        if (!reportFirstInvalid([{ input: reasonRef.current, error: refused }], fieldAlert.announceLater)) {
+          pause.mutate(reason.normalize('NFC').trim());
+        }
+      }}
+    >
+      <p id={noteId} className="text-sm text-green-gray">
+        «{entry.partner.name}» some para os membros até a moderação reativá-lo, e as denúncias são fechadas. O responsável vê o motivo, nunca quem pausou.
+      </p>
+      <TextAreaField
+        ref={reasonRef}
+        label="Motivo"
+        name="reason"
+        maxLength={reasonMax}
+        error={reasonFieldError}
+        errorMessages={pauseReasonMessages}
+        sizeClassName="min-h-24"
+      />
     </FormDialog>
   );
 }

@@ -10,6 +10,7 @@ import { dadosPaths } from '../features/dados/dadosPaths';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
+import { parceirosRouted } from '../features/parceiros/parceirosPaths';
 import { NicknameGate } from '../features/perfil/NicknameGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
@@ -211,7 +212,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         },
         ...areaRoutes,
         discussoesRoute,
-        ...(import.meta.env.DEV ? [parceirosRoute] : []),
+        ...(parceirosRouted ? [parceirosRoute] : []),
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },

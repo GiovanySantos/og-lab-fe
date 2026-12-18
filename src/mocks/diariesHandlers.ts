@@ -15,12 +15,13 @@ import accessSelf from '../../contracts/access/v1/self.json';
 import accessTargetIsAdmin from '../../contracts/access/v1/target-is-admin.json';
 import { diaryPaths } from '../features/diarios/api/diariesApi';
 import { reportPaths } from '../features/gestao/reports/reportsApi';
-import type { ReportEntry } from '../features/gestao/reports/reportsContract';
+import { type MessageReportEntry, type ReportEntry, parseReports, reportId } from '../features/gestao/reports/reportsContract';
 import type { Diary, DiaryMessage, DiaryVisibility } from '../features/diarios/api/diariesContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirectory';
 import { type MockDiscussionReport, mockDiscussionReportQueue, mockResolveDiscussionReport } from './discussionsHandlers';
+import { type MockPartnerReport, mockPartnerReportQueue, mockResolvePartnerReport } from './partnersHandlers';
 import { mockNicknameOf } from './profileHandlers';
 import {
   type SessionScenario,
@@ -211,7 +212,7 @@ const reportedMessages: readonly StoredMessage[] = [
 ];
 
 /** The fixture's diary report: the queue's discussion report is `discussionsHandlers.ts`'. */
-const diaryReport = reportsDefault.body.reports.find((entry) => entry.source === 'diary');
+const diaryReport = parseReports(reportsDefault.body).flatMap((entry) => (entry.source === 'diary' ? [entry] : []))[0];
 
 /** The fixture's report and two more: by nickname, with the instant of each report. */
 const seededReports: readonly { readonly messageId: string; readonly reporter: string; readonly at: string }[] = [
@@ -423,11 +424,26 @@ function reportQueue() {
       ];
     })
     .concat(mockDiscussionReportQueue(state.seededQueue).map(discussionEntry))
-    .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || a.messageId.localeCompare(b.messageId));
+    .concat(mockPartnerReportQueue(state.seededQueue).map(partnerEntry))
+    .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || reportId(a).localeCompare(reportId(b)));
+}
+
+/** A partner space's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 17). */
+function partnerEntry(report: MockPartnerReport): ReportEntry {
+  const items = report.reports.map((item) => ({ reporter: item.reporter, text: item.text, reportedAt: item.at }));
+
+  return {
+    source: 'partner',
+    partner: report.partner,
+    owner: { nickname: report.owner },
+    firstReportedAt: items[0]?.reportedAt ?? '',
+    lastReportedAt: items.at(-1)?.reportedAt ?? '',
+    reports: items,
+  };
 }
 
 /** A discussion message's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 16). */
-function discussionEntry(report: MockDiscussionReport): ReportEntry {
+function discussionEntry(report: MockDiscussionReport): MessageReportEntry {
   const times = report.reports.map((item) => item.at).sort();
 
   return {
@@ -697,14 +713,21 @@ export function diariesHandlers(scenarios: {
           const messageId = param(params, 'messageId');
           const action = param(params, 'action');
 
-          if (!uuidPattern.test(messageId) || !['ignore', 'delete-message', 'suspend'].includes(action)) {
+          if (!uuidPattern.test(messageId) || !['ignore', 'delete-message', 'suspend', 'pause'].includes(action)) {
             return fixtureResponse(invalidInput);
           }
 
-          const entry = reportQueue().find((item) => item.messageId === messageId);
+          const found = reportQueue().find((item) => reportId(item) === messageId);
           let suspension: MockSuspension | null = null;
+          let pauseReason: string | null = null;
 
-          if (action === 'suspend') {
+          if (action === 'pause') {
+            pauseReason = cleanOne((await readJson(request, ['reason']))?.['reason'], 500, false);
+
+            if (pauseReason === null) {
+              return fixtureResponse(invalidInput);
+            }
+          } else if (action === 'suspend') {
             const body = await readJson(request, ['duration', 'reason', 'deleteMessage']);
             const duration = body?.['duration'];
             const reason = cleanOne(body?.['reason'], 500, false);
@@ -721,7 +744,18 @@ export function diariesHandlers(scenarios: {
           } else if ((await request.text()) !== '') {
             return fixtureResponse(invalidInput);
           }
-          if (entry === undefined) {
+          // A partner space takes `ignore` and `pause`; a message every action but `pause` (readings chosen 17).
+          if (found?.source === 'partner') {
+            if (action !== 'ignore' && pauseReason === null) {
+              return fixtureResponse(notFound);
+            }
+            mockResolvePartnerReport(messageId, pauseReason === null ? 'ignore' : 'pause', reader.nickname ?? reader.account.id, pauseReason ?? '');
+            return noContentResponse(noContent);
+          }
+
+          const entry = found;
+
+          if (entry === undefined || pauseReason !== null) {
             return fixtureResponse(notFound);
           }
           if (suspension !== null) {
