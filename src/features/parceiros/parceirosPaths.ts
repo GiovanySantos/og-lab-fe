@@ -9,7 +9,8 @@ export const parceirosPaths = {
   home: '/parceiros',
   partner: (id: string) => `/parceiros/${encodeURIComponent(id)}`,
   mySpace: (id: string) => `/parceiros/meu-espaco/${encodeURIComponent(id)}`,
-  newSpace: '/parceiros/novo-espaco',
+  /** «Criar meu espaço» in a section, from its card on the entrance. */
+  newSpace: (section: PartnerSectionId) => `/parceiros/novo-espaco/${encodeURIComponent(section)}`,
   moderation: '/parceiros/moderacao',
   review: (id: string) => `/parceiros/moderacao/${encodeURIComponent(id)}`,
   /** A section's list: «Parceiros OG Lab», «Empreendedores» or «Criadores de conteúdo». */

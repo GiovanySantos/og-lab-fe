@@ -278,7 +278,7 @@ describe('the partner helpers', () => {
   it('sends the draft without the image and the photos', () => {
     const input = contentInput(parsePartnerContent(plainContent));
     expect(input).not.toHaveProperty('imageUrl');
-    expect(input.products[0]).toEqual({ id: plainContent.products[0]?.id, name: 'Tenda 80×80', description: 'Com janela lateral e piso impermeável.' });
+    expect(input.products[0]).toEqual({ id: plainContent.products[0]?.id, name: 'Tenda 80×80', description: 'Com janela lateral e piso impermeável.', url: null });
     expect(input.coupons).toEqual(plainContent.coupons);
   });
 

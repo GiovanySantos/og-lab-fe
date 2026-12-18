@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { ButtonLink } from '../../components/ButtonLink';
 import { PageTitle } from '../../components/PageTitle';
 import { Tile, TilePlaceholder, type TileTone } from '../../components/Tile';
 import { mayAct, useMyAccess } from '../access/accessApi';
@@ -8,7 +9,7 @@ import { BodyState } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
 import { useMySpaces } from './api/partnerOwnerApi';
 import { searchWords, usePartnersOverview } from './api/partnersApi';
-import type { CouponListing, OverviewSection, PartnerSectionId, PartnerSummary } from './api/partnersContract';
+import type { CouponListing, MySpaces, OverviewSection, PartnerSectionId, PartnerSummary } from './api/partnersContract';
 import {
   CouponRow,
   PartnerImage,
@@ -18,8 +19,9 @@ import {
   TileMore,
 } from './partnerParts';
 import { couponCount, sectionCount } from './partnerText';
-import { MySpaceLinks, shortcutClasses } from './NewSpacePage';
+import { shortcutClasses } from './NewSpacePage';
 import { parceirosPaths } from './parceirosPaths';
+import { sectionProfiles, spaceOfferIn } from './sectionProfiles';
 
 /** Where each section's tile sits from `md` (canvas `ParceirosC1`), and its fill. */
 const sectionTiles: Readonly<Record<PartnerSectionId, { readonly tone: TileTone; readonly place: string }>> = {
@@ -35,9 +37,10 @@ const emptySection = 'Nenhum parceiro nesta seção ainda.';
  * first two partners as cards a little larger and the search; «Empreendedores» as a list down the
  * right; «Criadores de conteúdo» and «Cupons» side by side under it. From `md` the mosaic fills the
  * window with no page scroll and each list scrolls inside its tile; on a phone the tiles stack.
- * Above the mosaic, for whom they apply, the ways into «Meu espaço», «Criar meu espaço» and
- * «Moderação»; the tiles stay loading until those readings settle too, so the row never pushes
- * the mosaic once it shows.
+ * Each section's tile offers its own «Criar meu espaço de …» to whoever holds that section's
+ * function, or «Meu espaço: nome» where they keep one (docs/decisions.md, 2026-12-18, «A space per
+ * section, by function»); «Moderação» sits above the mosaic for moderators. The tiles stay loading
+ * until those readings settle too, so nothing pushes the mosaic once it shows.
  */
 export function ParceirosHomePage() {
   const overview = usePartnersOverview();
@@ -51,17 +54,12 @@ export function ParceirosHomePage() {
     <>
       <title>Parceiros · OGLAB</title>
       <PageTitle className="sr-only">Parceiros</PageTitle>
-      {settled && (
-        <div className="mt-6 flex flex-wrap gap-2 empty:hidden md:mt-0 md:mb-2.5">
-          <MySpaceLinks />
-          {access.data !== undefined && mayAct(access.data, 'parceiros', 'moderate') && (
-            <nav aria-label="Moderação">
-              <Link to={parceirosPaths.moderation} className={shortcutClasses}>
-                Moderação
-              </Link>
-            </nav>
-          )}
-        </div>
+      {settled && access.data !== undefined && mayAct(access.data, 'parceiros', 'moderate') && (
+        <nav aria-label="Moderação" className="mt-6 flex flex-wrap gap-2 md:mt-0 md:mb-2.5">
+          <Link to={parceirosPaths.moderation} className={shortcutClasses}>
+            Moderação
+          </Link>
+        </nav>
       )}
       {overview.isError ? (
         <Tile tone="dark" label="Parceiros" className="mt-6 md:mt-0">
@@ -88,7 +86,7 @@ export function ParceirosHomePage() {
           />
         </Tile>
       ) : (
-        <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,17.5rem)_minmax(0,1fr)]">
+        <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,19.5rem)_minmax(0,1fr)]">
           {sections === undefined ? (
             <>
               <LoadingTile tone="gold" title="Parceiros OG Lab" place={sectionTiles.oficiais.place} />
@@ -97,7 +95,11 @@ export function ParceirosHomePage() {
             </>
           ) : (
             sections.map((section) =>
-              section.id === 'oficiais' ? <OfficialTile key={section.id} section={section} /> : <SectionTile key={section.id} section={section} />,
+              section.id === 'oficiais' ? (
+                <OfficialTile key={section.id} section={section} mine={mine.data} />
+              ) : (
+                <SectionTile key={section.id} section={section} mine={mine.data} />
+              ),
             )
           )}
           {data === undefined ? (
@@ -126,7 +128,7 @@ function LoadingTile({ tone, title, place }: { readonly tone: TileTone; readonly
 }
 
 /** «Parceiros OG Lab»: the search and the first two partners as cards, with their best coupon. */
-function OfficialTile({ section }: { readonly section: OverviewSection }) {
+function OfficialTile({ section, mine }: { readonly section: OverviewSection; readonly mine: MySpaces | undefined }) {
   const navigate = useNavigate();
   const titleId = useId();
   const [search, setSearch] = useState('');
@@ -165,9 +167,10 @@ function OfficialTile({ section }: { readonly section: OverviewSection }) {
           ))}
         </ul>
       )}
-      <TileMore to={parceirosPaths.section(section.id)}>
-        Ver todos · {sectionCount(section.id, section.partnerCount)} ›
-      </TileMore>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+        <TileMore to={parceirosPaths.section(section.id)}>Ver todos · {sectionCount(section.id, section.partnerCount)} ›</TileMore>
+        <SpaceOfferLink section={section.id} mine={mine} onGold />
+      </div>
     </Tile>
   );
 }
@@ -200,7 +203,7 @@ function OfficialCard({ partner }: { readonly partner: PartnerSummary }) {
 }
 
 /** «Empreendedores» or «Criadores de conteúdo»: the count and the newest partners as a list. */
-function SectionTile({ section }: { readonly section: OverviewSection }) {
+function SectionTile({ section, mine }: { readonly section: OverviewSection; readonly mine: MySpaces | undefined }) {
   const titleId = useId();
   const tile = sectionTiles[section.id];
 
@@ -226,7 +229,42 @@ function SectionTile({ section }: { readonly section: OverviewSection }) {
         </ul>
       )}
       <TileMore to={parceirosPaths.section(section.id)}>{section.id === 'empreendedores' ? 'Ver todas ›' : 'Ver todos ›'}</TileMore>
+      <SpaceOfferLink section={section.id} mine={mine} />
     </Tile>
+  );
+}
+
+/**
+ * A section's own way in for its owners: «Meu espaço: nome» where the reader keeps a space there,
+ * «Criar meu espaço de …» where their function lets them create one, nothing otherwise. A reader
+ * who holds all three functions sees one on each tile; an unreadable «meus espaços» shows none.
+ */
+function SpaceOfferLink({
+  section,
+  mine,
+  onGold = false,
+}: {
+  readonly section: PartnerSectionId;
+  readonly mine: MySpaces | undefined;
+  readonly onGold?: boolean;
+}) {
+  const offer = mine === undefined ? null : spaceOfferIn(mine, section);
+
+  if (offer === null) {
+    return null;
+  }
+  const variant = onGold ? 'on-gold' : 'secondary';
+
+  return offer.kind === 'open' ? (
+    <ButtonLink to={parceirosPaths.mySpace(offer.id)} variant={variant} className="max-w-full gap-2">
+      <DiaryIcon name="pen" />
+      <span className="truncate">Meu espaço: {offer.name}</span>
+    </ButtonLink>
+  ) : (
+    <ButtonLink to={parceirosPaths.newSpace(section)} variant={variant} className="max-w-full gap-2">
+      <DiaryIcon name="plus" />
+      Criar meu espaço de {sectionProfiles[section].noun}
+    </ButtonLink>
   );
 }
 

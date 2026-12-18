@@ -248,12 +248,15 @@ describe('the partners mock against contracts/partners/v1', () => {
     ['six tags', { tags: ['aa', 'bb', 'cc', 'dd', 'ee', 'ff'] }],
     ['a repeated tag', { tags: ['Iluminação', 'iluminacao'] }],
     ['a link over http', { links: [{ label: 'Site', url: 'http://growboxsul.example' }] }],
+    ['seven links', { links: Array.from({ length: 7 }, (_item, index) => ({ label: `Link ${String(index + 1)}`, url: `https://growboxsul.example/${String(index)}` })) }],
     ['a repeated coupon code', { coupons: [{ id: null, percent: 5, code: 'DOBRO5', scope: 'Tudo', validUntil: null }, { id: null, percent: 6, code: 'DOBRO5', scope: 'Tudo', validUntil: null }] }],
     ['a coupon of 0%', { coupons: [{ id: null, percent: 0, code: 'ZERO0', scope: 'Tudo', validUntil: null }] }],
     ['a coupon with a bad date', { coupons: [{ id: null, percent: 5, code: 'DATA5', scope: 'Tudo', validUntil: '31/12/2026' }] }],
     ['a coupon id of another space', { coupons: [{ id: missing, percent: 5, code: 'OUTRO5', scope: 'Tudo', validUntil: null }] }],
-    ['a product with a price', { products: [{ id: null, name: 'Tenda', description: '', price: 10 }] }],
-    ['a product without a name', { products: [{ id: null, name: ' ', description: '' }] }],
+    ['a product with a price', { products: [{ id: null, name: 'Tenda', description: '', url: null, price: 10 }] }],
+    ['a product without a name', { products: [{ id: null, name: ' ', description: '', url: null }] }],
+    ['a product without its link', { products: [{ id: null, name: 'Tenda', description: '' }] }],
+    ['a product linked over http', { products: [{ id: null, name: 'Tenda', description: '', url: 'http://growboxsul.example/tenda' }] }],
   ])('refuses a save with %s', async (_case, change) => {
     const owner = ownerToken();
     const space = await mine(owner);
@@ -267,13 +270,14 @@ describe('the partners mock against contracts/partners/v1', () => {
     const owner = ownerToken();
     const space = await mine(owner);
     const content = contentInput(space.draft);
-    const edited = { ...content, headline: 'Tendas e kits completos, montados com você.', products: [...content.products, { id: null, name: 'Termohigrômetro', description: '' }] };
+    const edited = { ...content, headline: 'Tendas e kits completos, montados com você.', products: [...content.products, { id: null, name: 'Termohigrômetro', description: '', url: 'https://growboxsul.example/termo' }] };
 
     expect(await answer(request('PUT', partnerPaths.ownSpace(growboxId), owner, { content: edited, expectedUpdatedAt: '2026-01-01T00:00:00.000Z' }))).toEqual(refusedWith(stale));
 
     const saved = parseOwnSpaceBody((await send(request('PUT', partnerPaths.ownSpace(growboxId), owner, { content: edited, expectedUpdatedAt: space.updatedAt }))).body);
     expect(saved).toMatchObject({ reviewState: 'editing', draft: { headline: edited.headline } });
     expect(saved.draft.products.at(-1)?.id).toMatch(/^[0-9a-f-]{36}$/);
+    expect(saved.draft.products.at(-1)?.url).toBe('https://growboxsul.example/termo');
     expect(parseReviewQueue((await send(request('GET', partnerPaths.reviews, moderatorToken()))).body).reviews.some((item) => item.id === growboxId)).toBe(false);
 
     const sent = parseOwnSpaceBody((await send(request('POST', partnerPaths.submission(growboxId), owner, { expectedUpdatedAt: saved.updatedAt }))).body);

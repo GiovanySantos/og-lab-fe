@@ -23,7 +23,7 @@ export function MySpacePage() {
     return (
       <>
         <title>{`${space.draft.name} · Meu espaço · OGLAB`}</title>
-        <SpaceEditor space={space} />
+        <SpaceEditor space={space} section={space.section} />
       </>
     );
   }
@@ -59,8 +59,8 @@ export function MySpacePage() {
             </BodyState>
           ) : (
             <BodyState role="alert" icon={<DiaryIcon name="alert" />} title={partnerFailureTexts.notFound}>
-              <Link to={parceirosPaths.newSpace} className="font-semibold text-success-green underline-offset-4 hover:underline">
-                Ver meus espaços
+              <Link to={parceirosPaths.home} className="font-semibold text-success-green underline-offset-4 hover:underline">
+                Voltar para Parceiros
               </Link>
             </BodyState>
           )}
