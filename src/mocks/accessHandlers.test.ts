@@ -219,19 +219,27 @@ describe('the access mocks', () => {
     const adjust = async (delta: number) =>
       parseAccountAccess(await json(request('POST', account(danielId, '/xp-adjustments'), token, { delta, reason: 'Ajuste.' })));
 
-    expect(await adjust(350)).toMatchObject({ xp: 350, levelId: 'grower', levelSource: 'progression' });
-    expect(await adjust(-1000)).toMatchObject({ xp: 0, levelId: 'grower' });
+    expect(await adjust(7000)).toMatchObject({ xp: 7000, levelId: 'grower', levelSource: 'progression' });
     await json(request('PUT', account(danielId, '/progression'), token, { frozen: true, expectedFrozen: false }));
-    expect(await adjust(5000)).toMatchObject({ xp: 5000, levelId: 'grower' });
+    expect(await adjust(30000)).toMatchObject({ xp: 37000, levelId: 'grower' });
     await expectFixture(request('POST', account(danielId, '/xp-adjustments'), token, { delta: 0, reason: 'Nada.' }), invalidInput);
+  });
+
+  it('never takes XP away: a negative adjustment is refused', async () => {
+    const token = adminToken();
+    const path = account(danielId, '/xp-adjustments');
+
+    await json(request('POST', path, token, { delta: 2500, reason: 'Ajuste.' }));
+    await expectFixture(request('POST', path, token, { delta: -1, reason: 'Correção.' }), invalidInput);
+    expect(parseAccountAccess(await json(request('GET', account(danielId), token)))).toMatchObject({ xp: 2500, levelId: 'aluno' });
   });
 
   it('promotes at once when a threshold is lowered, and refuses thresholds out of order', async () => {
     const token = adminToken();
     const current = catalogDefault.body.levels.map(({ id, minXp }) => ({ id, minXp }));
-    const lowered = current.map((level) => (level.id === 'grower' ? { ...level, minXp: 120 } : level));
+    const lowered = current.map((level) => (level.id === 'grower' ? { ...level, minXp: 2400 } : level));
 
-    expect(parseLevels(await json(request('PUT', accessPaths.levels, token, { levels: lowered, expectedLevels: current })))[2]?.minXp).toBe(120);
+    expect(parseLevels(await json(request('PUT', accessPaths.levels, token, { levels: lowered, expectedLevels: current })))[2]?.minXp).toBe(2400);
     expect(parseAccountAccess(await json(request('GET', account(anaId), token))).levelId).toBe('grower');
     await expectFixture(request('PUT', accessPaths.levels, token, { levels: current, expectedLevels: current }), stale);
     await expectFixture(request('PUT', accessPaths.levels, token, { levels: [...lowered].reverse(), expectedLevels: lowered }), invalidInput);
