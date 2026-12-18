@@ -176,7 +176,7 @@ describe('Moderação de parceiros', () => {
     renderModeration(parceirosPaths.review(canal));
 
     const links = await screen.findByRole('region', { name: 'Mudou · links' });
-    expect(within(links).getByText(/youtube\.com/)).toBeInTheDocument();
+    expect(within(links).getByText('https://youtube.com/@canal.do.cultivo.example', { exact: false })).toBeInTheDocument();
 
     await user.click(within(queue()).getByRole('link', { name: /Marcenaria Raiz/ }));
     const changed = await screen.findByRole('region', { name: 'Alterado · cupom' });
