@@ -21,9 +21,9 @@ export interface ReportedDiscussion {
 }
 
 /**
- * A reported message in the admins' queue (`contracts/diaries/v1/`, «Report entry»): its current
- * text, where it was sent (a diary, or a discussion and its forum, and whether it opened that
- * discussion), its author (with the account id the suspension names, and whether the author is
+ * A reported message in the admins' queue (`contracts/diaries/v1/`, «Report entry» and «Room
+ * message entry»): its current text, where it was sent (a diary, a discussion and its forum, and
+ * whether it opened that discussion, or a creator's room), its author (with the account id the suspension names, and whether the author is
  * an admin, who cannot be suspended), and its open reports.
  */
 export type MessageReportEntry = MessageReportBase &
@@ -39,6 +39,11 @@ export type MessageReportEntry = MessageReportBase &
         readonly diary: null;
         readonly discussion: ReportedDiscussion;
         readonly isOpening: boolean;
+      }
+    | {
+        readonly source: 'room';
+        /** The creator's space whose room the message was sent in: its id and published name. */
+        readonly room: { readonly id: string; readonly name: string };
       }
   );
 
@@ -71,7 +76,7 @@ export interface PartnerReportEntry {
   readonly reports: readonly PartnerReportItem[];
 }
 
-/** An entry of the admins' queue: a reported message (of a diary or a discussion) or a reported partner space. */
+/** An entry of the admins' queue: a reported message (of a diary, a discussion or a room) or a reported partner space. */
 export type ReportEntry = MessageReportEntry | PartnerReportEntry;
 
 /** The id the queue's routes and the app's address name: the message's, or the partner space's. */
@@ -120,6 +125,15 @@ function parseDiscussion(value: unknown): ReportedDiscussion {
     throw new DiariesContractError('A report entry whose discussion is not exactly «id», «title» and «forum»');
   }
   return { id: value['id'], title: value['title'], forum: { id: value['forum']['id'], name: value['forum']['name'] } };
+}
+
+const roomEntryKeys = ['messageId', 'source', 'room', 'author', 'text', 'sentAt', 'firstReportedAt', 'lastReportedAt', 'reporters'] as const;
+
+function parseRoom(value: unknown): { readonly id: string; readonly name: string } {
+  if (!hasExactKeys(value, ['id', 'name']) || typeof value['id'] !== 'string' || typeof value['name'] !== 'string') {
+    throw new DiariesContractError('A room message entry whose room is not exactly a string «id» and «name»');
+  }
+  return { id: value['id'], name: value['name'] };
 }
 
 const partnerEntryKeys = ['source', 'partner', 'owner', 'firstReportedAt', 'lastReportedAt', 'reports'] as const;
@@ -182,16 +196,9 @@ function parsePartnerEntry(value: unknown): PartnerReportEntry {
   };
 }
 
-function parseEntry(value: unknown): ReportEntry {
-  if (isRecord(value) && value['source'] === 'partner') {
-    return parsePartnerEntry(value);
-  }
-  if (!hasExactKeys(value, entryKeys)) {
-    throw new DiariesContractError('A report entry without exactly its eleven keys');
-  }
-
-  const { messageId, source, diary, discussion, isOpening, author, text, sentAt, firstReportedAt, lastReportedAt, reporters } =
-    value;
+/** The keys every message entry shares, whatever its source. */
+function parseMessageBase(value: Readonly<Record<string, unknown>>): MessageReportBase {
+  const { messageId, author, text, sentAt, firstReportedAt, lastReportedAt, reporters } = value;
 
   if (typeof messageId !== 'string' || typeof text !== 'string') {
     throw new DiariesContractError('A report entry whose message id or text is not a string');
@@ -211,7 +218,7 @@ function parseEntry(value: unknown): ReportEntry {
     throw new DiariesContractError('A report entry whose reporters are not a non-empty list of nicknames');
   }
 
-  const base: MessageReportBase = {
+  return {
     messageId,
     author: { accountId: author['accountId'], nickname: author['nickname'], isAdmin: author['isAdmin'] },
     text,
@@ -220,6 +227,24 @@ function parseEntry(value: unknown): ReportEntry {
     lastReportedAt,
     reporters: reporters.filter((reporter): reporter is string => typeof reporter === 'string'),
   };
+}
+
+function parseEntry(value: unknown): ReportEntry {
+  if (isRecord(value) && value['source'] === 'partner') {
+    return parsePartnerEntry(value);
+  }
+  if (isRecord(value) && value['source'] === 'room') {
+    if (!hasExactKeys(value, roomEntryKeys)) {
+      throw new DiariesContractError('A room message entry without exactly its nine keys');
+    }
+    return { ...parseMessageBase(value), source: 'room', room: parseRoom(value['room']) };
+  }
+  if (!hasExactKeys(value, entryKeys)) {
+    throw new DiariesContractError('A report entry without exactly its eleven keys');
+  }
+
+  const base = parseMessageBase(value);
+  const { source, diary, discussion, isOpening } = value;
 
   if (source === 'diary' && discussion === null && isOpening === false) {
     return { ...base, source, diary: parseDiary(diary), discussion: null, isOpening };

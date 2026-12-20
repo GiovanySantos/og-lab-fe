@@ -37,13 +37,18 @@ import {
   reportTotal,
 } from './reportsContract';
 
-/** The fixture's entries, typed by the validator: a discussion reply, a diary message and a partner space. */
-function fixtureEntries(): { readonly reply: MessageReportEntry; readonly diary: MessageReportEntry; readonly partner: PartnerReportEntry } {
-  const [reply, diary, partner] = parseReports(reportsDefault.body);
-  if (reply?.source !== 'discussion' || diary?.source !== 'diary' || partner?.source !== 'partner') {
+/** The fixture's entries, typed by the validator: a room message, a discussion reply, a diary message and a partner space. */
+function fixtureEntries(): {
+  readonly room: MessageReportEntry;
+  readonly reply: MessageReportEntry;
+  readonly diary: MessageReportEntry;
+  readonly partner: PartnerReportEntry;
+} {
+  const [room, reply, diary, partner] = parseReports(reportsDefault.body);
+  if (room?.source !== 'room' || reply?.source !== 'discussion' || diary?.source !== 'diary' || partner?.source !== 'partner') {
     throw new Error('The fixture lost its entries');
   }
-  return { reply, diary, partner };
+  return { room, reply, diary, partner };
 }
 
 const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
@@ -51,7 +56,18 @@ const refusal = (fixture: { readonly status: number; readonly body: { readonly e
 
 describe('the admins’ report queue of contracts/diaries/v1', () => {
   it('reads the fixtures', () => {
-    const { reply: discussion, diary, partner } = fixtureEntries();
+    const { room, reply: discussion, diary, partner } = fixtureEntries();
+    expect(room).toEqual({
+      messageId: 'c1a2b3c4-d5e6-4f7a-8b9c-0d1e2f3a4b03',
+      source: 'room',
+      room: { id: '7a1c0e2f-3b4d-4e5f-8a6b-0c1d2e3f4a09', name: '@canal.do.cultivo' },
+      author: { accountId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', nickname: 'cobalo', isAdmin: false },
+      text: 'Qual a proporção de composto por litro de água?',
+      sentAt: '2026-12-15T19:41:00.000Z',
+      firstReportedAt: '2026-12-15T20:30:00.000Z',
+      lastReportedAt: '2026-12-15T20:30:00.000Z',
+      reporters: ['zion'],
+    });
     expect(discussion).toMatchObject({
       source: 'discussion',
       diary: null,
@@ -78,8 +94,8 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
         { reporter: 'aninha', text: 'O link do WhatsApp leva para uma página que não existe.', reportedAt: '2026-12-04T18:05:00.000Z' },
       ],
     });
-    expect([discussion, diary, partner].map(reportId)).toEqual([discussion.messageId, diary.messageId, partner.partner.id]);
-    expect([discussion, diary, partner].map(reportTotal)).toEqual([1, 2, 2]);
+    expect([room, discussion, diary, partner].map(reportId)).toEqual([room.messageId, discussion.messageId, diary.messageId, partner.partner.id]);
+    expect([room, discussion, diary, partner].map(reportTotal)).toEqual([1, 1, 2, 2]);
     expect(parseReports(reportsEmpty.body)).toEqual([]);
     expect(parseNoContent(null)).toBeNull();
   });
@@ -113,6 +129,18 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
     expect(off({ reporters: [] })).toThrow(DiariesContractError);
     expect(() => parseReports({})).toThrow(DiariesContractError);
     expect(() => parseNoContent({})).toThrow(DiariesContractError);
+  });
+
+  it('refuses a room entry that says more or less than the contract', () => {
+    const entry = reportsDefault.body.reports.find((item) => item.source === 'room');
+    const off = (change: object) => () => parseReports({ reports: [{ ...entry, ...change }] });
+
+    expect(off({ room: { id: 'x', name: 'y' } })).not.toThrow();
+    expect(off({ diary: null })).toThrow(DiariesContractError);
+    expect(off({ room: { id: 'x' } })).toThrow(DiariesContractError);
+    expect(off({ room: { id: 1, name: 'y' } })).toThrow(DiariesContractError);
+    expect(off({ room: { id: 'x', name: 2 } })).toThrow(DiariesContractError);
+    expect(off({ reporters: [] })).toThrow(DiariesContractError);
   });
 
   it('refuses a partner entry that says more or less than the contract', () => {
@@ -177,13 +205,16 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
   });
 
   it('names where a message was sent and what removing it does', () => {
-    const { reply, diary } = fixtureEntries();
+    const { room, reply, diary } = fixtureEntries();
     if (reply.source !== 'discussion') {
       throw new Error('The fixture lost its reply');
     }
     const opening = { ...reply, isOpening: true };
 
     expect(reportPlace(diary)).toEqual({ term: 'Diário', name: 'Northern Lights no armário' });
+    expect(reportPlace(room)).toEqual({ term: 'Sala', name: 'Sala de @canal.do.cultivo' });
+    expect(reportRemoval(room)).toMatchObject({ action: 'Excluir mensagem', done: 'Mensagem excluída.' });
+    expect(reportRemoval(room).consequence).toBe('A mensagem de @cobalo sai da sala de @canal.do.cultivo para sempre, e as denúncias dela são fechadas.');
     expect(reportPlace(reply)).toEqual({ term: 'Discussão', name: 'Dúvidas › Folhas amarelando na 3ª semana de flora' });
     expect(reportRemoval(diary)).toMatchObject({ action: 'Excluir mensagem', done: 'Mensagem excluída.' });
     expect(reportRemoval(diary).consequence).toContain('«Northern Lights no armário»');
@@ -194,8 +225,9 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
   });
 
   it('words a partner report: its source, its row and what «Ignorar» keeps', () => {
-    const { reply, diary, partner } = fixtureEntries();
+    const { room, reply, diary, partner } = fixtureEntries();
 
+    expect(ignoredMessage(room)).toBe('Denúncias ignoradas. A mensagem continua na sala.');
     expect(partnerSource(partner)).toBe('Parceiro · Empreendedores');
     expect(newestPartnerReport(partner)).toBe('O link do WhatsApp leva para uma página que não existe.');
     expect(newestPartnerReport({ ...partner, reports: [] })).toBe('');

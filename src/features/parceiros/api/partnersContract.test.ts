@@ -103,6 +103,7 @@ describe('the partners contract validator', () => {
 
   const coupon = content.coupons[1];
   const summary = partnersDefault.body.partners[0];
+  const creator = parseOverviewBody(overviewDefault.body).sections.flatMap((section) => section.partners).find((partner) => partner.lastMessage !== null);
   const listing = couponsDefault.body.coupons[0];
   const space = ownSpaceDefault.body.space;
   const item = reviewsDefault.body.reviews[0];
@@ -155,6 +156,10 @@ describe('the partners contract validator', () => {
     ['an image', () => parsePartnerSummary({ ...summary, imageUrl: 'https://cdn.example/a.png' })],
     ['a best coupon without its code', () => parsePartnerSummary({ ...summary, bestCoupon: { percent: 8 } })],
     ['a best coupon with a bad code', () => parsePartnerSummary({ ...summary, bestCoupon: { percent: 8, code: 'luz og' } })],
+    ['a last message outside the creators', () => parsePartnerSummary({ ...summary, lastMessage: { text: 'Oi', createdAt: '2026-12-15T19:55:00.000Z' } })],
+    ['a last message without its date', () => parsePartnerSummary({ ...creator, lastMessage: { text: 'Oi' } })],
+    ['a last message with an empty text', () => parsePartnerSummary({ ...creator, lastMessage: { text: '', createdAt: '2026-12-15T19:55:00.000Z' } })],
+    ['a last message whose date is not an instant', () => parsePartnerSummary({ ...creator, lastMessage: { text: 'Oi', createdAt: 'ontem' } })],
     ['a listing without its partner', () => parseCouponListing({ ...coupon })],
     ['a listing whose partner has more keys', () => parseCouponListing({ ...listing, partner: { ...listing?.partner, headline: '' } })],
   ])('refuses a summary or listing with %s', (_case, read) => {

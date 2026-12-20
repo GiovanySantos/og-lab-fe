@@ -90,6 +90,13 @@ export interface PartnerSummary {
   readonly headline: string;
   readonly imageUrl: null;
   readonly bestCoupon: BestCoupon | null;
+  /** A creator's room's newest message, or `null` outside «Criadores de conteúdo» or in an empty room (readings chosen 12). */
+  readonly lastMessage: LastMessage | null;
+}
+
+export interface LastMessage {
+  readonly text: string;
+  readonly createdAt: string;
 }
 
 /** A coupon in the coupons list, with the partner that gives it. */
@@ -348,9 +355,19 @@ function parseBestCoupon(value: unknown): BestCoupon | null {
   return { percent: value['percent'], code: value['code'] };
 }
 
+function parseLastMessage(value: unknown): LastMessage | null {
+  if (value === null) {
+    return null;
+  }
+  if (!hasExactKeys(value, ['text', 'createdAt']) || !isText(value['text']) || !isInstant(value['createdAt'])) {
+    throw new PartnersContractError('A last message without exactly a «text» and a «createdAt»');
+  }
+  return { text: value['text'], createdAt: value['createdAt'] };
+}
+
 export function parsePartnerSummary(value: unknown): PartnerSummary {
-  if (!hasExactKeys(value, ['id', 'section', 'name', 'headline', 'imageUrl', 'bestCoupon'])) {
-    throw new PartnersContractError('A partner summary without exactly its six keys');
+  if (!hasExactKeys(value, ['id', 'section', 'name', 'headline', 'imageUrl', 'bestCoupon', 'lastMessage'])) {
+    throw new PartnersContractError('A partner summary without exactly its seven keys');
   }
 
   const { id, name, headline, imageUrl } = value;
@@ -358,7 +375,13 @@ export function parsePartnerSummary(value: unknown): PartnerSummary {
   if (!isText(id) || !isText(name) || !isText(headline) || imageUrl !== null) {
     throw new PartnersContractError('A partner summary whose fields are off-contract');
   }
-  return { id, section: parseSection(value['section']), name, headline, imageUrl, bestCoupon: parseBestCoupon(value['bestCoupon']) };
+  const section = parseSection(value['section']);
+  const lastMessage = parseLastMessage(value['lastMessage']);
+
+  if (lastMessage !== null && section.id !== 'criadores') {
+    throw new PartnersContractError('A last message outside «Criadores de conteúdo»');
+  }
+  return { id, section, name, headline, imageUrl, bestCoupon: parseBestCoupon(value['bestCoupon']), lastMessage };
 }
 
 export function parseCouponListing(value: unknown): CouponListing {

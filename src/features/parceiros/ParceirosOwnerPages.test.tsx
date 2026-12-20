@@ -231,6 +231,24 @@ describe('Meu espaço, the owner editing in place', () => {
     expect(within(coupons).getByText('TENDA15')).toBeInTheDocument();
   });
 
+  it('adds a product with its link', async () => {
+    const user = userEvent.setup();
+    await openGrowbox();
+    const showcase = screen.getByRole('region', { name: 'Vitrine' });
+
+    await user.click(within(showcase).getByRole('button', { name: 'Adicionar produto' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Adicionar produto' });
+    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Tenda 80');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'http://growbox.example/tenda');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(dialog).findByText('Use um endereço completo que comece com https://.')).toBeInTheDocument();
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'https://growbox.example/tenda');
+    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
+    expect(await within(showcase).findByText('Tenda 80')).toBeInTheDocument();
+    expect(within(showcase).getByText('https://growbox.example/tenda')).toBeInTheDocument();
+  });
+
   it('adds, reorders, edits and removes a product of the showcase', async () => {
     const user = userEvent.setup();
     await openGrowbox();
@@ -404,8 +422,11 @@ describe('Criar meu espaço', () => {
     await newCreator();
 
     expect(screen.queryByRole('textbox', { name: 'Cidade (opcional)' })).not.toBeInTheDocument();
+    // A creator's space is a room: no coupons and no showcase (docs/decisions.md, 2026-12-20).
     expect(screen.queryByRole('region', { name: 'Cupons' })).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Em destaque' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Em destaque' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Vitrine' })).not.toBeInTheDocument();
+    expect(screen.getByText('Sua sala na comunidade: converse com os membros e mostre onde você publica.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apagar espaço' })).not.toBeInTheDocument();
     const needs = screen.getByRole('list', { name: 'O que um envio precisa' });
     expect(within(needs).getAllByRole('listitem').map((item) => item.textContent)).toEqual([
@@ -437,36 +458,13 @@ describe('Criar meu espaço', () => {
     await newCreator();
     const parts = screen.getByRole('navigation', { name: 'Partes do formulário' });
 
-    expect(within(parts).getByText('Parte 1 de 3: Sobre')).toBeInTheDocument();
+    expect(within(parts).getByText('Parte 1 de 2: Sobre')).toBeInTheDocument();
     expect(within(parts).queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument();
     await user.click(within(parts).getByRole('button', { name: 'Continuar' }));
-    expect(within(parts).getByText('Parte 2 de 3: Onde você publica')).toBeInTheDocument();
-    await user.click(within(parts).getByRole('button', { name: 'Continuar' }));
-    expect(within(parts).getByText('Parte 3 de 3: Em destaque')).toBeInTheDocument();
+    expect(within(parts).getByText('Parte 2 de 2: Onde você publica')).toBeInTheDocument();
     expect(within(parts).queryByRole('button', { name: 'Continuar' })).not.toBeInTheDocument();
     await user.click(within(parts).getByRole('button', { name: 'Voltar' }));
-    expect(within(parts).getByText('Parte 2 de 3: Onde você publica')).toBeInTheDocument();
-  });
-
-  it('adds a highlight with its link', async () => {
-    const user = userEvent.setup();
-    await newCreator();
-    const highlights = screen.getByRole('region', { name: 'Em destaque' });
-
-    expect(within(highlights).getByText('Nada em destaque ainda. Mostre aos membros um vídeo, um episódio ou uma série.')).toBeInTheDocument();
-    await user.click(within(highlights).getByRole('button', { name: 'Adicionar destaque' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Adicionar destaque' });
-    await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Série: do clone à colheita');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'http://youtube.example/serie');
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
-    expect(await within(dialog).findByText('Use um endereço completo que comece com https://.')).toBeInTheDocument();
-    await user.clear(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'https://youtube.example/serie');
-    await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
-    expect(await within(highlights).findByText('Série: do clone à colheita')).toBeInTheDocument();
-    expect(within(highlights).getByText('https://youtube.example/serie')).toBeInTheDocument();
-    expect(within(highlights).getByText('1 destaque')).toBeInTheDocument();
-    expect(within(highlights).queryByRole('img', { name: 'Foto do produto (provisória)' })).not.toBeInTheDocument();
+    expect(within(parts).getByText('Parte 1 de 2: Sobre')).toBeInTheDocument();
   });
 
   it('saves a draft, which creates the space, and deletes it back to the entrance', async () => {

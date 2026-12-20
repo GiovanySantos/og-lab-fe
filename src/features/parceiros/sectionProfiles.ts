@@ -21,8 +21,9 @@ export interface SectionProfile {
   readonly tagSuggestions: readonly string[];
   readonly linksTitle: string;
   readonly linkPresets: readonly string[];
-  /** The coupons' tile: the creators see it only once they have one. */
+  /** The coupons' and the showcase's tiles: a creator's space is a room, with neither (docs/decisions.md, 2026-12-20). */
   readonly showsCoupons: boolean;
+  readonly showsProducts: boolean;
   readonly couponsHint: string;
   readonly productsTitle: string;
   readonly productNoun: string;
@@ -47,6 +48,7 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     linksTitle: 'Links',
     linkPresets: ['Site', 'Instagram', 'WhatsApp'],
     showsCoupons: true,
+    showsProducts: true,
     couponsHint: 'Todo Parceiro OG Lab tem um cupom para os membros: é o que aparece em destaque.',
     productsTitle: 'Vitrine',
     productNoun: 'produto',
@@ -69,6 +71,7 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     linksTitle: 'Onde encontrar',
     linkPresets: ['Site', 'Instagram', 'WhatsApp'],
     showsCoupons: true,
+    showsProducts: true,
     couponsHint: 'Opcional. Um cupom dá aos membros um desconto no seu site.',
     productsTitle: 'Vitrine',
     productNoun: 'produto',
@@ -79,7 +82,7 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
   criadores: {
     noun: 'criador',
     heading: 'Seu espaço de Criador de conteúdo',
-    intro: 'Divulgue onde você publica e o que vale a pena assistir ou ouvir.',
+    intro: 'Sua sala na comunidade: converse com os membros e mostre onde você publica.',
     nameLabel: 'Nome no Parceiros',
     nameHint: 'Seu @ ou o nome do canal, como as pessoas te conhecem.',
     headlineLabel: 'Sobre o que você fala',
@@ -91,12 +94,13 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     linksTitle: 'Onde você publica',
     linkPresets: ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Site'],
     showsCoupons: false,
-    couponsHint: 'Um cupom dá aos membros um desconto no seu site.',
-    productsTitle: 'Em destaque',
-    productNoun: 'destaque',
-    productsNoun: 'destaques',
-    productsEmpty: 'Nada em destaque ainda. Mostre aos membros um vídeo, um episódio ou uma série.',
-    productsNote: 'Um vídeo, um episódio ou uma série que vale a pena ver, com o link.',
+    showsProducts: false,
+    couponsHint: '',
+    productsTitle: '',
+    productNoun: '',
+    productsNoun: '',
+    productsEmpty: '',
+    productsNote: '',
   },
 };
 

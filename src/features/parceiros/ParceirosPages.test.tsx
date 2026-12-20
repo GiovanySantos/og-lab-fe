@@ -124,6 +124,11 @@ describe('Parceiros, the entrance', () => {
 
     const creators = screen.getByRole('region', { name: 'Criadores de conteúdo' });
     expect(within(creators).getAllByRole('listitem')).toHaveLength(4);
+    // A creator's room shows its newest message and when it came, in place of the headline.
+    expect(within(creators).getByRole('link', { name: /^@canal\.do\.cultivo/ })).toHaveTextContent(
+      '@canal.do.cultivoUso um punhado para 5 litros, 24 horas com bomba de ar. Mostro no minuto 6 do episódio.Última mensagem em 15/12/2026 16:55',
+    );
+    expect(within(creators).getByRole('link', { name: /^@flor\.de\.resina/ })).not.toHaveTextContent('Última mensagem');
 
     const coupons = screen.getByRole('region', { name: 'Cupons' });
     expect(within(coupons).getAllByRole('button', { name: /^Copiar cupom / })).toHaveLength(4);
@@ -363,9 +368,10 @@ describe('Parceiros, a partner', () => {
   });
 
   it('says when a partner has no coupon and no product', async () => {
-    renderRoute(parceirosPaths.partner('7a1c0e2f-3b4d-4e5f-8a6b-0c1d2e3f4a09'));
+    // A space the mocks add to fill «Empreendedores», with no coupon and no product.
+    renderRoute(parceirosPaths.partner('00000000-0000-4000-8000-00000000710a'));
 
-    expect(await screen.findByRole('heading', { level: 1, name: '@canal.do.cultivo' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Empreendedores 5' })).toBeInTheDocument();
     expect(screen.getByText('Nenhum cupom ativo agora.')).toBeInTheDocument();
     expect(screen.getByText('Nenhum produto na vitrine ainda.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Próximos produtos' })).not.toBeInTheDocument();
