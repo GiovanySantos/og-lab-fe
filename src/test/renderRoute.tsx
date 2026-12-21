@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import { type RouteObject, RouterProvider, createMemoryRouter } from 'react-router';
 
 import { mutationDefaults, queryDefaults } from '../app/queryClient';
+import { ErrorToastHost } from '../components/ErrorToast';
 import { academiaRoutes, routes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
@@ -55,6 +56,7 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
       <AuthProvider client={authClient} startReason={startReason} initialState={initialState}>
         <MeetingClientContext value={meetingClient}>
           <RouterProvider router={router} />
+          <ErrorToastHost />
         </MeetingClientContext>
       </AuthProvider>
     </QueryClientProvider>,

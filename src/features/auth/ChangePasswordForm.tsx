@@ -3,7 +3,7 @@ import { type SubmitEvent, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
-import { Panel } from '../../components/Panel';
+import { FormFailure } from '../../components/FormFailure';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import type { PasswordChangeFailure, PasswordChangeResult } from './authClient';
@@ -109,9 +109,7 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
         {mutation.isPending && announcePending ? 'Salvando…' : ''}
       </p>
       {failure !== null && (
-        <Panel tone="alert">
-          <p role="alert">{failureMessages[failure]}</p>
-        </Panel>
+        <FormFailure message={failureMessages[failure]} />
       )}
       {/* The page shows the account in words; this copy is for password managers only. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />

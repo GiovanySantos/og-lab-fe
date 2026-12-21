@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import meDefault from '../../../contracts/access/v1/me.default.json';
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
 import { myAccessPath } from '../access/accessApi';
@@ -211,14 +212,16 @@ describe('the diaries page, side by side', () => {
     expect(await screen.findByText('Diário fixado no seu início.')).toBeInTheDocument();
   });
 
-  it('tells a failed pin in a notice', async () => {
+  it('tells a failed pin in the error toast', async () => {
     const user = userEvent.setup();
     useScenarios({ writes: 'rate-limited' });
     renderRoute(diaryPath(cobalo));
     const tile = await diaryTile('Primeiro indoor do Cobalo');
 
     await user.click(within(tile).getByRole('button', { name: 'Fixar no início' }));
-    expect(await screen.findByText('Muitas ações seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. Muitas ações seguidas. Aguarde um minuto e tente de novo.');
+    });
   });
 
   it('lets an admin delete another member’s diary', async () => {

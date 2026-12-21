@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 
+import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { IconButton } from '../../components/IconButton';
@@ -115,7 +116,7 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
       showToast(next ? 'Discussão fixada no seu início.' : 'Discussão desafixada do seu início.');
     },
     onError: (error) => {
-      showToast(discussionFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: discussionFailureMessage(error) });
     },
   });
 
@@ -128,7 +129,7 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
       showToast(updated.status === 'resolved' ? 'Discussão marcada como resolvida.' : 'Discussão reaberta.');
     },
     onError: (error) => {
-      showToast(discussionFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: discussionFailureMessage(error) });
     },
   });
 

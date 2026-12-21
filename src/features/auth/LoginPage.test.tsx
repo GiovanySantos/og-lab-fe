@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import createDefault from '../../../contracts/session/v1/create.default.json';
 import createInvalidCredentials from '../../../contracts/session/v1/create.invalid-credentials.json';
 import { fixtureResponse, sessionHandlers } from '../../mocks/sessionHandlers';
@@ -359,6 +360,9 @@ describe('LoginPage: request', () => {
     release.open();
 
     expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. E-mail ou senha incorretos.');
+    });
     expect(pendingStatus).toBeEmptyDOMElement();
   });
 

@@ -1,6 +1,6 @@
 import { type DefaultOptions, MutationCache, QueryClient } from '@tanstack/react-query';
 
-import { errorToastDetail, showErrorToast } from '../components/errorToast';
+import { errorToastDetail, failedTitle, showFallbackErrorToast } from '../components/errorToast';
 import { HttpError, NetworkError } from '../lib/httpErrors';
 
 declare module '@tanstack/react-query' {
@@ -43,15 +43,17 @@ export const mutationDefaults = {
 
 /**
  * Every failed write shows the error toast in the middle of the window (owner, 2026-12-21:
- * a failed save was easy to miss), on top of the form's own message, unless the mutation opts
- * out with `meta: { errorToast: false }`. A failed read keeps its section's own error state.
+ * a failed save was easy to miss), unless the mutation opts out with `meta: { errorToast: false }`.
+ * This one only names the kind of failure, and waits a moment: the form's own message, when it
+ * shows, takes its place with the precise reason (`useErrorToast`). A failed read keeps its
+ * section's own error state.
  */
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     mutationCache: new MutationCache({
       onError: (error, _variables, _context, mutation) => {
         if (mutation.meta?.errorToast !== false) {
-          showErrorToast(errorToastDetail(error));
+          showFallbackErrorToast({ title: failedTitle, detail: errorToastDetail(error) });
         }
       },
     }),

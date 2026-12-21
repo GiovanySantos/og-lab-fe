@@ -4,7 +4,7 @@ import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
 import { CheckboxField } from '../../components/CheckboxField';
-import { Panel } from '../../components/Panel';
+import { FormFailure } from '../../components/FormFailure';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import type { Credentials, SignInResult } from './authClient';
@@ -111,9 +111,7 @@ export function LoginForm() {
         {mutation.isPending && announcePending ? 'Entrando…' : ''}
       </p>
       {failure !== null && (
-        <Panel tone="alert">
-          <p role="alert">{loginFailureMessage(failure)}</p>
-        </Panel>
+        <FormFailure message={loginFailureMessage(failure)} />
       )}
       <TextField
         ref={emailRef}

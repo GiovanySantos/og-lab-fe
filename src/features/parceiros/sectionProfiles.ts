@@ -104,22 +104,68 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
   },
 };
 
+/** One item of what a sending needs: its short pt-BR name, whether it is done, and what to do. */
+export interface SendingNeed {
+  readonly label: string;
+  readonly done: boolean;
+  /** Where and what to fill, said by the error toast when it is missing. */
+  readonly hint: string;
+}
+
 /** What a sending still needs, beyond the fields' own rules, as short pt-BR items. */
-export function sendingNeeds(section: PartnerSectionId, input: PartnerContentInput): readonly { readonly label: string; readonly done: boolean }[] {
+export function sendingNeeds(section: PartnerSectionId, input: PartnerContentInput): readonly SendingNeed[] {
+  const profile = sectionProfiles[section];
   const base = [
-    { label: section === 'criadores' ? 'Nome' : 'Nome da marca', done: input.name.length >= 2 },
-    { label: sectionProfiles[section].headlineLabel, done: input.headline.length >= 2 },
-    { label: 'Descrição', done: input.description.length >= 1 },
+    {
+      label: section === 'criadores' ? 'Nome' : 'Nome da marca',
+      done: input.name.length >= 2,
+      hint: `Preencha «${profile.nameLabel}», com pelo menos 2 caracteres.`,
+    },
+    {
+      label: profile.headlineLabel,
+      done: input.headline.length >= 2,
+      hint: `Preencha «${profile.headlineLabel}», com pelo menos 2 caracteres.`,
+    },
+    { label: 'Descrição', done: input.description.length >= 1, hint: `Preencha «${profile.descriptionLabel}».` },
   ];
 
   switch (section) {
     case 'criadores':
-      return [...base, { label: 'Um canal', done: input.links.length > 0 }];
+      return [
+        ...base,
+        { label: 'Um canal', done: input.links.length > 0, hint: `Adicione pelo menos um canal em «${profile.linksTitle}».` },
+      ];
     case 'oficiais':
-      return [...base, { label: 'O cupom da comunidade', done: input.coupons.length > 0 }];
+      return [
+        ...base,
+        {
+          label: 'O cupom da comunidade',
+          done: input.coupons.length > 0,
+          hint: 'Adicione o cupom da comunidade em «Cupom da comunidade».',
+        },
+      ];
     default:
-      return [...base, { label: 'Um jeito de te encontrar', done: input.links.length > 0 }];
+      return [
+        ...base,
+        {
+          label: 'Um jeito de te encontrar',
+          done: input.links.length > 0,
+          hint: `Adicione pelo menos um link em «${profile.linksTitle}».`,
+        },
+      ];
   }
+}
+
+/** The error toast of a sending that still misses items: which ones, and what to do for each. */
+export function missingNeedsToast(missing: readonly SendingNeed[]): { readonly title: string; readonly detail: string } {
+  const [first] = missing;
+  return {
+    title:
+      missing.length === 1 && first !== undefined
+        ? `Falta para enviar: ${first.label}.`
+        : `Faltam para enviar: ${missing.map((need) => need.label).join(', ')}.`,
+    detail: missing.map((need) => need.hint).join(' '),
+  };
 }
 
 /** What the reader can do in a section: open the space they keep there, create one, or neither. */

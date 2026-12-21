@@ -5,7 +5,7 @@ import { Navigate, useLocation, useNavigate } from 'react-router';
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
 import { PageTitle } from '../../components/PageTitle';
-import { Panel } from '../../components/Panel';
+import { FormFailure } from '../../components/FormFailure';
 import { TextLink } from '../../components/TextLink';
 import { AuthLayout } from './AuthLayout';
 import type { EmailLinkFailure, EmailLinkResult, EmailLinkType } from './authClient';
@@ -136,9 +136,7 @@ export function SetPasswordPage() {
           {mutation.isPending ? 'Verificando…' : ''}
         </p>
         {failure !== null && (
-          <Panel tone="alert">
-            <p role="alert">{failureMessages[failure]}</p>
-          </Panel>
+          <FormFailure message={failureMessages[failure]} />
         )}
         <Button
           className="w-full"

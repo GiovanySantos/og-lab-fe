@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { fieldTitle, showErrorToast } from '../../components/errorToast';
 import { fieldErrorClasses } from '../../components/fieldErrorClasses';
 import { FormDialog } from '../../components/FormDialog';
 import { ReservedMessage } from '../../components/ReservedMessage';
@@ -135,6 +136,7 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         if (!failed && next.topics !== undefined) {
           topicsRef.current?.querySelector('button')?.focus();
           fieldAlert.announceLater(next.topics);
+          showErrorToast({ title: fieldTitle('Temas'), detail: next.topics });
           failed = true;
         }
         failed ||= reportFirstInvalid([{ input: textRef.current, error: next.text }], fieldAlert.announceLater);

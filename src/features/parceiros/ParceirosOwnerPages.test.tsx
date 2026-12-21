@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import mineDefault from '../../../contracts/partners/v1/mine.default.json';
 import nicknameRequired from '../../../contracts/partners/v1/nickname-required.json';
 import spaceExists from '../../../contracts/partners/v1/space-exists.json';
@@ -14,7 +15,7 @@ import { server } from '../../test/server';
 import { partnerPaths } from './api/partnerPaths';
 import { type PartnerContentInput, type PartnerSectionId, partnerSectionIds } from './api/partnersContract';
 import { parceirosPaths } from './parceirosPaths';
-import { sectionProfiles, sendingNeeds } from './sectionProfiles';
+import { missingNeedsToast, sectionProfiles, sendingNeeds } from './sectionProfiles';
 import { needsMessage } from './SpaceEditor';
 import { couponLine, formatDay, initialsOf, timeAgo, todayInSaoPaulo } from './spaceText';
 import { dayError, splitTags, tagMessages, tagsError } from './spaceFields';
@@ -496,6 +497,7 @@ describe('Criar meu espaço', () => {
     await fillCreator(user);
     await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
     expect(await screen.findByText(needsMessage)).toBeInTheDocument();
+    expect(errorToastText()).toBe('Falta para enviar: Um canal. Adicione pelo menos um canal em «Onde você publica».');
     expect(screen.getByRole('list', { name: 'O que um envio precisa' }).parentElement).toHaveFocus();
 
     await user.click(within(screen.getByRole('group', { name: 'Adicionar link' })).getByRole('button', { name: 'YouTube' }));
@@ -555,11 +557,40 @@ describe('the sections’ own forms', () => {
   it('ask each section for its own last need', () => {
     const last = (section: PartnerSectionId, value = input) => sendingNeeds(section, value).at(-1);
 
-    expect(last('oficiais')).toEqual({ label: 'O cupom da comunidade', done: false });
-    expect(last('empreendedores')).toEqual({ label: 'Um jeito de te encontrar', done: false });
-    expect(last('criadores')).toEqual({ label: 'Um canal', done: false });
+    expect(last('oficiais')).toEqual({
+      label: 'O cupom da comunidade',
+      done: false,
+      hint: 'Adicione o cupom da comunidade em «Cupom da comunidade».',
+    });
+    expect(last('empreendedores')).toEqual({
+      label: 'Um jeito de te encontrar',
+      done: false,
+      hint: 'Adicione pelo menos um link em «Onde encontrar».',
+    });
+    expect(last('criadores')).toEqual({
+      label: 'Um canal',
+      done: false,
+      hint: 'Adicione pelo menos um canal em «Onde você publica».',
+    });
     expect(last('empreendedores', { ...input, links: [{ label: 'Site', url: 'https://vidro.example' }] })?.done).toBe(true);
-    expect(sendingNeeds('empreendedores', input)[0]).toEqual({ label: 'Nome da marca', done: true });
+    expect(sendingNeeds('empreendedores', input)[0]).toEqual({
+      label: 'Nome da marca',
+      done: true,
+      hint: 'Preencha «Nome da marca», com pelo menos 2 caracteres.',
+    });
+  });
+
+  it('name every missing item and what to do in the error toast', () => {
+    const missing = (value: PartnerContentInput) => sendingNeeds('criadores', value).filter((need) => !need.done);
+
+    expect(missingNeedsToast(missing(input))).toEqual({
+      title: 'Falta para enviar: Um canal.',
+      detail: 'Adicione pelo menos um canal em «Onde você publica».',
+    });
+    expect(missingNeedsToast(missing({ ...input, name: '' }))).toEqual({
+      title: 'Faltam para enviar: Nome, Um canal.',
+      detail: 'Preencha «Nome no Parceiros», com pelo menos 2 caracteres. Adicione pelo menos um canal em «Onde você publica».',
+    });
   });
 
   it('name each section’s owner on the entrance', () => {

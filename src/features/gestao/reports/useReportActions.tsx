@@ -1,8 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { type ReactNode, useState } from 'react';
 
+import { failedTitle, showErrorToast } from '../../../components/errorToast';
 import { Button } from '../../../components/Button';
-import { useToast } from '../../../components/toastContext';
 import { DeleteReportedMessageDialog, PausePartnerDialog, SuspendDialog } from './ReportDialogs';
 import { ignoredMessage, reportRemoval } from './reportFormat';
 import { reportsApi } from './reportsApi';
@@ -13,14 +13,13 @@ import { type ReportEntry, isReportRefusal, reportFailureMessage, reportId } fro
  * gets a note in place of the last), and the dialogs the last two open: the screen places the
  * buttons and renders the dialogs beside, never inside, another dialog. A reported partner space
  * has «Ignorar» and «Pausar espaço» (a note in its place when the space is already paused). A
- * refusal of «Ignorar» is a toast.
+ * refusal of «Ignorar» is the error toast.
  */
 export function useReportActions(
   entry: ReportEntry,
   onResolved: (messageId: string, message: string) => void,
   onGone: () => void,
 ): { readonly actions: ReactNode; readonly dialogs: ReactNode } {
-  const showToast = useToast();
   const [dialog, setDialog] = useState<'delete' | 'suspend' | 'pause' | null>(null);
   const id = reportId(entry);
   const done = (message: string) => {
@@ -34,7 +33,7 @@ export function useReportActions(
       done(ignoredMessage(entry));
     },
     onError: (error) => {
-      showToast(reportFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: reportFailureMessage(error) });
       if (isReportRefusal(error, 'notFound')) {
         onGone();
       }

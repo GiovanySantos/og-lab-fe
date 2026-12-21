@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
@@ -20,6 +20,10 @@ import { server } from './server';
 const unhandledRequests: string[] = [];
 
 installDialogPolyfill();
+
+// The error toast repeats, for the eye only (`aria-hidden`), what the form already says: text
+// queries find the form's own message, and a test reads the toast through `errorToastText`.
+configure({ defaultIgnore: 'script, style, [data-error-toast], [data-error-toast] *' });
 installPopoverPolyfill();
 
 beforeAll(() => {

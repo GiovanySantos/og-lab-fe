@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { fieldTitle, showErrorToast, useErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
 import { ErrorMessage } from '../../components/QueryStates';
@@ -233,6 +234,7 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
     status.clear();
     if (selected === null) {
       setError(pronounMissingMessage);
+      showErrorToast({ title: fieldTitle('Pronome'), detail: pronounMissingMessage });
       firstRadioRef.current?.focus();
       return;
     }
@@ -521,6 +523,8 @@ type FormMessagesProps = Omit<FormFooterProps, 'button' | 'extra'> & { readonly 
 
 /** A tile form's one message line: the field error it carries, the request alert and the status, in one reserved cell. */
 function FormMessages({ fieldError, error, errorMessages, status, statusMessages, className }: FormMessagesProps) {
+  useErrorToast(error);
+
   return (
     <div data-reserved="" className={className}>
       {fieldError !== undefined && (

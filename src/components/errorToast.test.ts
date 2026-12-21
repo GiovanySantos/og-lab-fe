@@ -1,7 +1,20 @@
-import { describe, expect, it, vi } from 'vitest';
+import { renderHook } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { HttpError, NetworkError, NoSessionError, TimeoutError } from '../lib/httpErrors';
-import { errorToastDetail, errorToastDetails, showErrorToast, subscribeErrorToast } from './errorToast';
+import {
+  errorToastDetail,
+  errorToastDetails,
+  failedTitle,
+  fallbackDelayMs,
+  fieldTitle,
+  showErrorToast,
+  showFallbackErrorToast,
+  subscribeErrorToast,
+  useErrorToast,
+} from './errorToast';
+
+const content = { title: failedTitle, detail: 'Uma falha.' };
 
 describe('errorToastDetail', () => {
   it.each([
@@ -16,16 +29,79 @@ describe('errorToastDetail', () => {
   });
 });
 
+describe('fieldTitle', () => {
+  it('names the field, or the form when the field has no name', () => {
+    expect(fieldTitle('Nome do diário')).toBe('Confira o campo «Nome do diário».');
+    expect(fieldTitle(undefined)).toBe('Confira o formulário.');
+    expect(fieldTitle('')).toBe('Confira o formulário.');
+  });
+});
+
 describe('showErrorToast', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('reaches every listener until it stops listening', () => {
     const listener = vi.fn();
     const stop = subscribeErrorToast(listener);
 
-    showErrorToast('Uma falha.');
+    showErrorToast(content);
     stop();
-    showErrorToast('Outra falha.');
+    showErrorToast({ title: failedTitle, detail: 'Outra falha.' });
 
     expect(listener).toHaveBeenCalledTimes(1);
-    expect(listener).toHaveBeenCalledWith('Uma falha.');
+    expect(listener).toHaveBeenCalledWith(content);
+  });
+
+  it('shows the generic toast of a failed write after a moment', () => {
+    vi.useFakeTimers();
+    const listener = vi.fn();
+    const stop = subscribeErrorToast(listener);
+
+    showFallbackErrorToast(content);
+    expect(listener).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(fallbackDelayMs);
+    stop();
+
+    expect(listener).toHaveBeenCalledWith(content);
+  });
+
+  it('drops the generic toast when the form says precisely what failed', () => {
+    vi.useFakeTimers();
+    const listener = vi.fn();
+    const stop = subscribeErrorToast(listener);
+    const precise = { title: failedTitle, detail: 'Esse @apelido já está em uso.' };
+
+    showFallbackErrorToast(content);
+    showErrorToast(precise);
+    vi.advanceTimersByTime(fallbackDelayMs);
+    stop();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(precise);
+  });
+});
+
+describe('useErrorToast', () => {
+  it('shows each new message, and nothing while there is none', () => {
+    const listener = vi.fn();
+    const stop = subscribeErrorToast(listener);
+    const initialProps: { message: string | undefined } = { message: undefined };
+    const { rerender } = renderHook(
+      ({ message }: { message: string | undefined }) => {
+        useErrorToast(message);
+      },
+      { initialProps },
+    );
+
+    rerender({ message: '' });
+    expect(listener).not.toHaveBeenCalled();
+    rerender({ message: 'Uma falha.' });
+    rerender({ message: 'Uma falha.' });
+    stop();
+
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(listener).toHaveBeenCalledWith(content);
   });
 });
