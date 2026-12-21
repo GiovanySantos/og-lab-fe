@@ -20,7 +20,7 @@ Defined in `src/styles/index.css`. The Tailwind default palette is removed, so a
 | `green-gray` | `#B8C2B7` | Cinza esverdeado | Secondary text, subtitles outside panels, unavailable items, section and list status text, field and checkbox hints, a row's notes («Troca de senha pendente», «Sem nome», «(você)») and the text that stands in for its actions («Sua conta», «Cargo do sistema»), the help text under the login and password forms |
 | `alert-red` | `#E07171` | Vermelho de alerta | A field's error message and its alert mark (on a `plant-black` pill), the `danger` button's hover and press fill. The `danger` use (P1) takes the red outside its sense in requirements §8, which keeps it for alerts and errors, by the owner's decision of 2026-12-01 |
 | `success-green` | `#69B578` | Verde de sucesso | Primary button fill, progress fill, current item of an area's own navigation and its indicator, `standard` badge, text links (`TextLink`, the back link), a checked checkbox |
-| `info-blue` | `#77AEDD` | Azul de informação | Not used yet |
+| `info-blue` | `#77AEDD` | Azul de informação | One of the author tones of Diários (`authorTones.ts`) |
 | `alert-surface` | `#4B2A2A` | (2026-12-11) | The filled surface of an alert: error panels, a dialog's refusal, a tile's request alert, the `danger` button at rest |
 
 **Filled, never outlined** (owner, 2026-12-11). Every card, panel, dialog and inner element is a filled token surface with no border of another colour; the variations are fills (green, deep green, gold, `forest-green`, `alert-surface`). A transparent 1 px border stays on each, so forced colours, which drop fills, still draw its edge.

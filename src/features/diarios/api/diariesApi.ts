@@ -128,7 +128,7 @@ export interface DiaryDraft {
   readonly visibility: DiaryVisibility;
 }
 
-export { formatDiaryDay, formatDiaryInstant, formatDiaryTime } from './diaryDates';
+export { formatDiaryDay, formatDiaryInstant } from './diaryDates';
 
 export const diariesApi = {
   read: (id: string, signal: AbortSignal): Promise<Diary> =>

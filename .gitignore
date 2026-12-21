@@ -138,6 +138,9 @@ dist-worker
 !.yarn/sdks
 !.yarn/versions
 
+# Wrangler's local state (wrangler deploy --dry-run, wrangler dev)
+.wrangler/
+
 # Vite files
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
