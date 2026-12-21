@@ -17,7 +17,7 @@ const appDir = dirname(fileURLToPath(import.meta.url));
 export const appHost = '127.0.0.1';
 export const appPort = 5173;
 
-/** og-lab-be's dev server: the session, staff, academy, profile and home routes. */
+/** og-lab-be's dev server: every API route (`apiPathPattern`). */
 export const devApiTarget = 'http://127.0.0.1:3000';
 
 /**
