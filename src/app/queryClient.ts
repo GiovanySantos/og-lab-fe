@@ -1,6 +1,16 @@
-import { type DefaultOptions, QueryClient } from '@tanstack/react-query';
+import { type DefaultOptions, MutationCache, QueryClient } from '@tanstack/react-query';
 
+import { errorToastDetail, showErrorToast } from '../components/errorToast';
 import { HttpError, NetworkError } from '../lib/httpErrors';
+
+declare module '@tanstack/react-query' {
+  interface Register {
+    mutationMeta: {
+      /** `false` keeps a failed write out of the error toast, for an action that is not a form's (the live class join). */
+      readonly errorToast?: false;
+    };
+  }
+}
 
 const maxRetries = 1;
 
@@ -31,6 +41,20 @@ export const mutationDefaults = {
   networkMode: 'always',
 } satisfies DefaultOptions['mutations'];
 
+/**
+ * Every failed write shows the error toast in the middle of the window (owner, 2026-12-21:
+ * a failed save was easy to miss), on top of the form's own message, unless the mutation opts
+ * out with `meta: { errorToast: false }`. A failed read keeps its section's own error state.
+ */
 export function createQueryClient(): QueryClient {
-  return new QueryClient({ defaultOptions: { queries: queryDefaults, mutations: mutationDefaults } });
+  return new QueryClient({
+    mutationCache: new MutationCache({
+      onError: (error, _variables, _context, mutation) => {
+        if (mutation.meta?.errorToast !== false) {
+          showErrorToast(errorToastDetail(error));
+        }
+      },
+    }),
+    defaultOptions: { queries: queryDefaults, mutations: mutationDefaults },
+  });
 }

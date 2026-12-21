@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 
+import { ErrorToastHost } from '../components/ErrorToast';
 import { createSessionClient } from '../features/auth/authClient';
 import { readLiveRoomOrigin } from '../features/auth/authConfig';
 import { AuthProvider } from '../features/auth/AuthProvider';
@@ -46,6 +47,7 @@ export function App({ meetingClient }: AppProps) {
       <AuthProvider client={authClient} startReason={startReason}>
         <MeetingClientContext value={meetingClient ?? roomClient}>
           <RouterProvider router={router} />
+          <ErrorToastHost />
         </MeetingClientContext>
       </AuthProvider>
     </QueryClientProvider>

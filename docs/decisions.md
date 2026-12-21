@@ -1011,3 +1011,11 @@ Decided by: owner (what: «não quero que seja uma vitrine e sim um chat e sem c
 - **Moderation after the fact.** Messages are not reviewed before they show. A reported message enters «Gestão» › «Denúncias» as a third kind of entry, `source: "room"`, «Sala de nome», with «Ignorar», «Excluir mensagem» and «Suspender»; a pause of the space closes the room for everyone and keeps its messages.
 - **The entrance.** A creator's summary carries `lastMessage`, and the row shows it with its time in place of the headline.
 - **The mocks.** `src/mocks/roomStore.ts` and `src/mocks/roomHandlers.ts` serve the room under Parceiros' scenarios (`partners`, `partnerWrites`), seeded from the contract's fixtures.
+
+## 2026-12-21: A failed write shows a toast in the middle of the window
+
+Decided by: owner (what: «sempre que um formulário der erro, precisamos dar um toast no centro da tela, tá difícil entender quando um salvamento dá errado»), Tech Lead (how); recorded in [design-system.md](design-system.md), «Error toast».
+
+- **Every write, in one place.** The app's query cache (`createQueryClient`) shows the error toast whenever a mutation fails, so every form, dialog and action that writes gets it, today's and tomorrow's, with no code in each form. A failed read keeps its section's own error state. A write that is not a form's opts out with `meta: { errorToast: false }`: today only the live class join, whose page has its own states.
+- **What it says.** «Não foi possível concluir.» and the kind of failure: no answer or a timeout, the server failing (5xx), the session gone, or a refusal, which points to the form («Veja o motivo no formulário.»), where the precise reason stays. The server's text is never shown.
+- **Over everything, read once.** It is a manual popover, in the top layer above an open dialog, in the middle of the window, for 6 seconds, taking no pointer and moving nothing. It is `aria-hidden`: the form's own `alert` already reads the failure to a screen reader, with its reason.

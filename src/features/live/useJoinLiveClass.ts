@@ -27,5 +27,7 @@ export function useJoinLiveClass(handOff: (join: LiveJoin) => void) {
     retry: false,
     networkMode: 'always',
     gcTime: 0,
+    // The live page says what failed in its own states; the join is not a form.
+    meta: { errorToast: false },
   });
 }
