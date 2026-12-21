@@ -2,6 +2,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
 import messagesDefault from '../../../contracts/diaries/v1/messages.default.json';
 import {
@@ -100,6 +101,9 @@ describe('«Novo diário»', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Criar diário' }));
     expect(within(dialog).getByLabelText('Nome do diário')).toHaveFocus();
     expect(within(dialog).getByLabelText('Nome do diário')).toHaveAccessibleDescription('Dê um nome ao diário.');
+    expect(errorToastText()).toBe(
+      'Confira 2 campos: «Nome do diário», «Genéticas». Dê um nome ao diário. Adicione pelo menos uma genética.',
+    );
     expect(strain).toHaveAccessibleDescription('Pelo menos uma, até dez. Adicione pelo menos uma genética.');
     expectStableLayout(dialog, before);
 

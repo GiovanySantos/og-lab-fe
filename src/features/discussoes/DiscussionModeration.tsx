@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type RefObject, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { FormDialog } from '../../components/FormDialog';
 import { TextAreaField } from '../../components/TextAreaField';
@@ -69,7 +70,7 @@ export function ModerationTile({ discussion, onRemoved }: { readonly discussion:
           queryKey: discussionKeys.discussion(discussion.id),
         });
       }
-      showToast(discussionFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: discussionFailureMessage(error) });
     },
   });
 

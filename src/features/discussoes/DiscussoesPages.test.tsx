@@ -10,6 +10,7 @@ import {
   mockDiscussionRemovals,
   resetMockDiscussions,
 } from '../../mocks/discussionsHandlers';
+import { errorToastText } from '../../test/errorToast';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { discussionPath, discussoesPath, forumPath, topicPath } from './discussoesPaths';
@@ -311,7 +312,9 @@ describe('Discussões, a discussion', () => {
     renderRoute(discussionPath(folhas));
 
     await user.click(await screen.findByRole('button', { name: 'Fixar no Início' }));
-    expect(await screen.findByText('Sua conta não pode fazer isso em Discussões.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. Sua conta não pode fazer isso em Discussões.');
+    });
   });
 
   it('edits, deletes and reports messages', async () => {
@@ -474,9 +477,11 @@ describe('Discussões, the moderation in place', () => {
     await openAsModerator();
 
     await user.click(within(moderation()).getByRole('button', { name: 'Trancar discussão' }));
-    expect(
-      await screen.findByText('Esta discussão mudou em outra aba. Os dados foram atualizados: confira e salve de novo.'),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe(
+        'Não foi possível concluir. Esta discussão mudou em outra aba. Os dados foram atualizados: confira e salve de novo.',
+      );
+    });
   });
 
   it('removes the discussion with a required reason, and goes back to its topic', async () => {

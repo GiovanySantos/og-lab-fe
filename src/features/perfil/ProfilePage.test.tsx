@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import profileDefault from '../../../contracts/profile/v1/profile.default.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
@@ -68,6 +69,7 @@ describe('the profile page', () => {
 
     expect(await within(identity).findByText('Esse @apelido já está em uso.')).toBeInTheDocument();
     expect(nickname).toHaveFocus();
+    expect(errorToastText()).toBe('Confira o campo «Apelido». Esse @apelido já está em uso.');
 
     await user.clear(nickname);
     await user.type(nickname, 'ana.cultiva');

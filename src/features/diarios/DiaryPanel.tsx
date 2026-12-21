@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Tile } from '../../components/Tile';
@@ -148,7 +149,7 @@ function LoadedDiary({ diary, titleId, standalone, onDeleted }: LoadedDiaryProps
       );
     },
     onError: (error) => {
-      showToast(diaryFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: diaryFailureMessage(error) });
     },
   });
 

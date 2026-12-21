@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router';
 
 import { Button } from '../../components/Button';
 import { ConfirmDialog, RequestAlert } from '../../components/ConfirmDialog';
+import { showErrorToast } from '../../components/errorToast';
 import { IconButton } from '../../components/IconButton';
 import { PageTitle } from '../../components/PageTitle';
 import { TextAreaField } from '../../components/TextAreaField';
@@ -33,7 +34,7 @@ import {
   partnerTextError,
 } from './api/partnersContract';
 import { parceirosPaths } from './parceirosPaths';
-import { sectionProfiles, sendingNeeds } from './sectionProfiles';
+import { missingNeedsToast, sectionProfiles, sendingNeeds } from './sectionProfiles';
 import { PhotoPlaceholder, SpaceAvatar } from './spaceParts';
 import { couponLine, isExpired, todayInSaoPaulo } from './spaceText';
 import { CouponDialog, ProductDialog } from './SpaceItemDialogs';
@@ -358,8 +359,10 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
     if (busy || !checked()) {
       return;
     }
-    if (needs.some((need) => !need.done)) {
+    const missing = needs.filter((need) => !need.done);
+    if (missing.length > 0) {
       setFailure(needsMessage);
+      showErrorToast(missingNeedsToast(missing));
       document.getElementById(needsId)?.focus();
       return;
     }
@@ -835,7 +838,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
           </Button>
           <Button onClick={sendNow}>{submit.isPending ? 'Enviando…' : 'Enviar para revisão'}</Button>
         </div>
-        <RequestAlert error={failure} errorMessages={failureMessages} className="w-full md:max-w-md" />
+        <RequestAlert error={failure} errorMessages={failureMessages} quietMessages={[needsMessage]} className="w-full md:max-w-md" />
       </div>
       {couponDialog !== null && (
         <CouponDialog

@@ -125,7 +125,7 @@ function DiaryForm({
     const failed = reportFirstInvalid(
       [
         { input: titleRef.current, error: next.title },
-        { input: strainRef.current, error: next.strains },
+        { input: strainRef.current, error: next.strains, label: 'Genéticas' },
       ],
       fieldAlert.announceLater,
     );
