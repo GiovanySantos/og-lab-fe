@@ -101,7 +101,7 @@ function MessageReportFacts({ entry }: { readonly entry: MessageReportEntry }) {
   const place = reportPlace(entry);
   const facts: readonly (readonly [string, string])[] = [
     [place.term, place.name],
-    ...(entry.isOpening ? [['Mensagem', 'Abertura da discussão'] as const] : []),
+    ...(entry.source === 'discussion' && entry.isOpening ? [['Mensagem', 'Abertura da discussão'] as const] : []),
     ['Autor', `@${entry.author.nickname}`],
     ['Enviada em', formatReportInstant(entry.sentAt)],
     ['Primeira denúncia', formatReportInstant(entry.firstReportedAt)],

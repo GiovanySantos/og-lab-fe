@@ -1,5 +1,5 @@
 import { getResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import discussionsDefault from '../../contracts/discussions/v1/discussions.default.json';
 import forbidden from '../../contracts/discussions/v1/forbidden.json';
@@ -259,6 +259,11 @@ describe('the discussions mock against contracts/discussions/v1', () => {
   });
 
   it('reads a discussion, so it is no longer new', async () => {
+    // «New» looks back a week from now: pin the clock to the fixture's week, so the test does not age.
+    vi.useFakeTimers({ now: new Date('2026-12-15T12:00:00.000Z'), toFake: ['Date'] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
     const token = issueMockSession();
 
     expect(parseDiscussionBody((await send(request('GET', discussionPaths.discussion(thripsId), token))).body).hasNew).toBe(true);

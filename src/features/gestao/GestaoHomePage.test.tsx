@@ -5,9 +5,11 @@ import { describe, expect, it } from 'vitest';
 
 import unavailable from '../../../contracts/admin/v1/unavailable.json';
 import forbidden from '../../../contracts/diaries/v1/forbidden.json';
+import reportsDefault from '../../../contracts/diaries/v1/reports.default.json';
 import { buttonClasses } from '../../components/buttonClasses';
 import { type ReportsScenario, diariesHandlers, mockMessageExists, resetMockDiaries } from '../../mocks/diariesHandlers';
 import { mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
+import { mockResolveRoomReport } from '../../mocks/roomHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { gate, recordRequests } from '../../test/authMocks';
 import { renderRoute } from '../../test/renderRoute';
@@ -627,18 +629,25 @@ describe('/gestao: «Aulas ao vivo»', () => {
   });
 });
 
+/** Closes the room message's report, the newest, so the panel's two are the discussion reply and @stoned's message. */
+function withoutRoomReport() {
+  const room = reportsDefault.body.reports.find((entry) => entry.source === 'room');
+  mockResolveRoomReport(room?.messageId ?? '', 'ignore');
+}
+
 describe('/gestao: «Denúncias»', () => {
   it('is gold with the open count, the two newest reports and «Revisar»', async () => {
     await openPanel();
     const reports = tile('Denúncias');
 
     expect(reports).toHaveClass('bg-tile-gold');
-    expect(within(reports).getByText('5 abertas')).toBeInTheDocument();
+    expect(within(reports).getByText('6 abertas')).toBeInTheDocument();
     expect(within(within(reports).getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('button')).toHaveLength(2);
     expect(within(reports).getByRole('link', { name: 'Revisar' })).toHaveAttribute('href', '/gestao/denuncias');
   });
 
   it('opens a report over the panel and ignores it, with a toast', async () => {
+    withoutRoomReport();
     const { user } = await openPanel();
 
     await user.click(within(tile('Denúncias')).getByRole('button', { name: /^Vendo sementes/ }));
@@ -652,6 +661,7 @@ describe('/gestao: «Denúncias»', () => {
   });
 
   it('suspends the author from the report, the suspension over the report', async () => {
+    withoutRoomReport();
     const { user } = await openPanel();
 
     await user.click(within(tile('Denúncias')).getByRole('button', { name: /^Vendo sementes/ }));
@@ -667,6 +677,7 @@ describe('/gestao: «Denúncias»', () => {
   });
 
   it('closes a report with «Fechar», and a deletion\'s «Cancelar» goes back to it', async () => {
+    withoutRoomReport();
     const { user } = await openPanel();
 
     await user.click(within(tile('Denúncias')).getByRole('button', { name: /^Vendo sementes/ }));
@@ -680,6 +691,7 @@ describe('/gestao: «Denúncias»', () => {
   });
 
   it('reads the queue again when a report was resolved elsewhere', async () => {
+    withoutRoomReport();
     const { user } = await openPanel();
     const reads = recordRequests('/admin/reports');
     server.use(http.post('/admin/reports/:id/ignore', () => HttpResponse.json({ error: 'Not found.' }, { status: 404 })));
@@ -711,7 +723,7 @@ describe('/gestao: «Denúncias»', () => {
     useReports('default');
     await user.click(within(reports).getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await within(tile('Denúncias')).findByText('5 abertas')).toBeInTheDocument();
+    expect(await within(tile('Denúncias')).findByText('6 abertas')).toBeInTheDocument();
   });
 
   it('says «Sua conta não tem acesso à gestão.» on a 403', async () => {

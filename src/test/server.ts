@@ -12,6 +12,7 @@ import { liveHandlers } from '../mocks/liveHandlers';
 import { partnersHandlers } from '../mocks/partnersHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
 import { publicDiariesHandlers } from '../mocks/publicDiariesHandlers';
+import { roomHandlers } from '../mocks/roomHandlers';
 import { sessionHandlers } from '../mocks/sessionHandlers';
 
 export const server = setupServer(
@@ -29,4 +30,5 @@ export const server = setupServer(
   ...diariesHandlers({ diaries: 'default' }),
   ...discussionsHandlers({ discussions: 'default' }),
   ...partnersHandlers({ partners: 'default' }),
+  ...roomHandlers({ partners: 'default' }),
 );

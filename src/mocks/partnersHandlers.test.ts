@@ -292,6 +292,25 @@ describe('the partners mock against contracts/partners/v1', () => {
     expect(await answer(request('POST', partnerPaths.submission(growboxId), owner, { expectedUpdatedAt: 'ontem' }))).toEqual(refusedWith(invalidInput));
   });
 
+  it('keeps a creator’s space a room: no coupons and no products, and its newest message in the summary', async () => {
+    findMockAccount(anaId)?.roleIds.push('00000000-0000-4000-8000-000000000306');
+    const token = issueMockSession();
+    const withCoupons = contentInput(partnerDefault.body.partner);
+
+    expect(await answer(request('POST', partnerPaths.mine, token, { section: 'criadores', content: withCoupons }))).toEqual(refusedWith(invalidInput));
+    const created = parseOwnSpaceBody((await send(request('POST', partnerPaths.mine, token, { section: 'criadores', content: contentInput(ownSpaceCreated.body.space.draft) }))).body);
+    expect(
+      await answer(request('PUT', partnerPaths.ownSpace(created.id), token, { content: { ...withCoupons, coupons: [] }, expectedUpdatedAt: created.updatedAt })),
+    ).toEqual(refusedWith(invalidInput));
+
+    const overview = parseOverviewBody((await send(request('GET', partnerPaths.overview, token))).body);
+    const lastMessages = overview.sections.flatMap((section) => section.partners.map((partner) => [section.id, partner.lastMessage?.text ?? null]));
+    expect(lastMessages.filter(([, text]) => text !== null)).toEqual([
+      ['criadores', 'Uso um punhado para 5 litros, 24 horas com bomba de ar. Mostro no minuto 6 do episódio.'],
+      ['criadores', 'Episódio novo amanhã às 20h.'],
+    ]);
+  });
+
   it('deletes a space never published when its draft is dropped', async () => {
     findMockAccount(anaId)?.roleIds.push('00000000-0000-4000-8000-000000000306');
     const token = issueMockSession();

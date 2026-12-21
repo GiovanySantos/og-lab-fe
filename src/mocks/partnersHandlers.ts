@@ -43,6 +43,7 @@ import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
 import { type MockAccount, anaId, findMockAccount } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
+import { lauraNickname, mockLastRoomMessage, resetMockRooms } from './roomStore';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf, noContentResponse } from './sessionHandlers';
 
 /**
@@ -83,7 +84,7 @@ interface StoredSpace {
   readonly sectionId: PartnerSectionId;
   /** The account that edits the space; `null` for the fixtures' fictitious owners. */
   ownerId: string | null;
-  readonly owner: string;
+  owner: string;
   published: PartnerContent | null;
   publishedAt: string | null;
   draft: PartnerContent;
@@ -123,6 +124,7 @@ const fixtureOwners: Readonly<Record<string, string>> = {
   'Growbox Sul': 'growboxsul',
   'Lâmpada Certa': 'lampadacerta',
   '@canal.do.cultivo': 'canal.do.cultivo',
+  'Laura Verde': lauraNickname,
   'Marcenaria Raiz': 'marcenaria.raiz',
   'Tabacaria Ponto': 'tabacaria.ponto',
 };
@@ -284,6 +286,7 @@ let state: State = seed('default');
 /** Back to the scenario's state (after each test, and when the dev worker starts), after the directory's reset. */
 export function resetMockPartners(scenario: PartnersScenario = 'default'): void {
   state = seed(scenario);
+  resetMockRooms(scenario === 'empty');
 }
 
 function mockId(): string {
@@ -329,6 +332,8 @@ function summaryOf(space: StoredSpace & { published: PartnerContent }): PartnerS
     headline: space.published.headline,
     imageUrl: null,
     bestCoupon: bestCouponOf(space.published.coupons, today()),
+    // A creator's room carries its newest message (readings chosen 12).
+    lastMessage: space.sectionId === 'criadores' ? mockLastRoomMessage(space.id) : null,
   };
 }
 
@@ -504,6 +509,10 @@ function readLink(value: unknown): PartnerLink | null {
 
   return label === null || url === null || !url.startsWith('https://') || !URL.canParse(url) ? null : { label, url };
 }
+
+/** A creator's space has no coupons and no products: it is a room, not a showcase (readings chosen 12). */
+const fitsSection = (content: PartnerContent, sectionId: PartnerSectionId) =>
+  sectionId !== 'criadores' || (content.coupons.length === 0 && content.products.length === 0);
 
 /**
  * The `content` of a request (contract, «Requests»), with ids for the new coupons and products;
@@ -741,7 +750,7 @@ export function partnersHandlers(scenarios: {
         const sectionId = partnerSectionIds.find((id) => id === data?.['section']);
         const content = readContent(data?.['content'], new Set());
 
-        if (sectionId === undefined || content === null) {
+        if (sectionId === undefined || content === null || !fitsSection(content, sectionId)) {
           return fixtureResponse(invalidInput);
         }
         if (!canCreate(reader, sectionId)) {
@@ -789,7 +798,13 @@ export function partnersHandlers(scenarios: {
           const data = await readJson(request, ['content', 'expectedUpdatedAt']);
           const content = readContent(data?.['content'], idsOf(space));
 
-          if (data === null || content === null || typeof data['expectedUpdatedAt'] !== 'string' || !instantPattern.test(data['expectedUpdatedAt'])) {
+          if (
+            data === null ||
+            content === null ||
+            !fitsSection(content, space.sectionId) ||
+            typeof data['expectedUpdatedAt'] !== 'string' ||
+            !instantPattern.test(data['expectedUpdatedAt'])
+          ) {
             return fixtureResponse(invalidInput);
           }
           if (!isExpected(data['expectedUpdatedAt'], space)) {
@@ -1037,6 +1052,47 @@ export function partnersHandlers(scenarios: {
       }),
     ),
   ];
+}
+
+/** A creator's room as the room mocks see it (`contracts/creator-rooms/v1/`). */
+export interface MockRoomSpace {
+  readonly id: string;
+  /** The published name, kept while the space is paused. */
+  readonly name: string;
+  /** The owner's nickname: their messages are the creator's. */
+  readonly owner: string;
+  readonly ownerId: string | null;
+  /** Published and not paused (readings chosen 6). */
+  readonly open: boolean;
+}
+
+/** The published space of «Criadores de conteúdo» with this id, open or paused; `undefined` for any other. */
+export function mockRoomSpace(id: string): MockRoomSpace | undefined {
+  const space = state.spaces.find((item) => item.id === id && item.sectionId === 'criadores');
+
+  return space?.published == null
+    ? undefined
+    : { id: space.id, name: space.published.name, owner: space.owner, ownerId: space.ownerId, open: !space.paused };
+}
+
+/** Tests: the account comes to own the space, as if it had created it (a creator testing their own room). */
+export function mockGiveSpace(id: string, accountId: string, nickname: string): void {
+  const space = state.spaces.find((item) => item.id === id);
+
+  if (space !== undefined) {
+    space.ownerId = accountId;
+    space.owner = nickname;
+  }
+}
+
+/** Tests: the moderation pauses the space behind the page's back. */
+export function mockPauseSpace(id: string): void {
+  const space = state.spaces.find((item) => item.id === id);
+
+  if (space !== undefined) {
+    space.paused = true;
+    space.pauseReason = 'Pausado nos testes.';
+  }
 }
 
 /** Tests: the open report of this account on this partner, if any. */

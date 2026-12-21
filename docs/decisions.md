@@ -1000,6 +1000,8 @@ Decided by: owner (what: «O criar espaço deve ficar disponível 1 em cada card
 - **The contract grows.** A product has an optional `url` (https, up to 300 characters), the creators' highlight link; a space has up to 6 links (4 before), so a creator lists every channel. og-lab-be changes in the same round.
 - **A phone goes by parts.** The new space's form shows one part at a time, with «Voltar» and «Continuar»; the parts are only hidden, never unmounted.
 
+Later: the creators' «Em destaque» and coupons are gone (2026-12-20, «Parceiros, the creators' rooms»).
+
 ## 2026-12-18: XP progression, its scale and the actions that earn XP
 
 Decided by: owner; recorded in [contracts/access/v1/](../contracts/access/v1/README.md). This lifts the pause of «Levels, plans and XP» (2026-12-08, under «Gestão», temporary passwords and the password rule) for progression only, and answers its «To discuss later» on which actions earn XP, how many points and the anti-farming values. No screen of access v1 is part of it.
@@ -1008,3 +1010,21 @@ Decided by: owner; recorded in [contracts/access/v1/](../contracts/access/v1/REA
 - **The actions and their limits.** Accepting the house rules 500, once per account; creating a diary 300, once a day; posting in one's own diary 100, three a day; opening a discussion 200, twice a day; posting in another person's diary or discussion 100, five a day and at least a minute apart; a partner space approved 1000, once per account; a recorded lesson completed 200, once per lesson; a course completed 1000, once per course; a live class joined 500, once per class. A day is a calendar day in America/Sao_Paulo. Nothing one does on one's own content counts as a reply. The Academia actions follow once the courses and the live classes reach `dev`.
 - **Nothing takes XP away.** XP and levels only go up. Deleting or removing a message, a diary, a discussion or a space keeps the XP it earned, and an admin's XP adjustment only adds (`delta` from 1 to 1000000). Farming is answered by the limits, a suspension or freezing the account's progression, which already exist.
 - **Where it is computed.** og-lab-be grants the XP in the same transaction as the action, as decided on 2026-12-08; the app computes nothing.
+
+## 2026-12-20: Parceiros, the creators' rooms
+
+Decided by: owner (what: «não quero que seja uma vitrine e sim um chat e sem cupons», then «Sala aberta: criador e membros» on 2026-12-18, and the screens `SalaCriador`, `SalaCriadorCelular`, `ParceirosC1Salas` and `PerfilCriadorSala` approved on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN)), Tech Lead (how); recorded in [contracts/creator-rooms/v1/](../contracts/creator-rooms/v1/README.md), [contracts/partners/v1/](../contracts/partners/v1/README.md) (readings chosen 12), [contracts/diaries/v1/](../contracts/diaries/v1/README.md) (readings chosen 18) and [specs/partners.md](specs/partners.md). This replaces, for «Criadores de conteúdo», the «Em destaque» and coupons of «A space per section, by function» (2026-12-18).
+
+- **A room, not a showcase.** A creator's page is «Sala de nome»: a chat where the creator and every member who sees the section write, beside the creator's profile on gold. The creator's messages carry «Criador» and a gold ring. A creator's space has no coupons and no products: og-lab-be refuses them and emptied the existing ones; the creators' form drops «Em destaque» and goes in two parts on a phone. The shops keep the coupons, the «Vitrine» and a product's `url`.
+- **Diários' engine.** The room reuses the feed of Diários: pages newest first, the changes route that keeps an open room up to date, the composer and its 4000 characters, edit and delete by the author. The creator deletes any message of their room; deletions are final. An account without a nickname reads but does not write.
+- **Moderation after the fact.** Messages are not reviewed before they show. A reported message enters «Gestão» › «Denúncias» as a third kind of entry, `source: "room"`, «Sala de nome», with «Ignorar», «Excluir mensagem» and «Suspender»; a pause of the space closes the room for everyone and keeps its messages.
+- **The entrance.** A creator's summary carries `lastMessage`, and the row shows it with its time in place of the headline.
+- **The mocks.** `src/mocks/roomStore.ts` and `src/mocks/roomHandlers.ts` serve the room under Parceiros' scenarios (`partners`, `partnerWrites`), seeded from the contract's fixtures.
+
+## 2026-12-21: A failed write shows a toast in the middle of the window
+
+Decided by: owner (what: «sempre que um formulário der erro, precisamos dar um toast no centro da tela, tá difícil entender quando um salvamento dá errado»), Tech Lead (how); recorded in [design-system.md](design-system.md), «Error toast».
+
+- **Every write, in one place.** The app's query cache (`createQueryClient`) shows the error toast whenever a mutation fails, so every form, dialog and action that writes gets it, today's and tomorrow's, with no code in each form. A failed read keeps its section's own error state. A write that is not a form's opts out with `meta: { errorToast: false }`: today only the live class join, whose page has its own states.
+- **What it says.** «Não foi possível concluir.» and the kind of failure: no answer or a timeout, the server failing (5xx), the session gone, or a refusal, which points to the form («Veja o motivo no formulário.»), where the precise reason stays. The server's text is never shown.
+- **Over everything, read once.** It is a manual popover, in the top layer above an open dialog, in the middle of the window, for 6 seconds, taking no pointer and moving nothing. It is `aria-hidden`: the form's own `alert` already reads the failure to a screen reader, with its reason.

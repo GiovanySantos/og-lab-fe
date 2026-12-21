@@ -21,12 +21,16 @@ import {
 import { mockDiscussionRemovals, mockDiscussionReportQueue, resetMockDiscussions } from './discussionsHandlers';
 import { mockPartnerAudit, mockPartnerReportQueue, partnersHandlers, resetMockPartners } from './partnersHandlers';
 import { brunoId, findMockAccount } from './mockDirectory';
+import { mockRoomReportQueue } from './roomHandlers';
+import { mockRoomMessages, resetMockRooms } from './roomStore';
 import { issueMockSession } from './sessionHandlers';
 
 const fixture = parseReports(reportsDefault.body);
 const diaryEntry = fixture.flatMap((entry) => (entry.source === 'diary' ? [entry] : []))[0];
 const discussionEntry = fixture.flatMap((entry) => (entry.source === 'discussion' ? [entry] : []))[0];
 const partnerEntry = fixture.flatMap((entry) => (entry.source === 'partner' ? [entry] : []))[0];
+const roomEntry = fixture.flatMap((entry) => (entry.source === 'room' ? [entry] : []))[0];
+const roomMessage = roomEntry?.messageId ?? '';
 const tabacaria = partnerEntry?.partner.id ?? '';
 const cobaloMessage = diaryEntry?.messageId ?? '';
 const replyMessage = discussionEntry?.messageId ?? '';
@@ -67,6 +71,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     const entries = parseReports(queue.body);
     expect(entries.map((entry) => (entry.source === 'partner' ? entry.partner.name : entry.author.nickname))).toEqual([
       'cobalo',
+      'cobalo',
       'stoned',
       'cobalo',
       'bruno',
@@ -74,6 +79,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     ]);
     expect(entries.flatMap((entry) => (entry.source !== 'partner' && entry.author.nickname === 'bruno' ? [entry.author.isAdmin] : []))).toEqual([true]);
     expect(entries.at(-1)).toEqual(partnerEntry);
+    expect(entries[0]).toEqual(roomEntry);
     expect(await send('GET', reportPaths.list, issueMockSession())).toMatchObject({ status: 403, body: forbidden.body });
     expect(await send('GET', reportPaths.list, adminToken(), undefined, 'error')).toMatchObject({ status: 503, body: unavailable.body });
     resetMockDiaries('default', 'default', 'default', 'empty');
@@ -129,6 +135,30 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     expect(parseReports((await send('GET', reportPaths.list, adminToken())).body)).toEqual([]);
     expect(mockDiscussionReportQueue(false)).toEqual([]);
     expect(mockPartnerReportQueue(false)).toEqual([]);
+    expect(mockRoomReportQueue(false)).toEqual([]);
+  });
+
+  it('ignores, deletes and suspends a room message in the rooms’ store', async () => {
+    const token = adminToken();
+    const roomId = roomEntry?.room.id ?? '';
+    const inRoom = () => mockRoomMessages(roomId).some((message) => message.id === roomMessage);
+
+    expect((await send('POST', reportPaths.ignore(roomMessage), token)).status).toBe(204);
+    expect(mockRoomReportQueue()).toEqual([]);
+    expect(inRoom()).toBe(true);
+    expect(await send('POST', reportPaths.pause(roomMessage), token, { reason: 'x' })).toMatchObject({ status: 404, body: notFound.body });
+
+    resetMockRooms();
+    expect(await send('POST', reportPaths.pause(roomMessage), token, { reason: 'x' })).toMatchObject({ status: 404, body: notFound.body });
+    expect((await send('POST', reportPaths.deleteMessage(roomMessage), token)).status).toBe(204);
+    expect(inRoom()).toBe(false);
+
+    resetMockRooms();
+    resetMockDiaries();
+    const suspension = { duration: '7d', reason: 'Spam na sala.', deleteMessage: true };
+    expect((await send('POST', reportPaths.suspend(roomMessage), token, suspension)).status).toBe(204);
+    expect(mockSuspensionOf(roomEntry?.author.accountId ?? '')).toEqual(suspension);
+    expect(inRoom()).toBe(false);
   });
 
   it('ignores and pauses a reported partner space in the partners’ store', async () => {

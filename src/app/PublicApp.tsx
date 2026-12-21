@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, createBrowserRouter } from 'react-router';
 
+import { ErrorToastHost } from '../components/ErrorToast';
 import { publicRoutes } from './publicRoutes';
 import { createQueryClient } from './queryClient';
 
@@ -17,6 +18,7 @@ export function PublicApp() {
   return (
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
+      <ErrorToastHost />
     </QueryClientProvider>
   );
 }

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import reportsDefault from '../../../../contracts/diaries/v1/reports.default.json';
 import { mockDiscussionReportQueue, mockDiscussionRemovals } from '../../../mocks/discussionsHandlers';
 import { mockPartnerAudit, mockPartnerReportQueue } from '../../../mocks/partnersHandlers';
+import { canalRoomId, mockRoomMessages } from '../../../mocks/roomStore';
 import {
   type DiaryWriteScenario,
   type ReportsScenario,
@@ -25,7 +26,9 @@ const cobaloMessage = diaryEntry?.messageId ?? '';
 const cobaloAccount = diaryEntry?.author?.accountId ?? '';
 /** Tabacaria Ponto, the reported partner space, the oldest reported. */
 const tabacaria = reportsDefault.body.reports.find((entry) => entry.source === 'partner')?.partner?.id ?? '';
-/** @cobalo's reply in «Folhas amarelando na 3ª semana de flora», the newest reported. */
+/** @cobalo's question in the room of @canal.do.cultivo, the newest reported. */
+const roomMessage = reportsDefault.body.reports.find((entry) => entry.source === 'room')?.messageId ?? '';
+/** @cobalo's reply in «Folhas amarelando na 3ª semana de flora», the newest reported outside the rooms. */
 const replyMessage = reportsDefault.body.reports.find((entry) => entry.source === 'discussion')?.messageId ?? '';
 /** @stoned's message in «Zion: solo vivo», the newest reported in a diary. */
 const stonedMessage = '00000000-0000-4000-8000-0000000000e6';
@@ -69,6 +72,7 @@ describe('«Gestão» › «Denúncias»', () => {
 
     const rows = within(screen.getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([
+      reportPath(roomMessage),
       reportPath(replyMessage),
       reportPath(stonedMessage),
       reportPath(cobaloMessage),
@@ -76,17 +80,20 @@ describe('«Gestão» › «Denúncias»', () => {
       reportPath(tabacaria),
     ]);
     expect(rows[0]).toHaveAccessibleName(
-      'Tá na semana 3 de flora mesmo? Se for só nas de baixo pode ser só a planta puxando nitrogênio. @cobalo · Dúvidas › Folhas amarelando na 3ª semana de flora · 13/12/2026 06:31, 1 denúncia',
+      'Qual a proporção de composto por litro de água? @cobalo · Sala de @canal.do.cultivo · 15/12/2026 16:41, 1 denúncia',
     );
     expect(rows[1]).toHaveAccessibleName(
+      'Tá na semana 3 de flora mesmo? Se for só nas de baixo pode ser só a planta puxando nitrogênio. @cobalo · Dúvidas › Folhas amarelando na 3ª semana de flora · 13/12/2026 06:31, 1 denúncia',
+    );
+    expect(rows[2]).toHaveAccessibleName(
       'Vendo sementes, chama no privado que eu passo o contato. @stoned · Zion: solo vivo · 06/12/2026 18:14, 3 denúncias',
     );
-    expect(rows[4]).toHaveAccessibleName(
+    expect(rows[5]).toHaveAccessibleName(
       'O link do WhatsApp leva para uma página que não existe. Tabacaria Ponto · Parceiro · Empreendedores · 04/12/2026 15:05, 2 denúncias',
     );
-    expect(within(listTile()).getByText('5 abertas')).toBeInTheDocument();
+    expect(within(listTile()).getByText('6 abertas')).toBeInTheDocument();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe(reportPath(replyMessage));
+      expect(router.state.location.pathname).toBe(reportPath(roomMessage));
     });
     // The row is marked once the route's render settles, which can follow the location by a tick on a slow runner.
     await waitFor(() => {
@@ -144,6 +151,32 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(await screen.findByText('Mensagem removida.')).toBeInTheDocument();
     expect(mockDiscussionReportQueue()).toEqual([]);
     expect(mockDiscussionRemovals()).toContainEqual(expect.objectContaining({ targetId: replyMessage, reason: 'Removida em «Denúncias».' }));
+  });
+
+  it('shows a room message with its room, and deletes it for good', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(roomMessage));
+    const detail = detailTile();
+
+    expect(within(detail).getAllByRole('definition')[0]).toHaveTextContent('Sala de @canal.do.cultivo');
+    expect(within(detail).getAllByRole('term')[0]).toHaveTextContent('Sala');
+
+    await user.click(within(detail).getByRole('button', { name: 'Excluir mensagem' }));
+    const dialog = screen.getByRole('dialog', { name: 'Excluir mensagem?' });
+    expect(dialog).toHaveTextContent('A mensagem de @cobalo sai da sala de @canal.do.cultivo para sempre, e as denúncias dela são fechadas.');
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir mensagem' }));
+
+    expect(await screen.findByText('Mensagem excluída.')).toBeInTheDocument();
+    expect(mockRoomMessages(canalRoomId).some((message) => message.id === roomMessage)).toBe(false);
+  });
+
+  it('ignores a room message’s reports with its own words', async () => {
+    const user = userEvent.setup();
+    await openQueue(reportPath(roomMessage));
+
+    await user.click(within(detailTile()).getByRole('button', { name: 'Ignorar' }));
+    expect(await screen.findByText('Denúncias ignoradas. A mensagem continua na sala.')).toBeInTheDocument();
+    expect(mockRoomMessages(canalRoomId).some((message) => message.id === roomMessage)).toBe(true);
   });
 
   it('ignores a discussion message’s reports with its own words', async () => {
@@ -285,7 +318,7 @@ describe('«Gestão» › «Denúncias»', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(reportPath(cobaloMessage));
     });
-    expect(within(listTile()).getByText('4 abertas')).toBeInTheDocument();
+    expect(within(listTile()).getByText('5 abertas')).toBeInTheDocument();
     expect(mockMessageExists(stonedMessage)).toBe(true);
     expect(listTile().querySelector('h2')).toHaveFocus();
   });
