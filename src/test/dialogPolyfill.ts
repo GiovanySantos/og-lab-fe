@@ -26,3 +26,29 @@ export function installDialogPolyfill(): void {
     });
   }
 }
+
+/**
+ * jsdom has the `popover` attribute but not `showPopover()` or `hidePopover()`. These stand in
+ * for them as far as the error toast relies on: showing sets `data-popover-open`, hiding removes
+ * it, so a test can tell whether the toast is up.
+ */
+export function installPopoverPolyfill(): void {
+  const prototype = HTMLElement.prototype;
+
+  if (!Reflect.has(prototype, 'showPopover')) {
+    Object.defineProperty(prototype, 'showPopover', {
+      configurable: true,
+      value(this: HTMLElement) {
+        this.setAttribute('data-popover-open', '');
+      },
+    });
+  }
+  if (!Reflect.has(prototype, 'hidePopover')) {
+    Object.defineProperty(prototype, 'hidePopover', {
+      configurable: true,
+      value(this: HTMLElement) {
+        this.removeAttribute('data-popover-open');
+      },
+    });
+  }
+}

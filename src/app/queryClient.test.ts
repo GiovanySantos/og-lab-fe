@@ -1,6 +1,7 @@
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { errorToastDetails, subscribeErrorToast } from '../components/errorToast';
 import { ContractError } from '../features/academia/api/academyContract';
 import { HttpError, NetworkError, NoSessionError, TimeoutError } from '../lib/http';
 import { createQueryClient, queryDefaults, shouldRetry } from './queryClient';
@@ -66,6 +67,39 @@ describe('createQueryClient', () => {
       expect(outcome).toBeInstanceOf(NetworkError);
     } finally {
       unsubscribe();
+    }
+  });
+});
+
+describe('the error toast of a failed write', () => {
+  it('shows what kind of failure it was', async () => {
+    const listener = vi.fn();
+    const stop = subscribeErrorToast(listener);
+    const observer = new MutationObserver(createQueryClient(), {
+      mutationFn: () => Promise.reject(new HttpError(500, 'boom')),
+    });
+
+    try {
+      await observer.mutate().catch(() => undefined);
+      expect(listener).toHaveBeenCalledWith(errorToastDetails.server);
+    } finally {
+      stop();
+    }
+  });
+
+  it('stays away from a write that opts out', async () => {
+    const listener = vi.fn();
+    const stop = subscribeErrorToast(listener);
+    const observer = new MutationObserver(createQueryClient(), {
+      mutationFn: () => Promise.reject(new NetworkError('offline')),
+      meta: { errorToast: false },
+    });
+
+    try {
+      await observer.mutate().catch(() => undefined);
+      expect(listener).not.toHaveBeenCalled();
+    } finally {
+      stop();
     }
   });
 });

@@ -12,7 +12,7 @@ import { resetMockPartners } from '../mocks/partnersHandlers';
 import { resetMockProfiles } from '../mocks/profileHandlers';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
-import { installDialogPolyfill } from './dialogPolyfill';
+import { installDialogPolyfill, installPopoverPolyfill } from './dialogPolyfill';
 import { server } from './server';
 
 // msw's 'error' strategy only logs and fails the request, so an unexpected call is recorded
@@ -20,6 +20,7 @@ import { server } from './server';
 const unhandledRequests: string[] = [];
 
 installDialogPolyfill();
+installPopoverPolyfill();
 
 beforeAll(() => {
   server.listen({ onUnhandledFrame: 'error' });
