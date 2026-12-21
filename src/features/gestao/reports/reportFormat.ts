@@ -17,16 +17,22 @@ export function suspendedMessage(nickname: string, duration: '7d' | '30d' | 'non
   return `Conta de @${nickname} suspensa ${how}.${also === null ? '' : ` ${also}`}`;
 }
 
-/** Where a reported message was sent: «Diário» and its title, or «Discussão» and its forum and title. */
+/**
+ * Where a reported message was sent: «Diário» and its title, «Discussão» and its forum and title,
+ * or «Sala» and the creator's space.
+ */
 export function reportPlace(entry: MessageReportEntry): { readonly term: string; readonly name: string } {
+  if (entry.source === 'room') {
+    return { term: 'Sala', name: `Sala de ${entry.room.name}` };
+  }
   return entry.source === 'diary'
     ? { term: 'Diário', name: entry.diary.title }
     : { term: 'Discussão', name: `${entry.discussion.forum.name} › ${entry.discussion.title}` };
 }
 
 /**
- * What «delete-message» does to the entry, in the queue's words: a diary message is deleted for
- * good; a discussion message is removed by the moderation, and an opening message takes its
+ * What «delete-message» does to the entry, in the queue's words: a diary's or a room's message is
+ * deleted for good (readings chosen 18); a discussion message is removed by the moderation, and an opening message takes its
  * discussion with it (`contracts/diaries/v1/`, readings chosen 16).
  */
 export function reportRemoval(entry: MessageReportEntry): {
@@ -40,12 +46,14 @@ export function reportRemoval(entry: MessageReportEntry): {
 } {
   const author = `@${entry.author.nickname}`;
 
-  if (entry.source === 'diary') {
+  if (entry.source === 'diary' || entry.source === 'room') {
+    const where = entry.source === 'diary' ? `do diário «${entry.diary.title}»` : `da sala de ${entry.room.name}`;
+
     return {
       action: 'Excluir mensagem',
       pending: 'Excluindo…',
       question: 'Excluir mensagem?',
-      consequence: `A mensagem de ${author} sai do diário «${entry.diary.title}» para sempre, e as denúncias dela são fechadas.`,
+      consequence: `A mensagem de ${author} sai ${where} para sempre, e as denúncias dela são fechadas.`,
       done: 'Mensagem excluída.',
       alsoLabel: 'Excluir a mensagem também',
       alsoDone: 'Mensagem excluída.',
@@ -88,7 +96,9 @@ export function ignoredMessage(entry: MessageReportEntry | PartnerReportEntry): 
   if (entry.source === 'partner') {
     return `Denúncias ignoradas. O espaço continua ${entry.partner.paused ? 'pausado' : 'no ar'}.`;
   }
-  return `Denúncias ignoradas. A mensagem continua ${entry.source === 'diary' ? 'no diário' : 'na discussão'}.`;
+  const where = { diary: 'no diário', discussion: 'na discussão', room: 'na sala' } as const;
+
+  return `Denúncias ignoradas. A mensagem continua ${where[entry.source]}.`;
 }
 
 /**

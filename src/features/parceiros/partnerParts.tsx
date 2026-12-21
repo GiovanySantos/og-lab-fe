@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { fieldFillClasses } from '../../components/fieldErrorClasses';
 import { useToast } from '../../components/toastContext';
+import { formatDiaryInstant } from '../diarios/api/diaryDates';
 import { DiaryIcon } from '../diarios/diaryIcons';
 import type { BestCoupon, PartnerCoupon, PartnerSummary } from './api/partnersContract';
 import { couponValidity, partnerInitials } from './partnerText';
@@ -76,8 +77,13 @@ export function BestCouponMark({ coupon }: { readonly coupon: BestCoupon }) {
   );
 }
 
-/** A partner in a list, the whole row a link: the image, the name, the headline and the best coupon. */
+/**
+ * A partner in a list, the whole row a link: the image, the name, the headline and the best
+ * coupon; a creator's room shows its newest message and when it came instead of the headline.
+ */
 export function PartnerRow({ partner }: { readonly partner: PartnerSummary }) {
+  const last = partner.lastMessage;
+
   return (
     <Link
       to={parceirosPaths.partner(partner.id)}
@@ -86,8 +92,14 @@ export function PartnerRow({ partner }: { readonly partner: PartnerSummary }) {
       <PartnerImage name={partner.name} imageUrl={partner.imageUrl} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[0.9375rem] font-semibold wrap-break-word">{partner.name}</span>
-        <span className="truncate text-[0.8125rem] text-off-white/80">{partner.headline}</span>
+        <span className="truncate text-[0.8125rem] text-off-white/80">{last === null ? partner.headline : last.text}</span>
       </span>
+      {last !== null && (
+        <span className="shrink-0 text-xs text-off-white/70">
+          <span className="sr-only">Última mensagem em </span>
+          {formatDiaryInstant(last.createdAt)}
+        </span>
+      )}
       {partner.bestCoupon !== null && <BestCouponMark coupon={partner.bestCoupon} />}
     </Link>
   );

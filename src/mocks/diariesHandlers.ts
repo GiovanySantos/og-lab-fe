@@ -23,6 +23,7 @@ import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirect
 import { type MockDiscussionReport, mockDiscussionReportQueue, mockResolveDiscussionReport } from './discussionsHandlers';
 import { type MockPartnerReport, mockPartnerReportQueue, mockResolvePartnerReport } from './partnersHandlers';
 import { mockNicknameOf } from './profileHandlers';
+import { type MockRoomReportEntry, mockResolveRoomReport, mockRoomReportQueue } from './roomHandlers';
 import {
   type SessionScenario,
   bearerToken,
@@ -425,7 +426,25 @@ function reportQueue() {
     })
     .concat(mockDiscussionReportQueue(state.seededQueue).map(discussionEntry))
     .concat(mockPartnerReportQueue(state.seededQueue).map(partnerEntry))
+    .concat(mockRoomReportQueue(state.seededQueue).map(roomEntry))
     .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || reportId(a).localeCompare(reportId(b)));
+}
+
+/** A room message's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 18). */
+function roomEntry(report: MockRoomReportEntry): MessageReportEntry {
+  const times = report.reports.map((item) => item.at);
+
+  return {
+    messageId: report.messageId,
+    source: 'room',
+    room: report.room,
+    author: { ...authorAccount(report.author), nickname: report.author },
+    text: report.text,
+    sentAt: report.sentAt,
+    firstReportedAt: times[0] ?? report.sentAt,
+    lastReportedAt: times.at(-1) ?? report.sentAt,
+    reporters: [...new Set(report.reports.map((item) => item.reporter))],
+  };
 }
 
 /** A partner space's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 17). */
@@ -769,6 +788,10 @@ export function diariesHandlers(scenarios: {
           }
           const remove = action === 'delete-message' || suspension?.deleteMessage === true;
 
+          if (entry.source === 'room') {
+            mockResolveRoomReport(messageId, remove ? 'delete' : 'ignore');
+            return noContentResponse(noContent);
+          }
           if (entry.source === 'discussion') {
             mockResolveDiscussionReport(
               messageId,

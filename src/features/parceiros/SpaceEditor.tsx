@@ -214,7 +214,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
   const input = inputOf(draft);
   const dirty = space === null || !sameInput(input, contentInput(space.draft));
   const needs = sendingNeeds(section.id, input);
-  const showsCoupons = profile.showsCoupons || draft.coupons.length > 0;
+  const { showsCoupons, showsProducts } = profile;
   const showsPlace = profile.showsPlace || draft.location !== '' || draft.delivery !== '';
   /** A field by its name, for focus: only read in event handlers. */
   const fieldNamed = (name: string) =>
@@ -329,7 +329,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
   };
 
   // On a phone the new space's form goes one part at a time; a part not on screen is only hidden.
-  const steps = ['Sobre', profile.linksTitle, ...(showsCoupons ? ['Cupom'] : []), profile.productsTitle];
+  const steps = ['Sobre', profile.linksTitle, ...(showsCoupons ? ['Cupom'] : []), ...(showsProducts ? [profile.productsTitle] : [])];
   const stepped = space === null;
   const lastStep = steps.length - 1;
   const partClass = (part: string) => (stepped && steps[step] !== part ? 'max-md:hidden' : '');
@@ -697,90 +697,92 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
           )}
         </Tile>
       )}
-      <Tile
-        tone="deep-green"
-        labelledBy={showcaseId}
-        className={`md:row-start-4 md:min-h-0 ${showsCoupons ? 'md:col-span-8' : 'md:col-span-12'} ${partClass(profile.productsTitle)}`}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id={showcaseId} className="text-card-title font-bold">
-            {profile.productsTitle}
-          </h2>
-          <span className="mr-auto text-[0.8125rem] text-green-gray">
-            {draft.products.length === 1 ? `1 ${profile.productNoun}` : `${String(draft.products.length)} ${profile.productsNoun}`}
-            {section.id === 'criadores' ? '' : ' · sem preço'}
-          </span>
-          {draft.products.length < partnerLimits.products ? (
-            <Button
-              variant="secondary"
-              className="gap-2"
-              onClick={() => {
-                setDialog({ kind: 'product', index: null });
-              }}
-            >
-              <DiaryIcon name="plus" />
-              Adicionar {profile.productNoun}
-            </Button>
-          ) : (
-            <p className="text-sm text-green-gray">
-              Limite de {partnerLimits.products} {profile.productsNoun}.
-            </p>
-          )}
-        </div>
-        {draft.products.length === 0 ? (
-          <p className="text-sm text-green-gray">{profile.productsEmpty}</p>
-        ) : (
-          <ol
-            aria-label={`${profile.productsTitle}, na ordem da página`}
-            className="grid min-h-0 grid-cols-1 gap-2 sm:grid-cols-2 md:scroll-inside lg:grid-cols-3"
-          >
-            {draft.products.map((product, index) => (
-              <li
-                key={product.id ?? `${product.name}-${String(index)}`}
-                className="flex min-w-0 flex-col gap-2 rounded-[1.375rem] border border-transparent bg-plant-black/28 p-2.5"
+      {showsProducts && (
+        <Tile
+          tone="deep-green"
+          labelledBy={showcaseId}
+          className={`md:row-start-4 md:min-h-0 ${showsCoupons ? 'md:col-span-8' : 'md:col-span-12'} ${partClass(profile.productsTitle)}`}
+        >
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id={showcaseId} className="text-card-title font-bold">
+              {profile.productsTitle}
+            </h2>
+            <span className="mr-auto text-[0.8125rem] text-green-gray">
+              {draft.products.length === 1 ? `1 ${profile.productNoun}` : `${String(draft.products.length)} ${profile.productsNoun}`}
+              {section.id === 'criadores' ? '' : ' · sem preço'}
+            </span>
+            {draft.products.length < partnerLimits.products ? (
+              <Button
+                variant="secondary"
+                className="gap-2"
+                onClick={() => {
+                  setDialog({ kind: 'product', index: null });
+                }}
               >
-                {section.id !== 'criadores' && <PhotoPlaceholder className="h-20 w-full" />}
-                <span className="font-semibold wrap-anywhere">{product.name}</span>
-                {product.description !== '' && <span className="text-[0.8125rem] wrap-anywhere text-off-white/85">{product.description}</span>}
-                {product.url !== null && <span className="text-[0.8125rem] wrap-anywhere text-green-gray">{product.url}</span>}
-                <span className="mt-auto flex justify-end gap-1">
-                  {index > 0 && (
+                <DiaryIcon name="plus" />
+                Adicionar {profile.productNoun}
+              </Button>
+            ) : (
+              <p className="text-sm text-green-gray">
+                Limite de {partnerLimits.products} {profile.productsNoun}.
+              </p>
+            )}
+          </div>
+          {draft.products.length === 0 ? (
+            <p className="text-sm text-green-gray">{profile.productsEmpty}</p>
+          ) : (
+            <ol
+              aria-label={`${profile.productsTitle}, na ordem da página`}
+              className="grid min-h-0 grid-cols-1 gap-2 sm:grid-cols-2 md:scroll-inside lg:grid-cols-3"
+            >
+              {draft.products.map((product, index) => (
+                <li
+                  key={product.id ?? `${product.name}-${String(index)}`}
+                  className="flex min-w-0 flex-col gap-2 rounded-[1.375rem] border border-transparent bg-plant-black/28 p-2.5"
+                >
+                  {section.id !== 'criadores' && <PhotoPlaceholder className="h-20 w-full" />}
+                  <span className="font-semibold wrap-anywhere">{product.name}</span>
+                  {product.description !== '' && <span className="text-[0.8125rem] wrap-anywhere text-off-white/85">{product.description}</span>}
+                  {product.url !== null && <span className="text-[0.8125rem] wrap-anywhere text-green-gray">{product.url}</span>}
+                  <span className="mt-auto flex justify-end gap-1">
+                    {index > 0 && (
+                      <IconButton
+                        label={`Mover ${product.name} para antes`}
+                        size="sm"
+                        icon={<DiaryIcon name="back" />}
+                        tooltip="above"
+                        onClick={() => {
+                          moveProduct(index, -1);
+                        }}
+                      />
+                    )}
+                    {index < draft.products.length - 1 && (
+                      <IconButton
+                        label={`Mover ${product.name} para depois`}
+                        size="sm"
+                        icon={<DiaryIcon name="move" />}
+                        tooltip="above"
+                        onClick={() => {
+                          moveProduct(index, 1);
+                        }}
+                      />
+                    )}
                     <IconButton
-                      label={`Mover ${product.name} para antes`}
+                      label={`Editar ${product.name}`}
                       size="sm"
-                      icon={<DiaryIcon name="back" />}
+                      icon={<DiaryIcon name="pen" />}
                       tooltip="above"
                       onClick={() => {
-                        moveProduct(index, -1);
+                        setDialog({ kind: 'product', index });
                       }}
                     />
-                  )}
-                  {index < draft.products.length - 1 && (
-                    <IconButton
-                      label={`Mover ${product.name} para depois`}
-                      size="sm"
-                      icon={<DiaryIcon name="move" />}
-                      tooltip="above"
-                      onClick={() => {
-                        moveProduct(index, 1);
-                      }}
-                    />
-                  )}
-                  <IconButton
-                    label={`Editar ${product.name}`}
-                    size="sm"
-                    icon={<DiaryIcon name="pen" />}
-                    tooltip="above"
-                    onClick={() => {
-                      setDialog({ kind: 'product', index });
-                    }}
-                  />
-                </span>
-              </li>
-            ))}
-          </ol>
-        )}
-      </Tile>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </Tile>
+      )}
       {stepped && (
         <nav aria-label="Partes do formulário" className="flex items-center gap-2 md:hidden">
           <p className="mr-auto text-sm text-off-white/85">
