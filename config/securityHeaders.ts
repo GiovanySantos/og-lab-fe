@@ -16,7 +16,8 @@ export const trustedTypesDirectives = ["require-trusted-types-for 'script'", "tr
 
 /**
  * The app's Content-Security-Policy for a built bundle (spec E4, versioned here): everything
- * from the app's own origin, images also from `data:`, and around it the two directives of
+ * from the app's own origin, images also from `data:` and from `blob:` (an image of media v1 is
+ * read with the session's token and shown from an object URL, docs/decisions.md, 2026-12-22), and around it the two directives of
  * `appCsp`: only the room may be framed (nothing, with no room origin), and nothing may frame
  * the app. No `'unsafe-inline'`,
  * `'unsafe-eval'` or wildcard (Q4 (a)); a test holds that.
@@ -26,7 +27,7 @@ export function builtAppCsp(roomOrigin: string | null): string {
     "default-src 'self'",
     "script-src 'self'",
     "style-src 'self'",
-    "img-src 'self' data:",
+    "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
     appCsp(roomOrigin),

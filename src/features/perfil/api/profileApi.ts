@@ -5,10 +5,12 @@ import {
   type AccountExport,
   type PrivacyChoices,
   type Profile,
+  type ProfilePhoto,
   type Pronoun,
   parseErasureBody,
   parseExportBody,
   parseNoContent,
+  parsePhotoBody,
   parsePrivacyBody,
   parseProfileBody,
 } from './profileContract';
@@ -22,11 +24,13 @@ export const profilePaths = {
   erasure: '/profile/erasure',
   export: '/profile/export',
   privacy: '/profile/privacy',
+  photo: '/profile/photo',
 } as const;
 
 export const profileKeys = {
   profile: ['profile'] as const,
   privacy: ['profile', 'privacy'] as const,
+  photo: ['profile', 'photo'] as const,
 };
 
 /** The signed-in person's profile: the greeting, the nickname dialog, the avatar and «Perfil» share it. */
@@ -42,6 +46,14 @@ export function usePrivacy() {
   return useQuery({
     queryKey: profileKeys.privacy,
     queryFn: ({ signal }) => requestJson('GET', profilePaths.privacy, { parse: parsePrivacyBody, signal }),
+  });
+}
+
+/** The account's photo (reading 13): «Perfil» and the account menu share it. */
+export function useProfilePhoto() {
+  return useQuery({
+    queryKey: profileKeys.photo,
+    queryFn: ({ signal }) => requestJson('GET', profilePaths.photo, { parse: parsePhotoBody, signal }),
   });
 }
 
@@ -71,6 +83,9 @@ export const profileApi = {
   /** Saves whether «Dados» may count the account's activity; `false` also erases what was counted. */
   saveActivityMetrics: (activityMetrics: boolean): Promise<PrivacyChoices> =>
     requestJson('PUT', profilePaths.privacy, { body: { activityMetrics }, parse: parsePrivacyBody, signal: writeSignal() }),
+  /** Makes a sent avatar image the photo, or removes it with `null`; the previous one is deleted. */
+  savePhoto: (imageId: string | null): Promise<ProfilePhoto> =>
+    requestJson('PUT', profilePaths.photo, { body: { imageId }, parse: parsePhotoBody, signal: writeSignal() }),
   /** Everything og-lab-be holds about the account and everything it wrote, as one object. */
   exportData: (): Promise<AccountExport> =>
     requestJson('GET', profilePaths.export, { parse: parseExportBody, signal: writeSignal() }),

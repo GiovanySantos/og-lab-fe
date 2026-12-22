@@ -17,6 +17,13 @@ const pixel = Uint8Array.from(
 
 const acceptedTypes: readonly string[] = ['image/jpeg', 'image/png', 'image/webp'];
 const sent = new Set<string>([uploadDefault.body.image.id, uploadAvatar.body.image.id]);
+/** The avatars the mock handed out, which the profile mock accepts as a photo. */
+const sentAvatars = new Set<string>([uploadAvatar.body.image.id]);
+
+/** Whether the mock handed out this id for an avatar (profile v1, reading 13). */
+export function isMockAvatar(id: string): boolean {
+  return sentAvatars.has(id);
+}
 
 /**
  * `contracts/media/v1/` against the mocks: a sent image answers its fixture with a fresh id, a
@@ -43,6 +50,9 @@ export function mediaHandlers() {
       const fixture = use === 'avatar' ? uploadAvatar : uploadDefault;
       const id = crypto.randomUUID();
       sent.add(id);
+      if (use === 'avatar') {
+        sentAvatars.add(id);
+      }
       return HttpResponse.json({ image: { ...fixture.body.image, id, bytes: body.byteLength } }, { status: 201, headers: fixture.headers });
     }),
     http.get('/media/images/:id', ({ params }) => {
