@@ -1082,3 +1082,13 @@ Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototyp
 - It sits in the mosaic's last row, between «Rotas» and «Plano gratuito hoje», so the page still never scrolls; «Rotas» narrows to five columns and its table scrolls sideways where it does not fit, as on a 1366 px screen.
 - It turns gold at 80 % of an allowance, at any failed operation and while any image waits past its removal, the contract's warning rule (`storageNeedsAttention`).
 
+
+## 2026-12-22: The profile photo
+
+Decided by: owner (asked for images on the profile, 2026-12-21; approved the prototype on 2026-12-22).
+
+- «Perfil» gets a fourth tile, **«Foto»**, beside «Pronome» in the left column's second row: a 112 px circle with the photo or the initials, «Escolher foto» or «Trocar foto», and «Remover» once there is a photo. It says who sees the photo and that og-lab-be erases the hidden data, such as place and device, before keeping it.
+- The chosen file (JPEG, PNG, WebP or HEIC where the browser opens it) is drawn upright on a canvas at most 512 px on its long side and sent as WebP, or JPEG where the browser cannot write WebP, lowering the quality until it fits 1 MiB (media v1, reading 5). It is sent with `POST /media/images?use=avatar` and made the photo with `PUT /profile/photo` (profile v1, reading 13). Drawing it anew already leaves the metadata behind, but the app never relies on that: og-lab-be strips it.
+- An image of media v1 is read with the session's token, so the app reads its bytes with `getBlob` (`src/lib/http.ts`) and shows them from an object URL, revoked when it changes. The built app's CSP adds `blob:` to `img-src` for that, and nothing else. The browser's cache keeps the bytes for a day (`private, max-age=86400`).
+- The account menu shows the photo in place of the initials. The Worker forwards `/media` to og-lab-be with the other API paths.
+- og-lab-be serves the routes from [og-lab-be #65](https://github.com/GiovanySantos/og-lab-be/pull/65).

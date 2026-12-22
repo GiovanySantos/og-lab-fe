@@ -10,6 +10,7 @@ import nicknameTaken from '../../contracts/profile/v1/nickname-taken.json';
 import passwordCurrentWrong from '../../contracts/profile/v1/password.current-wrong.json';
 import passwordDefault from '../../contracts/profile/v1/password.default.json';
 import passwordWeak from '../../contracts/profile/v1/password.weak.json';
+import photoUnusable from '../../contracts/profile/v1/photo.unusable.json';
 import profileDefault from '../../contracts/profile/v1/profile.default.json';
 import unavailable from '../../contracts/profile/v1/unavailable.json';
 import { newPasswordError } from '../features/auth/passwordRule';
@@ -18,6 +19,7 @@ import { profilePaths } from '../features/perfil/api/profileApi';
 import type { Pronoun } from '../features/perfil/api/profileContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
+import { isMockAvatar } from './mediaHandlers';
 import { type MockAccount, anaId, brunoId, mockAccounts } from './mockDirectory';
 import {
   type ContractFixture,
@@ -67,12 +69,19 @@ let scenarioInUse: ProfileScenario = 'default';
 const profiles = new Map<string, MockProfile>();
 /** The accounts that left the activity metrics (reading 12); every other one is counted. */
 const leftActivityMetrics = new Set<string>();
+/** Each account's photo (reading 13); an account not here has none. */
+const photos = new Map<string, string>();
 
 /** Back to the scenario's state (after each test, and when the dev worker starts). */
 export function resetMockProfiles(scenario: ProfileScenario = 'default'): void {
   scenarioInUse = scenario;
   profiles.clear();
   leftActivityMetrics.clear();
+  photos.clear();
+}
+
+function photoBody(account: MockAccount) {
+  return { photo: { imageId: photos.get(account.id) ?? null } };
 }
 
 function privacyBody(account: MockAccount) {
@@ -176,6 +185,27 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
           leftActivityMetrics.add(account.id);
         }
         return HttpResponse.json(privacyBody(account), { headers: noStore });
+      }),
+    ),
+    http.get(profilePaths.photo, on((_request, account) => HttpResponse.json(photoBody(account), { headers: noStore }))),
+    http.put(
+      profilePaths.photo,
+      on(async (request, account) => {
+        const body = await readJson(request, ['imageId']);
+        const imageId = body?.['imageId'];
+
+        if (imageId === null) {
+          photos.delete(account.id);
+        } else if (typeof imageId !== 'string') {
+          return fixtureResponse(invalidInput);
+        } else if (imageId !== photos.get(account.id)) {
+          // Any avatar the mock handed out, as og-lab-be takes one still pending.
+          if (!isMockAvatar(imageId)) {
+            return fixtureResponse(photoUnusable);
+          }
+          photos.set(account.id, imageId);
+        }
+        return HttpResponse.json(photoBody(account), { headers: noStore });
       }),
     ),
     // Ana's export, whoever asks: the mock keeps no data of its own to gather.

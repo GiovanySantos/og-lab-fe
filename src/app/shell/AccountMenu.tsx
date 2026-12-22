@@ -2,7 +2,8 @@ import { type FocusEvent, useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useMatch } from 'react-router';
 
 import { useSession } from '../../features/auth/useSession';
-import { initialsOf, useProfile } from '../../features/perfil/api/profileApi';
+import { useImageUrl } from '../../features/media/api/mediaApi';
+import { initialsOf, useProfile, useProfilePhoto } from '../../features/perfil/api/profileApi';
 import { profilePath } from '../../features/perfil/profilePath';
 import { type ReadingFont, applyReadingFont, readReadingFont, saveReadingFont } from '../../lib/readingFont';
 
@@ -15,7 +16,7 @@ const itemClasses = 'flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-o
 
 /**
  * The round avatar at the top right of every signed-in page (docs/specs/profile.md), the
- * member's initials, 44 px: a disclosure button, «Conta», that opens the account menu
+ * member's photo, or their initials while there is none, 44 px: a disclosure button, «Conta», that opens the account menu
  * (decisions, 2026-12-11) with the link to «Perfil» and the reading font, Roboto or
  * OpenDyslexic, kept on this device (`src/lib/readingFont.ts`). The profile's name wins over the
  * session's, so a name saved in the profile shows at once; on `/perfil` the avatar wears the
@@ -27,6 +28,8 @@ const itemClasses = 'flex min-h-11 items-center gap-3 rounded-lg px-3 hover:bg-o
 export function AccountMenu() {
   const { state } = useSession();
   const profile = useProfile();
+  const photo = useProfilePhoto();
+  const photoUrl = useImageUrl(photo.data?.imageId ?? null);
   const onProfile = useMatch(profilePath) !== null;
   const [open, setOpen] = useState(false);
   const [font, setFont] = useState<ReadingFont>(readReadingFont);
@@ -90,7 +93,11 @@ export function AccountMenu() {
         }}
         className={`flex size-11 flex-none cursor-pointer items-center justify-center rounded-full border bg-tile-green text-[0.9375rem] font-bold text-off-white hover:bg-tile-deep-green ${onProfile ? 'border-og-gold ring-2 ring-og-gold/45' : 'border-transparent'}`}
       >
-        <span aria-hidden="true">{initials}</span>
+        {photoUrl === null ? (
+          <span aria-hidden="true">{initials}</span>
+        ) : (
+          <img src={photoUrl} alt="" className="size-full rounded-full object-cover" />
+        )}
       </button>
       {open && (
         <div

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { fieldTitle, showErrorToast, useErrorToast } from '../../components/errorToast';
@@ -16,8 +16,11 @@ import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAler
 import { useLiveText } from '../../components/useLiveText';
 import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
+import { uploadImage, useImageUrl } from '../media/api/mediaApi';
+import { mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
+import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
-import { greeting, profileApi, profileKeys, saveExport, usePrivacy, useProfile } from './api/profileApi';
+import { greeting, initialsOf, profileApi, profileKeys, saveExport, usePrivacy, useProfile, useProfilePhoto } from './api/profileApi';
 import {
   type Profile,
   type Pronoun,
@@ -71,12 +74,14 @@ export function ProfilePage() {
               </p>
               <IdentityTilePlaceholder />
               <PasswordTilePlaceholder />
+              <PhotoTilePlaceholder />
               <PronounTilePlaceholder />
             </>
           ) : (
             <>
               <IdentityTile profile={profile.data} />
               <PasswordTile profile={profile.data} />
+              <PhotoTile profile={profile.data} />
               <PronounTile profile={profile.data} />
             </>
           )}
@@ -94,7 +99,8 @@ export function ProfilePage() {
 // fit scrolls inside.
 const tileFit = 'md:min-h-0 md:scroll-inside';
 const identityPlacement = `md:col-span-7 md:col-start-1 md:row-start-1 ${tileFit}`;
-const pronounPlacement = `md:col-span-7 md:col-start-1 md:row-start-2 ${tileFit}`;
+const pronounPlacement = `md:col-span-4 md:col-start-4 md:row-start-2 ${tileFit}`;
+const photoPlacement = `md:col-span-3 md:col-start-1 md:row-start-2 ${tileFit}`;
 const passwordPlacement = `md:col-span-5 md:col-start-8 md:row-span-2 md:row-start-1 ${tileFit}`;
 
 const identitySavedMessage = 'Nome e apelido salvos.';
@@ -294,6 +300,139 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
     </Tile>
   );
 }
+
+const photoSavedMessage = 'Foto salva.';
+const photoRemovedMessage = 'Foto removida.';
+const photoUnreadableMessage = 'Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.';
+const photoUnusableMessage = 'Esta imagem não pode ser a foto. Escolha outra.';
+const photoErrorMessages = [
+  ...mediaFailureMessages,
+  photoUnreadableMessage,
+  photoUnusableMessage,
+  ...profileFailureMessages,
+];
+const photoAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
+const photoNote =
+  'Os membros veem sua foto no menu, nos diários e nas conversas. Antes de guardar, o OG Lab apaga da imagem os dados escondidos, como local e aparelho.';
+
+/** What failed in a change of photo, in words: the reduction here, the upload, or the save. */
+function photoFailureMessage(error: unknown): string {
+  if (error instanceof UnreadableImageError) {
+    return photoUnreadableMessage;
+  }
+  if (error instanceof ImageTooLargeError) {
+    return mediaFailureMessages[0];
+  }
+  if (error instanceof PhotoSaveError) {
+    return isProfileRefusal(error.cause, 'photoUnusable') ? photoUnusableMessage : profileFailureMessage(error.cause);
+  }
+  return mediaFailureMessage(error);
+}
+
+/** The upload went through and the save of the photo failed: the failure is the profile's. */
+class PhotoSaveError extends Error {
+  override readonly name = 'PhotoSaveError';
+}
+
+/**
+ * «Foto» (profile v1, reading 13): the chosen image is reduced here to 512 px and at most 1 MiB,
+ * sent as an avatar and made the photo; og-lab-be strips its metadata before it keeps it. With
+ * no photo the circle shows the initials, as the account menu does.
+ */
+function PhotoTile({ profile }: { readonly profile: Profile }) {
+  const queryClient = useQueryClient();
+  const titleId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const photo = useProfilePhoto();
+  const imageId = photo.data?.imageId ?? null;
+  const url = useImageUrl(imageId);
+  const status = useLiveText();
+  const mutation = useMutation({
+    mutationFn: async (file: File | null) => {
+      let id: string | null = null;
+      if (file !== null) {
+        const reduced = await reduceImage(file, mediaLimits.reduceTo.avatar, mediaLimits.maxBytes.avatar);
+        id = (await uploadImage('avatar', reduced)).id;
+      }
+      try {
+        return await profileApi.savePhoto(id);
+      } catch (error) {
+        throw new PhotoSaveError('The photo was not saved', { cause: error });
+      }
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileKeys.photo, saved);
+      status.announce(saved.imageId === null ? photoRemovedMessage : photoSavedMessage);
+    },
+    gcTime: 0,
+  });
+
+  const start = (file: File | null) => {
+    if (mutation.isPending) {
+      return;
+    }
+    mutation.reset();
+    status.clear();
+    mutation.mutate(file);
+  };
+
+  const choose = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file !== undefined) {
+      start(file);
+    }
+  };
+
+  return (
+    <Tile tone="deep-green" labelledBy={titleId} className={photoPlacement}>
+      <TileTitle id={titleId}>Foto</TileTitle>
+      <div className="flex flex-col items-center gap-2.5 text-center">
+        {url === null ? (
+          <div
+            role="img"
+            aria-label={imageId === null ? 'Sem foto' : 'Carregando sua foto'}
+            className={`${photoCircleClasses} flex items-center justify-center bg-tile-green text-3xl font-bold text-off-white`}
+          >
+            {initialsOf(profile.displayName, profile.email)}
+          </div>
+        ) : (
+          <img src={url} alt="Sua foto" className={`${photoCircleClasses} object-cover`} />
+        )}
+        <input ref={input} type="file" accept={photoAccept} tabIndex={-1} aria-hidden="true" className="sr-only" onChange={choose} />
+        <div className="flex flex-wrap justify-center gap-2.5">
+          <Button
+            onClick={() => {
+              input.current?.click();
+            }}
+          >
+            {mutation.isPending ? 'Enviando…' : imageId === null ? 'Escolher foto' : 'Trocar foto'}
+          </Button>
+          {imageId !== null && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                start(null);
+              }}
+            >
+              Remover
+            </Button>
+          )}
+        </div>
+      </div>
+      <p className="text-sm">{photoNote}</p>
+      <FormMessages
+        error={mutation.isError ? photoFailureMessage(mutation.error) : undefined}
+        errorMessages={photoErrorMessages}
+        status={status.text}
+        statusMessages={[photoSavedMessage, photoRemovedMessage]}
+        className="grid min-w-0 md:mt-auto"
+      />
+    </Tile>
+  );
+}
+
+const photoCircleClasses = 'size-28 rounded-full';
 
 interface PasswordErrors {
   readonly current: string | undefined;
@@ -786,6 +925,24 @@ function IdentityTilePlaceholder() {
           <NicknameWarning />
         </div>
         <FooterPlaceholder errorMessages={profileFailureMessages} statusMessages={[identitySavedMessage]} />
+      </div>
+    </Tile>
+  );
+}
+
+function PhotoTilePlaceholder() {
+  const titleId = useId();
+  return (
+    <Tile tone="deep-green" labelledBy={titleId} className={photoPlacement}>
+      <TileTitle id={titleId}>Foto</TileTitle>
+      <div className="flex flex-col items-center gap-2.5">
+        <TilePlaceholder className={photoCircleClasses} />
+        <TilePlaceholder className="h-11.5 w-36" />
+      </div>
+      <p className="text-sm">{photoNote}</p>
+      <div className={`${footerCellClasses} md:mt-auto`}>
+        <ReservedCopies messages={photoErrorMessages} className={footerAlertClasses} />
+        <ReservedCopies messages={[photoSavedMessage, photoRemovedMessage]} className={footerStatusClasses} />
       </div>
     </Tile>
   );
