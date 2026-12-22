@@ -12,8 +12,9 @@ dois repositórios são públicos.
   agentes de IA.
 - Siga o fluxo de mudança em [docs/workflow.md](docs/workflow.md): branch a
   partir da `dev`, pull request contra a `dev`, nunca contra o `main`.
-- Veja as decisões já tomadas em [docs/decisions.md](docs/decisions.md) antes
-  de propor mudar uma delas.
+- Veja as decisões já tomadas em [docs/decisions/](docs/decisions/README.md)
+  (uma por arquivo, desde 2026-12-22) e em [docs/decisions.md](docs/decisions.md)
+  (as anteriores) antes de propor mudar uma delas.
 - Para qualquer tela, siga o [design system](docs/design-system.md): tokens,
   componentes, estados, foco e as regras de acessibilidade. O desktop importa
   tanto quanto o celular.
