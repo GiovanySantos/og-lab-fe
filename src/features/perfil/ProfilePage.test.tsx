@@ -221,6 +221,16 @@ describe('the profile page', () => {
     );
   });
 
+  it('links to the privacy notice and the terms', async () => {
+    await openProfile();
+
+    const links = within(within(tile('Senha')).getByRole('navigation', { name: 'Documentos' })).getAllByRole('link');
+    expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
+      ['Aviso de privacidade', '/privacidade'],
+      ['Termos de uso', '/termos'],
+    ]);
+  });
+
   describe('the activity metrics', () => {
     const label = 'Contar minha atividade nas métricas do OG Lab';
 
@@ -664,10 +674,14 @@ describe('the profile page', () => {
 
   it('shows a failed reading with «Tentar novamente»', async () => {
     const user = userEvent.setup();
-    server.use(http.get(profilePaths.profile, () => fixtureResponse(unavailable), { once: true }));
+    // Every reading fails until «Tentar novamente»: the required dialogs mount after the legal
+    // standing and read the profile again.
+    let failing = true;
+    server.use(http.get(profilePaths.profile, () => (failing ? fixtureResponse(unavailable) : undefined)));
     renderRoute('/perfil');
 
     expect(await screen.findByText('Não foi possível carregar seu perfil.')).toBeInTheDocument();
+    failing = false;
     await user.click(screen.getByRole('button', { name: 'Tentar novamente' }));
     expect(await screen.findByLabelText('Apelido')).toBeInTheDocument();
   });

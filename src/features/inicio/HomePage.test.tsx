@@ -332,7 +332,7 @@ describe('the nickname dialog of the first sign-in', () => {
     const field = within(dialog).getByLabelText('Apelido');
     expect(field).toHaveFocus();
     expect(field).toHaveAccessibleDescription(
-      'Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.',
+      'Seu @apelido é público. Ele aparece para todos os membros, nos seus diários, nas discussões e nas aulas ao vivo. Não use seu nome real nem dados que identifiquem você.',
     );
     expect(within(dialog).getAllByRole('button').map((button) => button.textContent)).toEqual(['Salvar']);
 

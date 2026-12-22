@@ -104,9 +104,11 @@ describe('LoginPage: layout and fields', () => {
     expect(within(main).getByText('OG LAB')).toBeInTheDocument();
     expect(within(main).getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(within(main).getByText(helpText)).toHaveClass('text-green-gray');
-    // «Esqueci minha senha» is the page's only link.
+    // «Esqueci minha senha» and the two legal texts are the page's links.
     expect(within(main).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Esqueci minha senha', '/esqueci-senha'],
+      ['Termos de uso', '/termos'],
+      ['Aviso de privacidade', '/privacidade'],
     ]);
     await waitFor(() => {
       expect(document.title).toBe('Entrar · OGLAB');

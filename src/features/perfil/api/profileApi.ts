@@ -3,12 +3,14 @@ import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '../../../lib/http';
 import {
   type AccountExport,
+  type LegalStanding,
   type PrivacyChoices,
   type Profile,
   type ProfilePhoto,
   type Pronoun,
   parseErasureBody,
   parseExportBody,
+  parseLegalBody,
   parseNoContent,
   parsePhotoBody,
   parsePrivacyBody,
@@ -25,12 +27,14 @@ export const profilePaths = {
   export: '/profile/export',
   privacy: '/profile/privacy',
   photo: '/profile/photo',
+  legal: '/profile/legal',
 } as const;
 
 export const profileKeys = {
   profile: ['profile'] as const,
   privacy: ['profile', 'privacy'] as const,
   photo: ['profile', 'photo'] as const,
+  legal: ['profile', 'legal'] as const,
 };
 
 /** The signed-in person's profile: the greeting, the nickname dialog, the avatar and «Perfil» share it. */
@@ -38,6 +42,14 @@ export function useProfile() {
   return useQuery({
     queryKey: profileKeys.profile,
     queryFn: ({ signal }) => requestJson('GET', profilePaths.profile, { parse: parseProfileBody, signal }),
+  });
+}
+
+/** Whether the account accepted the terms and the privacy notice in force: the acceptance over every signed-in page reads it. */
+export function useLegalStanding() {
+  return useQuery({
+    queryKey: profileKeys.legal,
+    queryFn: ({ signal }) => requestJson('GET', profilePaths.legal, { parse: parseLegalBody, signal }),
   });
 }
 
@@ -86,6 +98,9 @@ export const profileApi = {
   /** Makes a sent avatar image the photo, or removes it with `null`; the previous one is deleted. */
   savePhoto: (imageId: string | null): Promise<ProfilePhoto> =>
     requestJson('PUT', profilePaths.photo, { body: { imageId }, parse: parsePhotoBody, signal: writeSignal() }),
+  /** Accepts these versions of the terms and the privacy notice, declaring 18 or older. */
+  acceptLegal: (versions: { readonly termsVersion: string; readonly privacyVersion: string }): Promise<LegalStanding> =>
+    requestJson('PUT', profilePaths.legal, { body: { ...versions, adult: true }, parse: parseLegalBody, signal: writeSignal() }),
   /** Everything og-lab-be holds about the account and everything it wrote, as one object. */
   exportData: (): Promise<AccountExport> =>
     requestJson('GET', profilePaths.export, { parse: parseExportBody, signal: writeSignal() }),

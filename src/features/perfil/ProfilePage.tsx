@@ -19,6 +19,7 @@ import { forgotPasswordPath } from '../auth/authPaths';
 import { mediaKeys, uploadImage, useImageUrl, useUploadsStatus } from '../media/api/mediaApi';
 import { isMediaRefusal, mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
 import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
+import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
 import { greeting, initialsOf, profileApi, profileKeys, saveExport, usePrivacy, useProfile, useProfilePhoto } from './api/profileApi';
 import {
@@ -635,6 +636,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
       <ActivityMetrics />
       <DataExport />
       <AccountErasure />
+      <LegalLinks />
     </Tile>
   );
 }
@@ -736,6 +738,16 @@ function DataExport() {
       </Button>
       <ReservedMessage role="status" messages={exportMessages} message={message} messageClassName="text-sm" className="basis-full" />
     </div>
+  );
+}
+
+/** The privacy notice and the terms, always at hand for a member already signed in (LGPD). */
+function LegalLinks() {
+  return (
+    <nav aria-label="Documentos" className={`${erasureRowClasses} text-sm`}>
+      <TextLink to={privacyNoticePath}>Aviso de privacidade</TextLink>
+      <TextLink to={termsOfUsePath}>Termos de uso</TextLink>
+    </nav>
   );
 }
 
@@ -1047,6 +1059,7 @@ function PasswordTilePlaceholder() {
         <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>
         <TilePlaceholder className="h-11.5 w-48" />
       </div>
+      <LegalLinks />
     </Tile>
   );
 }
