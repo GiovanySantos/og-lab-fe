@@ -4,6 +4,8 @@ import erasureAdmin from '../../../../contracts/profile/v1/erasure.admin.json';
 import erasureDefault from '../../../../contracts/profile/v1/erasure.default.json';
 import erasurePasswordWrong from '../../../../contracts/profile/v1/erasure.password-wrong.json';
 import exportDefault from '../../../../contracts/profile/v1/export.default.json';
+import privacyDefault from '../../../../contracts/profile/v1/privacy.default.json';
+import privacyOptedOut from '../../../../contracts/profile/v1/privacy.opted-out.json';
 import nicknameTaken from '../../../../contracts/profile/v1/nickname-taken.json';
 import currentWrong from '../../../../contracts/profile/v1/password.current-wrong.json';
 import weak from '../../../../contracts/profile/v1/password.weak.json';
@@ -23,6 +25,7 @@ import {
   normalizeNickname,
   parseErasureBody,
   parseExportBody,
+  parsePrivacyBody,
   parseNoContent,
   parseProfileBody,
   profileFailureMessage,
@@ -52,6 +55,14 @@ describe('the profile contract validator', () => {
     ['no profile key', {}],
   ])('refuses a profile with %s', (_case, body) => {
     expect(() => parseProfileBody(body)).toThrow(ProfileContractError);
+  });
+
+  it('reads the privacy fixtures and refuses choices off their shape', () => {
+    expect(parsePrivacyBody(privacyDefault.body)).toEqual({ activityMetrics: true });
+    expect(parsePrivacyBody(privacyOptedOut.body)).toEqual({ activityMetrics: false });
+    for (const body of [{}, { privacy: {} }, { privacy: { activityMetrics: null } }, { privacy: { activityMetrics: 'no' } }, { privacy: { activityMetrics: true, x: 1 } }]) {
+      expect(() => parsePrivacyBody(body)).toThrow(ProfileContractError);
+    }
   });
 
   it('reads the export fixture as it came, and refuses one without its format', () => {

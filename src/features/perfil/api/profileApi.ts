@@ -3,11 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { requestJson } from '../../../lib/http';
 import {
   type AccountExport,
+  type PrivacyChoices,
   type Profile,
   type Pronoun,
   parseErasureBody,
   parseExportBody,
   parseNoContent,
+  parsePrivacyBody,
   parseProfileBody,
 } from './profileContract';
 
@@ -19,10 +21,12 @@ export const profilePaths = {
   password: '/profile/password',
   erasure: '/profile/erasure',
   export: '/profile/export',
+  privacy: '/profile/privacy',
 } as const;
 
 export const profileKeys = {
   profile: ['profile'] as const,
+  privacy: ['profile', 'privacy'] as const,
 };
 
 /** The signed-in person's profile: the greeting, the nickname dialog, the avatar and «Perfil» share it. */
@@ -30,6 +34,14 @@ export function useProfile() {
   return useQuery({
     queryKey: profileKeys.profile,
     queryFn: ({ signal }) => requestJson('GET', profilePaths.profile, { parse: parseProfileBody, signal }),
+  });
+}
+
+/** The account's privacy choices, for «Perfil» alone. */
+export function usePrivacy() {
+  return useQuery({
+    queryKey: profileKeys.privacy,
+    queryFn: ({ signal }) => requestJson('GET', profilePaths.privacy, { parse: parsePrivacyBody, signal }),
   });
 }
 
@@ -56,6 +68,9 @@ export const profileApi = {
   /** Schedules the account's erasure 7 days ahead and ends every session, this one included. */
   requestErasure: (password: string): Promise<{ readonly eraseAfter: string }> =>
     requestJson('POST', profilePaths.erasure, { body: { password }, parse: parseErasureBody, signal: writeSignal() }),
+  /** Saves whether «Dados» may count the account's activity; `false` also erases what was counted. */
+  saveActivityMetrics: (activityMetrics: boolean): Promise<PrivacyChoices> =>
+    requestJson('PUT', profilePaths.privacy, { body: { activityMetrics }, parse: parsePrivacyBody, signal: writeSignal() }),
   /** Everything og-lab-be holds about the account and everything it wrote, as one object. */
   exportData: (): Promise<AccountExport> =>
     requestJson('GET', profilePaths.export, { parse: parseExportBody, signal: writeSignal() }),
