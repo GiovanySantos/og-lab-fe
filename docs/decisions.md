@@ -1092,3 +1092,10 @@ Decided by: owner (asked for images on the profile, 2026-12-21; approved the pro
 - An image of media v1 is read with the session's token, so the app reads its bytes with `getBlob` (`src/lib/http.ts`) and shows them from an object URL, revoked when it changes. The built app's CSP adds `blob:` to `img-src` for that, and nothing else. The browser's cache keeps the bytes for a day (`private, max-age=86400`).
 - The account menu shows the photo in place of the initials. The Worker forwards `/media` to og-lab-be with the other API paths.
 - og-lab-be serves the routes from [og-lab-be #65](https://github.com/GiovanySantos/og-lab-be/pull/65).
+
+## 2026-12-22: Zoom shows the nickname, not the name (LGPD)
+
+Decided by: owner («ok» to sending Zoom the nickname in place of the name, 2026-12-21).
+
+- og-lab-be gives Zoom `@apelido` as the registrant's name and answers it as `userName` in the join ([og-lab-be #64](https://github.com/GiovanySantos/og-lab-be/pull/64)); `contracts/live/v1/` follows (`join.default.json`, the 403 reading). The app and the room pass `userName` through unchanged, so neither changes.
+- In the live class, other participants see `@apelido`, as everywhere else in the community. This amends the 2026-11-28 decision Q4 as to which name Zoom shows; an account without a nickname cannot join, as one without a name could not.
