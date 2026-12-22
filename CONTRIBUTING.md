@@ -38,7 +38,7 @@ dois repositórios são públicos.
    o SDK do Zoom só nela; uma mudança ali segue as mesmas regras.
 5. Abra o pull request contra a `dev` preenchendo o
    [modelo de pull request](.github/PULL_REQUEST_TEMPLATE.md), em inglês, com
-   a declaração de uso de IA.
+   a resposta sobre dados pessoais e a declaração de uso de IA.
 
 O texto que a pessoa usuária vê fica em português do Brasil. Código, testes,
 commits, documentação técnica e pull requests ficam em inglês; só o README,
