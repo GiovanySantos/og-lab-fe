@@ -9,6 +9,7 @@ import {
   parseErrors,
   parseRoutes,
   parseSummary,
+  parseStorage,
   parseUsage,
 } from './dataContract';
 import {
@@ -32,6 +33,7 @@ export const dataPaths = {
   clientErrors: (env: HealthEnvironment, range: HealthRange) => `${health}/client-errors?env=${env}&range=${range}`,
   availability: (range: HealthRange) => `${health}/availability?range=${range}`,
   usage: `${health}/usage`,
+  storage: (env: HealthEnvironment, range: HealthRange) => `${health}/storage?env=${env}&range=${range}`,
 } as const;
 
 /** Under `['admin', 'data']`, so «Atualizar» reads every answer of the screen again at once. */
@@ -43,6 +45,7 @@ export const dataKeys = {
   clientErrors: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'client-errors', env, range] as const,
   availability: (range: HealthRange) => ['admin', 'data', 'availability', range] as const,
   usage: ['admin', 'data', 'usage'] as const,
+  storage: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'storage', env, range] as const,
 };
 
 /**
@@ -103,6 +106,14 @@ export function useUsage() {
   return useQuery({
     queryKey: dataKeys.usage,
     queryFn: ({ signal }) => requestJson('GET', dataPaths.usage, { parse: parseUsage, signal }),
+    ...freshness,
+  });
+}
+
+export function useStorage(env: HealthEnvironment, range: HealthRange) {
+  return useQuery({
+    queryKey: dataKeys.storage(env, range),
+    queryFn: ({ signal }) => requestJson('GET', dataPaths.storage(env, range), { parse: parseStorage, signal }),
     ...freshness,
   });
 }

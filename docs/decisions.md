@@ -1057,3 +1057,12 @@ Decided by: owner («ok» to closing public diaries until the data protection im
 - The public pages stay in the code behind `publicRoutesFor(open)`, served with `open` false, for their return by link only. That return is a later decision, after the assessment.
 
 This replaces «Public diaries are listed and readable without a session» (2026-12-09) while it lasts.
+
+## 2026-12-22: «Saúde» shows the images' storage
+
+Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototype on 2026-12-22).
+
+- A seventh tile, **«Imagens»**, reads `GET /admin/data/health/storage` (data v1, served by og-lab-be since [og-lab-be #60](https://github.com/GiovanySantos/og-lab-be/pull/60)) for the chosen environment and period: the whole account's R2 this month against the free tier (stored bytes, writes, reads), the environment's bucket and its failed operations, the uploads by answer and the hourly removal's backlog.
+- It sits in the mosaic's last row, between «Rotas» and «Plano gratuito hoje», so the page still never scrolls; «Rotas» narrows to five columns and its table scrolls sideways where it does not fit, as on a 1366 px screen.
+- It turns gold at 80 % of an allowance, at any failed operation and while any image waits past its removal, the contract's warning rule (`storageNeedsAttention`).
+

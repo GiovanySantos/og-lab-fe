@@ -20,6 +20,22 @@ export function formatShare(part: number, total: number): string {
   return total === 0 ? '—' : `${percentFormat.format((part / total) * 100)} %`;
 }
 
+const bytesFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+
+/** «1,2 GB», «340 MB», «12 KB»: binary units, as Cloudflare counts the free tier's 10 GB. */
+export function formatBytes(value: number): string {
+  let size = value;
+  let unit = 'B';
+  for (const larger of ['KB', 'MB', 'GB', 'TB']) {
+    if (size < 1024) {
+      break;
+    }
+    size /= 1024;
+    unit = larger;
+  }
+  return `${bytesFormat.format(size)} ${unit}`;
+}
+
 /** «42 ms», or «—» for a range with no request. */
 export function formatMs(value: number | null): string {
   return value === null ? '—' : `${whole.format(value)} ms`;
