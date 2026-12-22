@@ -1,5 +1,8 @@
 import { HttpResponse, http } from 'msw';
 
+import erasureAdmin from '../../contracts/profile/v1/erasure.admin.json';
+import erasureDefault from '../../contracts/profile/v1/erasure.default.json';
+import erasurePasswordWrong from '../../contracts/profile/v1/erasure.password-wrong.json';
 import forbidden from '../../contracts/profile/v1/forbidden.json';
 import invalidInput from '../../contracts/profile/v1/invalid-input.json';
 import nicknameTaken from '../../contracts/profile/v1/nickname-taken.json';
@@ -9,6 +12,7 @@ import passwordWeak from '../../contracts/profile/v1/password.weak.json';
 import profileDefault from '../../contracts/profile/v1/profile.default.json';
 import unavailable from '../../contracts/profile/v1/unavailable.json';
 import { newPasswordError } from '../features/auth/passwordRule';
+import { adminRoleId } from '../features/gestao/api/adminContract';
 import { profilePaths } from '../features/perfil/api/profileApi';
 import type { Pronoun } from '../features/perfil/api/profileContract';
 import { hasExactKeys } from '../lib/json';
@@ -208,6 +212,25 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
         }
         endMockSessionsOf(account.id, bearerToken(request));
         return noContentResponse(passwordDefault);
+      }),
+    ),
+    http.post(
+      profilePaths.erasure,
+      on(async (request, account) => {
+        const password = (await readJson(request, ['password']))?.['password'];
+
+        if (typeof password !== 'string' || password === '') {
+          return fixtureResponse(invalidInput);
+        }
+        if (password === mockWrongCurrentPassword) {
+          return fixtureResponse(erasurePasswordWrong);
+        }
+        if (account.roleIds.includes(adminRoleId)) {
+          return fixtureResponse(erasureAdmin);
+        }
+        // Every session ends, this one included; the mock forgets nothing else.
+        endMockSessionsOf(account.id);
+        return fixtureResponse(erasureDefault);
       }),
     ),
   ];

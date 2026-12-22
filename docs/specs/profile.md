@@ -37,9 +37,19 @@ Replaces the 15-character rule of 2026-11-30 ([decisions.md](../decisions.md), 2
 - Errors (`V2PerfilErro`) show in the tile, next to the field they concern, with focus moved there.
 - **A server refusal that names no field** (`invalid-input.json`, which the contract keeps as it is): the app checks every field before sending, so when og-lab-be still refuses, the tile shows one general message, «Não foi possível salvar. Confira os campos.» (owner, 2026-12-10).
 
+## Deleting the account
+
+Added 2026-12-22 (owner: «tem que deixar fácil a opção de apagar a própria conta e todos os dados»; LGPD art. 18, VI). Contract: `POST /profile/erasure`, reading 10.
+
+- Under the password form, in the «Senha» tile: «Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.» and the button «Excluir minha conta».
+- The button opens «Excluir minha conta»: what goes (diaries, messages, discussions, rooms, photos, nickname and history), that it happens in 7 days and cannot be undone after, that every device signs out now, and that signing in again before then cancels it. One field, «Sua senha», and «Excluir conta» / «Cancelar».
+- A missing password says «Digite sua senha.» before any request; a wrong one «Senha incorreta.» next to the field, and it counts toward the sign-in limits. An admin account reads «Uma conta de admin não pode ser excluída. Peça a outra pessoa admin para tirar o seu cargo antes.». Other failures use the profile's general messages.
+- Once asked, the dialog becomes «Pedido de exclusão recebido», with the date in São Paulo time and the way back, and its one button, «Sair», signs out. The server has already ended every session, so nothing else of the account opens.
+- A banned account is erased the same way 7 days after the ban, unless an admin revisits it (og-lab-be).
+
 ## Not in v1
 
-E-mail change, avatar photos, deleting the account, 2FA (approved for admins, a separate piece of work).
+E-mail change, avatar photos, 2FA (approved for admins, a separate piece of work).
 
 ## Settled with the owner
 
