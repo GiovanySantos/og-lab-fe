@@ -3,7 +3,6 @@ import { type KeyboardEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '../../components/Button';
-import { CheckboxField } from '../../components/CheckboxField';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { fieldErrorClasses, fieldFillClasses } from '../../components/fieldErrorClasses';
 import { FormDialog } from '../../components/FormDialog';
@@ -11,7 +10,7 @@ import { ReservedMessage } from '../../components/ReservedMessage';
 import { TextField } from '../../components/TextField';
 import { useToast } from '../../components/toastContext';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
-import { type DiaryDraft, diariesApi, diaryKeys, dropDiary, publicDiaryUrl, storeDiary } from './api/diariesApi';
+import { type DiaryDraft, diariesApi, diaryKeys, dropDiary, storeDiary } from './api/diariesApi';
 import {
   type Diary,
   cleanText,
@@ -26,8 +25,6 @@ import {
 } from './api/diariesContract';
 import { DiaryIcon } from './diaryIcons';
 
-const visibilityHint = 'Desmarcado, só membros leem. Marcado, qualquer pessoa com o link lê, sem entrar, e vê só o seu @apelido.';
-
 interface DiaryFormProps {
   readonly title: string;
   readonly submitLabel: string;
@@ -37,7 +34,7 @@ interface DiaryFormProps {
   readonly error: string | undefined;
   readonly onSave: (draft: DiaryDraft) => void;
   readonly onCancel: () => void;
-  /** Settings only: the diary whose public link and «Apagar diário» the form shows. */
+  /** Settings only: the diary whose «Apagar diário» the form shows. */
   readonly settingsOf?: { readonly id: string; readonly onDelete: () => void } | undefined;
   /** A new value puts `initial` back in the fields, in the same open dialog (a stale save). */
   readonly version?: number;
@@ -45,9 +42,9 @@ interface DiaryFormProps {
 
 /**
  * The form of «Novo diário» and «Configurações do diário» (docs/specs/diaries.md): the name, the
- * strains as chips (at least one, at most ten), «Público por link» and, in the settings, the
- * public link with «Copiar link» and «Apagar diário». Every message keeps its room, and so does
- * the public link while the diary is for members only, so nothing in the dialog moves.
+ * strains as chips (at least one, at most ten) and, in the settings, «Apagar diário». Every
+ * message keeps its room, so nothing in the dialog moves. «Público por link» and the public link
+ * are gone while public diaries are closed (decisions, 2026-12-22).
  */
 function DiaryForm({
   title,
@@ -65,11 +62,9 @@ function DiaryForm({
   const strainRef = useRef<HTMLInputElement>(null);
   const strainErrorId = useId();
   const strainFieldId = useId();
-  const showToast = useToast();
   const fieldAlert = useFieldAlert();
   const [strains, setStrains] = useState<readonly string[]>(initial.strains);
   const [candidate, setCandidate] = useState('');
-  const [isPublic, setIsPublic] = useState(initial.visibility === 'public');
   const [errors, setErrors] = useState<{ readonly title?: string | undefined; readonly strains?: string | undefined }>({});
   const [shownVersion, setShownVersion] = useState(version);
 
@@ -78,7 +73,6 @@ function DiaryForm({
     setShownVersion(version);
     setStrains(initial.strains);
     setCandidate('');
-    setIsPublic(initial.visibility === 'public');
     setErrors({});
   }
 
@@ -131,11 +125,11 @@ function DiaryForm({
     );
 
     if (!failed && typeof added !== 'string') {
-      onSave({ title: cleanText(name), strains: added, visibility: isPublic ? 'public' : 'members' });
+      // Public diaries are closed (decisions, 2026-12-22): a new diary is for members, and a save
+      // keeps the visibility the diary already has.
+      onSave({ title: cleanText(name), strains: added, visibility: initial.visibility });
     }
   };
-
-  const link = settingsOf === undefined ? '' : publicDiaryUrl(settingsOf.id);
 
   return (
     <FormDialog
@@ -214,39 +208,8 @@ function DiaryForm({
         </p>
         <ReservedMessage id={strainErrorId} messages={strainMessages} message={errors.strains} messageClassName={fieldErrorClasses()} />
       </fieldset>
-      <CheckboxField
-        label="Público por link"
-        name="public"
-        checked={isPublic}
-        onChange={(event) => {
-          setIsPublic(event.currentTarget.checked);
-        }}
-        hint={visibilityHint}
-      />
       {settingsOf !== undefined && (
         <>
-          <div aria-hidden={!isPublic} className={`flex flex-col gap-2 ${isPublic ? '' : 'invisible'}`}>
-            <p className="rounded-[1.375rem] bg-plant-black/45 px-4 py-2.5 text-sm wrap-anywhere">{link}</p>
-            <Button
-              variant="secondary"
-              tabIndex={isPublic ? undefined : -1}
-              className="gap-2 self-start"
-              onClick={() => {
-                const copy = 'clipboard' in navigator ? navigator.clipboard.writeText(link) : Promise.reject(new Error('No clipboard'));
-                copy.then(
-                  () => {
-                    showToast('Link copiado.');
-                  },
-                  () => {
-                    showToast('Não foi possível copiar. Selecione o link e copie.');
-                  },
-                );
-              }}
-            >
-              <DiaryIcon name="link" />
-              Copiar link
-            </Button>
-          </div>
           <Button variant="danger" className="gap-2 self-start" onClick={settingsOf.onDelete}>
             <DiaryIcon name="trash" />
             Apagar diário

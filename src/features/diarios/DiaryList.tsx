@@ -228,7 +228,7 @@ function DiaryRow({ diary, selected }: { readonly diary: Diary; readonly selecte
         )
       }
       mark={diary.hasNew && <NewDot />}
-      chips={<DiaryChips strains={diary.strains} visibility={diary.visibility} />}
+      chips={<DiaryChips strains={diary.strains} />}
     />
   );
 }

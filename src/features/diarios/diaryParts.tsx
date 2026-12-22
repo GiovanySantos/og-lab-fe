@@ -4,7 +4,6 @@ import { Link } from 'react-router';
 import { Button } from '../../components/Button';
 import { fieldFillClasses } from '../../components/fieldErrorClasses';
 
-import type { DiaryVisibility } from './api/diariesContract';
 import { formatDiaryDay, formatDiaryTime } from './api/diaryDates';
 import { authorTone } from './authorTones';
 import { DiaryIcon } from './diaryIcons';
@@ -31,33 +30,25 @@ export function Chip({
   );
 }
 
-const visibilityLabels: Readonly<Record<DiaryVisibility, string>> = {
-  public: 'Público por link',
-  members: 'Só membros',
-};
-
-/** «Público por link» with a link, or «Só membros» with a lock. */
-export function VisibilityChip({ visibility }: { readonly visibility: DiaryVisibility }) {
+/**
+ * «Só membros» with a lock. A diary marked public reads the same while public diaries are closed
+ * (decisions, 2026-12-22): nobody outside the members can read it.
+ */
+export function VisibilityChip() {
   return (
     <Chip>
-      <DiaryIcon name={visibility === 'public' ? 'link' : 'lock'} size={16} />
-      {visibilityLabels[visibility]}
+      <DiaryIcon name="lock" size={16} />
+      Só membros
     </Chip>
   );
 }
 
 /** The strains as chips, then the visibility. */
-export function DiaryChips({
-  strains,
-  visibility,
-}: {
-  readonly strains: readonly string[];
-  readonly visibility: DiaryVisibility;
-}) {
+export function DiaryChips({ strains }: { readonly strains: readonly string[] }) {
   return (
     <>
       <StrainChips strains={strains} />
-      <VisibilityChip visibility={visibility} />
+      <VisibilityChip />
     </>
   );
 }
