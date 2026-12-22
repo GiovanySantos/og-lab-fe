@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { errorToastText } from '../../test/errorToast';
 import exportDefault from '../../../contracts/profile/v1/export.default.json';
+import privacyOptedOut from '../../../contracts/profile/v1/privacy.opted-out.json';
 import profileDefault from '../../../contracts/profile/v1/profile.default.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
@@ -203,6 +204,92 @@ describe('the profile page', () => {
       'href',
       '/esqueci-senha',
     );
+  });
+
+  describe('the activity metrics', () => {
+    const label = 'Contar minha atividade nas métricas do OG Lab';
+
+    it('is checked until the account says no, and saying no and yes again saves each time', async () => {
+      const user = userEvent.setup();
+      const requests = recordRequests(profilePaths.privacy);
+      await openProfile();
+
+      const box = await within(tile('Senha')).findByRole('checkbox', { name: label });
+      expect(box).toBeChecked();
+      expect(box).toHaveAccessibleDescription(/sem o seu nome/);
+      const shape = layoutShape(tile('Senha'));
+
+      await user.click(box);
+      expect(
+        await within(tile('Senha')).findByText('Pronto. Sua atividade não é mais contada, e o que já tinha sido contado foi apagado.'),
+      ).toBeInTheDocument();
+      expect(box).not.toBeChecked();
+      expectStableLayout(tile('Senha'), shape);
+
+      await user.click(box);
+      expect(await within(tile('Senha')).findByText('Pronto. Sua atividade volta a ser contada a partir de agora.')).toBeInTheDocument();
+      expect(box).toBeChecked();
+
+      const puts = requests.filter((request) => request.method === 'PUT');
+      await expect(Promise.all(puts.map((request) => request.json()))).resolves.toEqual([
+        { activityMetrics: false },
+        { activityMetrics: true },
+      ]);
+    });
+
+    it('shows the saved choice when the page opens again', async () => {
+      server.use(http.get(profilePaths.privacy, () => fixtureResponse(privacyOptedOut)));
+      await openProfile();
+
+      expect(await within(tile('Senha')).findByRole('checkbox', { name: label })).not.toBeChecked();
+    });
+
+    it('ignores a second change while the first is being saved', async () => {
+      const user = userEvent.setup();
+      let release: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.put(profilePaths.privacy, async () => {
+          await answered;
+          return fixtureResponse(privacyOptedOut);
+        }),
+      );
+      const requests = recordRequests(profilePaths.privacy);
+      await openProfile();
+      const box = await within(tile('Senha')).findByRole('checkbox', { name: label });
+
+      await user.click(box);
+      expect(box).not.toBeChecked();
+      await user.click(box);
+      release();
+
+      expect(await within(tile('Senha')).findByText(/não é mais contada/)).toBeInTheDocument();
+      expect(requests.filter((request) => request.method === 'PUT')).toHaveLength(1);
+    });
+
+    it('says when the choice could not be saved, keeping the box as it was', async () => {
+      const user = userEvent.setup();
+      server.use(http.put(profilePaths.privacy, () => fixtureResponse(unavailable)));
+      await openProfile();
+      const box = await within(tile('Senha')).findByRole('checkbox', { name: label });
+
+      await user.click(box);
+
+      expect(await within(tile('Senha')).findByText('Não foi possível salvar agora. Tente de novo em instantes.')).toBeInTheDocument();
+      expect(box).toBeChecked();
+    });
+
+    it('says when the choice could not be loaded, with no box', async () => {
+      server.use(http.get(profilePaths.privacy, () => fixtureResponse(unavailable)));
+      await openProfile();
+
+      expect(
+        await within(tile('Senha')).findByText('Não foi possível carregar esta opção agora. Tente de novo em instantes.'),
+      ).toBeInTheDocument();
+      expect(within(tile('Senha')).queryByRole('checkbox', { name: label })).not.toBeInTheDocument();
+    });
   });
 
   describe('«Baixar meus dados»', () => {
@@ -441,6 +528,8 @@ describe('the profile page keeps every tile the same size', () => {
     server.use(http.post(profilePaths.password, () => fixtureResponse(rateLimited), { once: true }));
     await openProfile();
     const senha = tile('Senha');
+    // The activity choice loads on its own; the tile's shape is read once it is in.
+    await within(senha).findByRole('checkbox', { name: 'Contar minha atividade nas métricas do OG Lab' });
     const shape = layoutShape(senha);
 
     await user.type(within(senha).getByLabelText('Nova senha'), 'Ab1');

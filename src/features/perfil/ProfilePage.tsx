@@ -4,6 +4,7 @@ import { flushSync } from 'react-dom';
 
 import { fieldTitle, showErrorToast, useErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { CheckboxField } from '../../components/CheckboxField';
 import { PageTitle } from '../../components/PageTitle';
 import { ErrorMessage } from '../../components/QueryStates';
 import { ReservedCopies, ReservedMessage } from '../../components/ReservedMessage';
@@ -16,7 +17,7 @@ import { useLiveText } from '../../components/useLiveText';
 import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
-import { greeting, profileApi, profileKeys, saveExport, useProfile } from './api/profileApi';
+import { greeting, profileApi, profileKeys, saveExport, usePrivacy, useProfile } from './api/profileApi';
 import {
   type Profile,
   type Pronoun,
@@ -461,11 +462,73 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
         />
       </form>
+      <ActivityMetrics />
       <DataExport />
       <AccountErasure />
     </Tile>
   );
 }
+
+const activityLabel = 'Contar minha atividade nas métricas do OG Lab';
+const activityHint =
+  'Os dias em que você abre o app e o que você vê entram nos números da comunidade, sem o seu nome. Desmarque para sair: o que já foi contado é apagado.';
+const activityOffMessage = 'Pronto. Sua atividade não é mais contada, e o que já tinha sido contado foi apagado.';
+const activityOnMessage = 'Pronto. Sua atividade volta a ser contada a partir de agora.';
+const activityLoadFailedMessage = 'Não foi possível carregar esta opção agora. Tente de novo em instantes.';
+const activityMessages = [activityOffMessage, activityOnMessage, activityLoadFailedMessage, ...profileFailureMessages];
+
+/** Leaving the activity metrics (LGPD, reading 12): saved as soon as the box changes. */
+function ActivityMetrics() {
+  const queryClient = useQueryClient();
+  const privacy = usePrivacy();
+  const mutation = useMutation({
+    mutationFn: (activityMetrics: boolean) => profileApi.saveActivityMetrics(activityMetrics),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileKeys.privacy, saved);
+    },
+  });
+  const saved = mutation.isSuccess ? (mutation.data.activityMetrics ? activityOnMessage : activityOffMessage) : '';
+  const message = privacy.isError
+    ? activityLoadFailedMessage
+    : mutation.isError
+      ? profileFailureMessage(mutation.error)
+      : saved;
+
+  return (
+    <div className={privacyRowClasses}>
+      {privacy.data === undefined ? (
+        <ActivityMetricsPlaceholder />
+      ) : (
+        <CheckboxField
+          label={activityLabel}
+          hint={activityHint}
+          checked={mutation.isPending ? mutation.variables : privacy.data.activityMetrics}
+          onChange={(event) => {
+            if (!mutation.isPending) {
+              mutation.mutate(event.currentTarget.checked);
+            }
+          }}
+        />
+      )}
+      <ReservedMessage role="status" messages={activityMessages} message={message} messageClassName="text-sm" />
+    </div>
+  );
+}
+
+/** The box's row while the choice loads: its label and hint, with a bar for the box. */
+function ActivityMetricsPlaceholder() {
+  return (
+    <div className="flex flex-col">
+      <div className="flex min-h-11 items-center gap-3">
+        <TilePlaceholder className="size-5 shrink-0" />
+        <span className="py-2">{activityLabel}</span>
+      </div>
+      <p className="pl-8 text-sm text-green-gray">{activityHint}</p>
+    </div>
+  );
+}
+
+const privacyRowClasses = 'mt-3 flex flex-col gap-1 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 
 const exportPrompt = 'Quer uma cópia de tudo o que o OG Lab guarda sobre você? Baixe em um arquivo.';
 const exportDoneMessage = 'Pronto. O arquivo com os seus dados foi baixado.';
@@ -782,6 +845,10 @@ function PasswordTilePlaceholder() {
           errorMessages={passwordFailureMessages}
           statusMessages={[passwordChangedMessage]}
         />
+      </div>
+      <div className={privacyRowClasses}>
+        <ActivityMetricsPlaceholder />
+        <ReservedMessage messages={activityMessages} messageClassName="text-sm" />
       </div>
       <div className={erasureRowClasses}>
         <p className="text-sm">{exportPrompt}</p>
