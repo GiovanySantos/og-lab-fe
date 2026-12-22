@@ -1074,3 +1074,10 @@ Decided by: owner (asked to carry out the LGPD plan, 2026-12-21), Tech Lead (whe
 - Saying no erases what was already counted; saying yes counts again from then on. og-lab-be implements it in its own pull request ([og-lab-be #63](https://github.com/GiovanySantos/og-lab-be/pull/63)).
 - The export (reading 11) carries the choice under `preferences`.
 
+## 2026-12-22: Zoom shows the nickname, not the name (LGPD)
+
+Decided by: owner («ok» to sending Zoom the nickname in place of the name, 2026-12-21).
+
+- og-lab-be gives Zoom `@apelido` as the registrant's name and answers it as `userName` in the join ([og-lab-be #64](https://github.com/GiovanySantos/og-lab-be/pull/64)); `contracts/live/v1/` follows (`join.default.json`, the 403 reading). The app and the room pass `userName` through unchanged, so neither changes.
+- In the live class, other participants see `@apelido`, as everywhere else in the community. This amends the 2026-11-28 decision Q4 as to which name Zoom shows; an account without a nickname cannot join, as one without a name could not.
+
