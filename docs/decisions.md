@@ -1066,6 +1066,14 @@ Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: «podemos abrir
 - The app checks only the export's `format` and saves the object as it came, so og-lab-be can add keys without an app release.
 - og-lab-be implements the route, its limit of 5 per hour per account and what goes in in its own pull request ([og-lab-be #62](https://github.com/GiovanySantos/og-lab-be/pull/62)). The photos' files are a later step.
 
+## 2026-12-22: Leaving the activity metrics in «Perfil» (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21), Tech Lead (where and how).
+
+- «Dados» counts active days and views under legitimate interest, and the person can object (art. 18, § 2). The «Senha» tile of «Perfil» gets the checkbox «Contar minha atividade nas métricas do OG Lab», saved as soon as it changes through `PUT /profile/privacy` (`contracts/profile/v1/`, reading 12). See [specs/profile.md](specs/profile.md#leaving-the-activity-metrics).
+- Saying no erases what was already counted; saying yes counts again from then on. og-lab-be implements it in its own pull request ([og-lab-be #63](https://github.com/GiovanySantos/og-lab-be/pull/63)).
+- The export (reading 11) carries the choice under `preferences`.
+
 ## 2026-12-22: «Saúde» shows the images' storage
 
 Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototype on 2026-12-22).

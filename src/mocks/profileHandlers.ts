@@ -65,11 +65,18 @@ const seededProfiles: Readonly<Record<string, MockProfile>> = {
 
 let scenarioInUse: ProfileScenario = 'default';
 const profiles = new Map<string, MockProfile>();
+/** The accounts that left the activity metrics (reading 12); every other one is counted. */
+const leftActivityMetrics = new Set<string>();
 
 /** Back to the scenario's state (after each test, and when the dev worker starts). */
 export function resetMockProfiles(scenario: ProfileScenario = 'default'): void {
   scenarioInUse = scenario;
   profiles.clear();
+  leftActivityMetrics.clear();
+}
+
+function privacyBody(account: MockAccount) {
+  return { privacy: { activityMetrics: !leftActivityMetrics.has(account.id) } };
 }
 
 function profileOf(account: MockAccount): MockProfile {
@@ -154,6 +161,23 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
 
   return [
     http.get(profilePaths.profile, on((_request, account) => HttpResponse.json(profileBody(account), { headers: noStore }))),
+    http.get(profilePaths.privacy, on((_request, account) => HttpResponse.json(privacyBody(account), { headers: noStore }))),
+    http.put(
+      profilePaths.privacy,
+      on(async (request, account) => {
+        const activityMetrics = (await readJson(request, ['activityMetrics']))?.['activityMetrics'];
+
+        if (typeof activityMetrics !== 'boolean') {
+          return fixtureResponse(invalidInput);
+        }
+        if (activityMetrics) {
+          leftActivityMetrics.delete(account.id);
+        } else {
+          leftActivityMetrics.add(account.id);
+        }
+        return HttpResponse.json(privacyBody(account), { headers: noStore });
+      }),
+    ),
     // Ana's export, whoever asks: the mock keeps no data of its own to gather.
     http.get(profilePaths.export, on(() => fixtureResponse(exportDefault))),
     http.put(

@@ -84,6 +84,25 @@ export function parseExportBody(data: unknown): AccountExport {
   return { ...exported, format: 'oglab-export/1' };
 }
 
+/** The account's privacy choices (reading 12): whether «Dados» may count its activity. */
+export interface PrivacyChoices {
+  readonly activityMetrics: boolean;
+}
+
+/** The body of `privacy.default.json` and `privacy.opted-out.json`: `{ "privacy": … }`. */
+export function parsePrivacyBody(data: unknown): PrivacyChoices {
+  if (!hasExactKeys(data, ['privacy'])) {
+    throw new ProfileContractError('A privacy body without exactly the key «privacy»');
+  }
+
+  const privacy = data['privacy'];
+
+  if (!hasExactKeys(privacy, ['activityMetrics']) || typeof privacy['activityMetrics'] !== 'boolean') {
+    throw new ProfileContractError('Privacy choices without a boolean «activityMetrics»');
+  }
+  return { activityMetrics: privacy['activityMetrics'] };
+}
+
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
