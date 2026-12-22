@@ -17,6 +17,7 @@ import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiarie
 import { roomHandlers } from './roomHandlers';
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
+import { mediaHandlers } from './mediaHandlers';
 import { profileHandlers, readProfileScenario } from './profileHandlers';
 import {
   readEmailLinkScenario,
@@ -30,7 +31,7 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home, diaries, discussions, partners and creators' rooms mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, media, home, diaries, discussions, partners and creators' rooms mocks
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
@@ -65,6 +66,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...academyHandlers({ ...academy, session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
     ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
+    ...mediaHandlers(),
     ...homeHandlers({
       notices: readNoticesScenario(params.get('notices')),
       rules: readRulesScenario(params.get('rules')),

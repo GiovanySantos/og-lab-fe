@@ -163,6 +163,47 @@ export interface Usage {
   readonly failures: InvocationFailures;
 }
 
+/** The account's R2 this month, against the free tier's monthly allowances. */
+export interface StorageAccount {
+  readonly storedBytes: Allowance;
+  readonly writes: Allowance;
+  readonly reads: Allowance;
+}
+
+/** `env`'s own bucket: its newest size and object count, and the operations that failed in the period. */
+export interface StorageBucket {
+  readonly storedBytes: number;
+  readonly objects: number;
+  readonly operationErrors: number;
+}
+
+/** `POST /media/images` in the period, by answer. */
+export interface StorageUploads {
+  readonly accepted: number;
+  readonly tooLarge: number;
+  readonly invalidImage: number;
+  readonly rateLimited: number;
+}
+
+/** Files the hourly removal should already have taken; above zero, it has stopped. */
+export interface StorageCleanup {
+  readonly awaitingRemoval: number;
+  readonly expiredPending: number;
+}
+
+/** `storage.default.json`: the image storage of one environment (media v1). */
+export interface Storage {
+  readonly env: HealthEnvironment;
+  readonly range: HealthRange;
+  readonly generatedAt: string;
+  readonly monthStart: string;
+  readonly resetsAt: string;
+  readonly account: StorageAccount;
+  readonly bucket: StorageBucket;
+  readonly uploads: StorageUploads;
+  readonly cleanup: StorageCleanup;
+}
+
 export type Fields = Readonly<Record<string, unknown>>;
 
 /** The parsing helpers below are shared with `insightsContract.ts`. */
@@ -402,6 +443,59 @@ export function parseUsage(data: unknown): Usage {
       internalError: count(failures['internalError'], 'Failures'),
     },
   };
+}
+
+const storageKeys = ['env', 'range', 'generatedAt', 'monthStart', 'resetsAt', 'account', 'bucket', 'uploads', 'cleanup'] as const;
+
+/** `storage.default.json`, `storage.empty.json`. */
+export function parseStorage(data: unknown): Storage {
+  const fields = record(record(data, ['storage'], 'A storage body')['storage'], storageKeys, 'Storage');
+  const account = record(fields['account'], ['storedBytes', 'writes', 'reads'], 'A storage account');
+  const bucket = record(fields['bucket'], ['storedBytes', 'objects', 'operationErrors'], 'A bucket');
+  const uploads = record(fields['uploads'], ['accepted', 'tooLarge', 'invalidImage', 'rateLimited'], 'Uploads');
+  const cleanup = record(fields['cleanup'], ['awaitingRemoval', 'expiredPending'], 'A cleanup');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'Storage'),
+    range: oneOf(healthRanges, fields['range'], 'Storage'),
+    generatedAt: instant(fields['generatedAt'], 'Storage'),
+    monthStart: instant(fields['monthStart'], 'Storage'),
+    resetsAt: instant(fields['resetsAt'], 'Storage'),
+    account: {
+      storedBytes: allowance(account['storedBytes']),
+      writes: allowance(account['writes']),
+      reads: allowance(account['reads']),
+    },
+    bucket: {
+      storedBytes: count(bucket['storedBytes'], 'A bucket'),
+      objects: count(bucket['objects'], 'A bucket'),
+      operationErrors: count(bucket['operationErrors'], 'A bucket'),
+    },
+    uploads: {
+      accepted: count(uploads['accepted'], 'Uploads'),
+      tooLarge: count(uploads['tooLarge'], 'Uploads'),
+      invalidImage: count(uploads['invalidImage'], 'Uploads'),
+      rateLimited: count(uploads['rateLimited'], 'Uploads'),
+    },
+    cleanup: {
+      awaitingRemoval: count(cleanup['awaitingRemoval'], 'A cleanup'),
+      expiredPending: count(cleanup['expiredPending'], 'A cleanup'),
+    },
+  };
+}
+
+/** The share of an allowance at which «Saúde» warns (data v1, `storage`). */
+export const allowanceWarningShare = 0.8;
+
+/** Whether the storage needs a look: an allowance at 80%, a failed operation, or the removal stopped. */
+export function storageNeedsAttention(storage: Storage): boolean {
+  const { storedBytes, writes, reads } = storage.account;
+  const nearLimit = [storedBytes, writes, reads].some(({ used, limit }) => used >= limit * allowanceWarningShare);
+  return (
+    nearLimit ||
+    storage.bucket.operationErrors > 0 ||
+    storage.cleanup.awaitingRemoval > 0 ||
+    storage.cleanup.expiredPending > 0
+  );
 }
 
 /** The refusals the screen tells apart, by status and exact `error`; `dataContract.test.ts` pins them. */

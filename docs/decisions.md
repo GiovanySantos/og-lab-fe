@@ -1027,3 +1027,13 @@ Decided by: owner (what: «coloque esse toast em TODAS as validações de form q
 - **Which field, in words.** A check that fails names every field that failed and says each one's message; a sending that misses items names them and where to fill each one; a refused write says the form's own message. The generic kind of failure is only the fallback for a write whose form says nothing more.
 - **For every form, now and later.** The shared pieces carry it (`reportFirstInvalid`, `RequestAlert`, `FormFailure`, `useErrorToast`), so a new form built from them gets it with no code of its own. A new form that checks or fails outside them must call `showErrorToast` itself: no form error may show only beside its field.
 - **Failures of actions are errors.** A refused pin, mark as solved or «Ignorar» shows the error toast, not the bottom notice, which stays for what went well.
+
+## 2026-12-21: Images: private storage, stripped by og-lab-be, and their health in «Saúde»
+
+Decided by: owner (what: «vamos começar a permitir salvar imagens no perfil e mandar imagens nos chats», the design approved with its recommendations, and «colocar o monitoramento do r2 na tela de saúde»), Tech Lead (how); recorded in [contracts/media/v1/](../contracts/media/v1/README.md), the `storage` route of [contracts/data/v1/](../contracts/data/v1/README.md) and [specs/media.md](specs/media.md).
+
+- **Through og-lab-be only.** An image is sent to og-lab-be, which checks it, removes all of its metadata and stores it in the environment's private R2 bucket; it is read back only through og-lab-be, which decides on every request who may see it. No bucket has a public URL. The app reduces a photo before sending to save the member's data, never as the privacy measure (AGENTS.md).
+- **The limits.** JPEG, PNG or WebP, not animated, at most 4096 pixels a side; 1 MiB for a profile photo, 5 MiB for an image in a message; 30 images an hour per account; one image per message in the first versions.
+- **The browser keeps an image for a day.** `Cache-Control: private, max-age=86400` on the image alone, so scrolling a conversation does not spend the free plan's Worker requests again; an image deleted after someone saw it may stay on that person's screen for up to a day. Every other answer stays `no-store`.
+- **Public diaries show no image** in their first version with images: the public page says the image is for members only.
+- **«Saúde» watches the storage.** A `storage` route and an «Imagens» tile, whose layout is shown before it is built.
