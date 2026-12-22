@@ -13,9 +13,10 @@ import { TextLink } from '../../components/TextLink';
 import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import { useLiveText } from '../../components/useLiveText';
+import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
-import { greeting, profileApi, profileKeys, useProfile } from './api/profileApi';
+import { greeting, profileApi, profileKeys, saveExport, useProfile } from './api/profileApi';
 import {
   type Profile,
   type Pronoun,
@@ -460,8 +461,48 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
         />
       </form>
+      <DataExport />
       <AccountErasure />
     </Tile>
+  );
+}
+
+const exportPrompt = 'Quer uma cópia de tudo o que o OG Lab guarda sobre você? Baixe em um arquivo.';
+const exportDoneMessage = 'Pronto. O arquivo com os seus dados foi baixado.';
+const exportLimitMessage = 'Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.';
+const exportUnavailableMessage = 'Não foi possível preparar os seus dados agora. Tente de novo em instantes.';
+const exportMessages = [exportDoneMessage, exportLimitMessage, exportUnavailableMessage];
+
+function exportFailureMessage(error: unknown): string {
+  return error instanceof HttpError && error.status === 429 ? exportLimitMessage : exportUnavailableMessage;
+}
+
+/** A copy of everything the OG Lab keeps about the account (LGPD), as a JSON file to download. */
+function DataExport() {
+  const mutation = useMutation({
+    mutationFn: () => profileApi.exportData(),
+    onSuccess: (data) => {
+      saveExport(data);
+    },
+  });
+  const message = mutation.isSuccess ? exportDoneMessage : mutation.isError ? exportFailureMessage(mutation.error) : '';
+
+  return (
+    <div className={erasureRowClasses}>
+      <p className="text-sm">{exportPrompt}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          // One export at a time: a second press while it is being prepared does nothing.
+          if (!mutation.isPending) {
+            mutation.mutate();
+          }
+        }}
+      >
+        {mutation.isPending ? 'Preparando…' : 'Baixar meus dados'}
+      </Button>
+      <ReservedMessage role="status" messages={exportMessages} message={message} messageClassName="text-sm" className="basis-full" />
+    </div>
   );
 }
 
@@ -741,6 +782,11 @@ function PasswordTilePlaceholder() {
           errorMessages={passwordFailureMessages}
           statusMessages={[passwordChangedMessage]}
         />
+      </div>
+      <div className={erasureRowClasses}>
+        <p className="text-sm">{exportPrompt}</p>
+        <TilePlaceholder className="h-11.5 w-44" />
+        <ReservedMessage messages={exportMessages} messageClassName="text-sm" className="basis-full" />
       </div>
       <div className={erasureRowClasses}>
         <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>

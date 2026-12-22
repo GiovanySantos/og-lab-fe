@@ -37,6 +37,15 @@ Replaces the 15-character rule of 2026-11-30 ([decisions.md](../decisions.md), 2
 - Errors (`V2PerfilErro`) show in the tile, next to the field they concern, with focus moved there.
 - **A server refusal that names no field** (`invalid-input.json`, which the contract keeps as it is): the app checks every field before sending, so when og-lab-be still refuses, the tile shows one general message, «Não foi possível salvar. Confira os campos.» (owner, 2026-12-10).
 
+## Downloading one's own data
+
+Added 2026-12-22 (owner: carry out the LGPD plan; LGPD art. 18, II and V). Contract: `GET /profile/export`, reading 11.
+
+- In the «Senha» tile, above «Excluir minha conta»: «Quer uma cópia de tudo o que o OG Lab guarda sobre você? Baixe em um arquivo.» and the button «Baixar meus dados».
+- The button asks og-lab-be for the export and saves it as `oglab-meus-dados-AAAA-MM-DD.json` (the local day), pretty-printed, through a temporary link that is released at once; nothing of it stays in the page or in the query cache. While it is being prepared the button reads «Preparando…» and a second press does nothing.
+- Below, in a line whose room is always kept: «Pronto. O arquivo com os seus dados foi baixado.», or after 5 exports in an hour «Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.», or for any other failure «Não foi possível preparar os seus dados agora. Tente de novo em instantes.».
+- The file holds the account's own data and everything it wrote, never another person's (reading 11). The photos are listed by their details, not as files, for now.
+
 ## Deleting the account
 
 Added 2026-12-22 (owner: «tem que deixar fácil a opção de apagar a própria conta e todos os dados»; LGPD art. 18, VI). Contract: `POST /profile/erasure`, reading 10.

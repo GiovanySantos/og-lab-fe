@@ -1,9 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { errorToastText } from '../../test/errorToast';
+import exportDefault from '../../../contracts/profile/v1/export.default.json';
 import profileDefault from '../../../contracts/profile/v1/profile.default.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
@@ -202,6 +203,85 @@ describe('the profile page', () => {
       'href',
       '/esqueci-senha',
     );
+  });
+
+  describe('«Baixar meus dados»', () => {
+    function stubDownload() {
+      const blobs: Blob[] = [];
+      const created = vi.fn((blob: Blob) => {
+        blobs.push(blob);
+        return 'blob:oglab-export';
+      });
+      const revoked = vi.fn();
+      const links: HTMLAnchorElement[] = [];
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }));
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+        links.push(this);
+      });
+      return { blobs, created, revoked, links };
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    });
+
+    it('downloads the export as a JSON file and says so', async () => {
+      const user = userEvent.setup();
+      const download = stubDownload();
+      await openProfile();
+
+      await user.click(within(tile('Senha')).getByRole('button', { name: 'Baixar meus dados' }));
+
+      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados foi baixado.')).toBeInTheDocument();
+      expect(download.links).toHaveLength(1);
+      expect(download.links[0]?.download).toMatch(/^oglab-meus-dados-\d{4}-\d{2}-\d{2}\.json$/);
+      expect(download.links[0]?.href).toBe('blob:oglab-export');
+      expect(download.revoked).toHaveBeenCalledWith('blob:oglab-export');
+      expect(download.blobs[0]?.type).toBe('application/json');
+      await expect(download.blobs[0]?.text().then((text): unknown => JSON.parse(text))).resolves.toEqual(exportDefault.body.export);
+    });
+
+    it('asks once while the export is being prepared', async () => {
+      const user = userEvent.setup();
+      stubDownload();
+      let release: () => void = () => undefined;
+      const answered = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.get(profilePaths.export, async () => {
+          await answered;
+          return fixtureResponse(exportDefault);
+        }),
+      );
+      const requests = recordRequests(profilePaths.export);
+      await openProfile();
+      const button = within(tile('Senha')).getByRole('button', { name: 'Baixar meus dados' });
+
+      await user.click(button);
+      expect(button).toHaveTextContent('Preparando…');
+      await user.click(button);
+      release();
+
+      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados foi baixado.')).toBeInTheDocument();
+      expect(requests).toHaveLength(1);
+    });
+
+    it.each([
+      { fixture: rateLimited, message: 'Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.' },
+      { fixture: unavailable, message: 'Não foi possível preparar os seus dados agora. Tente de novo em instantes.' },
+    ])('says when the export failed ($fixture.status)', async ({ fixture, message }) => {
+      const user = userEvent.setup();
+      const download = stubDownload();
+      server.use(http.get(profilePaths.export, () => fixtureResponse(fixture)));
+      await openProfile();
+
+      await user.click(within(tile('Senha')).getByRole('button', { name: 'Baixar meus dados' }));
+
+      expect(await within(tile('Senha')).findByText(message)).toBeInTheDocument();
+      expect(download.links).toHaveLength(0);
+    });
   });
 
   describe('«Excluir minha conta»', () => {
