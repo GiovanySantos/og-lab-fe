@@ -4,6 +4,7 @@ import { Navigate, useSearchParams } from 'react-router';
 import { PageTitle } from '../../components/PageTitle';
 import { TextLink } from '../../components/TextLink';
 import { AuthLayout, RestoreFailedPanel, RestoringStatus } from './AuthLayout';
+import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { forgotPasswordPath } from './authPaths';
 import { LoginForm } from './LoginForm';
 import { safeRedirect } from './safeRedirect';
@@ -65,6 +66,10 @@ export function LoginPage() {
       <p className="mt-8 text-green-gray">
         Não tem acesso? Fale com a equipe OGLAB.
       </p>
+      <nav aria-label="Documentos" className="mt-2 flex flex-wrap gap-x-6 text-sm">
+        <TextLink to={termsOfUsePath}>Termos de uso</TextLink>
+        <TextLink to={privacyNoticePath}>Aviso de privacidade</TextLink>
+      </nav>
     </AuthLayout>
   );
 }

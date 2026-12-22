@@ -140,11 +140,12 @@ describe('the published app, signed in', () => {
       const home = screen.getByRole('link', { name: 'Ir para o início' });
       expect(home).toHaveAttribute('href', '/');
       expect(screen.queryByRole('heading', { name: 'Academia OG' })).not.toBeInTheDocument();
-      // No academy or live request: only the shell's own profile and photo readings.
+      // No academy or live request: only the shell's own profile, photo, legal standing and operator readings.
+      const shellReadings = ['/profile', '/profile/photo', '/profile/legal', '/app-config/legal'];
       expect(
         fetchSpy.mock.calls
           .map(([input]) => (input instanceof Request ? input.url : input.toString()))
-          .filter((url) => !url.endsWith('/profile') && !url.endsWith('/profile/photo')),
+          .filter((url) => !shellReadings.some((reading) => url.endsWith(reading))),
       ).toEqual([]);
 
       await user.click(home);

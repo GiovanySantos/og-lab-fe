@@ -4,6 +4,9 @@ import erasureAdmin from '../../../../contracts/profile/v1/erasure.admin.json';
 import erasureDefault from '../../../../contracts/profile/v1/erasure.default.json';
 import erasurePasswordWrong from '../../../../contracts/profile/v1/erasure.password-wrong.json';
 import exportDefault from '../../../../contracts/profile/v1/export.default.json';
+import legalDefault from '../../../../contracts/profile/v1/legal.default.json';
+import legalOutdated from '../../../../contracts/profile/v1/legal.outdated.json';
+import legalPending from '../../../../contracts/profile/v1/legal.pending.json';
 import privacyDefault from '../../../../contracts/profile/v1/privacy.default.json';
 import privacyOptedOut from '../../../../contracts/profile/v1/privacy.opted-out.json';
 import nicknameTaken from '../../../../contracts/profile/v1/nickname-taken.json';
@@ -29,6 +32,7 @@ import {
   parseErasureBody,
   parseExportBody,
   parsePrivacyBody,
+  parseLegalBody,
   parseNoContent,
   parsePhotoBody,
   parseProfileBody,
@@ -67,6 +71,22 @@ describe('the profile contract validator', () => {
     for (const body of [{}, { privacy: {} }, { privacy: { activityMetrics: null } }, { privacy: { activityMetrics: 'no' } }, { privacy: { activityMetrics: true, x: 1 } }]) {
       expect(() => parsePrivacyBody(body)).toThrow(ProfileContractError);
     }
+  });
+
+  it('reads the legal fixtures and refuses a standing off its shape', () => {
+    expect(parseLegalBody(legalDefault.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: true });
+    expect(parseLegalBody(legalPending.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: false });
+    for (const body of [
+      {},
+      { legal: {} },
+      { legal: { termsVersion: 1, privacyVersion: '2026-12-22', accepted: true } },
+      { legal: { termsVersion: '2026-12-22', privacyVersion: null, accepted: true } },
+      { legal: { termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: 'yes' } },
+      { legal: { termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: true, x: 1 } },
+    ]) {
+      expect(() => parseLegalBody(body)).toThrow(ProfileContractError);
+    }
+    expect(profileRefusals.legalOutdated).toEqual({ status: legalOutdated.status, error: legalOutdated.body.error });
   });
 
   it('reads the export fixture as it came, and refuses one without its format', () => {

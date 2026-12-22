@@ -103,6 +103,32 @@ export function parsePrivacyBody(data: unknown): PrivacyChoices {
   return { activityMetrics: privacy['activityMetrics'] };
 }
 
+/** The terms and the privacy notice in force, and whether this account accepted them (reading 14). */
+export interface LegalStanding {
+  readonly termsVersion: string;
+  readonly privacyVersion: string;
+  readonly accepted: boolean;
+}
+
+/** The body of `legal.default.json` and `legal.pending.json`: `{ "legal": … }`. */
+export function parseLegalBody(data: unknown): LegalStanding {
+  if (!hasExactKeys(data, ['legal'])) {
+    throw new ProfileContractError('A legal body without exactly the key «legal»');
+  }
+
+  const legal = data['legal'];
+
+  if (
+    !hasExactKeys(legal, ['termsVersion', 'privacyVersion', 'accepted']) ||
+    typeof legal['termsVersion'] !== 'string' ||
+    typeof legal['privacyVersion'] !== 'string' ||
+    typeof legal['accepted'] !== 'boolean'
+  ) {
+    throw new ProfileContractError('A legal standing off its shape');
+  }
+  return { termsVersion: legal['termsVersion'], privacyVersion: legal['privacyVersion'], accepted: legal['accepted'] };
+}
+
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
@@ -122,6 +148,7 @@ export const profileRefusals = {
   erasurePasswordWrong: { status: 422, error: 'The password is wrong.' },
   erasureAdmin: { status: 409, error: 'An admin account cannot be erased.' },
   photoUnusable: { status: 422, error: 'The image cannot be the profile photo.' },
+  legalOutdated: { status: 409, error: 'These are not the current versions of the terms and the privacy notice.' },
 } as const;
 
 export type ProfileRefusal = keyof typeof profileRefusals;

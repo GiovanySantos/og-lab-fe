@@ -4,6 +4,7 @@ import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
 import { dataHandlers, readDataScenario } from './dataHandlers';
 import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
+import { legalConfigHandlers, readLegalConfigScenario } from './legalConfigHandlers';
 import {
   diariesHandlers,
   readDiariesScenario,
@@ -47,7 +48,10 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     liveClasses: readMockScenario(params.get('liveClasses')),
   };
 
-  const captcha = captchaHandlers(readCaptchaScenario(params.get('captcha')));
+  const captcha = [
+    ...captchaHandlers(readCaptchaScenario(params.get('captcha'))),
+    ...legalConfigHandlers(readLegalConfigScenario(params.get('legal'))),
+  ];
 
   if (mode === 'be') {
     // No mock session scenario here: `session=expired` would answer 401 before og-lab-be is asked.

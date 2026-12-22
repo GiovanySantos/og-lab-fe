@@ -11,12 +11,14 @@ import passwordCurrentWrong from '../../contracts/profile/v1/password.current-wr
 import passwordDefault from '../../contracts/profile/v1/password.default.json';
 import passwordWeak from '../../contracts/profile/v1/password.weak.json';
 import photoUnusable from '../../contracts/profile/v1/photo.unusable.json';
+import legalOutdated from '../../contracts/profile/v1/legal.outdated.json';
 import profileDefault from '../../contracts/profile/v1/profile.default.json';
 import unavailable from '../../contracts/profile/v1/unavailable.json';
 import { newPasswordError } from '../features/auth/passwordRule';
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { profilePaths } from '../features/perfil/api/profileApi';
 import type { Pronoun } from '../features/perfil/api/profileContract';
+import { legalVersions } from '../features/legal/legalTexts';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { isMockAvatar } from './mediaHandlers';
@@ -35,12 +37,14 @@ import {
  * `default`: every account has its nickname (Ana is `@aninha`, «ela», as in the fixtures;
  * Bruno `@bruno`, «ele»). `new`: no account has a nickname or a pronoun yet, so the first
  * sign-in asks for the nickname. `unnamed`: as `new`, and no account has a name either
- * (`profile.unnamed.json`), so the first sign-in asks for the name too. `error`: every route
- * answers 503. An account without a name in the directory (daniel.rocha) always reads `""`.
+ * (`profile.unnamed.json`), so the first sign-in asks for the name too. `terms`: as `default`,
+ * but no account has accepted the terms and the privacy notice in force yet, so every signed-in
+ * page asks for it first (reading 14); every other scenario reads them accepted. `error`: every
+ * route answers 503. An account without a name in the directory (daniel.rocha) always reads `""`.
  */
-export type ProfileScenario = 'default' | 'new' | 'unnamed' | 'error';
+export type ProfileScenario = 'default' | 'new' | 'unnamed' | 'terms' | 'error';
 
-const profileScenarios: readonly ProfileScenario[] = ['default', 'new', 'unnamed', 'error'];
+const profileScenarios: readonly ProfileScenario[] = ['default', 'new', 'unnamed', 'terms', 'error'];
 
 export function readProfileScenario(value: string | null): ProfileScenario {
   return profileScenarios.find((scenario) => scenario === value) ?? 'default';
@@ -71,6 +75,8 @@ const profiles = new Map<string, MockProfile>();
 const leftActivityMetrics = new Set<string>();
 /** Each account's photo (reading 13); an account not here has none. */
 const photos = new Map<string, string>();
+/** The accounts that accepted the versions in force in the `terms` scenario. */
+const acceptedLegal = new Set<string>();
 
 /** Back to the scenario's state (after each test, and when the dev worker starts). */
 export function resetMockProfiles(scenario: ProfileScenario = 'default'): void {
@@ -78,10 +84,15 @@ export function resetMockProfiles(scenario: ProfileScenario = 'default'): void {
   profiles.clear();
   leftActivityMetrics.clear();
   photos.clear();
+  acceptedLegal.clear();
 }
 
 function photoBody(account: MockAccount) {
   return { photo: { imageId: photos.get(account.id) ?? null } };
+}
+
+function legalBody(account: MockAccount) {
+  return { legal: { ...legalVersions, accepted: scenarioInUse !== 'terms' || acceptedLegal.has(account.id) } };
 }
 
 function privacyBody(account: MockAccount) {
@@ -94,7 +105,7 @@ function profileOf(account: MockAccount): MockProfile {
   if (profile === undefined) {
     const seeded = seededProfiles[account.id];
     profile =
-      scenarioInUse === 'default' && seeded !== undefined
+      (scenarioInUse === 'default' || scenarioInUse === 'terms') && seeded !== undefined
         ? { ...seeded }
         : { unnamed: scenarioInUse === 'unnamed', nickname: null, pronoun: null };
     profiles.set(account.id, profile);
@@ -206,6 +217,24 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
           photos.set(account.id, imageId);
         }
         return HttpResponse.json(photoBody(account), { headers: noStore });
+      }),
+    ),
+    http.get(profilePaths.legal, on((_request, account) => HttpResponse.json(legalBody(account), { headers: noStore }))),
+    http.put(
+      profilePaths.legal,
+      on(async (request, account) => {
+        const body = await readJson(request, ['termsVersion', 'privacyVersion', 'adult']);
+        const termsVersion = body?.['termsVersion'];
+        const privacyVersion = body?.['privacyVersion'];
+
+        if (typeof termsVersion !== 'string' || typeof privacyVersion !== 'string' || body?.['adult'] !== true) {
+          return fixtureResponse(invalidInput);
+        }
+        if (termsVersion !== legalVersions.termsVersion || privacyVersion !== legalVersions.privacyVersion) {
+          return fixtureResponse(legalOutdated);
+        }
+        acceptedLegal.add(account.id);
+        return HttpResponse.json(legalBody(account), { headers: noStore });
       }),
     ),
     // Ana's export, whoever asks: the mock keeps no data of its own to gather.
