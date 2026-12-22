@@ -594,6 +594,8 @@ Decided by: owner.
 
 This amends «No indexing and no AI crawlers» (2026-12-06) as to "a public diary will be reachable only by its link"; the no-indexing rules themselves are unchanged.
 
+Later: closed until the impact assessment is done, then back by link only with no list («Public diaries are closed until the impact assessment is done (LGPD)», 2026-12-22).
+
 ## 2026-12-09: The profile, the pronoun greeting and a new password rule
 
 Decided by: owner. Specified in [specs/profile.md](specs/profile.md) and [specs/home.md](specs/home.md), contract `contracts/profile/v1/` (not yet implemented by og-lab-be).
@@ -1045,3 +1047,13 @@ Decided by: owner («tem que deixar fácil a opção de apagar a própria conta 
 - The «Senha» tile of «Perfil» ends with «Excluir minha conta», which asks for the password and calls `POST /profile/erasure` (`contracts/profile/v1/`, reading 10). The account and everything it wrote are erased 7 days later; every session ends at once and signing in again before then cancels it. See [specs/profile.md](specs/profile.md#deleting-the-account).
 - The account's photos go with it: og-lab-be's hourly media removal deletes the images of an erased account.
 - og-lab-be implements the route, the 7 days, the erasure of banned accounts and the daily retention purge in its own pull request ([og-lab-be #57](https://github.com/GiovanySantos/og-lab-be/pull/57)).
+
+## 2026-12-22: Public diaries are closed until the impact assessment is done (LGPD)
+
+Decided by: owner («ok» to closing public diaries until the data protection impact assessment is done, and bringing them back by link only, with no list and no search).
+
+- Every address under `/public/diaries` shows «Os diários públicos estão fechados», with no link and no request. The not-found page under `/public` loses its link to the list. og-lab-be answers `404` on every public diary route ([og-lab-be #61](https://github.com/GiovanySantos/og-lab-be/pull/61)).
+- «Público por link» and the public link with «Copiar link» are gone from «Novo diário» and «Configurações do diário»; a new diary is for members, and a save keeps the visibility a diary already has. Every diary shows «Só membros», since nobody outside the members can read one.
+- The public pages stay in the code behind `publicRoutesFor(open)`, served with `open` false, for their return by link only. That return is a later decision, after the assessment.
+
+This replaces «Public diaries are listed and readable without a session» (2026-12-09) while it lasts.

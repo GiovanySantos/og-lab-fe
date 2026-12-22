@@ -113,7 +113,9 @@ describe('the diaries page, side by side', () => {
     expect(rows[0]).toHaveAttribute('aria-current', 'page');
     expect(rows[0]).toHaveTextContent('@aninha · 09/12/2026');
     expect(rows[0]).toHaveTextContent('Fixado');
-    expect(rows[0]).toHaveTextContent('Público por link');
+    // A public diary reads «Só membros» while public diaries are closed (decisions, 2026-12-22).
+    expect(rows[0]).toHaveTextContent('Só membros');
+    expect(rows[0]).not.toHaveTextContent('Público por link');
     expect(within(listTile()).getByRole('link', { name: /Primeiro indoor do Cobalo/ })).toHaveTextContent(', tem novidade');
     expect(within(listTile()).getByRole('status')).toHaveTextContent('6 diários');
 

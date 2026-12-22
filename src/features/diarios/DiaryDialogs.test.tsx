@@ -79,14 +79,14 @@ describe('«Novo diário»', () => {
     expect(within(within(dialog).getByRole('list', { name: 'Genéticas do diário' })).getAllByRole('listitem')).toHaveLength(3);
     await user.click(within(dialog).getByRole('button', { name: 'Remover Kush' }));
     expect(strain).toHaveFocus();
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Público por link' }));
+    expect(within(dialog).queryByRole('checkbox', { name: 'Público por link' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Criar diário' }));
 
     expect(await screen.findByText('Diário criado.')).toBeInTheDocument();
     const created = await screen.findByRole('region', { name: 'Indoor de verão' });
     expect(within(created).getByText('Haze')).toBeInTheDocument();
     expect(within(created).getByText('Skunk')).toBeInTheDocument();
-    expect(within(created).getByText('Público por link')).toBeInTheDocument();
+    expect(within(created).getByText('Só membros')).toBeInTheDocument();
     expect(await within(created).findByText('Ainda não há mensagens.')).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(diaryPath(mockDiaryIds().at(-1) ?? ''));
   });
@@ -160,8 +160,9 @@ describe('«Configurações do diário»', () => {
     const name = within(dialog).getByLabelText('Nome do diário');
 
     expect(name).toHaveValue('Northern Lights no armário');
-    expect(within(dialog).getByRole('checkbox', { name: 'Público por link' })).toBeChecked();
-    expect(within(dialog).getByText(`${window.location.origin}/public/diaries/${northern}`)).toBeInTheDocument();
+    // Public diaries are closed (decisions, 2026-12-22): no toggle, no public link.
+    expect(within(dialog).queryByRole('checkbox', { name: 'Público por link' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Copiar link' })).not.toBeInTheDocument();
     await user.clear(name);
     await user.type(name, 'Northern Lights 2');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
@@ -173,31 +174,16 @@ describe('«Configurações do diário»', () => {
     });
   });
 
-  it('keeps the public link’s room while the diary is for members only', async () => {
+  it('keeps a public diary’s visibility on save, while the toggle is hidden', async () => {
     const user = userEvent.setup();
-    const { dialog } = await openSettings(user);
-    const before = layoutShape(dialog);
-    const copy = within(dialog).getByRole('button', { name: 'Copiar link' });
-
-    await user.click(within(dialog).getByRole('checkbox', { name: 'Público por link' }));
-    expect(copy.parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(copy).toHaveAttribute('tabindex', '-1');
-    expectStableLayout(dialog, before);
-  });
-
-  it('copies the public link, and says when it cannot', async () => {
-    const user = userEvent.setup();
-    // userEvent's own clipboard stands in for the browser's.
-    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+    const requests = recordRequests(diaryPaths.diary(northern));
     const { dialog } = await openSettings(user);
 
-    await user.click(within(dialog).getByRole('button', { name: 'Copiar link' }));
-    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/public/diaries/${northern}`);
-    expect(await screen.findByText('Link copiado.')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
 
-    writeText.mockImplementation(() => Promise.reject(new Error('denied')));
-    await user.click(within(dialog).getByRole('button', { name: 'Copiar link' }));
-    expect(await screen.findByText('Não foi possível copiar. Selecione o link e copie.')).toBeInTheDocument();
+    expect(await screen.findByText('Configurações salvas.')).toBeInTheDocument();
+    const sent = requests.find((request) => request.method === 'PUT');
+    await expect(sent?.json()).resolves.toMatchObject({ visibility: 'public' });
   });
 
   it('reloads a diary changed in another tab and asks to save again', async () => {

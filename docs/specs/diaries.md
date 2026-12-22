@@ -18,7 +18,7 @@
 
 | Screen | Canvas board | Notes |
 |---|---|---|
-| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos» and «Meus diários», «Novo diário». Each item: title, `@apelido`, strains, «Público por link» or «Só membros», last activity. |
+| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos» and «Meus diários», «Novo diário». Each item: title, `@apelido`, strains, «Só membros» (also for a public diary while public diaries are closed, 2026-12-22), last activity. |
 | Diary | `V2Diario`, `V2DiarioCelular`, `V2NovaEntradaCelular` | One tile holding only the feed and the text box; the gear opens the settings modal (owner only). |
 | New diary | `V2NovoDiario`, `V2NovoDiarioCelular` | Modal. |
 | Settings | `V2DiarioConfig` | Modal, owner only. |
@@ -28,7 +28,7 @@
 
 ## Creating a diary
 
-- «Novo diário» shows only to whom `GET /access/me` allows `create-space` on `diarios` (see "Access"). It asks for the name, one or more strains and the checkbox «Público por link». Every field can be changed later in the settings.
+- «Novo diário» shows only to whom `GET /access/me` allows `create-space` on `diarios` (see "Access"). It asks for the name, one or more strains and, until public diaries closed on 2026-12-22, the checkbox «Público por link». Every field can be changed later in the settings.
 - Unchecked means **members only**: any signed-in member who may view Diários reads it. Checked means **public**: also readable without signing in, by its link and in the public list (see "Public diaries").
 - **The form does not ask for an `@apelido`.** Every member already has one before creating a diary: it is asked on Início at the first sign-in ([home.md](home.md#first-sign-in-the-nickname)) and edited in the profile ([profile.md](profile.md)).
 
@@ -71,9 +71,11 @@ Decided by the owner: a nickname may not suggest a staff role or official author
 
 ## The settings modal
 
-Opened by the gear on the diary, owner only. It holds only: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public, «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». No description, start date, message count or pin toggle. A save sends the whole set and refuses a stale write (another tab changed it since).
+Opened by the gear on the diary, owner only. It holds only: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public (hidden while public diaries are closed, 2026-12-22; a save keeps the diary's visibility), «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». No description, start date, message count or pin toggle. A save sends the whole set and refuses a stale write (another tab changed it since).
 
 ## Public diaries
+
+**Closed since 2026-12-22** until the data protection impact assessment is done ([decisions.md](../decisions.md), 2026-12-22): every address under `/public/diaries` shows «Os diários públicos estão fechados» with no link and no request, the not-found page has no link, the diary form has no «Público por link» and no public link, and every diary shows «Só membros». They come back later by link only, with no list and no search. The rest of this section describes the pages as they stay in the code.
 
 This changes the 2026-12-06 decision that a public diary is reachable only by its link ([decisions.md](../decisions.md), 2026-12-09).
 
