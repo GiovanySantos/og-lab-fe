@@ -21,7 +21,17 @@ import { mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media
 import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
-import { greeting, initialsOf, profileApi, profileKeys, saveExport, usePrivacy, useProfile, useProfilePhoto } from './api/profileApi';
+import {
+  greeting,
+  initialsOf,
+  profileApi,
+  profileKeys,
+  readExportImages,
+  saveExport,
+  usePrivacy,
+  useProfile,
+  useProfilePhoto,
+} from './api/profileApi';
 import {
   type Profile,
   type Pronoun,
@@ -671,8 +681,8 @@ function ActivityMetricsPlaceholder() {
 
 const privacyRowClasses = 'mt-3 flex flex-col gap-1 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 
-const exportPrompt = 'Quer uma cópia de tudo o que o OG Lab guarda sobre você? Baixe em um arquivo.';
-const exportDoneMessage = 'Pronto. O arquivo com os seus dados foi baixado.';
+const exportPrompt = 'Quer uma cópia de tudo o que o OG Lab guarda sobre você, suas fotos incluídas? Baixe em um arquivo .zip.';
+const exportDoneMessage = 'Pronto. O arquivo com os seus dados e as suas fotos foi baixado.';
 const exportLimitMessage = 'Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.';
 const exportUnavailableMessage = 'Não foi possível preparar os seus dados agora. Tente de novo em instantes.';
 const exportMessages = [exportDoneMessage, exportLimitMessage, exportUnavailableMessage];
@@ -681,12 +691,13 @@ function exportFailureMessage(error: unknown): string {
   return error instanceof HttpError && error.status === 429 ? exportLimitMessage : exportUnavailableMessage;
 }
 
-/** A copy of everything the OG Lab keeps about the account (LGPD), as a JSON file to download. */
+/** A copy of everything the OG Lab keeps about the account (LGPD), its photos included, as one file to download. */
 function DataExport() {
   const mutation = useMutation({
-    mutationFn: () => profileApi.exportData(),
-    onSuccess: (data) => {
-      saveExport(data);
+    mutationFn: async () => {
+      const data = await profileApi.exportData();
+      const now = new Date();
+      saveExport(data, await readExportImages(data, now, new AbortController().signal), now);
     },
   });
   const message = mutation.isSuccess ? exportDoneMessage : mutation.isError ? exportFailureMessage(mutation.error) : '';

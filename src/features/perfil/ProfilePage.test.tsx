@@ -337,20 +337,52 @@ describe('the profile page', () => {
       vi.restoreAllMocks();
     });
 
-    it('downloads the export as a JSON file and says so', async () => {
+    /** The first file of a stored archive, `dados.json`, read from its local header. */
+    async function firstFileOf(blob: Blob | undefined): Promise<{ name: string; text: string }> {
+      const bytes = new Uint8Array(await (blob ?? new Blob()).arrayBuffer());
+      const view = new DataView(bytes.buffer);
+      const size = view.getUint32(18, true);
+      const nameLength = view.getUint16(26, true);
+      const decoder = new TextDecoder();
+      return {
+        name: decoder.decode(bytes.slice(30, 30 + nameLength)),
+        text: decoder.decode(bytes.slice(30 + nameLength, 30 + nameLength + size)),
+      };
+    }
+
+    it('downloads the export as a ZIP file and says so', async () => {
       const user = userEvent.setup();
       const download = stubDownload();
       await openProfile();
 
       await user.click(within(tile('Senha')).getByRole('button', { name: 'Baixar meus dados' }));
 
-      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados foi baixado.')).toBeInTheDocument();
+      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados e as suas fotos foi baixado.')).toBeInTheDocument();
       expect(download.links).toHaveLength(1);
-      expect(download.links[0]?.download).toMatch(/^oglab-meus-dados-\d{4}-\d{2}-\d{2}\.json$/);
+      expect(download.links[0]?.download).toMatch(/^oglab-meus-dados-\d{4}-\d{2}-\d{2}\.zip$/);
       expect(download.links[0]?.href).toBe('blob:oglab-export');
       expect(download.revoked).toHaveBeenCalledWith('blob:oglab-export');
-      expect(download.blobs[0]?.type).toBe('application/json');
-      await expect(download.blobs[0]?.text().then((text): unknown => JSON.parse(text))).resolves.toEqual(exportDefault.body.export);
+      expect(download.blobs[0]?.type).toBe('application/zip');
+      const json = await firstFileOf(download.blobs[0]);
+      expect(json.name).toBe('dados.json');
+      expect(JSON.parse(json.text)).toEqual(exportDefault.body.export);
+    });
+
+    it('puts the account\'s own photos in the archive', async () => {
+      const user = userEvent.setup();
+      const download = stubDownload();
+      const photo = { id: '9b2f1c4e-3d5a-4e8b-a1c7-0f6d2e8b4a90', state: 'attached', contentType: 'image/webp' };
+      server.use(
+        http.get(profilePaths.export, () => HttpResponse.json({ export: { ...exportDefault.body.export, images: [photo] } })),
+        http.get(`/media/images/${photo.id}`, () => new HttpResponse(new Uint8Array([7, 7, 7]), { headers: { 'Content-Type': 'image/webp' } })),
+      );
+      await openProfile();
+
+      await user.click(within(tile('Senha')).getByRole('button', { name: 'Baixar meus dados' }));
+
+      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados e as suas fotos foi baixado.')).toBeInTheDocument();
+      const archive = new TextDecoder().decode(new Uint8Array(await (download.blobs[0] ?? new Blob()).arrayBuffer()));
+      expect(archive).toContain(`imagens/${photo.id}.webp`);
     });
 
     it('asks once while the export is being prepared', async () => {
@@ -375,7 +407,7 @@ describe('the profile page', () => {
       await user.click(button);
       release();
 
-      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados foi baixado.')).toBeInTheDocument();
+      expect(await within(tile('Senha')).findByText('Pronto. O arquivo com os seus dados e as suas fotos foi baixado.')).toBeInTheDocument();
       expect(requests).toHaveLength(1);
     });
 
