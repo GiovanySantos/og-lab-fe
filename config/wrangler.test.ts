@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { legalConfigPath } from '../src/lib/legalConfig.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
 // From the string, so Vitest's jsdom URL never reaches node:url.
@@ -49,7 +50,7 @@ function config(): WranglerConfig {
 describe('wrangler.jsonc', () => {
   it('runs the Worker first exactly for og-lab-be’s paths, the hashed files and the captcha key', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
-    const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath];
+    const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath, legalConfigPath];
 
     expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'discussions', 'partners', 'access', 'telemetry', 'media']);
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());

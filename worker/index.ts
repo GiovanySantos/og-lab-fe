@@ -1,6 +1,7 @@
 import { fixedSecurityHeaders, strictTransportSecurity } from '../config/baseHeaders.ts';
 import { immutableAssetsCacheControl, securityHeaders } from '../config/securityHeaders.ts';
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { legalConfigPath, legalControllerFrom, type LegalVariables } from '../src/lib/legalConfig.ts';
 import { captchaConfigPath, isTurnstileSiteKey } from '../src/lib/turnstile.ts';
 
 /**
@@ -10,8 +11,8 @@ import { captchaConfigPath, isTurnstileSiteKey } from '../src/lib/turnstile.ts';
  * request, as the browser sent it, to the `oglab-api` Worker through the `API` service binding,
  * naming the environment in `x-env-id` and the client's address in `X-Forwarded-For`. It also
  * runs for `/assets/*`, so a hashed file that does not exist answers 404 instead of the SPA's
- * index.html cached for a year, and for `/app-config/captcha`, which hands the recovery page the
- * environment's Turnstile site key.
+ * index.html cached for a year, for `/app-config/captcha`, which hands the recovery page the
+ * environment's Turnstile site key, and for `/app-config/legal`, who operates this installation.
  */
 
 /** The part of a Cloudflare service binding (or of the assets binding) this script calls. */
@@ -20,7 +21,7 @@ export interface FetchBinding {
 }
 
 /** The bindings and variables of wrangler.jsonc; optional, so a missing one fails closed. */
-export interface Env {
+export interface Env extends LegalVariables {
   readonly API?: FetchBinding;
   readonly ASSETS?: FetchBinding;
   readonly ENV_ID?: string;
@@ -190,6 +191,25 @@ function captchaConfig(request: Request, env: Env, pathname: string): Response {
 }
 
 /**
+ * `GET /app-config/legal`: `{ "controller": { name, document, address, dpoName, privacyEmail } }`
+ * from the `LEGAL_*` variables, each `null` while unset, so the privacy notice and the terms name
+ * whoever runs this installation (docs/infra.md). Never cached, like the site key.
+ */
+function legalConfig(request: Request, env: Env, pathname: string): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return failure(405, pathname);
+  }
+
+  const response = withSecurityHeaders(
+    new Response(JSON.stringify({ controller: legalControllerFrom(env) }), { headers: { 'Content-Type': 'application/json' } }),
+    pathname,
+  );
+
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+/**
  * Client-supplied address headers other than `X-Forwarded-For`, which is overwritten: none may
  * reach og-lab-be, where one could pass for the client's address. `CF-Connecting-IP` stays, as
  * Cloudflare sets it and a client cannot.
@@ -233,6 +253,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
 
   if (pathname === captchaConfigPath) {
     return captchaConfig(request, env, pathname);
+  }
+  if (pathname === legalConfigPath) {
+    return legalConfig(request, env, pathname);
   }
   if (isAssetPath(pathname)) {
     return env.ASSETS === undefined ? failure(404, pathname) : serveAsset(request, env.ASSETS, pathname);

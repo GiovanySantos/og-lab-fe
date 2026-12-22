@@ -1099,3 +1099,15 @@ Decided by: owner («ok» to sending Zoom the nickname in place of the name, 202
 
 - og-lab-be gives Zoom `@apelido` as the registrant's name and answers it as `userName` in the join ([og-lab-be #64](https://github.com/GiovanySantos/og-lab-be/pull/64)); `contracts/live/v1/` follows (`join.default.json`, the 403 reading). The app and the room pass `userName` through unchanged, so neither changes.
 - In the live class, other participants see `@apelido`, as everywhere else in the community. This amends the 2026-11-28 decision Q4 as to which name Zoom shows; an account without a nickname cannot join, as one without a name could not.
+
+## 2026-12-22: The privacy notice, the terms and their acceptance with the 18+ declaration (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: the privacy notice, the terms with a versioned acceptance and the 18+ declaration; «Não vamos deixar nenhuma brecha que estamos incentivando ou validando o uso medicinal de cannabis nem incentivando o uso de drogas. Temos que garantir o acolhimento aos usuários sem comprometer a segurança jurídica», 2026-12-21; the controller is a company, «mas isso tem que ser adaptado ao open source», 2026-12-22), Tech Lead (how). Spec: [legal.md](specs/legal.md).
+
+- `/privacidade` and `/termos` are public pages, signed in or out, linked from the sign-in and from «Perfil». Their texts are in `src/features/legal/legalTexts.ts`, each with a version that is its date; og-lab-be pins the same pair (contracts/profile/v1, reading 14).
+- Every signed-in page shows «Antes de continuar» until the account accepts the versions in force, with two boxes, «Tenho 18 anos ou mais.» and «Li e aceito…»; it comes before the nickname dialog, and «Sair» is the way out. A new version asks every member again.
+- No company data in the code: the hosting Worker serves the operator from its `LEGAL_*` variables (`/app-config/legal`), so another installation publishes its own; unset fields read «a informar».
+- The acceptance dialog waits until `LEGAL_CONTROLLER_NAME` and `LEGAL_PRIVACY_EMAIL` are set: nobody is asked to accept texts that do not yet name who holds their data or where to write (owner, 2026-12-22). The pages stay public either way.
+- The nickname warning no longer speaks of readers «pelo link sem entrar», since the public diaries are closed: it says the nickname shows to every member, in diaries, discussions and live classes.
+- On health, the app asks nothing and validates nothing. The terms say OG Lab gives no health advice and does not indicate, validate or encourage any use; one reminder, the same for everyone, sits in the acceptance and in the diary form, never aimed at a person.
+

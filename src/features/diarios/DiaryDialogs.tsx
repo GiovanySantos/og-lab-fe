@@ -23,6 +23,7 @@ import {
   strainMessages,
   strainsError,
 } from './api/diariesContract';
+import { healthReminder } from '../legal/legalTexts';
 import { DiaryIcon } from './diaryIcons';
 
 interface DiaryFormProps {
@@ -144,6 +145,8 @@ function DiaryForm({
       onCancel={onCancel}
       onSubmit={handleSubmit}
     >
+      {/* The same reminder for everyone (LGPD, 2026-12-22): never aimed at a person or a diary. */}
+      <p className="text-sm text-green-gray">{healthReminder}</p>
       <TextField
         key={version}
         ref={titleRef}

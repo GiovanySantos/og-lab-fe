@@ -57,7 +57,7 @@ The Início ships right after this specification, before Diários, Discussões a
 
 Decided by the owner (2026-12-09). Canvas: «Início — primeiro acesso (pede @apelido)».
 
-- Every member who has no `@apelido`, new or existing, gets a **required dialog over Início** at sign-in: the `@apelido` field and the warning «Seu @apelido é público. Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.», with one action, «Salvar».
+- Every member who has no `@apelido`, new or existing, gets a **required dialog over Início** at sign-in: the `@apelido` field and the warning «Seu @apelido é público. Ele aparece para todos os membros, nos seus diários, nas discussões e nas aulas ao vivo. Não use seu nome real nem dados que identifiquem você.», with one action, «Salvar».
 - **An account without a name** (`GET /profile` answers `displayName: ""`, owner 2026-12-10) is asked for its «Nome» (required, 1 to 64 characters) in the same dialog, above the `@apelido`; the title then reads «Seu nome e seu @apelido». An account that has a name sees only the `@apelido`, and one that has a nickname but no name sees only «Nome» («Seu nome»).
 - **It cannot be skipped**: no close button, Esc does nothing, focus stays inside the dialog, and nothing else in the app, the menu and «Sair» included, is usable until it is saved. The nickname is required: the only way on is to save one.
 - Saving calls `PUT /profile/identity` ([`contracts/profile/v1/`](../../contracts/profile/v1/README.md)); a taken or reserved nickname shows «Esse @apelido já está em uso.» next to the field, with focus on it. Once saved the dialog closes and Início is usable; the nickname is edited later in the profile.

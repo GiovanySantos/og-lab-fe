@@ -5,7 +5,7 @@ import { ReservedMessage } from '../../components/ReservedMessage';
 import { HomeIcon } from '../inicio/homeIcons';
 
 export const publicNicknameWarning =
-  'Ele aparece nos seus diários, inclusive para quem lê pelo link sem entrar no OG Lab. Não use seu nome real nem dados que identifiquem você.';
+  'Ele aparece para todos os membros, nos seus diários, nas discussões e nas aulas ao vivo. Não use seu nome real nem dados que identifiquem você.';
 
 interface NicknameFieldProps {
   readonly defaultValue?: string;
