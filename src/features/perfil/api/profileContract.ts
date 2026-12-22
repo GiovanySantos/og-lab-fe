@@ -121,6 +121,7 @@ export const profileRefusals = {
   weak: { status: 422, error: 'This password cannot be used.' },
   erasurePasswordWrong: { status: 422, error: 'The password is wrong.' },
   erasureAdmin: { status: 409, error: 'An admin account cannot be erased.' },
+  photoUnusable: { status: 422, error: 'The image cannot be the profile photo.' },
 } as const;
 
 export type ProfileRefusal = keyof typeof profileRefusals;
@@ -206,3 +207,31 @@ export const profileUnavailableMessage = 'Não foi possível salvar agora. Tente
 
 /** Every text `profileFailureMessage` can return: the room a profile form's request alert keeps. */
 export const profileFailureMessages: readonly string[] = [invalidInputMessage, profileRateLimitedMessage, profileUnavailableMessage];
+
+/** The profile photo (reading 13): a media v1 image id, or `null`. */
+export interface ProfilePhoto {
+  readonly imageId: string | null;
+}
+
+const photoIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `photo.default.json`, `photo.none.json`: `{ "photo": { "imageId" } }`. */
+export function parsePhotoBody(data: unknown): ProfilePhoto {
+  if (!hasExactKeys(data, ['photo'])) {
+    throw new ProfileContractError('A photo body without exactly the key «photo»');
+  }
+
+  const photo = data['photo'];
+
+  if (!hasExactKeys(photo, ['imageId'])) {
+    throw new ProfileContractError('A photo without exactly the key «imageId»');
+  }
+
+  const imageId = photo['imageId'];
+
+  if (imageId !== null && (typeof imageId !== 'string' || !photoIdPattern.test(imageId))) {
+    throw new ProfileContractError('A photo whose «imageId» is neither null nor an image id');
+  }
+  return { imageId };
+}
+

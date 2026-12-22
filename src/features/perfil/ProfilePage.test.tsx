@@ -1,12 +1,15 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http } from 'msw';
+import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { errorToastText } from '../../test/errorToast';
 import exportDefault from '../../../contracts/profile/v1/export.default.json';
 import privacyOptedOut from '../../../contracts/profile/v1/privacy.opted-out.json';
 import profileDefault from '../../../contracts/profile/v1/profile.default.json';
+import tooLarge from '../../../contracts/media/v1/too-large.json';
+import photoDefault from '../../../contracts/profile/v1/photo.default.json';
+import photoUnusable from '../../../contracts/profile/v1/photo.unusable.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
 import { mockWrongCurrentPassword } from '../../mocks/profileHandlers';
@@ -15,9 +18,20 @@ import { recordRequests } from '../../test/authMocks';
 import { expectStableLayout, layoutShape, reservedTexts } from '../../test/layoutStability';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
+import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { profilePaths } from './api/profileApi';
 
+// jsdom draws no canvas: the reduction is pinned in its own test, and stands in here.
+vi.mock('../media/reduceImage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../media/reduceImage')>();
+  return { ...actual, reduceImage: vi.fn() };
+});
+
 type User = ReturnType<typeof userEvent.setup>;
+
+function fireChange(input: HTMLInputElement) {
+  fireEvent.change(input, { target: { files: [] } });
+}
 
 function tile(name: string): HTMLElement {
   return screen.getByRole('region', { name });
@@ -444,6 +458,160 @@ describe('the profile page', () => {
     });
   });
 
+  describe('«Foto»', () => {
+    const reduced = () => new Blob([new Uint8Array(2048)], { type: 'image/webp' });
+    const photoFile = () => new File(['bytes'], 'planta.heic', { type: 'image/heic' });
+
+    function stubImages() {
+      let next = 0;
+      const created = vi.fn(() => {
+        next += 1;
+        return `blob:oglab-photo-${String(next)}`;
+      });
+      const revoked = vi.fn();
+      vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: created, revokeObjectURL: revoked }));
+      vi.mocked(reduceImage).mockImplementation(() => Promise.resolve(reduced()));
+      return { created, revoked };
+    }
+
+    function fileInput(photo: HTMLElement): HTMLInputElement {
+      const input = photo.querySelector('input[type="file"]');
+      if (!(input instanceof HTMLInputElement)) {
+        throw new Error('No file input in «Foto»');
+      }
+      return input;
+    }
+
+    afterEach(() => {
+      vi.unstubAllGlobals();
+      vi.mocked(reduceImage).mockReset();
+    });
+
+    it('shows the initials with no photo, then sends, shows and removes one', async () => {
+      const user = userEvent.setup();
+      const images = stubImages();
+      const uploads = recordRequests('/media/images');
+      const saves = recordRequests(profilePaths.photo);
+      await openProfile();
+      const photo = tile('Foto');
+
+      expect(within(photo).getByRole('img', { name: 'Sem foto' })).toHaveTextContent('AS');
+      expect(within(photo).getByText(/apaga da imagem os dados escondidos/)).toBeInTheDocument();
+      expect(fileInput(photo)).toHaveAttribute('accept', 'image/jpeg,image/png,image/webp,image/heic,image/heif');
+      const picked = vi.spyOn(fileInput(photo), 'click');
+      await user.click(within(photo).getByRole('button', { name: 'Escolher foto' }));
+      expect(picked).toHaveBeenCalled();
+
+      await user.upload(fileInput(photo), photoFile());
+
+      expect(await within(photo).findByText('Foto salva.')).toBeInTheDocument();
+      expect(reduceImage).toHaveBeenCalledWith(expect.any(File), 512, 1_048_576);
+      expect(fileInput(photo)).toHaveValue('');
+      const upload = uploads[0];
+      expect(new URL(upload?.url ?? '').searchParams.get('use')).toBe('avatar');
+      expect(upload?.headers.get('Content-Type')).toBe('image/webp');
+      expect(await within(photo).findByRole('img', { name: 'Sua foto' })).toHaveAttribute('src', expect.stringMatching(/^blob:oglab-photo-/));
+      expect(screen.getByRole('button', { name: 'Conta' }).querySelector('img')).toHaveAttribute('src', expect.stringMatching(/^blob:oglab-photo-/));
+
+      await user.click(within(photo).getByRole('button', { name: 'Remover' }));
+
+      expect(await within(photo).findByText('Foto removida.')).toBeInTheDocument();
+      expect(within(photo).getByRole('img', { name: 'Sem foto' })).toBeInTheDocument();
+      expect(within(photo).getByRole('button', { name: 'Escolher foto' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Conta' })).toHaveTextContent('AS');
+      await waitFor(() => {
+        expect(images.revoked).toHaveBeenCalledTimes(images.created.mock.calls.length);
+      });
+      const puts = saves.filter((request) => request.method === 'PUT');
+      const sent: unknown = await puts[0]?.json();
+      expect(JSON.stringify(sent)).toMatch(/^\{"imageId":"[0-9a-f-]{36}"\}$/);
+      await expect(puts[1]?.json()).resolves.toEqual({ imageId: null });
+    });
+
+    it('says what failed: an image it cannot open, one too large, an upload or a save refused', async () => {
+      const user = userEvent.setup();
+      stubImages();
+      await openProfile();
+      const photo = tile('Foto');
+      const shape = layoutShape(photo);
+
+      vi.mocked(reduceImage).mockRejectedValueOnce(new UnreadableImageError('x'));
+      await user.upload(fileInput(photo), photoFile());
+      expect(await within(photo).findByText('Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.')).toBeInTheDocument();
+      expectStableLayout(photo, shape);
+
+      vi.mocked(reduceImage).mockRejectedValueOnce(new ImageTooLargeError('x'));
+      await user.upload(fileInput(photo), photoFile());
+      expect(await within(photo).findByText('A imagem é grande demais.')).toBeInTheDocument();
+
+      server.use(http.post('/media/images', () => fixtureResponse(tooLarge), { once: true }));
+      await user.upload(fileInput(photo), photoFile());
+      await waitFor(() => {
+        expect(within(photo).getByRole('alert')).toHaveTextContent('A imagem é grande demais.');
+      });
+
+      server.use(http.put(profilePaths.photo, () => fixtureResponse(photoUnusable), { once: true }));
+      await user.upload(fileInput(photo), photoFile());
+      expect(await within(photo).findByText('Esta imagem não pode ser a foto. Escolha outra.')).toBeInTheDocument();
+
+      server.use(http.put(profilePaths.photo, () => fixtureResponse(rateLimited), { once: true }));
+      await user.upload(fileInput(photo), photoFile());
+      expect(await within(photo).findByText('Muitas tentativas seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
+      expectStableLayout(photo, shape);
+      expect(within(photo).getByRole('img', { name: 'Sem foto' })).toBeInTheDocument();
+    });
+
+    it('sends nothing while a photo is on its way, and keeps the same photo as it is', async () => {
+      const user = userEvent.setup();
+      stubImages();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      vi.mocked(reduceImage).mockImplementationOnce(async () => {
+        await held;
+        return reduced();
+      });
+      const uploads = recordRequests('/media/images');
+      await openProfile();
+      const photo = tile('Foto');
+
+      await user.upload(fileInput(photo), photoFile());
+      expect(await within(photo).findByRole('button', { name: 'Enviando…' })).toBeInTheDocument();
+      await user.upload(fileInput(photo), photoFile());
+      release();
+      await within(photo).findByText('Foto salva.');
+      expect(reduceImage).toHaveBeenCalledTimes(1);
+      expect(within(photo).getByRole('button', { name: 'Trocar foto' })).toBeInTheDocument();
+
+      // A choice closed without a file sends nothing.
+      fireChange(fileInput(photo));
+      expect(uploads).toHaveLength(1);
+    });
+
+    it('shows the initials while the photo loads, and the photo once it arrives', async () => {
+      stubImages();
+      let release = () => {};
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      server.use(
+        http.get(profilePaths.photo, () => fixtureResponse(photoDefault)),
+        http.get('/media/images/:id', async () => {
+          await held;
+          return new HttpResponse(new Uint8Array([1]), { headers: { 'Content-Type': 'image/png' } });
+        }),
+      );
+      await openProfile();
+      const photo = tile('Foto');
+
+      expect(await within(photo).findByRole('img', { name: 'Carregando sua foto' })).toHaveTextContent('AS');
+      expect(within(photo).getByRole('button', { name: 'Trocar foto' })).toBeInTheDocument();
+      release();
+      expect(await within(photo).findByRole('img', { name: 'Sua foto' })).toBeInTheDocument();
+    });
+  });
+
   it('shows a failed reading with «Tentar novamente»', async () => {
     const user = userEvent.setup();
     server.use(http.get(profilePaths.profile, () => fixtureResponse(unavailable), { once: true }));
@@ -573,15 +741,15 @@ describe('the profile page keeps every tile the same size', () => {
     renderRoute('/perfil');
 
     expect(await screen.findByText('Carregando seu perfil…')).toBeInTheDocument();
-    const loading = ['Nome e apelido', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)));
+    const loading = ['Nome e apelido', 'Foto', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)));
     // The real titles, not bars: a bar of another height made a tile 1 to 10 px off when the profile arrived.
-    for (const name of ['Nome e apelido', 'Pronome', 'Senha']) {
+    for (const name of ['Nome e apelido', 'Foto', 'Pronome', 'Senha']) {
       expect(within(tile(name)).getByRole('heading', { level: 2, name })).toBeInTheDocument();
     }
     release();
     await screen.findByLabelText('Apelido');
 
-    expect(['Nome e apelido', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)))).toEqual(loading);
+    expect(['Nome e apelido', 'Foto', 'Pronome', 'Senha'].map((name) => reservedTexts(tile(name)))).toEqual(loading);
     expect(loading.every((texts) => texts.length > 0)).toBe(true);
   });
 });

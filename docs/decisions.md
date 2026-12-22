@@ -1082,10 +1082,20 @@ Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototyp
 - It sits in the mosaic's last row, between «Rotas» and «Plano gratuito hoje», so the page still never scrolls; «Rotas» narrows to five columns and its table scrolls sideways where it does not fit, as on a 1366 px screen.
 - It turns gold at 80 % of an allowance, at any failed operation and while any image waits past its removal, the contract's warning rule (`storageNeedsAttention`).
 
+
+## 2026-12-22: The profile photo
+
+Decided by: owner (asked for images on the profile, 2026-12-21; approved the prototype on 2026-12-22).
+
+- «Perfil» gets a fourth tile, **«Foto»**, beside «Pronome» in the left column's second row: a 112 px circle with the photo or the initials, «Escolher foto» or «Trocar foto», and «Remover» once there is a photo. It says who sees the photo and that og-lab-be erases the hidden data, such as place and device, before keeping it.
+- The chosen file (JPEG, PNG, WebP or HEIC where the browser opens it) is drawn upright on a canvas at most 512 px on its long side and sent as WebP, or JPEG where the browser cannot write WebP, lowering the quality until it fits 1 MiB (media v1, reading 5). It is sent with `POST /media/images?use=avatar` and made the photo with `PUT /profile/photo` (profile v1, reading 13). Drawing it anew already leaves the metadata behind, but the app never relies on that: og-lab-be strips it.
+- An image of media v1 is read with the session's token, so the app reads its bytes with `getBlob` (`src/lib/http.ts`) and shows them from an object URL, revoked when it changes. The built app's CSP adds `blob:` to `img-src` for that, and nothing else. The browser's cache keeps the bytes for a day (`private, max-age=86400`).
+- The account menu shows the photo in place of the initials. The Worker forwards `/media` to og-lab-be with the other API paths.
+- og-lab-be serves the routes from [og-lab-be #65](https://github.com/GiovanySantos/og-lab-be/pull/65).
+
 ## 2026-12-22: Zoom shows the nickname, not the name (LGPD)
 
 Decided by: owner («ok» to sending Zoom the nickname in place of the name, 2026-12-21).
 
 - og-lab-be gives Zoom `@apelido` as the registrant's name and answers it as `userName` in the join ([og-lab-be #64](https://github.com/GiovanySantos/og-lab-be/pull/64)); `contracts/live/v1/` follows (`join.default.json`, the 403 reading). The app and the room pass `userName` through unchanged, so neither changes.
 - In the live class, other participants see `@apelido`, as everywhere else in the community. This amends the 2026-11-28 decision Q4 as to which name Zoom shows; an account without a nickname cannot join, as one without a name could not.
-

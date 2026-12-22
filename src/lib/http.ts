@@ -17,7 +17,10 @@ function apiOrigin(): string {
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
 export interface RequestOptions<T> {
-  /** Sent as JSON; without it a write carries no body, still with the JSON content type. */
+  /**
+   * Sent as JSON; without it a write carries no body, still with the JSON content type. A
+   * `Blob` is sent as its own bytes, with its own type as `Content-Type` (media v1's upload).
+   */
   readonly body?: unknown;
   /** Validates the body; a 202 or a 204 passes `null`. */
   readonly parse: (data: unknown) => T;
@@ -35,8 +38,40 @@ export interface RequestOptions<T> {
  * (TanStack Query's cancellation) or after `timeoutMs`, whichever comes first, and the timeout
  * covers getting the token too. It is never retried here.
  */
-export async function requestJson<T>(method: HttpMethod, path: string, options: RequestOptions<T>): Promise<T> {
-  const { signal, parse, timeoutMs = requestTimeoutMs } = options;
+export function requestJson<T>(method: HttpMethod, path: string, options: RequestOptions<T>): Promise<T> {
+  const { parse } = options;
+  return authorizedRequest(method, path, options, async (response) => {
+    const data: unknown = response.status === 202 || response.status === 204 ? null : await response.json();
+    return parse(data);
+  });
+}
+
+/**
+ * A GET of bytes from the app's own API, such as an image of media v1, with the same token,
+ * errors, abort and timeout as `requestJson`. The browser's own cache applies: an image's
+ * bytes never change under its id.
+ */
+export function getBlob(path: string, signal: AbortSignal, timeoutMs: number = requestTimeoutMs): Promise<Blob> {
+  return authorizedRequest(
+    'GET',
+    path,
+    { parse: () => null, signal, timeoutMs, accept: '*/*', cache: 'default' },
+    (response) => response.blob(),
+  );
+}
+
+interface AuthorizedOptions<T> extends RequestOptions<T> {
+  readonly accept?: string;
+  readonly cache?: RequestCache;
+}
+
+async function authorizedRequest<T, R>(
+  method: HttpMethod,
+  path: string,
+  options: AuthorizedOptions<T>,
+  read: (response: Response) => Promise<R>,
+): Promise<R> {
+  const { signal, timeoutMs = requestTimeoutMs } = options;
   const url = new URL(path, window.location.origin);
 
   if (url.origin !== apiOrigin()) {
@@ -67,11 +102,16 @@ export async function requestJson<T>(method: HttpMethod, path: string, options: 
       throw new NoSessionError(`${path}: no session, request not sent`);
     }
 
-    const response = await send(method, url, path, { token, body: options.body }, controller.signal);
+    const response = await send(
+      method,
+      url,
+      path,
+      { token, body: options.body, accept: options.accept ?? 'application/json', cache: options.cache ?? 'no-store' },
+      controller.signal,
+    );
 
     if (response.ok) {
-      const data: unknown = response.status === 202 || response.status === 204 ? null : await response.json();
-      return parse(data);
+      return await read(response);
     }
 
     const message = await readErrorMessage(response);
@@ -140,27 +180,29 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
 interface Outgoing {
   readonly token: string;
   readonly body: unknown;
+  readonly accept: string;
+  readonly cache: RequestCache;
 }
 
 async function send(
   method: HttpMethod,
   url: URL,
   path: string,
-  { token, body }: Outgoing,
+  { token, body, accept, cache }: Outgoing,
   signal: AbortSignal,
 ): Promise<Response> {
-  const headers: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${token}` };
+  const headers: Record<string, string> = { Accept: accept, Authorization: `Bearer ${token}` };
 
   if (method !== 'GET') {
-    headers['Content-Type'] = 'application/json';
+    headers['Content-Type'] = body instanceof Blob ? body.type : 'application/json';
   }
   try {
     return await fetch(url, {
       method,
       headers,
-      body: body === undefined ? null : JSON.stringify(body),
+      body: body === undefined ? null : body instanceof Blob ? body : JSON.stringify(body),
       credentials: 'same-origin',
-      cache: 'no-store',
+      cache,
       signal,
     });
   } catch (error) {

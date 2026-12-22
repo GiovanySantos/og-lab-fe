@@ -21,7 +21,7 @@ describe('the app security headers (spec E4)', () => {
         "default-src 'self'",
         "script-src 'self'",
         "style-src 'self'",
-        "img-src 'self' data:",
+        "img-src 'self' data: blob:",
         "font-src 'self'",
         "connect-src 'self'",
         `frame-src ${room}`,

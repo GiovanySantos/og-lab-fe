@@ -47,6 +47,8 @@
       "/access/*",
       "/telemetry",
       "/telemetry/*",
+      "/media",
+      "/media/*",
       "/assets/*",
       "/app-config/captcha"
     ]
