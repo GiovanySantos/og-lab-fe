@@ -1074,6 +1074,14 @@ Decided by: owner (asked to carry out the LGPD plan, 2026-12-21), Tech Lead (whe
 - Saying no erases what was already counted; saying yes counts again from then on. og-lab-be implements it in its own pull request ([og-lab-be #63](https://github.com/GiovanySantos/og-lab-be/pull/63)).
 - The export (reading 11) carries the choice under `preferences`.
 
+## 2026-12-22: «Saúde» shows the images' storage
+
+Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototype on 2026-12-22).
+
+- A seventh tile, **«Imagens»**, reads `GET /admin/data/health/storage` (data v1, served by og-lab-be since [og-lab-be #60](https://github.com/GiovanySantos/og-lab-be/pull/60)) for the chosen environment and period: the whole account's R2 this month against the free tier (stored bytes, writes, reads), the environment's bucket and its failed operations, the uploads by answer and the hourly removal's backlog.
+- It sits in the mosaic's last row, between «Rotas» and «Plano gratuito hoje», so the page still never scrolls; «Rotas» narrows to five columns and its table scrolls sideways where it does not fit, as on a 1366 px screen.
+- It turns gold at 80 % of an allowance, at any failed operation and while any image waits past its removal, the contract's warning rule (`storageNeedsAttention`).
+
 ## 2026-12-22: Zoom shows the nickname, not the name (LGPD)
 
 Decided by: owner («ok» to sending Zoom the nickname in place of the name, 2026-12-21).
