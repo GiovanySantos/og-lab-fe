@@ -3,6 +3,7 @@ import { HttpResponse, http } from 'msw';
 import erasureAdmin from '../../contracts/profile/v1/erasure.admin.json';
 import erasureDefault from '../../contracts/profile/v1/erasure.default.json';
 import erasurePasswordWrong from '../../contracts/profile/v1/erasure.password-wrong.json';
+import exportDefault from '../../contracts/profile/v1/export.default.json';
 import forbidden from '../../contracts/profile/v1/forbidden.json';
 import invalidInput from '../../contracts/profile/v1/invalid-input.json';
 import nicknameTaken from '../../contracts/profile/v1/nickname-taken.json';
@@ -153,6 +154,8 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
 
   return [
     http.get(profilePaths.profile, on((_request, account) => HttpResponse.json(profileBody(account), { headers: noStore }))),
+    // Ana's export, whoever asks: the mock keeps no data of its own to gather.
+    http.get(profilePaths.export, on(() => fixtureResponse(exportDefault))),
     http.put(
       profilePaths.identity,
       on(async (request, account) => {

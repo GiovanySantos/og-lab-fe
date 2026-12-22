@@ -1,5 +1,5 @@
 import { HttpError, isContractError } from '../../../lib/http';
-import { hasExactKeys } from '../../../lib/json';
+import { hasExactKeys, isRecord } from '../../../lib/json';
 
 /** `ela`, `ele`, `elu`, or `null` when none was chosen (`contracts/profile/v1/`). */
 export type Pronoun = 'ela' | 'ele' | 'elu';
@@ -62,6 +62,26 @@ export function parseErasureBody(data: unknown): { readonly eraseAfter: string }
     throw new ProfileContractError('An erasure without a valid «eraseAfter»');
   }
   return { eraseAfter: erasure['eraseAfter'] };
+}
+
+/**
+ * The export of one's own data (`export.default.json`, reading 11): a JSON object whose `format`
+ * is `oglab-export/1`. Only the format is checked; the app saves the object as it came.
+ */
+export type AccountExport = Readonly<Record<string, unknown>> & { readonly format: 'oglab-export/1' };
+
+/** The body of `export.default.json`: `{ "export": … }`. */
+export function parseExportBody(data: unknown): AccountExport {
+  if (!hasExactKeys(data, ['export'])) {
+    throw new ProfileContractError('An export body without exactly the key «export»');
+  }
+
+  const exported = data['export'];
+
+  if (!isRecord(exported) || exported['format'] !== 'oglab-export/1') {
+    throw new ProfileContractError('An export whose format is not oglab-export/1');
+  }
+  return { ...exported, format: 'oglab-export/1' };
 }
 
 /** A 204 sends no body; anything else is off-contract. */

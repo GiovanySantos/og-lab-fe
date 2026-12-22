@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import erasureAdmin from '../../../../contracts/profile/v1/erasure.admin.json';
 import erasureDefault from '../../../../contracts/profile/v1/erasure.default.json';
 import erasurePasswordWrong from '../../../../contracts/profile/v1/erasure.password-wrong.json';
+import exportDefault from '../../../../contracts/profile/v1/export.default.json';
 import nicknameTaken from '../../../../contracts/profile/v1/nickname-taken.json';
 import currentWrong from '../../../../contracts/profile/v1/password.current-wrong.json';
 import weak from '../../../../contracts/profile/v1/password.weak.json';
@@ -21,6 +22,7 @@ import {
   nicknameTakenMessage,
   normalizeNickname,
   parseErasureBody,
+  parseExportBody,
   parseNoContent,
   parseProfileBody,
   profileFailureMessage,
@@ -50,6 +52,13 @@ describe('the profile contract validator', () => {
     ['no profile key', {}],
   ])('refuses a profile with %s', (_case, body) => {
     expect(() => parseProfileBody(body)).toThrow(ProfileContractError);
+  });
+
+  it('reads the export fixture as it came, and refuses one without its format', () => {
+    expect(parseExportBody(exportDefault.body)).toEqual(exportDefault.body.export);
+    for (const body of [{}, { export: [] }, { export: {} }, { export: { format: 'oglab-export/2' } }, { export: { format: 'oglab-export/1' }, x: 1 }]) {
+      expect(() => parseExportBody(body)).toThrow(ProfileContractError);
+    }
   });
 
   it('reads the erasure fixture and refuses one off its shape', () => {

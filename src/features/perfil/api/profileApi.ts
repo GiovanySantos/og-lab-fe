@@ -1,7 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { requestJson } from '../../../lib/http';
-import { type Profile, type Pronoun, parseErasureBody, parseNoContent, parseProfileBody } from './profileContract';
+import {
+  type AccountExport,
+  type Profile,
+  type Pronoun,
+  parseErasureBody,
+  parseExportBody,
+  parseNoContent,
+  parseProfileBody,
+} from './profileContract';
 
 /** The backend's `/profile` routes (`contracts/profile/v1/`), on the app's own origin. */
 export const profilePaths = {
@@ -10,6 +18,7 @@ export const profilePaths = {
   pronoun: '/profile/pronoun',
   password: '/profile/password',
   erasure: '/profile/erasure',
+  export: '/profile/export',
 } as const;
 
 export const profileKeys = {
@@ -47,7 +56,26 @@ export const profileApi = {
   /** Schedules the account's erasure 7 days ahead and ends every session, this one included. */
   requestErasure: (password: string): Promise<{ readonly eraseAfter: string }> =>
     requestJson('POST', profilePaths.erasure, { body: { password }, parse: parseErasureBody, signal: writeSignal() }),
+  /** Everything og-lab-be holds about the account and everything it wrote, as one object. */
+  exportData: (): Promise<AccountExport> =>
+    requestJson('GET', profilePaths.export, { parse: parseExportBody, signal: writeSignal() }),
 };
+
+/** The file name of an export: «oglab-meus-dados-2026-12-22.json», by the export's local day. */
+export function exportFileName(now: Date): string {
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `oglab-meus-dados-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+}
+
+/** Saves the export as a JSON file through a temporary link, so nothing of it stays in the page. */
+export function saveExport(data: AccountExport, now: Date = new Date()): void {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = exportFileName(now);
+  link.click();
+  URL.revokeObjectURL(url);
+}
 
 /** The greeting's word by pronoun (docs/specs/home.md): «bem-vinde» when none is chosen. */
 export function welcomeWord(pronoun: Pronoun | null): string {

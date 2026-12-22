@@ -1057,3 +1057,12 @@ Decided by: owner («ok» to closing public diaries until the data protection im
 - The public pages stay in the code behind `publicRoutesFor(open)`, served with `open` false, for their return by link only. That return is a later decision, after the assessment.
 
 This replaces «Public diaries are listed and readable without a session» (2026-12-09) while it lasts.
+
+## 2026-12-22: «Baixar meus dados» in «Perfil» (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: «podemos abrir mão de features, mas não da lgpd»), Tech Lead (where and how).
+
+- The «Senha» tile of «Perfil» gets «Baixar meus dados», above «Excluir minha conta», which downloads `GET /profile/export` (`contracts/profile/v1/`, reading 11) as a JSON file. JSON covers both the access right (art. 18, II) and portability (art. 18, V). See [specs/profile.md](specs/profile.md#downloading-ones-own-data).
+- The app checks only the export's `format` and saves the object as it came, so og-lab-be can add keys without an app release.
+- og-lab-be implements the route, its limit of 5 per hour per account and what goes in in its own pull request ([og-lab-be #62](https://github.com/GiovanySantos/og-lab-be/pull/62)). The photos' files are a later step.
+
