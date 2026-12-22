@@ -50,6 +50,20 @@ export function parseProfileBody(data: unknown): Profile {
   return parseProfile(data['profile']);
 }
 
+/** The body of `erasure.default.json`: when the account will be erased, an ISO 8601 instant. */
+export function parseErasureBody(data: unknown): { readonly eraseAfter: string } {
+  if (!hasExactKeys(data, ['erasure'])) {
+    throw new ProfileContractError('An erasure body without exactly the key «erasure»');
+  }
+
+  const erasure = data['erasure'];
+
+  if (!hasExactKeys(erasure, ['eraseAfter']) || typeof erasure['eraseAfter'] !== 'string' || Number.isNaN(Date.parse(erasure['eraseAfter']))) {
+    throw new ProfileContractError('An erasure without a valid «eraseAfter»');
+  }
+  return { eraseAfter: erasure['eraseAfter'] };
+}
+
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
@@ -66,6 +80,8 @@ export const profileRefusals = {
   nicknameTaken: { status: 409, error: 'This nickname is taken.' },
   currentWrong: { status: 422, error: 'The current password is wrong.' },
   weak: { status: 422, error: 'This password cannot be used.' },
+  erasurePasswordWrong: { status: 422, error: 'The password is wrong.' },
+  erasureAdmin: { status: 409, error: 'An admin account cannot be erased.' },
 } as const;
 
 export type ProfileRefusal = keyof typeof profileRefusals;

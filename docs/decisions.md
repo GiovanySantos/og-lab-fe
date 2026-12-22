@@ -1037,3 +1037,11 @@ Decided by: owner (what: «vamos começar a permitir salvar imagens no perfil e 
 - **The browser keeps an image for a day.** `Cache-Control: private, max-age=86400` on the image alone, so scrolling a conversation does not spend the free plan's Worker requests again; an image deleted after someone saw it may stay on that person's screen for up to a day. Every other answer stays `no-store`.
 - **Public diaries show no image** in their first version with images: the public page says the image is for members only.
 - **«Saúde» watches the storage.** A `storage` route and an «Imagens» tile, whose layout is shown before it is built.
+
+## 2026-12-22: «Excluir minha conta» in «Perfil» (LGPD)
+
+Decided by: owner («tem que deixar fácil a opção de apagar a própria conta e todos os dados de fotos e etc»; «quando a pessoa exclui a própria conta ou é banida, após 7 dias a conta deve ser apagada se não for revisto o ban ou se não for logado novamente»).
+
+- The «Senha» tile of «Perfil» ends with «Excluir minha conta», which asks for the password and calls `POST /profile/erasure` (`contracts/profile/v1/`, reading 10). The account and everything it wrote are erased 7 days later; every session ends at once and signing in again before then cancels it. See [specs/profile.md](specs/profile.md#deleting-the-account).
+- The account's photos go with it: og-lab-be's hourly media removal deletes the images of an erased account.
+- og-lab-be implements the route, the 7 days, the erasure of banned accounts and the daily retention purge in its own pull request ([og-lab-be #57](https://github.com/GiovanySantos/og-lab-be/pull/57)).

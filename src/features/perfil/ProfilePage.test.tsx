@@ -204,6 +204,79 @@ describe('the profile page', () => {
     );
   });
 
+  describe('«Excluir minha conta»', () => {
+    async function openErasure(user: User, session: 'signedIn' | 'admin' = 'signedIn') {
+      await openProfile(session);
+      await user.click(within(tile('Senha')).getByRole('button', { name: 'Excluir minha conta' }));
+      return screen.getByRole('dialog', { name: 'Excluir minha conta' });
+    }
+
+    it('asks for the password before any request, and Cancelar changes nothing', async () => {
+      const user = userEvent.setup();
+      const requests = recordRequests(profilePaths.erasure);
+      const dialog = await openErasure(user);
+
+      expect(within(dialog).getByLabelText('Sua senha')).toHaveFocus();
+      expect(dialog).toHaveAccessibleDescription(/apagada em 7 dias/);
+      await user.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
+      expect(within(dialog).getByLabelText('Sua senha')).toHaveAccessibleDescription('Digite sua senha.');
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(within(tile('Senha')).getByRole('button', { name: 'Excluir minha conta' })).toHaveFocus();
+      expect(requests).toHaveLength(0);
+    });
+
+    it('says a wrong password next to its field', async () => {
+      const user = userEvent.setup();
+      const dialog = await openErasure(user);
+
+      await user.type(within(dialog).getByLabelText('Sua senha'), mockWrongCurrentPassword);
+      await user.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
+
+      await waitFor(() => {
+        expect(within(dialog).getByLabelText('Sua senha')).toHaveAccessibleDescription('Senha incorreta.');
+      });
+    });
+
+    it('tells an admin to lose the role first', async () => {
+      const user = userEvent.setup();
+      const dialog = await openErasure(user, 'admin');
+
+      await user.type(within(dialog).getByLabelText('Sua senha'), 'Atual#123');
+      await user.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
+
+      expect(await within(dialog).findByText(/Uma conta de admin não pode ser excluída/)).toBeInTheDocument();
+    });
+
+    it('shows a failed request in the dialog', async () => {
+      const user = userEvent.setup();
+      server.use(http.post(profilePaths.erasure, () => fixtureResponse(unavailable)));
+      const dialog = await openErasure(user);
+
+      await user.type(within(dialog).getByLabelText('Sua senha'), 'Atual#123');
+      await user.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
+
+      expect(await within(dialog).findByText('Não foi possível salvar agora. Tente de novo em instantes.')).toBeInTheDocument();
+    });
+
+    it('says when the account goes, then signs out', async () => {
+      const user = userEvent.setup();
+      const requests = recordRequests(profilePaths.erasure);
+      const dialog = await openErasure(user);
+
+      await user.type(within(dialog).getByLabelText('Sua senha'), 'Atual#123');
+      await user.click(within(dialog).getByRole('button', { name: 'Excluir conta' }));
+
+      const done = await screen.findByRole('dialog', { name: 'Pedido de exclusão recebido' });
+      expect(done).toHaveAccessibleDescription(/serão apagados em 28 de dezembro de 2026/);
+      await expect(requests[0]?.json()).resolves.toEqual({ password: 'Atual#123' });
+      await user.click(within(done).getByRole('button', { name: 'Sair' }));
+
+      expect(await screen.findByRole('button', { name: 'Entrar' })).toBeInTheDocument();
+    });
+  });
+
   it('shows a failed reading with «Tentar novamente»', async () => {
     const user = userEvent.setup();
     server.use(http.get(profilePaths.profile, () => fixtureResponse(unavailable), { once: true }));

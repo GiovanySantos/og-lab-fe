@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { requestJson } from '../../../lib/http';
-import { type Profile, type Pronoun, parseNoContent, parseProfileBody } from './profileContract';
+import { type Profile, type Pronoun, parseErasureBody, parseNoContent, parseProfileBody } from './profileContract';
 
 /** The backend's `/profile` routes (`contracts/profile/v1/`), on the app's own origin. */
 export const profilePaths = {
@@ -9,6 +9,7 @@ export const profilePaths = {
   identity: '/profile/identity',
   pronoun: '/profile/pronoun',
   password: '/profile/password',
+  erasure: '/profile/erasure',
 } as const;
 
 export const profileKeys = {
@@ -43,6 +44,9 @@ export const profileApi = {
       parse: parseNoContent,
       signal: writeSignal(),
     }),
+  /** Schedules the account's erasure 7 days ahead and ends every session, this one included. */
+  requestErasure: (password: string): Promise<{ readonly eraseAfter: string }> =>
+    requestJson('POST', profilePaths.erasure, { body: { password }, parse: parseErasureBody, signal: writeSignal() }),
 };
 
 /** The greeting's word by pronoun (docs/specs/home.md): «bem-vinde» when none is chosen. */

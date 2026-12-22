@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
+import erasureAdmin from '../../../../contracts/profile/v1/erasure.admin.json';
+import erasureDefault from '../../../../contracts/profile/v1/erasure.default.json';
+import erasurePasswordWrong from '../../../../contracts/profile/v1/erasure.password-wrong.json';
 import nicknameTaken from '../../../../contracts/profile/v1/nickname-taken.json';
 import currentWrong from '../../../../contracts/profile/v1/password.current-wrong.json';
 import weak from '../../../../contracts/profile/v1/password.weak.json';
@@ -17,6 +20,7 @@ import {
   nicknameErrorMessages,
   nicknameTakenMessage,
   normalizeNickname,
+  parseErasureBody,
   parseNoContent,
   parseProfileBody,
   profileFailureMessage,
@@ -46,6 +50,15 @@ describe('the profile contract validator', () => {
     ['no profile key', {}],
   ])('refuses a profile with %s', (_case, body) => {
     expect(() => parseProfileBody(body)).toThrow(ProfileContractError);
+  });
+
+  it('reads the erasure fixture and refuses one off its shape', () => {
+    expect(parseErasureBody(erasureDefault.body)).toEqual({ eraseAfter: '2026-12-28T15:00:00.000Z' });
+    for (const body of [{}, { erasure: {} }, { erasure: { eraseAfter: 'amanhã' } }, { erasure: { eraseAfter: 1 } }, { erasure: { eraseAfter: '2026-12-28T15:00:00.000Z', x: 1 } }]) {
+      expect(() => parseErasureBody(body)).toThrow(ProfileContractError);
+    }
+    expect(profileRefusals.erasurePasswordWrong).toEqual({ status: erasurePasswordWrong.status, error: erasurePasswordWrong.body.error });
+    expect(profileRefusals.erasureAdmin).toEqual({ status: erasureAdmin.status, error: erasureAdmin.body.error });
   });
 
   it('refuses a 204 with a body', () => {

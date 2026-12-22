@@ -29,6 +29,7 @@ import {
   profileFailureMessage,
   profileFailureMessages,
 } from './api/profileContract';
+import { ErasureDialog } from './ErasureDialog';
 import { NicknameField, NicknameWarning } from './NicknameField';
 
 /**
@@ -459,9 +460,41 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
         />
       </form>
+      <AccountErasure />
     </Tile>
   );
 }
+
+/** The way out of the account (LGPD): under the password, behind its own dialog with the password. */
+function AccountErasure() {
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={erasureRowClasses}>
+      <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>
+      <Button
+        ref={openerRef}
+        variant="secondary"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Excluir minha conta
+      </Button>
+      {open && (
+        <ErasureDialog
+          returnFocusRef={openerRef}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const erasureRowClasses = 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 
 const passwordUnavailableMessage = 'Não foi possível trocar a senha agora. Tente de novo em instantes.';
 
@@ -708,6 +741,10 @@ function PasswordTilePlaceholder() {
           errorMessages={passwordFailureMessages}
           statusMessages={[passwordChangedMessage]}
         />
+      </div>
+      <div className={erasureRowClasses}>
+        <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>
+        <TilePlaceholder className="h-11.5 w-48" />
       </div>
     </Tile>
   );
