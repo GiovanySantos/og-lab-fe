@@ -6,10 +6,11 @@ import { fieldLabel } from '../../components/useFieldAlert';
 import { fieldFillClasses } from '../../components/fieldErrorClasses';
 import { IconButton } from '../../components/IconButton';
 import { useLiveText } from '../../components/useLiveText';
-import { uploadImage } from '../media/api/mediaApi';
+import { mediaKeys, uploadImage, useUploadsStatus } from '../media/api/mediaApi';
 import {
   imageAccept,
   imageUnreadableMessage,
+  isMediaRefusal,
   mediaFailureMessage,
   mediaFailureMessages,
   mediaLimits,
@@ -41,6 +42,8 @@ class PhotoUploadError extends Error {
 /** The note beside a chosen photo; on a phone its second sentence takes the row's whole width. */
 const photoLimitNote = 'Até 1 foto por mensagem.';
 const photoPrivacyNote = 'O OG Lab apaga da foto os dados escondidos, como local e aparelho.';
+/** Above the box while uploads are paused (media v1, reading 8); text still sends. */
+const photoPausedNote = 'Envio de fotos pausado enquanto a equipe revisa o espaço.';
 
 /** The box grows with its text up to about five lines, then scrolls inside. */
 const maxBoxHeight = 132;
@@ -57,12 +60,17 @@ function countText(count: number): string {
  * a row above the box with «Remover foto», then sent with `use=message` and posted with the text,
  * which becomes an optional caption. The line under it takes no room until it has something
  * to say: the count near the limit («3.600 de 4.000 caracteres») or why a message was not sent.
- * Then the feed above gives way inside the tile, which keeps its size (owner, 2026-12-11).
+ * While uploads are paused (media v1, reading 8), «Anexar foto» is unavailable and a pill above
+ * the box says so; text still sends, and a photo chosen before the pause gets the pause's own
+ * message when its upload is refused (507). Then the feed above gives way inside the tile, which
+ * keeps its size (owner, 2026-12-11).
  */
 export function Composer({ diaryId }: { readonly diaryId: string }) {
   const queryClient = useQueryClient();
   const fieldId = useId();
   const lineId = `${fieldId}-linha`;
+  const pausedId = `${fieldId}-pausa`;
+  const paused = useUploadsStatus().data?.paused === true;
   const boxRef = useRef<HTMLTextAreaElement>(null);
   const [text, setText] = useState('');
   const [error, setError] = useState<string | undefined>(undefined);
@@ -108,6 +116,10 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
     },
     onError: (failure) => {
       if (failure instanceof PhotoUploadError) {
+        // Paused since the status was read: read it again, so «Anexar foto» says so too.
+        if (isMediaRefusal(failure.cause, 'paused')) {
+          void queryClient.invalidateQueries({ queryKey: mediaKeys.uploads });
+        }
         fail(mediaFailureMessage(failure.cause));
         return;
       }
@@ -190,6 +202,15 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
       }}
       className="flex flex-none flex-col gap-1"
     >
+      {paused && (
+        <p
+          id={pausedId}
+          data-composer-paused=""
+          className="self-start rounded-[1.375rem] bg-plant-black/45 px-3 py-1.5 text-[0.8125rem]"
+        >
+          {photoPausedNote}
+        </p>
+      )}
       {(photo !== null || preparing) && (
         <div
           data-composer-photo=""
@@ -275,16 +296,22 @@ export function Composer({ diaryId }: { readonly diaryId: string }) {
             }}
             className={`min-h-11 min-w-0 flex-1 resize-none rounded-[1.375rem] py-2.5 pr-4.5 pl-12 leading-6 ${fieldFillClasses}`}
           />
-          {/* Dark on the light field, as the search's magnifier; faded while it cannot be used. */}
-          <span className={`absolute bottom-1 left-1.5 text-plant-black ${busy ? 'opacity-50' : ''}`}>
+          {/* Dark on the light field, as the search's magnifier; faded while it cannot be used. While
+              paused it stays focusable (`aria-disabled`), described by the pill, so focus never drops. */}
+          <span className={`absolute bottom-1 left-1.5 text-plant-black ${busy || paused ? 'opacity-50' : ''}`}>
             <IconButton
               size="sm"
               tooltip="above"
               label="Anexar foto"
               icon={<DiaryIcon name="image" size={20} />}
               disabled={busy}
+              aria-disabled={paused ? true : undefined}
+              aria-describedby={paused ? pausedId : undefined}
+              className="aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:active:bg-transparent forced-colors:aria-disabled:text-[GrayText]"
               onClick={() => {
-                fileRef.current?.click();
+                if (!paused) {
+                  fileRef.current?.click();
+                }
               }}
             />
           </span>

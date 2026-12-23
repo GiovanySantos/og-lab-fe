@@ -6,9 +6,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
 import imageUnusable from '../../../contracts/diaries/v1/image-unusable.json';
 import unavailable from '../../../contracts/diaries/v1/unavailable.json';
+import paused from '../../../contracts/media/v1/paused.json';
 import tooLarge from '../../../contracts/media/v1/too-large.json';
 import reportsDefault from '../../../contracts/diaries/v1/reports.default.json';
 import { mockPostAs } from '../../mocks/diariesHandlers';
+import { resetMockMedia } from '../../mocks/mediaHandlers';
 import { recordRequests } from '../../test/authMocks';
 import { errorToastText } from '../../test/errorToast';
 import { renderRoute } from '../../test/renderRoute';
@@ -351,6 +353,82 @@ describe('the composer’s photo', () => {
 
     expect(await within(feed).findByText('Segunda tentativa')).toHaveAttribute('data-photo-caption');
     expect(uploads.filter((request) => request.method === 'POST')).toHaveLength(1);
+  });
+});
+
+describe('the composer while uploads are paused', () => {
+  const pausedNote = 'Envio de fotos pausado enquanto a equipe revisa o espaço.';
+
+  it('offers no photo, says why above the box, and still sends text', async () => {
+    const user = userEvent.setup();
+    resetMockMedia('paused');
+    const posts = recordRequests(diaryPaths.messages(northern));
+    const { tile, feed } = await openNorthern();
+    const attach = within(tile).getByRole('button', { name: 'Anexar foto' });
+    const picked = vi.spyOn(fileInput(tile), 'click');
+
+    const pill = await within(tile).findByText(pausedNote);
+    expect(pill).toHaveAttribute('data-composer-paused');
+    expect(pill).toHaveClass('rounded-[1.375rem]');
+    expect(attach).toHaveAttribute('aria-disabled', 'true');
+    expect(attach).toHaveAccessibleDescription(pausedNote);
+    // Still a focus stop, so focus never drops; a press does nothing.
+    expect(attach).toBeEnabled();
+    await user.click(attach);
+    expect(picked).not.toHaveBeenCalled();
+
+    await user.type(within(tile).getByRole('textbox', { name: 'Mensagem' }), 'Só texto durante a pausa{Enter}');
+    expect(await within(feed).findByText('Só texto durante a pausa')).toBeInTheDocument();
+    expect(posts.filter((request) => request.method === 'POST')).toHaveLength(1);
+  });
+
+  it('offers the photo while uploads are open, with no pill', async () => {
+    const { tile } = await openNorthern();
+    const attach = within(tile).getByRole('button', { name: 'Anexar foto' });
+
+    await waitFor(() => {
+      expect(tile.querySelector('[data-composer-paused]')).toBeNull();
+    });
+    expect(attach).not.toHaveAttribute('aria-disabled');
+    expect(attach).not.toHaveAccessibleDescription();
+  });
+
+  it('says the pause when a photo chosen before it is refused (507), and reads the status again', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+
+    await user.upload(fileInput(tile), photoFile());
+    await within(tile).findByText('Foto anexada');
+    // Paused after the composer read the status: the upload is what finds out.
+    resetMockMedia('paused');
+    await user.type(box, 'Legenda{Enter}');
+
+    await waitFor(() => {
+      expect(box).toHaveAccessibleDescription('O envio de imagens está pausado enquanto a equipe revisa o espaço.');
+    });
+    expect(errorToastText()).toContain('O envio de imagens está pausado enquanto a equipe revisa o espaço.');
+    expect(await within(tile).findByText(pausedNote)).toBeInTheDocument();
+    expect(within(tile).getByRole('button', { name: 'Anexar foto' })).toHaveAttribute('aria-disabled', 'true');
+    expect(box).toHaveValue('Legenda');
+    expect(within(tile).getByText('Foto anexada')).toBeInTheDocument();
+  });
+
+  it('says the pause for a 507 answered by the upload itself', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    server.use(http.post('/media/images', () => HttpResponse.json(paused.body, { status: paused.status })));
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+
+    await user.upload(fileInput(tile), photoFile());
+    await within(tile).findByText('Foto anexada');
+    await user.click(within(tile).getByRole('button', { name: 'Enviar' }));
+
+    await waitFor(() => {
+      expect(box).toHaveAccessibleDescription('O envio de imagens está pausado enquanto a equipe revisa o espaço.');
+    });
   });
 });
 
