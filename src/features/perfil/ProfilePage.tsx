@@ -16,8 +16,8 @@ import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAler
 import { useLiveText } from '../../components/useLiveText';
 import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
-import { uploadImage, useImageUrl } from '../media/api/mediaApi';
-import { mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
+import { mediaKeys, uploadImage, useImageUrl, useUploadsStatus } from '../media/api/mediaApi';
+import { isMediaRefusal, mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
 import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
@@ -315,6 +315,29 @@ const photoErrorMessages = [
 const photoAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
 const photoNote =
   'Os membros veem sua foto no menu, nos diários e nas conversas. Antes de guardar, o OG Lab apaga da imagem os dados escondidos, como local e aparelho.';
+const photoPausedTitle = 'Envio de fotos pausado.';
+const photoPausedNote = 'A equipe está revisando o espaço do OG Lab. Sua foto atual continua aparecendo.';
+
+/**
+ * The note under the photo's buttons, or, while uploads are paused (media v1, reading 8), the
+ * pill that says so. Both share one grid cell and the one not shown stays there, invisible, so the
+ * tile keeps the room of the taller whatever the status says.
+ */
+function PhotoNote({ paused }: { readonly paused: boolean }) {
+  return (
+    <div className="grid">
+      <p aria-hidden={paused} className={`col-start-1 row-start-1 text-sm ${paused ? 'invisible' : ''}`}>
+        {photoNote}
+      </p>
+      <p
+        aria-hidden={!paused}
+        className={`col-start-1 row-start-1 self-start rounded-[1.375rem] bg-plant-black/45 px-3 py-2 text-sm ${paused ? '' : 'invisible'}`}
+      >
+        <span className="font-semibold">{photoPausedTitle}</span> {photoPausedNote}
+      </p>
+    </div>
+  );
+}
 
 /** What failed in a change of photo, in words: the reduction here, the upload, or the save. */
 function photoFailureMessage(error: unknown): string {
@@ -348,6 +371,7 @@ function PhotoTile({ profile }: { readonly profile: Profile }) {
   const imageId = photo.data?.imageId ?? null;
   const url = useImageUrl(imageId);
   const status = useLiveText();
+  const paused = useUploadsStatus().data?.paused === true;
   const mutation = useMutation({
     mutationFn: async (file: File | null) => {
       let id: string | null = null;
@@ -364,6 +388,12 @@ function PhotoTile({ profile }: { readonly profile: Profile }) {
     onSuccess: (saved) => {
       queryClient.setQueryData(profileKeys.photo, saved);
       status.announce(saved.imageId === null ? photoRemovedMessage : photoSavedMessage);
+    },
+    onError: (error) => {
+      // Paused since the status was read: read it again, so the button says so too.
+      if (isMediaRefusal(error, 'paused')) {
+        void queryClient.invalidateQueries({ queryKey: mediaKeys.uploads });
+      }
     },
     gcTime: 0,
   });
@@ -403,6 +433,7 @@ function PhotoTile({ profile }: { readonly profile: Profile }) {
         <input ref={input} type="file" accept={photoAccept} tabIndex={-1} aria-hidden="true" className="sr-only" onChange={choose} />
         <div className="flex flex-wrap justify-center gap-2.5">
           <Button
+            unavailable={paused}
             onClick={() => {
               input.current?.click();
             }}
@@ -421,7 +452,7 @@ function PhotoTile({ profile }: { readonly profile: Profile }) {
           )}
         </div>
       </div>
-      <p className="text-sm">{photoNote}</p>
+      <PhotoNote paused={paused} />
       <FormMessages
         error={mutation.isError ? photoFailureMessage(mutation.error) : undefined}
         errorMessages={photoErrorMessages}
@@ -951,7 +982,7 @@ function PhotoTilePlaceholder() {
         <TilePlaceholder className={photoCircleClasses} />
         <TilePlaceholder className="h-11.5 w-36" />
       </div>
-      <p className="text-sm">{photoNote}</p>
+      <PhotoNote paused={false} />
       <div className={`${footerCellClasses} md:mt-auto`}>
         <ReservedCopies messages={photoErrorMessages} className={footerAlertClasses} />
         <ReservedCopies messages={[photoSavedMessage, photoRemovedMessage]} className={footerStatusClasses} />

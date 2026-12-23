@@ -7,6 +7,7 @@ import { resetMockAccess } from '../mocks/accessStore';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockDiscussions } from '../mocks/discussionsHandlers';
 import { resetMockHome } from '../mocks/homeHandlers';
+import { resetMockMedia } from '../mocks/mediaHandlers';
 import { resetMockDirectory } from '../mocks/mockDirectory';
 import { resetMockPartners } from '../mocks/partnersHandlers';
 import { resetMockProfiles } from '../mocks/profileHandlers';
@@ -49,6 +50,7 @@ afterEach(async () => {
   resetMockDirectory();
   resetMockAccess();
   resetMockProfiles();
+  resetMockMedia();
   resetMockHome();
   resetMockDiaries();
   resetMockDiscussions();
