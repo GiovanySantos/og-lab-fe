@@ -95,7 +95,7 @@ describe('a discussion message with a photo', () => {
     expect(time).toHaveClass('absolute', 'bottom-2', 'right-2', 'bg-plant-black/75');
     const caption = within(row).getByText(/As de baixo começaram/);
     expect(caption).toHaveAttribute('data-photo-caption');
-    expect(caption).toHaveTextContent(openingText.replace('\n', ' '), { normalizeWhitespace: true });
+    expect(caption).toHaveTextContent(openingText.replace(/\n/g, ' '), { normalizeWhitespace: true });
   });
 
   it('shows a photo alone with no caption, and a placeholder of the same size while it loads', async () => {
