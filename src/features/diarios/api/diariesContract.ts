@@ -5,8 +5,10 @@ import {
   type FeedChanges,
   isCursor,
   isInstant,
+  type MessageImage,
   parseAuthor,
   parseFeedChanges,
+  parseMessageImage,
   parseStrains,
 } from './diaryFields';
 import { invalidInputMessage } from '../../perfil/api/profileContract';
@@ -35,7 +37,10 @@ export interface Diary {
 export interface DiaryMessage {
   readonly id: string;
   readonly author: { readonly nickname: string };
+  /** `""` for a message that is only an image. */
   readonly text: string;
+  /** The message's one image, or `null` (readings chosen 19). */
+  readonly image: MessageImage | null;
   readonly createdAt: string;
   readonly editedAt: string | null;
   readonly canEdit: boolean;
@@ -55,7 +60,7 @@ export interface MessagePage {
   readonly nextBefore: string | null;
 }
 
-export { DiariesContractError, type FeedChanges } from './diaryFields';
+export { DiariesContractError, type FeedChanges, type MessageImage } from './diaryFields';
 
 const diaryKeys = [
   'id',
@@ -112,11 +117,11 @@ export function parseDiary(value: unknown): Diary {
   };
 }
 
-const messageKeys = ['id', 'author', 'text', 'createdAt', 'editedAt', 'canEdit', 'canDelete', 'canReport'] as const;
+const messageKeys = ['id', 'author', 'text', 'image', 'createdAt', 'editedAt', 'canEdit', 'canDelete', 'canReport'] as const;
 
 export function parseMessage(value: unknown): DiaryMessage {
   if (!hasExactKeys(value, messageKeys)) {
-    throw new DiariesContractError('A message without exactly its eight keys');
+    throw new DiariesContractError('A message without exactly its nine keys');
   }
 
   const { id, text, createdAt, editedAt, canEdit, canDelete, canReport } = value;
@@ -134,6 +139,7 @@ export function parseMessage(value: unknown): DiaryMessage {
     id,
     author: parseAuthor(value['author'], 'An author'),
     text,
+    image: parseMessageImage(value['image'], 'A message'),
     createdAt,
     editedAt,
     canEdit,

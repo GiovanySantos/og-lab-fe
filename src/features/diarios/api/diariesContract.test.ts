@@ -9,6 +9,8 @@ import diaryCreated from '../../../../contracts/diaries/v1/diary.created.json';
 import diaryDefault from '../../../../contracts/diaries/v1/diary.default.json';
 import forbidden from '../../../../contracts/diaries/v1/forbidden.json';
 import invalidInput from '../../../../contracts/diaries/v1/invalid-input.json';
+import imageUnusable from '../../../../contracts/diaries/v1/image-unusable.json';
+import messageCreatedImage from '../../../../contracts/diaries/v1/message.created-image.json';
 import messageCreated from '../../../../contracts/diaries/v1/message.created.json';
 import messageDefault from '../../../../contracts/diaries/v1/message.default.json';
 import messagesDefault from '../../../../contracts/diaries/v1/messages.default.json';
@@ -70,6 +72,24 @@ describe('the diaries contract validator', () => {
     expect(parseNoContent(null)).toBeNull();
   });
 
+  it('reads the images of the messages (readings chosen 19)', () => {
+    const images = parseMessagePage(messagesDefault.body).messages.map((item) => item.image);
+
+    expect(images).toEqual([
+      null,
+      { id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 1536, height: 2048 },
+      null,
+      { id: '0b1c2d3e-4f5a-4b6c-8d7e-9f0a1b2c3d4e', width: 1536, height: 2048 },
+      { id: '3c4d5e6f-7a8b-4c9d-8e0f-1a2b3c4d5e6f', width: 2048, height: 1536 },
+    ]);
+    expect(parseMessageBody(messageCreatedImage.body)).toMatchObject({
+      text: '',
+      image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', width: 2048, height: 1536 },
+    });
+    expect(parseMessageBody(messageCreated.body).image).toBeNull();
+    expect(imageUnusable.status).toBe(422);
+  });
+
   it('reads the feed changes fixtures', () => {
     const changes = parseMessageChanges(changesDefault.body);
 
@@ -124,6 +144,15 @@ describe('the diaries contract validator', () => {
     ['an edit date that is not an instant', { ...message, editedAt: 'agora' }],
     ['a string flag', { ...message, canReport: 'no' }],
     ['a numeric author', { ...message, author: { nickname: 1 } }],
+    ['no image key', { ...Object.fromEntries(Object.entries(message).filter(([key]) => key !== 'image')) }],
+    ['an image without its size', { ...message, image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7' } }],
+    ['an image with an extra key', { ...message, image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', width: 1, height: 1, url: 'x' } }],
+    ['an image id in upper case', { ...message, image: { id: '7C9E6679-7425-40DE-944B-E07FC1F90AE7', width: 1, height: 1 } }],
+    ['an image id that is not a UUID', { ...message, image: { id: 'foto', width: 1, height: 1 } }],
+    ['an image of no width', { ...message, image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', width: 0, height: 1 } }],
+    ['an image over 4096 pixels', { ...message, image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', width: 1, height: 4097 } }],
+    ['an image of a fractional size', { ...message, image: { id: '7c9e6679-7425-40de-944b-e07fc1f90ae7', width: 1.5, height: 1 } }],
+    ['an image that is a string', { ...message, image: 'foto.jpg' }],
   ])('refuses a message with %s', (_case, value) => {
     expect(() => parseMessage(value)).toThrow(DiariesContractError);
   });
