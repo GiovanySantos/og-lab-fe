@@ -32,6 +32,7 @@ import unavailable from '../../contracts/data/v1/unavailable.json';
 import usageDefault from '../../contracts/data/v1/usage.default.json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { isMockAdmin } from './mockDirectory';
+import { refuseBySecondFactor } from './secondFactorGate';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
 /**
@@ -83,6 +84,10 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
     const account = mockAccountOf(bearerToken(request));
     if (account === null || !isMockAdmin(account)) {
       return fixtureResponse(forbidden);
+    }
+    const gated = refuseBySecondFactor(bearerToken(request), account.id);
+    if (gated !== null) {
+      return gated;
     }
     const scenario = scenarios.data;
     return scenario === 'error' || scenario === 'forbidden' || scenario === 'rate-limited'

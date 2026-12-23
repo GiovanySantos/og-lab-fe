@@ -7,4 +7,8 @@ Decided by: owner (approved the prototype and proposal of 2026-12-22, «comece»
 - **When it becomes required** is kept per environment in og-lab-be's database: 7 days after its migration ran there. The owner can move it.
 - **Password changes need the code** from an admin with a device, since Supabase refuses a new password from a session that has not confirmed one: `POST /session/password` and `POST /profile/password` answer `code-required.json` then.
 - **No recovery codes and no recovery by e-mail.** The ways back are the second device, another admin's removal (audited), and the Supabase dashboard.
-- The screens follow the prototype in the project's files (`mfa-admins/`), built in their own change.
+- The screens follow the prototype in the project's files (`mfa-admins/`), described in [specs/second-factor.md](../specs/second-factor.md):
+  - **Perfil**: the row «Verificação em duas etapas» sits inside the «Senha» tile, with «Ativar» or «Gerenciar» opening one dialog for the devices, instead of the prototype's tile of its own, because the profile grid does not scroll on desktop and a fifth tile would not fit.
+  - **The sign-in step** comes after the password only for an admin with a device; an admin with no device, or a status the app cannot read, goes on, and the gates ask again.
+  - **The gate** stands in front of «Gestão» (panel and «Pessoas») and «Dados»; «Denúncias» stays outside, as the contract leaves it.
+  - **Another admin's removal** lives in the person's record in «Pessoas», only for other accounts holding `admin`, never on one's own.

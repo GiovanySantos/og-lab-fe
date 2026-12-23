@@ -326,6 +326,15 @@ Either way the card itself is never interactive: no link around it, no `role="bu
 - Paste and password managers always work: no `maxLength`, no paste blocking; a phrase too long gets «Essa senha é longa demais. O limite é de 72 caracteres; letras com acento e emojis contam como mais de um.». The form also holds the account's e-mail in a hidden, read-only `autoComplete="username"` field, so a password manager files the new password under the right account.
 - The new password never reaches the query client: like the login's credentials, it travels through a ref.
 
+## Second factor (admins)
+
+The admins' authenticator code (`src/features/secondFactor/`, [specs/second-factor.md](specs/second-factor.md)) reuses the kit; these rules are its own.
+
+- **The code field** is one `TextField` «Código de 6 dígitos», `inputmode="numeric"` (the phone's number pad), `autocomplete="one-time-code"` (the system offers the code), `maxLength` 7 so «123 456» fits; never six separate boxes, which break paste, password managers and screen readers. Spaces are dropped; anything but six digits is a field error before any request. A wrong code clears the field and focuses it. With more than one device, a `fieldset` «Aparelho» of radios comes before the field, the first device chosen.
+- **On the sign-in panel** the step takes the login's place in `AuthLayout` (full-width buttons, h1 by `PageTitle` with its own `focusKey`, so focus moves to «Confirme que é você» and to «Sem acesso ao autenticador»). In «Gestão» and «Dados» the gate is a `Tile`, `dark` for the code and `gold` for the activation, under an h1 for screen readers named by the area.
+- **The QR code** is an `<img>` of the server's SVG, 176 px on an `off-white` square with 8 px of padding and rounded corners, so it scans on the dark theme; the key under it is `font-mono` in groups of four, `break-all`, with its warning in `green-gray`.
+- **A missing backup device** is an `alert` `Panel` in the dialog, never a toast: it stays while there is one device. Removing another admin's verification is a `danger` `ConfirmDialog`, focus on «Cancelar».
+
 ## Gestão
 
 The staff area (`src/features/gestao/`, `/gestao`), for admins only: anyone else gets the not-found page, with no `/admin` request. Since 2026-12-11 (owner, proposal P1 «Painel com resumo») `/gestao` is a panel in the mosaic look and every action opens a dialog over it; «Pessoas» (`/gestao/pessoas`) and «Denúncias» (`/gestao/denuncias`) stay as full screens the panel leads to, each headed by `GestaoHeader`: `PageHeader` with «← Gestão» back to the panel, the h1 and the subtitle. `/gestao/cargos` and `/gestao/aulas-ao-vivo` lead back to the panel.

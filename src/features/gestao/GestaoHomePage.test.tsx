@@ -112,6 +112,8 @@ describe('/gestao: the panel', () => {
       'GET /admin/media/space',
       'GET /admin/reports',
       'GET /admin/roles',
+      // The second factor gate (contracts/second-factor/v1/) reads the session's level first.
+      'GET /admin/second-factor',
     ]);
   });
 });

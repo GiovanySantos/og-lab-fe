@@ -1,6 +1,8 @@
 import createDefault from '../../contracts/session/v1/create.default.json';
 import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
-import { type AuthChange, type AuthClient, type SignedInUser, createSessionClient } from '../features/auth/authClient';
+import { type AuthChange, type AuthClient, type SignedInUser, createSessionClient, sessionPaths } from '../features/auth/authClient';
+import { parseSessionBody } from '../features/auth/authContract';
+import { sessionRequest } from '../features/auth/sessionRequest';
 import { brunoId, findMockAccount } from '../mocks/mockDirectory';
 import { endMockSession, issueMockSession } from '../mocks/sessionHandlers';
 import { disposeAfterTest } from './disposables';
@@ -58,6 +60,23 @@ export function createFakeAuthClient(person: TestPerson | null): AuthClient {
     verifyEmailLink: () => {
       session = openSession('student');
       return Promise.resolve({ ok: true, user: { ...session.user, mustChangePassword: true } });
+    },
+    // Through the session mock, so the code is checked and the new `aal2` token is the mock's.
+    confirmSecondFactor: async (factorId, code) => {
+      const before = session;
+
+      if (before === null) {
+        return { ok: false, failure: 'unavailable' };
+      }
+
+      const { status, data } = await sessionRequest(sessionPaths.secondFactor, { factorId, code }, before.token, 5000);
+      const body = status === 200 ? parseSessionBody(data) : null;
+
+      if (body === null) {
+        return { ok: false, failure: status === 422 ? 'codeInvalid' : 'unavailable' };
+      }
+      session = { token: body.accessToken, user: before.user };
+      return { ok: true };
     },
     getAccessToken: () => Promise.resolve(session?.token ?? null),
     reportUnauthorized: (rejectedToken) => {

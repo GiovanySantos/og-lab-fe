@@ -16,6 +16,7 @@ import { byStart, classesSeenWith, roleSetKey, toRoleIds, toggled } from '../rol
 import { DeactivateDialog, ReactivateDialog, ResetPasswordDialog } from './AccountActionDialogs';
 import { AccountStatusChip } from './AccountList';
 import { personName, useAccountCache } from './useAccountCache';
+import { AccountSecondFactor } from '../../secondFactor/AccountSecondFactor';
 
 interface PersonDialogProps {
   readonly account: AdminAccount;
@@ -233,6 +234,9 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
                 </>
               )}
             </section>
+            {!own && account.roleIds.includes(adminRoleId) && (
+              <AccountSecondFactor accountId={account.id} name={personName(account)} onDone={onDone} />
+            )}
           </div>
         </div>
       </FormDialog>

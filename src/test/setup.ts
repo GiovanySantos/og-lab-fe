@@ -11,6 +11,7 @@ import { resetMockMedia } from '../mocks/mediaHandlers';
 import { resetMockDirectory } from '../mocks/mockDirectory';
 import { resetMockPartners } from '../mocks/partnersHandlers';
 import { resetMockProfiles } from '../mocks/profileHandlers';
+import { resetMockSecondFactor } from '../mocks/secondFactorStore';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { disposeTestResources } from './disposables';
 import { installDialogPolyfill, installPopoverPolyfill } from './dialogPolyfill';
@@ -48,6 +49,7 @@ afterEach(async () => {
   await disposeTestResources();
   resetMockSessions();
   resetMockDirectory();
+  resetMockSecondFactor();
   resetMockAccess();
   resetMockProfiles();
   resetMockMedia();
