@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { ErrorMessage } from '../../components/QueryStates';
 import { Tile, TileTitle } from '../../components/Tile';
 import { TextLink } from '../../components/TextLink';
+import { DiaryIcon } from '../diarios/diaryIcons';
 import { feedMessages, formatDiaryInstant, useDiaryMessages, usePinnedDiary } from '../diarios/api/diariesApi';
 import type { Diary } from '../diarios/api/diariesContract';
 import { NewDot, StrainChips } from '../diarios/diaryParts';
@@ -145,7 +146,15 @@ function LastMessage({ id, diaryId }: { readonly id: string; readonly diaryId: s
         <span className="text-sm">Ainda não há mensagens.</span>
       ) : (
         <>
-          <span className="line-clamp-3 leading-6 wrap-anywhere">{last.text}</span>
+          {last.text === '' ? (
+            // A message that is only a photo: its text is empty (readings chosen 19).
+            <span className="inline-flex items-center gap-1.5 leading-6">
+              <DiaryIcon name="image" size={20} />
+              Foto
+            </span>
+          ) : (
+            <span className="line-clamp-3 leading-6 wrap-anywhere">{last.text}</span>
+          )}
           <span className="mt-auto text-sm wrap-break-word text-green-gray">
             @{last.author.nickname} ·{' '}
             <time dateTime={last.createdAt}>{formatDiaryInstant(last.createdAt)}</time>

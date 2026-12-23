@@ -84,6 +84,11 @@ export function imagePath(id: string): string {
 export const mediaRefusals = {
   tooLarge: { status: 413, error: 'The image is too large.' },
   invalidImage: { status: 422, error: 'The file is not an accepted image.' },
+  forbidden: { status: 403, error: 'This request cannot send images.' },
+  /** Reading 8: uploads are paused near the free tier. */
+  paused: { status: 507, error: 'Uploads are paused.' },
+  /** Reading 8: a decision that would leave the uploads paused with `held` false. */
+  ceilingTooLow: { status: 422, error: 'The ceiling leaves uploads paused.' },
 } as const;
 
 export type MediaRefusal = keyof typeof mediaRefusals;
@@ -93,12 +98,19 @@ export function isMediaRefusal(error: unknown, refusal: MediaRefusal): boolean {
   return isContractError(error, status, message);
 }
 
+/** A chosen file this browser cannot open as an image (`UnreadableImageError`), before any upload. */
+export const imageUnreadableMessage = 'Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.';
+
+/** The types a member may choose: HEIC and HEIF are converted where the browser can read them (reading 5). */
+export const imageAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
+
 /** Every text `mediaFailureMessage` can return. */
 export const mediaFailureMessages = [
   'A imagem é grande demais.',
   'Este arquivo não é uma imagem aceita. Use JPEG, PNG ou WebP.',
   'Muitas imagens seguidas. Aguarde um pouco e tente de novo.',
   'Não foi possível enviar a imagem.',
+  'O envio de imagens está pausado enquanto a equipe revisa o espaço.',
 ] as const;
 
 /** The pt-BR text for a failed upload (reading 7); the server's text is never shown. */
@@ -109,8 +121,129 @@ export function mediaFailureMessage(error: unknown): string {
   if (isMediaRefusal(error, 'invalidImage')) {
     return mediaFailureMessages[1];
   }
+  if (isMediaRefusal(error, 'paused')) {
+    return mediaFailureMessages[4];
+  }
   if (error instanceof HttpError && error.status === 429) {
     return mediaFailureMessages[2];
   }
   return mediaFailureMessages[3];
+}
+
+/** `uploads.open.json`, `uploads.paused.json`: whether a member may send an image now (reading 8). */
+export interface UploadsStatus {
+  readonly paused: boolean;
+}
+
+/** `GET /media/uploads`: `{ "uploads": { "paused" } }`. */
+export function parseUploadsStatus(data: unknown): UploadsStatus {
+  if (!hasExactKeys(data, ['uploads'])) {
+    return fail('An uploads body');
+  }
+  const uploads = data['uploads'];
+  if (!hasExactKeys(uploads, ['paused']) || typeof uploads['paused'] !== 'boolean') {
+    return fail('The uploads status');
+  }
+  return { paused: uploads['paused'] };
+}
+
+export const mediaEnvs = ['prod', 'beta'] as const;
+export type MediaEnv = (typeof mediaEnvs)[number];
+
+/** `paused` from 90 % of the ceiling or while held, `warning` from 80 %, `open` below (reading 8). */
+export const spaceStates = ['open', 'warning', 'paused'] as const;
+export type SpaceState = (typeof spaceStates)[number];
+
+/** An admin's decision: the ceiling they set and whether they held the uploads. */
+export interface SpaceDecision {
+  /** The admin's display name, `""` without one. */
+  readonly by: string;
+  readonly at: string;
+  readonly ceilingBytes: number;
+  readonly held: boolean;
+}
+
+/** The environment's image space (`space.default.json`, `space.warning.json`, `space.paused.json`). */
+export interface MediaSpace {
+  readonly env: MediaEnv;
+  readonly usedBytes: number;
+  readonly ceilingBytes: number;
+  readonly state: SpaceState;
+  readonly held: boolean;
+  readonly lastDecision: SpaceDecision | null;
+}
+
+/** The ceilings `PUT /admin/media/space` accepts, in bytes: 1 GB to 100 GB. */
+export const spaceCeilingLimits = { min: 1_000_000_000, max: 100_000_000_000 } as const;
+
+function wholeBytes(value: unknown, min: number, what: string): number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= min ? value : fail(what);
+}
+
+function held(value: unknown): boolean {
+  return typeof value === 'boolean' ? value : fail('A hold');
+}
+
+function decision(value: unknown): SpaceDecision | null {
+  if (value === null) {
+    return null;
+  }
+  if (!hasExactKeys(value, ['by', 'at', 'ceilingBytes', 'held'])) {
+    return fail('A space decision');
+  }
+  const { by, at } = value;
+  if (typeof by !== 'string') {
+    return fail('The author of a decision');
+  }
+  if (typeof at !== 'string' || Number.isNaN(Date.parse(at))) {
+    return fail('The time of a decision');
+  }
+  return { by, at, ceilingBytes: wholeBytes(value['ceilingBytes'], 1, 'The ceiling of a decision'), held: held(value['held']) };
+}
+
+const spaceKeys = ['env', 'usedBytes', 'ceilingBytes', 'state', 'held', 'lastDecision'] as const;
+
+/** `GET` and `PUT /admin/media/space`: `{ "space": … }`. */
+export function parseMediaSpace(data: unknown): MediaSpace {
+  if (!hasExactKeys(data, ['space'])) {
+    return fail('A space body');
+  }
+  const space = data['space'];
+  if (!hasExactKeys(space, spaceKeys)) {
+    return fail('A space');
+  }
+  return {
+    env: mediaEnvs.find((option) => option === space['env']) ?? fail('A space environment'),
+    usedBytes: wholeBytes(space['usedBytes'], 0, 'A space in use'),
+    ceilingBytes: wholeBytes(space['ceilingBytes'], 1, 'A ceiling'),
+    state: spaceStates.find((option) => option === space['state']) ?? fail('A space state'),
+    held: held(space['held']),
+    lastDecision: decision(space['lastDecision']),
+  };
+}
+
+/** Every text `spaceFailureMessage` can return. */
+export const spaceFailureMessages = [
+  'Esse teto ainda deixa os envios pausados. Escolha um teto maior ou mantenha pausado.',
+  'Sua conta não tem acesso à gestão.',
+  'Confira o teto e tente de novo.',
+  'Muitas ações seguidas. Aguarde um minuto e tente de novo.',
+  'Não foi possível salvar agora. Tente de novo em instantes.',
+] as const;
+
+/** The pt-BR text for a refused or failed decision on the space; the server's text is never shown. */
+export function spaceFailureMessage(error: unknown): string {
+  if (isMediaRefusal(error, 'ceilingTooLow')) {
+    return spaceFailureMessages[0];
+  }
+  if (isMediaRefusal(error, 'forbidden')) {
+    return spaceFailureMessages[1];
+  }
+  if (error instanceof HttpError && error.status === 400) {
+    return spaceFailureMessages[2];
+  }
+  if (error instanceof HttpError && error.status === 429) {
+    return spaceFailureMessages[3];
+  }
+  return spaceFailureMessages[4];
 }

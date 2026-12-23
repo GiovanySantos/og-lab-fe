@@ -99,6 +99,10 @@ async function openNorthern() {
   const view = renderRoute('/diarios');
   const tile = await diaryTile('Northern Lights no armário');
   await within(tile).findByText(/Semana 3 de vega/);
+  // The feed's three photos have arrived, so nothing changes under a test that compares layouts.
+  await waitFor(() => {
+    expect(within(tile).getAllByRole('button', { name: /^Foto de @/ })).toHaveLength(3);
+  });
   return { ...view, tile };
 }
 
@@ -143,7 +147,9 @@ describe('the diaries page, side by side', () => {
       return;
     }
     expect(within(own).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Editar', 'Apagar']);
-    expect(within(other).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+    // Cobalo's message carries a photo: the photo itself is a button that opens the viewer.
+    expect(within(other).getAllByRole('button')[0]).toHaveAccessibleName('Foto de @cobalo, ampliar');
+    expect(within(other).getAllByRole('button').slice(1).map((button) => button.getAttribute('aria-label'))).toEqual([
       'Apagar',
       'Denunciar',
     ]);

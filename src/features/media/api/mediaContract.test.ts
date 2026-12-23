@@ -2,13 +2,21 @@ import { describe, expect, it } from 'vitest';
 
 import imageDefault from '../../../../contracts/media/v1/image.default.json';
 import invalidImage from '../../../../contracts/media/v1/invalid-image.json';
+import forbidden from '../../../../contracts/media/v1/forbidden.json';
 import invalidInput from '../../../../contracts/media/v1/invalid-input.json';
 import notFound from '../../../../contracts/media/v1/not-found.json';
+import paused from '../../../../contracts/media/v1/paused.json';
 import rateLimited from '../../../../contracts/media/v1/rate-limited.json';
+import ceilingTooLow from '../../../../contracts/media/v1/space.ceiling-too-low.json';
+import spaceDefault from '../../../../contracts/media/v1/space.default.json';
+import spacePaused from '../../../../contracts/media/v1/space.paused.json';
+import spaceWarning from '../../../../contracts/media/v1/space.warning.json';
 import tooLarge from '../../../../contracts/media/v1/too-large.json';
 import unavailable from '../../../../contracts/media/v1/unavailable.json';
 import uploadAvatar from '../../../../contracts/media/v1/upload.avatar.json';
 import uploadDefault from '../../../../contracts/media/v1/upload.default.json';
+import uploadsOpen from '../../../../contracts/media/v1/uploads.open.json';
+import uploadsPaused from '../../../../contracts/media/v1/uploads.paused.json';
 import { HttpError, NetworkError } from '../../../lib/httpErrors';
 import {
   MediaContractError,
@@ -18,7 +26,11 @@ import {
   mediaFailureMessages,
   mediaLimits,
   mediaRefusals,
+  parseMediaSpace,
   parseUploadedImage,
+  parseUploadsStatus,
+  spaceFailureMessage,
+  spaceFailureMessages,
 } from './mediaContract';
 
 const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
@@ -70,5 +82,65 @@ describe('contracts/media/v1', () => {
     expect(mediaFailureMessage(refusal(unavailable))).toBe(mediaFailureMessages[3]);
     expect(mediaFailureMessage(refusal(invalidInput))).toBe(mediaFailureMessages[3]);
     expect(mediaFailureMessage(new NetworkError('down'))).toBe(mediaFailureMessages[3]);
+    expect(mediaFailureMessage(refusal(paused))).toBe('O envio de imagens está pausado enquanto a equipe revisa o espaço.');
+  });
+});
+
+describe('contracts/media/v1, reading 8: the uploads pause', () => {
+  it('reads both uploads fixtures and refuses any other shape', () => {
+    expect(parseUploadsStatus(uploadsOpen.body)).toEqual({ paused: false });
+    expect(parseUploadsStatus(uploadsPaused.body)).toEqual({ paused: true });
+
+    expect(() => parseUploadsStatus({ paused: true })).toThrow(MediaContractError);
+    expect(() => parseUploadsStatus({ uploads: { paused: 'yes' } })).toThrow(MediaContractError);
+    expect(() => parseUploadsStatus({ uploads: { paused: true, since: null } })).toThrow(MediaContractError);
+  });
+
+  it('reads the three space fixtures as they are', () => {
+    expect(parseMediaSpace(spaceDefault.body)).toEqual(spaceDefault.body.space);
+    expect(parseMediaSpace(spaceWarning.body)).toEqual(spaceWarning.body.space);
+    expect(parseMediaSpace(spacePaused.body)).toEqual(spacePaused.body.space);
+  });
+
+  it('refuses a space that says more or less than the contract', () => {
+    const space = spacePaused.body.space;
+    const decision = space.lastDecision;
+    const off = (change: object) => () => parseMediaSpace({ space: { ...space, ...change } });
+    const offDecision = (change: object) => off({ lastDecision: { ...decision, ...change } });
+
+    expect(() => parseMediaSpace({ media: space })).toThrow(MediaContractError);
+    expect(off({ extra: 1 })).toThrow(MediaContractError);
+    expect(off({ env: 'staging' })).toThrow(MediaContractError);
+    expect(off({ usedBytes: -1 })).toThrow(MediaContractError);
+    expect(off({ usedBytes: 1.5 })).toThrow(MediaContractError);
+    expect(off({ ceilingBytes: 0 })).toThrow(MediaContractError);
+    expect(off({ ceilingBytes: '9000000000' })).toThrow(MediaContractError);
+    expect(off({ state: 'blocked' })).toThrow(MediaContractError);
+    expect(off({ held: 'no' })).toThrow(MediaContractError);
+    expect(off({ lastDecision: {} })).toThrow(MediaContractError);
+    expect(offDecision({ by: null })).toThrow(MediaContractError);
+    expect(offDecision({ at: 'ontem' })).toThrow(MediaContractError);
+    expect(offDecision({ at: 1 })).toThrow(MediaContractError);
+    expect(offDecision({ ceilingBytes: 0 })).toThrow(MediaContractError);
+    expect(offDecision({ held: null })).toThrow(MediaContractError);
+    expect(parseMediaSpace({ space: { ...space, usedBytes: 0, env: 'beta' } }).env).toBe('beta');
+    expect(parseMediaSpace({ space: { ...space, lastDecision: { ...decision, by: '' } } }).lastDecision?.by).toBe('');
+  });
+
+  it('pins the pause and the refused ceiling to the fixtures, and says each in Portuguese', () => {
+    expect(mediaRefusals.paused).toEqual({ status: paused.status, error: paused.body.error });
+    expect(mediaRefusals.ceilingTooLow).toEqual({ status: ceilingTooLow.status, error: ceilingTooLow.body.error });
+    expect(mediaRefusals.forbidden).toEqual({ status: forbidden.status, error: forbidden.body.error });
+    expect(isMediaRefusal(refusal(ceilingTooLow), 'invalidImage')).toBe(false);
+    expect(isMediaRefusal(refusal(invalidImage), 'ceilingTooLow')).toBe(false);
+
+    expect(spaceFailureMessage(refusal(ceilingTooLow))).toBe(
+      'Esse teto ainda deixa os envios pausados. Escolha um teto maior ou mantenha pausado.',
+    );
+    expect(spaceFailureMessage(refusal(forbidden))).toBe('Sua conta não tem acesso à gestão.');
+    expect(spaceFailureMessage(refusal(invalidInput))).toBe(spaceFailureMessages[2]);
+    expect(spaceFailureMessage(refusal(rateLimited))).toBe(spaceFailureMessages[3]);
+    expect(spaceFailureMessage(refusal(unavailable))).toBe(spaceFailureMessages[4]);
+    expect(spaceFailureMessage(new NetworkError('down'))).toBe(spaceFailureMessages[4]);
   });
 });

@@ -70,3 +70,38 @@ export function parseFeedChanges<T>(data: unknown, parseItem: (value: unknown) =
     deletedIds: deletedIds.filter((id): id is string => typeof id === 'string'),
   };
 }
+
+/**
+ * The image of a message (`contracts/diaries/v1/`, readings chosen 19): media v1's id and its
+ * size in pixels, so the screen reserves its room before the bytes arrive.
+ */
+export interface MessageImage {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** The largest side media v1 accepts (`contracts/media/v1/`, «Limits»). */
+const maxImageSide = 4096;
+const imageIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+function isImageSide(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= maxImageSide;
+}
+
+/** A message's `image`: `null`, or exactly `{ id, width, height }`. */
+export function parseMessageImage(value: unknown, what: string): MessageImage | null {
+  if (value === null) {
+    return null;
+  }
+  if (!hasExactKeys(value, ['id', 'width', 'height'])) {
+    throw new DiariesContractError(`${what} whose image is not null or exactly «id», «width» and «height»`);
+  }
+
+  const { id, width, height } = value;
+
+  if (typeof id !== 'string' || !imageIdPattern.test(id) || !isImageSide(width) || !isImageSide(height)) {
+    throw new DiariesContractError(`${what} whose image has an off-contract id or size`);
+  }
+  return { id, width, height };
+}

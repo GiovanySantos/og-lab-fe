@@ -26,9 +26,13 @@ const privateDiaryScreen = '/public/diaries/8c1d2e3f-5a6b-4c7d-9e8f-0a1b2c3d4e5f
 /** «Denúncias»: @bruno's message, an admin's, which offers no suspension. */
 const adminReportScreen = '/gestao/denuncias/00000000-0000-4000-8000-0000000000e7';
 
+/** «Denúncias»: @cobalo's message with a photo and its caption (diaries v1, readings chosen 19). */
+const photoReportScreen = '/gestao/denuncias/b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
+  '/perfil?session=remember&media=paused',
   '/?session=remember',
   '/?session=admin&rules=pending',
   '/?session=remember&profile=unnamed',
@@ -49,9 +53,12 @@ const screens: readonly string[] = [
   '/gestao?session=admin',
   '/gestao?session=admin&reports=empty',
   '/gestao?session=admin&admin=error',
+  '/gestao?session=admin&media=warning',
+  '/gestao?session=admin&media=paused',
   '/gestao/pessoas?session=admin',
   '/gestao/denuncias?session=admin',
   `${adminReportScreen}?session=admin`,
+  `${photoReportScreen}?session=admin`,
   '/gestao/denuncias?session=admin&reports=empty',
   '/gestao/denuncias?session=admin&reports=error',
   '/?session=remember&pinned=none',
@@ -315,6 +322,7 @@ const gestaoDialogs: readonly { readonly name: string; readonly clicks: readonly
   { name: 'Acesso às aulas ao vivo', clicks: ['^Editar acesso'] },
   { name: 'Mensagem denunciada', clicks: ['^Vendo sementes'] },
   { name: 'Suspender', clicks: ['^Vendo sementes', '^Suspender @'] },
+  { name: 'Espaço de imagens e vídeos', clicks: ['^Revisar'] },
 ];
 
 /** Whether the panel shows a button for each dialog's first click. */

@@ -139,7 +139,7 @@ export function exportedImageFiles(data: AccountExport, now: Date): readonly { r
 }
 
 /**
- * Reads each of the export's own images (media v1, reading 8), one at a time to stay within the
+ * Reads each of the export's own images (media v1, reading 9), one at a time to stay within the
  * reads' limit. An image deleted or expired since the export answers 404 and is left out; any
  * other failure fails the whole export, so no archive is saved with files silently missing.
  */
