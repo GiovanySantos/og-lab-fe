@@ -1,7 +1,8 @@
 import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
 import { isCursor, isFeedVersion, isInstant } from '../../diarios/api/diaryFields';
-import { cleanText, textLength } from '../../diarios/api/diariesContract';
+import { cleanText, imageUnusableMessage, textLength } from '../../diarios/api/diariesContract';
+import { type MessageImage, readMessageImage } from '../../media/api/messageImage';
 import { invalidInputMessage } from '../../perfil/api/profileContract';
 
 /*
@@ -69,11 +70,14 @@ export interface Discussion {
   readonly can: DiscussionAbilities;
 }
 
-/** A message of a discussion's feed; a removed one has `text: null` and every flag `false`. */
+/** A message of a discussion's feed; a removed one has `text` and `image` `null` and every flag `false`. */
 export interface DiscussionMessage {
   readonly id: string;
   readonly author: { readonly nickname: string };
+  /** `""` for a message that is only an image; `null` once removed. */
   readonly text: string | null;
+  /** The message's one image, or `null` (readings chosen 15). */
+  readonly image: MessageImage | null;
   readonly createdAt: string;
   readonly editedAt: string | null;
   readonly isOpening: boolean;
@@ -245,6 +249,7 @@ const messageKeys = [
   'id',
   'author',
   'text',
+  'image',
   'createdAt',
   'editedAt',
   'isOpening',
@@ -257,9 +262,10 @@ const messageKeys = [
 
 export function parseDiscussionMessage(value: unknown): DiscussionMessage {
   if (!hasExactKeys(value, messageKeys)) {
-    throw new DiscussionsContractError('A message without exactly its eleven keys');
+    throw new DiscussionsContractError('A message without exactly its twelve keys');
   }
 
+  const image = readMessageImage(value['image']);
   const { id, text, createdAt, editedAt, isOpening, removed, canEdit, canDelete, canReport, canRemove } = value;
   const flags = [isOpening, removed, canEdit, canDelete, canReport, canRemove];
 
@@ -272,10 +278,14 @@ export function parseDiscussionMessage(value: unknown): DiscussionMessage {
   if (removed === true ? text !== null || canEdit === true || canDelete === true || canReport === true || canRemove === true : typeof text !== 'string') {
     throw new DiscussionsContractError('A removed message with text or abilities, or a message without text');
   }
+  if (image === undefined || (removed === true && image !== null)) {
+    throw new DiscussionsContractError('A message whose image is off-contract, or a removed message with an image');
+  }
   return {
     id,
     author: parseNickname(value['author']),
     text: typeof text === 'string' ? text : null,
+    image,
     createdAt,
     editedAt,
     isOpening: isOpening === true,
@@ -383,6 +393,7 @@ export const discussionRefusals = {
   locked: { status: 409, error: 'The discussion is locked.' },
   hasReplies: { status: 409, error: 'The discussion has replies by others.' },
   pinsFull: { status: 409, error: 'Too many pinned feeds.' },
+  imageUnusable: { status: 422, error: 'The image cannot be attached.' },
 } as const;
 
 export type DiscussionRefusal = keyof typeof discussionRefusals;
@@ -401,12 +412,22 @@ export const discussionFailureTexts = {
   locked: 'Discussão trancada pela moderação.',
   hasReplies: 'Outras pessoas já responderam. Agora só a moderação pode remover esta discussão.',
   pinsFull: 'Você já tem 10 feeds fixados no Início. Desafixe um antes.',
+  imageUnusable: imageUnusableMessage,
   invalidInput: invalidInputMessage,
   rateLimited: 'Muitas ações seguidas. Aguarde um minuto e tente de novo.',
   unavailable: 'Não foi possível concluir agora. Tente de novo em instantes.',
 } as const;
 
-const refusalOrder: readonly DiscussionRefusal[] = ['notFound', 'forbidden', 'stale', 'nicknameRequired', 'locked', 'hasReplies', 'pinsFull'];
+const refusalOrder: readonly DiscussionRefusal[] = [
+  'notFound',
+  'forbidden',
+  'stale',
+  'nicknameRequired',
+  'locked',
+  'hasReplies',
+  'pinsFull',
+  'imageUnusable',
+];
 
 /** The pt-BR text for a failed discussions request. */
 export function discussionFailureMessage(error: unknown): string {
@@ -428,6 +449,7 @@ export const discussionTitleMin = 3;
 export const discussionTitleMax = 120;
 export const topicsMax = 3;
 export const removalReasonMax = 500;
+export { type MessageImage } from '../../media/api/messageImage';
 export { messageMax, messageTextError, messageTextMessages, cleanText, textLength } from '../../diarios/api/diariesContract';
 
 const hasForbiddenCharacter = (value: string) => /[\p{Cc}\p{Cf}]/u.test(value);

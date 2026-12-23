@@ -131,7 +131,10 @@ export interface DiscussionDraft {
   readonly forumId: string;
   readonly topicIds: readonly string[];
   readonly title: string;
+  /** `""` beside an image. */
   readonly text: string;
+  /** A pending `message` image of media v1 the opening message carries (readings chosen 15), or `null`. */
+  readonly imageId: string | null;
 }
 
 /** The moderation flags and forum a `PUT .../moderation` saves, the current values for what stays. */
@@ -148,8 +151,12 @@ export const discussionsApi = {
     requestJson('GET', discussionPaths.pinned, { parse: parsePinnedDiscussions, signal }),
   changes: (id: string, since: string | null, signal: AbortSignal): Promise<DiscussionFeedChanges> =>
     requestJson('GET', withQuery(discussionPaths.changes(id), { since }), { parse: parseDiscussionChanges, signal }),
-  create: (draft: DiscussionDraft): Promise<Discussion> =>
-    requestJson('POST', discussionPaths.list, { body: draft, parse: parseDiscussionBody, signal: writeSignal() }),
+  create: ({ imageId, ...fields }: DiscussionDraft): Promise<Discussion> =>
+    requestJson('POST', discussionPaths.list, {
+      body: imageId === null ? fields : { ...fields, imageId },
+      parse: parseDiscussionBody,
+      signal: writeSignal(),
+    }),
   remove: (id: string): Promise<null> =>
     requestJson('DELETE', discussionPaths.discussion(id), { parse: parseNoContent, signal: writeSignal() }),
   setStatus: (id: string, status: DiscussionStatus, answerMessageId: string | null): Promise<Discussion> =>
@@ -162,9 +169,10 @@ export const discussionsApi = {
     requestJson('PUT', discussionPaths.pin(id), { body: { pinned }, parse: parseDiscussionBody, signal: writeSignal() }),
   markRead: (id: string): Promise<null> =>
     requestJson('POST', discussionPaths.read(id), { parse: parseNoContent, signal: writeSignal() }),
-  send: (id: string, text: string): Promise<DiscussionMessage> =>
+  /** Posts a reply; with `imageId`, a pending `message` image of media v1 it attaches (readings chosen 15). */
+  send: (id: string, text: string, imageId: string | null = null): Promise<DiscussionMessage> =>
     requestJson('POST', discussionPaths.messages(id), {
-      body: { text },
+      body: imageId === null ? { text } : { text, imageId },
       parse: parseDiscussionMessageBody,
       signal: writeSignal(),
     }),

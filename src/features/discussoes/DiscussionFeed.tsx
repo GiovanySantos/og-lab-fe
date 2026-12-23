@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { useReachEdge } from '../../lib/useReachEdge';
+import { PhotoMark, PhotoMessageBody } from '../media/MessagePhoto';
 import { formatDiaryDay, formatDiaryTime } from '../diarios/api/diaryDates';
 import { authorTone } from '../diarios/authorTones';
 import { BodyState, Chip, DayDivider, FeedArrivals, NicknameAvatar } from '../diarios/diaryParts';
@@ -181,7 +182,10 @@ interface MessageRowProps {
 /**
  * One message: the avatar and the bubble in its author's tone, with «Abertura» on the first and
  * «Resposta» on the one that solved it (ringed), and the actions the reader may use beside it,
- * shown on hover and on focus. A removed message keeps only its place.
+ * shown on hover and on focus. A message with a photo is the photo itself, frameless, with the
+ * marks over its top left corner and the time over its bottom right, and its text as a caption
+ * bubble under it (`PhotoMessageBody`, readings chosen 15). A removed message keeps only its
+ * place, with no photo.
  */
 function MessageRow({ message, isAnswer, canAnswer, onAction, onAnswer }: MessageRowProps) {
   if (message.removed || message.text === null) {
@@ -193,32 +197,49 @@ function MessageRow({ message, isAnswer, canAnswer, onAction, onAnswer }: Messag
   }
   const hasActions = message.canEdit || message.canDelete || message.canReport || message.canRemove || canAnswer;
 
+  const { image, text } = message;
+
   return (
     <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
       <NicknameAvatar nickname={message.author.nickname} />
-      <div
-        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border px-4 py-2.5 ${authorTone(message.author.nickname)} ${isAnswer ? 'border-success-green border-2' : 'border-transparent'}`}
-      >
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span title={`@${message.author.nickname}`} className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold">
-            @{message.author.nickname}
-          </span>
-          <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
-            {formatDiaryTime(message.createdAt)}
-          </time>
-          {message.isOpening && <Chip size="sm">Abertura</Chip>}
-          {isAnswer && (
-            <Chip size="sm">
-              <DiaryIcon name="check" size={14} />
-              Resposta
-            </Chip>
-          )}
-        </p>
-        <p className="whitespace-pre-wrap wrap-anywhere">
-          {message.text}
-          {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
-        </p>
-      </div>
+      {image !== null ? (
+        <PhotoMessageBody
+          message={{ ...message, text, image }}
+          highlight={isAnswer}
+          marks={
+            message.isOpening || isAnswer ? (
+              <>
+                {message.isOpening && <PhotoMark>Abertura</PhotoMark>}
+                {isAnswer && <PhotoMark icon={<DiaryIcon name="check" size={14} />}>Resposta</PhotoMark>}
+              </>
+            ) : undefined
+          }
+        />
+      ) : (
+        <div
+          className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border px-4 py-2.5 ${authorTone(message.author.nickname)} ${isAnswer ? 'border-success-green border-2' : 'border-transparent'}`}
+        >
+          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+            <span title={`@${message.author.nickname}`} className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold">
+              @{message.author.nickname}
+            </span>
+            <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
+              {formatDiaryTime(message.createdAt)}
+            </time>
+            {message.isOpening && <Chip size="sm">Abertura</Chip>}
+            {isAnswer && (
+              <Chip size="sm">
+                <DiaryIcon name="check" size={14} />
+                Resposta
+              </Chip>
+            )}
+          </p>
+          <p className="whitespace-pre-wrap wrap-anywhere">
+            {message.text}
+            {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
+          </p>
+        </div>
+      )}
       {hasActions && (
         <div className="flex flex-none gap-1 rounded-[1.125rem] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:absolute max-md:top-0.5 max-md:right-1 max-md:bg-forest-green [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-focus-within:pointer-events-auto forced-colors:opacity-100">
           {canAnswer && (

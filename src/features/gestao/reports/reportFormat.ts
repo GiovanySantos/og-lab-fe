@@ -102,14 +102,15 @@ export function ignoredMessage(entry: MessageReportEntry | PartnerReportEntry): 
 }
 
 /**
- * A queue row's words: the text it leads with (the message's, or a partner space's newest report),
+ * A queue row's words: the text it leads with (the message's, «Foto» for a message that is only a
+ * photo, or a partner space's newest report),
  * the line under it («@apelido · diário», «@apelido · fórum › discussão» or «nome · Parceiro ·
  * seção») and the instant it ends with (when the message was sent, or the newest report).
  */
 export function reportSummary(entry: ReportEntry): { readonly text: string; readonly line: string; readonly at: string } {
   return entry.source === 'partner'
     ? { text: newestPartnerReport(entry), line: `${entry.partner.name} · ${partnerSource(entry)}`, at: entry.lastReportedAt }
-    : { text: entry.text, line: `@${entry.author.nickname} · ${reportPlace(entry).name}`, at: entry.sentAt };
+    : { text: entry.text === '' && entry.image !== null ? 'Foto' : entry.text, line: `@${entry.author.nickname} · ${reportPlace(entry).name}`, at: entry.sentAt };
 }
 
 /** «Mensagem denunciada», or «Parceiro denunciado» for a reported partner space. */

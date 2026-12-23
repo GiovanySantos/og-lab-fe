@@ -20,6 +20,7 @@ import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { isMockAdmin } from './mockDirectory';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
+import discussionMessagesDefault from '../../contracts/discussions/v1/messages.default.json';
 import { mockPhotoLandscape, mockPhotoPortraitA, mockPhotoPortraitB } from './mockPhotos';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
@@ -75,15 +76,21 @@ interface KeptImage {
   readonly type: string;
 }
 
+/** The images of the fixtures' messages, the diaries' and the discussions' (readings chosen 19 and 15). */
+const fixtureImages: readonly ({ readonly id: string; readonly width: number; readonly height: number } | null)[] = [
+  ...messagesDefault.body.messages.map((message) => message.image),
+  ...discussionMessagesDefault.body.messages.map((message) => message.image),
+];
+
 /** The fixtures' message images answer a drawing of their shape, portrait or landscape. */
 const seededPhotos = new Map<string, KeptImage>(
-  messagesDefault.body.messages.flatMap((message, index) => {
-    if (message.image === null) {
+  fixtureImages.flatMap((image, index) => {
+    if (image === null) {
       return [];
     }
-    const portrait = message.image.height > message.image.width;
+    const portrait = image.height > image.width;
     const drawing = portrait ? (index % 2 === 0 ? mockPhotoPortraitB : mockPhotoPortraitA) : mockPhotoLandscape;
-    return [[message.image.id, { bytes: bytesOf(drawing), type: 'image/jpeg' }]];
+    return [[image.id, { bytes: bytesOf(drawing), type: 'image/jpeg' }]];
   }),
 );
 
@@ -104,7 +111,8 @@ export function isMockAvatar(id: string): boolean {
 }
 
 /**
- * Attaches a pending `message` image to a message (diaries v1, readings chosen 19): its size, or
+ * Attaches a pending `message` image to a message (diaries v1, readings chosen 19; discussions
+ * v1, readings chosen 15): its size, or
  * `null` for any id the mock did not hand out for a message or that a message already holds.
  */
 export function mockAttachMessageImage(id: string): { readonly id: string; readonly width: number; readonly height: number } | null {

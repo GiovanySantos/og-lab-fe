@@ -9,3 +9,5 @@ Decided by: the owner (from the approved «Diários» images prototype, 2026-12-
 - **Admins see reported images.** While a message has an open report, the admins read its image, so «Denúncias» shows it with the text.
 - Deleting a message deletes its image at once, whoever deletes it (media v1, readings chosen 3). A pause of the uploads stops new uploads only; an image already sent can still be posted. While paused (2026-12-22, uploads pause), the composer's «Anexar foto» is unavailable (`aria-disabled`, described by the pill) and a pill above the box says «Envio de fotos pausado enquanto a equipe revisa o espaço.»; text still sends. A photo chosen before the pause is uploaded only when the message is sent, so its refused upload (507) says «O envio de imagens está pausado enquanto a equipe revisa o espaço.», keeps the photo and the text, and reads the status again.
 - **Discussões come next with the same shape**: the same `image` key, the same rules and the same look, in an amendment of `contracts/discussions/v1/`. Until then, the report entries of discussions and rooms carry `image: null`.
+
+Later: see 2026-12-23-discussion-images.md.
