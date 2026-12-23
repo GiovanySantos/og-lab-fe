@@ -150,8 +150,13 @@ export const diariesApi = {
     requestJson('PUT', diaryPaths.pin(id), { body: { pinned }, parse: parseDiaryBody, signal: writeSignal() }),
   markRead: (id: string): Promise<null> =>
     requestJson('POST', diaryPaths.read(id), { parse: parseNoContent, signal: writeSignal() }),
-  send: (id: string, text: string): Promise<DiaryMessage> =>
-    requestJson('POST', diaryPaths.messages(id), { body: { text }, parse: parseMessageBody, signal: writeSignal() }),
+  /** Posts a message; with `imageId`, a pending `message` image of media v1 it attaches (readings chosen 19). */
+  send: (id: string, text: string, imageId: string | null = null): Promise<DiaryMessage> =>
+    requestJson('POST', diaryPaths.messages(id), {
+      body: imageId === null ? { text } : { text, imageId },
+      parse: parseMessageBody,
+      signal: writeSignal(),
+    }),
   edit: (id: string, messageId: string, text: string): Promise<DiaryMessage> =>
     requestJson('PUT', diaryPaths.message(id, messageId), {
       body: { text },

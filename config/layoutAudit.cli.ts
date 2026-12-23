@@ -26,6 +26,9 @@ const privateDiaryScreen = '/public/diaries/8c1d2e3f-5a6b-4c7d-9e8f-0a1b2c3d4e5f
 /** «Denúncias»: @bruno's message, an admin's, which offers no suspension. */
 const adminReportScreen = '/gestao/denuncias/00000000-0000-4000-8000-0000000000e7';
 
+/** «Denúncias»: @cobalo's message with a photo and its caption (diaries v1, readings chosen 19). */
+const photoReportScreen = '/gestao/denuncias/b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
@@ -52,6 +55,7 @@ const screens: readonly string[] = [
   '/gestao/pessoas?session=admin',
   '/gestao/denuncias?session=admin',
   `${adminReportScreen}?session=admin`,
+  `${photoReportScreen}?session=admin`,
   '/gestao/denuncias?session=admin&reports=empty',
   '/gestao/denuncias?session=admin&reports=error',
   '/?session=remember&pinned=none',

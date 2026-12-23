@@ -222,6 +222,7 @@ export const diaryRefusals = {
   stale: { status: 409, error: 'The diary changed since it was read.' },
   nicknameRequired: { status: 409, error: 'This account needs a nickname first.' },
   forbidden: { status: 403, error: 'This request cannot use diaries.' },
+  imageUnusable: { status: 422, error: 'The image cannot be attached.' },
 } as const;
 
 export type DiaryRefusal = keyof typeof diaryRefusals;
@@ -267,6 +268,9 @@ export function diaryFailureMessage(error: unknown, gone: 'diary' | 'message' = 
  * shorter than a dialog's.
  */
 export function sendFailureMessage(error: unknown): string {
+  if (isDiaryRefusal(error, 'imageUnusable')) {
+    return imageUnusableMessage;
+  }
   if (isDiaryRefusal(error, 'notFound')) {
     return sendFailureMessages[0];
   }
@@ -285,6 +289,9 @@ export function sendFailureMessage(error: unknown): string {
   return sendFailureMessages[5];
 }
 
+/** A photo the server would not attach (expired, already used, never sent): choose it again. */
+export const imageUnusableMessage = 'Não foi possível anexar esta foto. Escolha de novo.';
+
 /** Every text `sendFailureMessage` can return. */
 export const sendFailureMessages = [
   'Este diário não existe mais.',
@@ -293,6 +300,7 @@ export const sendFailureMessages = [
   'A mensagem não foi aceita. Confira o texto.',
   'Muitas mensagens seguidas. Aguarde um minuto.',
   'Não foi possível enviar. Tente de novo.',
+  imageUnusableMessage,
 ] as const;
 
 /** Every text `diaryFailureMessage` can return: the room a diary's request alert keeps. */
@@ -391,11 +399,15 @@ export const messageTextMessages = [
   'A mensagem tem um caractere que não pode ser usado.',
 ] as const;
 
-export function messageTextError(value: string): string | undefined {
+/**
+ * Why a message's text cannot be sent, or `undefined`. `withImage`: beside an image the text may
+ * be empty (readings chosen 19), when posting one or editing a message that has one.
+ */
+export function messageTextError(value: string, withImage = false): string | undefined {
   const length = textLength(value);
 
   if (length === 0) {
-    return messageTextMessages[0];
+    return withImage ? undefined : messageTextMessages[0];
   }
   if (length > messageMax) {
     return messageTextMessages[1];

@@ -17,7 +17,7 @@ import { useLiveText } from '../../components/useLiveText';
 import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
 import { uploadImage, useImageUrl } from '../media/api/mediaApi';
-import { mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
+import { imageAccept, imageUnreadableMessage, mediaFailureMessage, mediaFailureMessages, mediaLimits } from '../media/api/mediaContract';
 import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
@@ -304,7 +304,7 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
 
 const photoSavedMessage = 'Foto salva.';
 const photoRemovedMessage = 'Foto removida.';
-const photoUnreadableMessage = 'Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.';
+const photoUnreadableMessage = imageUnreadableMessage;
 const photoUnusableMessage = 'Esta imagem não pode ser a foto. Escolha outra.';
 const photoErrorMessages = [
   ...mediaFailureMessages,
@@ -312,7 +312,7 @@ const photoErrorMessages = [
   photoUnusableMessage,
   ...profileFailureMessages,
 ];
-const photoAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
+const photoAccept = imageAccept;
 const photoNote =
   'Os membros veem sua foto no menu, nos diários e nas conversas. Antes de guardar, o OG Lab apaga da imagem os dados escondidos, como local e aparelho.';
 

@@ -93,6 +93,12 @@ export function isMediaRefusal(error: unknown, refusal: MediaRefusal): boolean {
   return isContractError(error, status, message);
 }
 
+/** A chosen file this browser cannot open as an image (`UnreadableImageError`), before any upload. */
+export const imageUnreadableMessage = 'Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.';
+
+/** The types a member may choose: HEIC and HEIF are converted where the browser can read them (reading 5). */
+export const imageAccept = 'image/jpeg,image/png,image/webp,image/heic,image/heif';
+
 /** Every text `mediaFailureMessage` can return. */
 export const mediaFailureMessages = [
   'A imagem é grande demais.',

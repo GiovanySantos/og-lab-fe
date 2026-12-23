@@ -191,10 +191,18 @@ describe('the diaries contract validator', () => {
     }
     expect(new Set(others).size).toBe(4);
 
-    const sends = [notFound, nicknameRequired, forbidden, invalidInput, rateLimited, unavailable].map((fixture) =>
+    const sends = [notFound, nicknameRequired, forbidden, invalidInput, rateLimited, unavailable, imageUnusable].map((fixture) =>
       sendFailureMessage(httpError(fixture)),
     );
     expect(sends).toEqual([...sendFailureMessages]);
+    expect(diaryRefusals.imageUnusable.error).toBe(imageUnusable.body.error);
+  });
+
+  it('lets the text be empty beside an image, and only there', () => {
+    expect(messageTextError('  ', true)).toBeUndefined();
+    expect(messageTextError('  ')).toBe(messageTextMessages[0]);
+    expect(messageTextError('a'.repeat(4001), true)).toBe(messageTextMessages[1]);
+    expect(messageTextError('Legenda', true)).toBeUndefined();
   });
 });
 
