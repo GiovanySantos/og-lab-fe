@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-22', privacyVersion: '2026-12-22' } as const;
+export const legalVersions = { termsVersion: '2026-12-22', privacyVersion: '2026-12-23' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -84,6 +84,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Fotos: antes de guardar, apagamos todos os metadados do arquivo, como localização (GPS), aparelho e data. Fica só a imagem.',
             'Sessões: quando cada acesso começou e terminou. A lei (Marco Civil da Internet) pede que guardemos esse registro.',
             'Atividade: os dias em que você abriu o app e o que viu em cada dia, só a data, sem hora nem aparelho. Serve para medir se a comunidade está ativa. Você pode desligar isso no Perfil.',
+            'Nível e pontos: o XP que você ganha ao participar (aceitar as regras, criar diários, escrever, abrir discussões), com a data e a ação. Servem para definir seu nível e o que ele libera.',
             'Moderação e auditoria: denúncias, decisões da equipe e o registro de quem da equipe fez o quê. Servem para manter a comunidade segura.',
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',
@@ -143,6 +144,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
         blocks: [
           list(
             'Conta e o que você escreveu: enquanto a conta existir.',
+            'Nível e pontos: enquanto a conta existir.',
             'Atividade: 120 dias.',
             'Inscrição numa aula ao vivo: 120 dias depois da aula.',
             'Sessões: 6 meses depois do fim.',
