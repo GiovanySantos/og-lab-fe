@@ -20,7 +20,9 @@ export type DiaryIconName =
   | 'check'
   | 'star'
   | 'move'
-  | 'ban';
+  | 'ban'
+  | 'image'
+  | 'close';
 
 const paths: Readonly<Record<Exclude<DiaryIconName, 'gear'>, readonly string[]>> = {
   search: ['M20 20l-3.5-3.5', 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14z'],
@@ -41,6 +43,8 @@ const paths: Readonly<Record<Exclude<DiaryIconName, 'gear'>, readonly string[]>>
   star: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z'],
   move: ['M4 12h15', 'm13 6 6 6-6 6'],
   ban: ['M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z', 'M5.7 5.7l12.6 12.6'],
+  image: ['M5 4h14a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z', 'm4 16 5-5 4 4 2.5-2.5L20 17', 'M15 9h.01'],
+  close: ['M6 6l12 12', 'M18 6 6 18'],
 };
 
 export function DiaryIcon({ name, size = 22 }: { readonly name: DiaryIconName; readonly size?: number }) {

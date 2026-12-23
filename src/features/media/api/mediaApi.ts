@@ -35,6 +35,14 @@ export const mediaKeys = {
   space: ['admin', 'media-space'] as const,
 };
 
+/** An image of media v1 as the page shows it: its address once read, and whether reading it failed. */
+export interface ImageState {
+  /** An object URL for the bytes, or `null` while they load, for no id, or when they cannot be read. */
+  readonly url: string | null;
+  /** The bytes could not be read: the image is gone, the reader may not see it, or the request failed. */
+  readonly failed: boolean;
+}
+
 /**
  * Whether sending images is paused now (reading 8), for every member. A screen that sends images
  * reads it to say so before a file is chosen; while it loads or fails, sending stays offered and
@@ -82,12 +90,12 @@ export function useDecideMediaSpace() {
 }
 
 /**
- * An image of media v1 as an address the page can show, or `null` while it loads, for no id, or
- * when it cannot be read. The bytes come with the session's token, so a plain `<img src>`
- * cannot read them; the browser's own cache keeps them for a day, and the query keeps the bytes
- * while the screen lives, since they never change under an id.
+ * An image of media v1 as an address the page can show, and whether it failed. The bytes come
+ * with the session's token, so a plain `<img src>` cannot read them; the browser's own cache
+ * keeps them for a day, and the query keeps the bytes while the screen lives, since they never
+ * change under an id.
  */
-export function useImageUrl(id: string | null): string | null {
+export function useImage(id: string | null): ImageState {
   const image = useQuery({
     queryKey: mediaKeys.image(id ?? ''),
     queryFn: ({ signal }) => getBlob(imagePath(id ?? ''), signal),
@@ -107,5 +115,10 @@ export function useImageUrl(id: string | null): string | null {
     [url],
   );
 
-  return url;
+  return { url, failed: id !== null && image.isError };
+}
+
+/** `useImage`'s address alone, `null` while it loads, for no id, or when it cannot be read. */
+export function useImageUrl(id: string | null): string | null {
+  return useImage(id).url;
 }

@@ -54,7 +54,8 @@ export function EditMessageDialog({ diaryId, message, onClose }: MessageDialogPr
       onSubmit={(form) => {
         const value = form.get('text');
         const text = typeof value === 'string' ? value : '';
-        const refused = messageTextError(text);
+        // Beside a photo the text may be left empty (readings chosen 19).
+        const refused = messageTextError(text, message.image !== null);
 
         save.reset();
         flushSync(() => {

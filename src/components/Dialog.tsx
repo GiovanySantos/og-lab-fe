@@ -12,13 +12,17 @@ import {
 
 import { panelClasses } from './panelClasses';
 
-/** How wide a dialog may grow: 512 px by default, 640 px or 720 px for a dialog with more to show. */
-export type DialogSize = 'default' | 'md' | 'lg';
+/**
+ * How wide a dialog may grow: 512 px by default, 640 px or 720 px for a dialog with more to show,
+ * or the whole window less its 16 px margins (`full`, a photo's viewer).
+ */
+export type DialogSize = 'default' | 'md' | 'lg' | 'full';
 
 const sizeClasses: Readonly<Record<DialogSize, string>> = {
   default: 'max-w-lg',
   md: 'max-w-[40rem]',
   lg: 'max-w-[45rem]',
+  full: 'max-w-none h-[calc(100dvh-2rem)]',
 };
 
 interface DialogProps {
@@ -50,7 +54,8 @@ interface DialogProps {
   readonly onSubmit?: ((event: SubmitEvent<HTMLFormElement>) => void) | undefined;
   /**
    * The widest it grows (`max-w-lg` by default): `md` (640 px) for a list of choices or a
-   * reported message, `lg` (720 px) for a person's record, in two columns from `md`.
+   * reported message, `lg` (720 px) for a person's record, in two columns from `md`, `full` for
+   * a photo's viewer, as tall and as wide as the window less its margins.
    */
   readonly size?: DialogSize | undefined;
   /** The body, which scrolls inside the dialog when it does not fit the window. */

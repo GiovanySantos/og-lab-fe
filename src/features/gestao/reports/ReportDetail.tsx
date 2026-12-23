@@ -2,7 +2,8 @@ import { type ReactNode, useId } from 'react';
 
 import { TextLink } from '../../../components/TextLink';
 import { Tile } from '../../../components/Tile';
-import { BodyState, DiaryHeader, MessageBubble } from '../../diarios/diaryParts';
+import { BodyState, DiaryHeader, MessageBubble, NicknameAvatar } from '../../diarios/diaryParts';
+import { PhotoMessageBody } from '../../diarios/MessagePhoto';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { parceirosPaths } from '../../parceiros/parceirosPaths';
 import { gestaoPaths } from '../gestaoPaths';
@@ -94,7 +95,8 @@ export function ReportFacts({ entry }: { readonly entry: ReportEntry }) {
 }
 
 /**
- * The reported message's bubble, then «Diário» or «Discussão» (with «Abertura» for the message
+ * The reported message's bubble (its photo, a thumbnail that opens the viewer, and its text under
+ * it when it has one), then «Diário» or «Discussão» (with «Abertura» for the message
  * that opened it), «Autor», the dates, the count and who reported it.
  */
 function MessageReportFacts({ entry }: { readonly entry: MessageReportEntry }) {
@@ -112,7 +114,17 @@ function MessageReportFacts({ entry }: { readonly entry: MessageReportEntry }) {
   return (
     <>
       <div className="flex items-start gap-2.5">
-        <MessageBubble message={{ author: entry.author, text: entry.text, createdAt: entry.sentAt, editedAt: null }} />
+        {entry.image === null ? (
+          <MessageBubble message={{ author: entry.author, text: entry.text, createdAt: entry.sentAt, editedAt: null }} />
+        ) : (
+          <>
+            <NicknameAvatar nickname={entry.author.nickname} />
+            <PhotoMessageBody
+              size="thumb"
+              message={{ author: entry.author, text: entry.text, image: entry.image, createdAt: entry.sentAt, editedAt: null }}
+            />
+          </>
+        )}
       </div>
       <FactList facts={facts} />
     </>

@@ -63,6 +63,7 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
       room: { id: '7a1c0e2f-3b4d-4e5f-8a6b-0c1d2e3f4a09', name: '@canal.do.cultivo' },
       author: { accountId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', nickname: 'cobalo', isAdmin: false },
       text: 'Qual a proporção de composto por litro de água?',
+      image: null,
       sentAt: '2026-12-15T19:41:00.000Z',
       firstReportedAt: '2026-12-15T20:30:00.000Z',
       lastReportedAt: '2026-12-15T20:30:00.000Z',
@@ -76,6 +77,8 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
       reporters: ['zion'],
     });
     expect(diary).toMatchObject({ source: 'diary', discussion: null, isOpening: false });
+    expect(diary.image).toEqual({ id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 1536, height: 2048 });
+    expect(discussion.image).toBeNull();
     expect(diary.author).toEqual({ accountId: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', nickname: 'cobalo', isAdmin: false });
     expect(diary.reporters).toEqual(['aninha', 'zion']);
     expect(partner).toEqual({
@@ -127,6 +130,13 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
     expect(off({ author: { accountId: 'x', nickname: 'y', isAdmin: 'no' } })).toThrow(DiariesContractError);
     expect(off({ sentAt: 'ontem' })).toThrow(DiariesContractError);
     expect(off({ reporters: [] })).toThrow(DiariesContractError);
+    expect(off({ image: null })).not.toThrow();
+    expect(off({ image: { id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 1536 } })).toThrow(DiariesContractError);
+    expect(off({ image: { id: '2F6B8D4A-1C3E-4A5B-9D7F-0E8C6A4B2D19', width: 1536, height: 2048 } })).toThrow(DiariesContractError);
+    expect(off({ image: { id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 0, height: 2048 } })).toThrow(DiariesContractError);
+    expect(off({ image: { id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 1536, height: 4097 } })).toThrow(DiariesContractError);
+    expect(off({ image: { id: '2f6b8d4a-1c3e-4a5b-9d7f-0e8c6a4b2d19', width: 1.5, height: 2048 } })).toThrow(DiariesContractError);
+    expect(off({ image: 'x' })).toThrow(DiariesContractError);
     expect(() => parseReports({})).toThrow(DiariesContractError);
     expect(() => parseNoContent({})).toThrow(DiariesContractError);
   });
@@ -141,6 +151,7 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
     expect(off({ room: { id: 1, name: 'y' } })).toThrow(DiariesContractError);
     expect(off({ room: { id: 'x', name: 2 } })).toThrow(DiariesContractError);
     expect(off({ reporters: [] })).toThrow(DiariesContractError);
+    expect(off({ image: undefined })).toThrow(DiariesContractError);
   });
 
   it('refuses a partner entry that says more or less than the contract', () => {
