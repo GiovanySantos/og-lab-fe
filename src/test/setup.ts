@@ -23,7 +23,14 @@ installDialogPolyfill();
 
 // The error toast repeats, for the eye only (`aria-hidden`), what the form already says: text
 // queries find the form's own message, and a test reads the toast through `errorToastText`.
-configure({ defaultIgnore: 'script, style, [data-error-toast], [data-error-toast] *' });
+//
+// `findBy*` and `waitFor` wait up to 3 s, not Testing Library's 1 s. The first test of a file
+// renders on a cold worker (React and the app's code not yet compiled by the JIT) and a page such
+// as Diários makes four requests in a row before it shows: about 0.3 s alone, and past 1 s when
+// `npm run check` runs every file with coverage on a busy machine, where the first test of
+// Diários or Gestão then failed now and then. A test that should pass passes as soon as the
+// screen is right; only a failing one waits longer.
+configure({ defaultIgnore: 'script, style, [data-error-toast], [data-error-toast] *', asyncUtilTimeout: 3000 });
 installPopoverPolyfill();
 
 beforeAll(() => {
