@@ -25,7 +25,6 @@ import {
 } from '../features/access/accessContract';
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { type AccessScenario, accessHandlers, accessPaths } from './accessHandlers';
-import { communitySeedRules } from './accessStore';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
 import { issueMockSession } from './sessionHandlers';
 
@@ -97,14 +96,7 @@ describe('the access mocks', () => {
     const token = adminToken();
 
     expect(parseCatalog(await json(request('GET', accessPaths.catalog, token)))).toEqual(catalogDefault.body);
-    const rules = parseRules(await json(request('GET', accessPaths.rules, token)));
-
-    // `rules.default.json` predates Comunidade: the mock adds its migration's rules, in catalogue order.
-    expect(rules.filter((entry) => entry.targetId !== 'comunidade')).toEqual(rulesDefault.body.rules);
-    expect(rules.filter((entry) => entry.targetId === 'comunidade')).toEqual(communitySeedRules);
-    expect(rules.findIndex((entry) => entry.targetId === 'comunidade') + communitySeedRules.length).toBe(
-      rules.findIndex((entry) => entry.targetId === 'parceiros'),
-    );
+    expect(parseRules(await json(request('GET', accessPaths.rules, token)))).toEqual(rulesDefault.body.rules);
   });
 
   it('writes a rule in catalogue order, refuses a stale one, and removes it', async () => {

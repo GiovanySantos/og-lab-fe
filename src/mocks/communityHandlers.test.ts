@@ -124,17 +124,11 @@ describe('the community mock against contracts/community/v1', () => {
     expect(readCommunityWriteScenario(null)).toBe('default');
   });
 
-  it('lists the twelve tabs to Ana as the fixture does, but for what the report queue adds', async () => {
+  it('lists the twelve tabs to Ana as the fixture does', async () => {
     fixtureWeek();
     const listed = await tabs(issueMockSession());
-    const expected = parseTabsBody(tabsDefault.body);
 
-    expect(listed.map((tab) => tab.id)).toEqual(expected.map((tab) => tab.id));
-    // «Boteco» holds the queue's reported message (diaries v1, readings chosen 20), newer than the
-    // fixture's last one; «Mural de recados» holds only a removed message, so no activity.
-    expect(listed.filter((tab) => !['boteco', 'mural'].includes(tab.id))).toEqual(expected.filter((tab) => !['boteco', 'mural'].includes(tab.id)));
-    expect(listed.find((tab) => tab.id === 'boteco')).toMatchObject({ pinned: true, hasNew: false, lastMessage: { author: { nickname: 'stoned' } } });
-    expect(listed.find((tab) => tab.id === 'mural')).toMatchObject({ lastActivityAt: null, lastMessage: { removed: true, text: null } });
+    expect(listed).toEqual(parseTabsBody(tabsDefault.body));
     expect(parseTabBody((await send(request('GET', communityPaths.tab(feedTab), issueMockSession()))).body)).toEqual(tabDefault.body.tab);
   });
 

@@ -57,19 +57,6 @@ let created = 0;
 const ok = <T>(value: T): AccessOutcome<T> => ({ ok: true, value });
 const refuse = <T>(refusal: AccessRefusal): AccessOutcome<T> => ({ ok: false, refusal });
 
-const members = { levelAndPlan: { minLevelId: 'novato', minPlanId: 'basic' }, roleIds: [] } as const;
-
-/**
- * The rules the Comunidade migration seeds (`contracts/access/v1/`, readings chosen 3, 2026-12-23):
- * every member reads and writes in every tab, and Moderador removes messages. `rules.default.json`
- * predates that migration, so the mock adds them here.
- */
-export const communitySeedRules: readonly RuleEntry[] = [
-  { targetId: 'comunidade', action: 'view', rule: members },
-  { targetId: 'comunidade', action: 'participate', rule: members },
-  { targetId: 'comunidade', action: 'moderate', rule: { levelAndPlan: null, roleIds: [seededFunctionIds.moderador] } },
-];
-
 /** The rules in the order of reading 10: by target in catalogue order, then by action. */
 function sortRules(catalog: Catalog, rules: readonly RuleEntry[]): RuleEntry[] {
   const order = (entry: RuleEntry) =>
@@ -85,7 +72,7 @@ function seed(): State {
 
   return {
     catalog,
-    rules: sortRules(catalog, [...parseRules(rulesDefault.body), ...communitySeedRules]),
+    rules: sortRules(catalog, parseRules(rulesDefault.body)),
     accounts: new Map([[accountId, { ...anaAccess, standing: { ...anaAccess.standing }, overrides: [...anaAccess.overrides] }]]),
   };
 }

@@ -88,7 +88,7 @@ describe('«Gestão» › «Denúncias»', () => {
     expect(rows[0]).toHaveAccessibleName(
       'Qual a proporção de composto por litro de água? @cobalo · Sala de @canal.do.cultivo · 15/12/2026 16:41, 1 denúncia',
     );
-    expect(rows[1]).toHaveAccessibleName('Vendo clone, chama no privado. @stoned · Comunidade › Boteco · 14/12/2026 18:02, 2 denúncias');
+    expect(rows[1]).toHaveAccessibleName('Vendo clone, chama no privado. @stoned · Comunidade › Boteco · 13/12/2026 09:02, 2 denúncias');
     expect(rows[2]).toHaveAccessibleName(
       'Tá na semana 3 de flora mesmo? Se for só nas de baixo pode ser só a planta puxando nitrogênio. @cobalo · Dúvidas › Folhas amarelando na 3ª semana de flora · 13/12/2026 06:31, 1 denúncia',
     );

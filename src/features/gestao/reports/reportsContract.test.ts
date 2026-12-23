@@ -71,9 +71,9 @@ describe('the admins’ report queue of contracts/diaries/v1', () => {
       author: { accountId: '5c6d7e8f-9a0b-4c1d-8e2f-3a4b5c6d7e8f', nickname: 'stoned', isAdmin: false },
       text: 'Vendo clone, chama no privado.',
       image: null,
-      sentAt: '2026-12-14T21:02:00.000Z',
-      firstReportedAt: '2026-12-14T21:10:00.000Z',
-      lastReportedAt: '2026-12-14T21:40:00.000Z',
+      sentAt: '2026-12-13T12:02:00.000Z',
+      firstReportedAt: '2026-12-13T12:10:00.000Z',
+      lastReportedAt: '2026-12-13T12:40:00.000Z',
       reporters: ['aninha', 'zion'],
     });
     expect(room).toEqual({
