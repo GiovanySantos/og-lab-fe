@@ -2,6 +2,8 @@
 
 The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces, and the earlier one ends with a "Later:" line that points to it.
 
+**Closed to new entries since 2026-12-22.** Each new decision is a file of its own in [decisions/](decisions/README.md), named by its date; this file keeps the entries up to that day, and only a "Later:" line may still be added to one of them.
+
 - **Owner**: the person who directs this work and validates each slice.
 - **Repository owner**: the owner of the `og-lab-fe` repository on GitHub.
 - **Tech Lead**: the agent that coordinates the implementation. Its defaults stand until the owner changes them.
