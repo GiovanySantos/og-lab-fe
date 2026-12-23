@@ -1113,3 +1113,10 @@ Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: the privacy not
 - The nickname warning no longer speaks of readers «pelo link sem entrar», since the public diaries are closed: it says the nickname shows to every member, in diaries, discussions and live classes.
 - On health, the app asks nothing and validates nothing. The terms say OG Lab gives no health advice and does not indicate, validate or encourage any use; one reminder, the same for everyone, sits in the acceptance and in the diary form, never aimed at a person.
 
+## 2026-12-22: Every pull request answers whether it touches personal data (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21; privacy by design is in its phase 7), Tech Lead (how). Recorded in `.github/PULL_REQUEST_TEMPLATE.md`, the same template in og-lab-be and og-lab-fe.
+
+- **The question.** The section «Personal data» asks whether the change collects, shows, keeps, shares or erases personal data. «No» is enough when it does not; otherwise the answer names the data, the purpose, the period and who receives it.
+- **The rule.** A change that answers yes updates the privacy notice (`src/features/legal/legalTexts.ts`, with a new version date in both repositories) and the record of processing in the same change. No new external service receives personal data without that.
+- `.gitignore` also ignores `.dev.vars`, wrangler's local secrets, as og-lab-be's does (security audit of 2026-12-11).
