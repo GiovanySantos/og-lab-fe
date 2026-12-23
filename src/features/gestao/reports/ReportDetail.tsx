@@ -3,7 +3,7 @@ import { type ReactNode, useId } from 'react';
 import { TextLink } from '../../../components/TextLink';
 import { Tile } from '../../../components/Tile';
 import { BodyState, DiaryHeader, MessageBubble, NicknameAvatar } from '../../diarios/diaryParts';
-import { PhotoMessageBody } from '../../diarios/MessagePhoto';
+import { PhotoMessageBody } from '../../media/MessagePhoto';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { parceirosPaths } from '../../parceiros/parceirosPaths';
 import { gestaoPaths } from '../gestaoPaths';

@@ -57,7 +57,8 @@ export function EditDiscussionMessageDialog({ discussionId, message, onClose }: 
       onSubmit={(form) => {
         const value = form.get('text');
         const text = typeof value === 'string' ? value : '';
-        const refused = messageTextError(text);
+        // Beside a photo the text may be left empty (readings chosen 15).
+        const refused = messageTextError(text, message.image !== null);
 
         save.reset();
         flushSync(() => {

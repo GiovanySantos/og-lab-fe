@@ -1,12 +1,12 @@
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { useImage } from '../media/api/mediaApi';
-import { formatDiaryDay, formatDiaryTime } from './api/diaryDates';
-import type { MessageImage } from './api/diaryFields';
-import { authorTone } from './authorTones';
-import { DiaryIcon } from './diaryIcons';
+import { formatDiaryDay, formatDiaryTime } from '../diarios/api/diaryDates';
+import { authorTone } from '../diarios/authorTones';
+import { DiaryIcon } from '../diarios/diaryIcons';
+import { useImage } from './api/mediaApi';
+import type { MessageImage } from './api/messageImage';
 
 /** What a photo message shows: who sent it, its image, its text (`""` for a photo alone) and its times. */
 export interface PhotoMessage {
@@ -33,19 +33,32 @@ function photoName(nickname: string): string {
   return `Foto de @${nickname}`;
 }
 
+interface PhotoProps {
+  readonly message: PhotoMessage;
+  readonly size?: PhotoSize;
+  /**
+   * Marks over the photo's top left corner (`PhotoMark`), as Discussões' «Abertura» and
+   * «Resposta», which a bubble would carry in its header.
+   */
+  readonly marks?: ReactNode;
+  /** Rings the photo in `success-green`, as Discussões ring the reply that solved them. */
+  readonly highlight?: boolean;
+}
+
 /**
- * A message that carries a photo (docs/decisions/2026-12-23-diary-images.md): the photo is the
- * message, as WhatsApp shows one, with no bubble, header or footer around it; then its text, if
- * any, as a bubble of its own under it. The nickname is read, not drawn: the avatar beside it
- * and the photo's name say who sent it.
+ * A message that carries a photo (docs/decisions/2026-12-23-diary-images.md and
+ * 2026-12-23-discussion-images.md): the photo is the message, as WhatsApp shows one, with no
+ * bubble, header or footer around it; then its text, if any, as a bubble of its own under it.
+ * The nickname is read, not drawn: the avatar beside it and the photo's name say who sent it.
+ * Diários, Discussões and «Denúncias» share it.
  */
-export function PhotoMessageBody({ message, size = 'feed' }: { readonly message: PhotoMessage; readonly size?: PhotoSize }) {
+export function PhotoMessageBody({ message, size = 'feed', marks, highlight = false }: PhotoProps) {
   const { nickname } = message.author;
 
   return (
     <div className={`flex min-w-0 flex-col items-start gap-1 ${size === 'feed' ? 'max-md:flex-1' : ''}`}>
       <p className="sr-only">@{nickname}</p>
-      <MessagePhoto message={message} size={size} />
+      <MessagePhoto message={message} size={size} marks={marks} highlight={highlight} />
       {message.text !== '' && (
         <p
           data-photo-caption=""
@@ -58,13 +71,28 @@ export function PhotoMessageBody({ message, size = 'feed' }: { readonly message:
   );
 }
 
+/** The dark pill drawn over a photo: readable on any image, bordered in forced colours. */
+const overlayPillClasses =
+  'rounded-full bg-plant-black/75 px-2 py-0.5 text-xs leading-5 whitespace-nowrap text-off-white forced-colors:border forced-colors:border-[CanvasText]';
+
+/** A mark over a photo's top left corner: the time pill's look, with an optional icon. */
+export function PhotoMark({ icon, children }: { readonly icon?: ReactNode; readonly children: ReactNode }) {
+  return (
+    <span className={`inline-flex items-center gap-1 ${overlayPillClasses}`}>
+      {icon}
+      {children}
+    </span>
+  );
+}
+
 /**
  * The photo alone, with the app's 22 px radius, cropped to fill (`object-cover`). Its room is
  * reserved from the image's own width and height before the bytes arrive (a pulsing placeholder
  * of the same size), so nothing in the feed moves when it shows. The time, and «editada» after
- * an edit, sit over its bottom right corner in a small dark pill. A press opens the viewer.
+ * an edit, sit over its bottom right corner in a small dark pill; `marks`, over its top left. A
+ * press opens the viewer.
  */
-export function MessagePhoto({ message, size = 'feed' }: { readonly message: PhotoMessage; readonly size?: PhotoSize }) {
+export function MessagePhoto({ message, size = 'feed', marks, highlight = false }: PhotoProps) {
   const { url, failed } = useImage(message.image.id);
   const [open, setOpen] = useState(false);
   const name = photoName(message.author.nickname);
@@ -73,7 +101,7 @@ export function MessagePhoto({ message, size = 'feed' }: { readonly message: Pho
     <div
       data-message-photo=""
       style={{ aspectRatio: `${String(message.image.width)} / ${String(message.image.height)}` }}
-      className={`relative max-w-full flex-none overflow-hidden rounded-[1.375rem] bg-plant-black/40 ${sizeClasses[size]}`}
+      className={`relative max-w-full flex-none overflow-hidden rounded-[1.375rem] bg-plant-black/40 ${sizeClasses[size]} ${highlight ? 'ring-2 ring-success-green' : ''}`}
     >
       {url === null ? (
         <span
@@ -102,7 +130,12 @@ export function MessagePhoto({ message, size = 'feed' }: { readonly message: Pho
           <span className="sr-only">, ampliar</span>
         </button>
       )}
-      <span className="pointer-events-none absolute right-2 bottom-2 rounded-full bg-plant-black/75 px-2 py-0.5 text-xs leading-5 whitespace-nowrap text-off-white forced-colors:border forced-colors:border-[CanvasText]">
+      {marks !== undefined && (
+        <span data-photo-marks="" className="pointer-events-none absolute top-2 left-2 flex flex-wrap gap-1">
+          {marks}
+        </span>
+      )}
+      <span className={`pointer-events-none absolute right-2 bottom-2 ${overlayPillClasses}`}>
         {message.editedAt !== null && 'editada · '}
         <time dateTime={message.createdAt}>{formatDiaryTime(message.createdAt)}</time>
       </span>

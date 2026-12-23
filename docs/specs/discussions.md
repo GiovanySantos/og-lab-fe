@@ -11,7 +11,7 @@ Discussões are the Discord server's forums: a post with a title, by a member, t
 - A discussion has a **title** (3 to 120 characters), an **author**, an **opening message**, and **replies** in a continuous feed, the same engine as Diários: text only, 1 to 4000 characters, line breaks kept, no Markdown, links or mentions; newest at the bottom, older ones loading upwards, refreshed within seconds while the page is visible.
 - It lives in one **forum** and carries 1 to 3 of the forum's **topics** (none in a forum without topics).
 - It is **open** or **resolved**, and may be **locked** by the moderation. The author marks it resolved and may point to the reply that solved it, shown as «Resposta».
-- **No photos or videos**, notifications, mentions, reactions or quotes in v1.
+- **No photos or videos**, notifications, mentions, reactions or quotes in v1. Amended 2026-12-23: superseded for photos, since a message, the opening one included, may carry one image ([`contracts/discussions/v1/`](../../contracts/discussions/v1/README.md), readings chosen 15; [decision](../decisions/2026-12-23-discussion-images.md)); videos and the rest stay out.
 
 ## Forums and topics
 

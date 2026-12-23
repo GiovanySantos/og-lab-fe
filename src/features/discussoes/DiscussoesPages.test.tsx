@@ -326,9 +326,8 @@ describe('Discussões, a discussion', () => {
     await user.click(within(opening).getByRole('button', { name: 'Editar' }));
     const edit = await screen.findByRole('dialog', { name: 'Editar mensagem' });
     const field = within(edit).getByRole('textbox', { name: 'Mensagem' });
+    // The opening message carries a photo, so its text may be emptied (DiscussionPhotos.test.tsx).
     await user.clear(field);
-    await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
-    expect(await within(edit).findByText('Escreva a mensagem.')).toBeInTheDocument();
     await user.type(field, 'Amarelando de baixo para cima.');
     await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
     expect(await within(feed).findByText('Amarelando de baixo para cima.')).toBeInTheDocument();

@@ -7,7 +7,7 @@ import { useReachEdge } from '../../lib/useReachEdge';
 import { diariesApi, diaryKeys, feedMessages, formatDiaryDay, useDiaryMessages } from './api/diariesApi';
 import { type Diary, type DiaryMessage, isDiaryRefusal } from './api/diariesContract';
 import { BodyState, DayDivider, FeedArrivals, MessageBubble, NicknameAvatar } from './diaryParts';
-import { PhotoMessageBody } from './MessagePhoto';
+import { PhotoMessageBody } from '../media/MessagePhoto';
 import { DiaryIcon } from './diaryIcons';
 import { useFeedFreshness } from './useFeedFreshness';
 import { useFeedScroll } from './useFeedScroll';
