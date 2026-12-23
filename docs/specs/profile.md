@@ -51,10 +51,10 @@ Added 2026-12-22 (owner: carry out the LGPD plan; LGPD art. 18, § 2). Contract:
 
 Added 2026-12-22 (owner: carry out the LGPD plan; LGPD art. 18, II and V). Contract: `GET /profile/export`, reading 11.
 
-- In the «Senha» tile, between the activity metrics and «Excluir minha conta»: «Quer uma cópia de tudo o que o OG Lab guarda sobre você? Baixe em um arquivo.» and the button «Baixar meus dados».
-- The button asks og-lab-be for the export and saves it as `oglab-meus-dados-AAAA-MM-DD.json` (the local day), pretty-printed, through a temporary link that is released at once; nothing of it stays in the page or in the query cache. While it is being prepared the button reads «Preparando…» and a second press does nothing.
-- Below, in a line whose room is always kept: «Pronto. O arquivo com os seus dados foi baixado.», or after 5 exports in an hour «Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.», or for any other failure «Não foi possível preparar os seus dados agora. Tente de novo em instantes.».
-- The file holds the account's own data and everything it wrote, never another person's (reading 11). The photos are listed by their details, not as files, for now.
+- In the «Senha» tile, between the activity metrics and «Excluir minha conta»: «Quer uma cópia de tudo o que o OG Lab guarda sobre você, suas fotos incluídas? Baixe em um arquivo .zip.» and the button «Baixar meus dados».
+- The button asks og-lab-be for the export, then reads each of the account's own images it lists that is attached, or pending before it expires (`GET /media/images/{id}`, media v1 reading 9, one at a time; one that answers 404 meanwhile is left out, any other failure fails the export), and saves one `oglab-meus-dados-AAAA-MM-DD.zip` (the local day) with the export pretty-printed as `dados.json` and each image as `imagens/<id>.<jpg|png|webp>`, files stored as they came (`src/lib/zip.ts`, no dependency), through a temporary link that is released at once; nothing of it stays in the page or in the query cache. While it is being prepared the button reads «Preparando…» and a second press does nothing.
+- Below, in a line whose room is always kept: «Pronto. O arquivo com os seus dados e as suas fotos foi baixado.», or after 5 exports in an hour «Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.», or for any other failure «Não foi possível preparar os seus dados agora. Tente de novo em instantes.».
+- The file holds the account's own data and everything it wrote, never another person's (reading 11). The photos come as files too, since 2026-12-22.
 
 ## Deleting the account
 

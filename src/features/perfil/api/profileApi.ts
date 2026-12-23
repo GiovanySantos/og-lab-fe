@@ -1,6 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
 
-import { requestJson } from '../../../lib/http';
+import { HttpError, getBlob, requestJson } from '../../../lib/http';
+import { isRecord } from '../../../lib/json';
+import { type ZipEntry, zipStored } from '../../../lib/zip';
+import { imagePath, imageTypes } from '../../media/api/mediaContract';
 import {
   type AccountExport,
   type LegalStanding,
@@ -106,15 +109,62 @@ export const profileApi = {
     requestJson('GET', profilePaths.export, { parse: parseExportBody, signal: writeSignal() }),
 };
 
-/** The file name of an export: «oglab-meus-dados-2026-12-22.json», by the export's local day. */
+/** The file name of an export: «oglab-meus-dados-2026-12-22.zip», by the export's local day. */
 export function exportFileName(now: Date): string {
   const pad = (value: number) => String(value).padStart(2, '0');
-  return `oglab-meus-dados-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.json`;
+  return `oglab-meus-dados-${String(now.getFullYear())}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.zip`;
 }
 
-/** Saves the export as a JSON file through a temporary link, so nothing of it stays in the page. */
-export function saveExport(data: AccountExport, now: Date = new Date()): void {
-  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+const imageExtensions: Readonly<Record<(typeof imageTypes)[number], string>> = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+
+/** The export's images that still have a file the account may read: attached, or pending before expiry. */
+export function exportedImageFiles(data: AccountExport, now: Date): readonly { readonly id: string; readonly extension: string }[] {
+  const images = data['images'];
+  if (!Array.isArray(images)) {
+    return [];
+  }
+  return images.flatMap((image: unknown) => {
+    if (!isRecord(image) || typeof image['id'] !== 'string') {
+      return [];
+    }
+    const type = imageTypes.find((option) => option === image['contentType']);
+    const expiresAt = typeof image['expiresAt'] === 'string' ? Date.parse(image['expiresAt']) : Number.NaN;
+    const live = image['state'] === 'attached' || (image['state'] === 'pending' && expiresAt > now.getTime());
+    return type !== undefined && live ? [{ id: image['id'], extension: imageExtensions[type] }] : [];
+  });
+}
+
+/**
+ * Reads each of the export's own images (media v1, reading 9), one at a time to stay within the
+ * reads' limit. An image deleted or expired since the export answers 404 and is left out; any
+ * other failure fails the whole export, so no archive is saved with files silently missing.
+ */
+export async function readExportImages(data: AccountExport, now: Date, signal: AbortSignal): Promise<readonly ZipEntry[]> {
+  const entries: ZipEntry[] = [];
+  for (const { id, extension } of exportedImageFiles(data, now)) {
+    try {
+      const blob = await getBlob(imagePath(id), signal);
+      entries.push({ name: `imagens/${id}.${extension}`, data: new Uint8Array(await blob.arrayBuffer()) });
+    } catch (error) {
+      if (!(error instanceof HttpError && error.status === 404)) {
+        throw error;
+      }
+    }
+  }
+  return entries;
+}
+
+/**
+ * Saves the export as one ZIP, `dados.json` and the image files under `imagens/`, through a
+ * temporary link, so nothing of it stays in the page.
+ */
+export function saveExport(data: AccountExport, images: readonly ZipEntry[], now: Date = new Date()): void {
+  const json: ZipEntry = { name: 'dados.json', data: new TextEncoder().encode(JSON.stringify(data, null, 2)) };
+  const url = URL.createObjectURL(zipStored([json, ...images], now));
   const link = document.createElement('a');
   link.href = url;
   link.download = exportFileName(now);
