@@ -6,7 +6,7 @@ interface MessageReportBase {
   readonly messageId: string;
   readonly author: { readonly accountId: string; readonly nickname: string; readonly isAdmin: boolean };
   readonly text: string;
-  /** The reported message's image, or `null`; always `null` for a discussion's or a room's (readings chosen 19). */
+  /** The reported message's image, or `null`; always `null` for a room's (readings chosen 19). */
   readonly image: MessageImage | null;
   readonly sentAt: string;
   readonly firstReportedAt: string;
@@ -25,7 +25,7 @@ export interface ReportedDiscussion {
 /**
  * A reported message in the admins' queue (`contracts/diaries/v1/`, «Report entry» and «Room
  * message entry»): its current text, where it was sent (a diary, a discussion and its forum, and
- * whether it opened that discussion, or a creator's room), its author (with the account id the suspension names, and whether the author is
+ * whether it opened that discussion, a creator's room, or a Comunidade tab), its author (with the account id the suspension names, and whether the author is
  * an admin, who cannot be suspended), and its open reports.
  */
 export type MessageReportEntry = MessageReportBase &
@@ -46,6 +46,11 @@ export type MessageReportEntry = MessageReportBase &
         readonly source: 'room';
         /** The creator's space whose room the message was sent in: its id and published name. */
         readonly room: { readonly id: string; readonly name: string };
+      }
+    | {
+        readonly source: 'community';
+        /** The Comunidade tab the message was sent in: its id and name (readings chosen 20). */
+        readonly tab: { readonly id: string; readonly name: string };
       }
   );
 
@@ -78,7 +83,7 @@ export interface PartnerReportEntry {
   readonly reports: readonly PartnerReportItem[];
 }
 
-/** An entry of the admins' queue: a reported message (of a diary, a discussion or a room) or a reported partner space. */
+/** An entry of the admins' queue: a reported message (of a diary, a discussion, a room or a Comunidade tab) or a reported partner space. */
 export type ReportEntry = MessageReportEntry | PartnerReportEntry;
 
 /** The id the queue's routes and the app's address name: the message's, or the partner space's. */
@@ -132,12 +137,14 @@ function parseDiscussion(value: unknown): ReportedDiscussion {
 
 const roomEntryKeys = ['messageId', 'source', 'room', 'author', 'text', 'image', 'sentAt', 'firstReportedAt', 'lastReportedAt', 'reporters'] as const;
 
-function parseRoom(value: unknown): { readonly id: string; readonly name: string } {
+function parseNamed(value: unknown, what: string): { readonly id: string; readonly name: string } {
   if (!hasExactKeys(value, ['id', 'name']) || typeof value['id'] !== 'string' || typeof value['name'] !== 'string') {
-    throw new DiariesContractError('A room message entry whose room is not exactly a string «id» and «name»');
+    throw new DiariesContractError(`${what} is not exactly a string «id» and «name»`);
   }
   return { id: value['id'], name: value['name'] };
 }
+
+const communityEntryKeys = ['messageId', 'source', 'tab', 'author', 'text', 'image', 'sentAt', 'firstReportedAt', 'lastReportedAt', 'reporters'] as const;
 
 const partnerEntryKeys = ['source', 'partner', 'owner', 'firstReportedAt', 'lastReportedAt', 'reports'] as const;
 
@@ -241,7 +248,13 @@ function parseEntry(value: unknown): ReportEntry {
     if (!hasExactKeys(value, roomEntryKeys)) {
       throw new DiariesContractError('A room message entry without exactly its ten keys');
     }
-    return { ...parseMessageBase(value), source: 'room', room: parseRoom(value['room']) };
+    return { ...parseMessageBase(value), source: 'room', room: parseNamed(value['room'], 'A room message entry whose room') };
+  }
+  if (isRecord(value) && value['source'] === 'community') {
+    if (!hasExactKeys(value, communityEntryKeys)) {
+      throw new DiariesContractError('A community message entry without exactly its ten keys');
+    }
+    return { ...parseMessageBase(value), source: 'community', tab: parseNamed(value['tab'], 'A community message entry whose tab') };
   }
   if (!hasExactKeys(value, entryKeys)) {
     throw new DiariesContractError('A report entry without exactly its twelve keys');

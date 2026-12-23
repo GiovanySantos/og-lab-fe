@@ -19,11 +19,14 @@ export function suspendedMessage(nickname: string, duration: '7d' | '30d' | 'non
 
 /**
  * Where a reported message was sent: «Diário» and its title, «Discussão» and its forum and title,
- * or «Sala» and the creator's space.
+ * «Sala» and the creator's space, or «Comunidade» and the tab.
  */
 export function reportPlace(entry: MessageReportEntry): { readonly term: string; readonly name: string } {
   if (entry.source === 'room') {
     return { term: 'Sala', name: `Sala de ${entry.room.name}` };
+  }
+  if (entry.source === 'community') {
+    return { term: 'Comunidade', name: `Comunidade › ${entry.tab.name}` };
   }
   return entry.source === 'diary'
     ? { term: 'Diário', name: entry.diary.title }
@@ -32,8 +35,9 @@ export function reportPlace(entry: MessageReportEntry): { readonly term: string;
 
 /**
  * What «delete-message» does to the entry, in the queue's words: a diary's or a room's message is
- * deleted for good (readings chosen 18); a discussion message is removed by the moderation, and an opening message takes its
- * discussion with it (`contracts/diaries/v1/`, readings chosen 16).
+ * deleted for good (readings chosen 18); a discussion's or a Comunidade tab's message is removed
+ * by the moderation (readings chosen 20), and an opening message takes its discussion with it
+ * (`contracts/diaries/v1/`, readings chosen 16).
  */
 export function reportRemoval(entry: MessageReportEntry): {
   readonly action: string;
@@ -57,6 +61,17 @@ export function reportRemoval(entry: MessageReportEntry): {
       done: 'Mensagem excluída.',
       alsoLabel: 'Excluir a mensagem também',
       alsoDone: 'Mensagem excluída.',
+    };
+  }
+  if (entry.source === 'community') {
+    return {
+      action: 'Remover mensagem',
+      pending: 'Removendo…',
+      question: 'Remover mensagem?',
+      consequence: `A mensagem de ${author} na aba «${entry.tab.name}» passa a aparecer como «Mensagem removida pela moderação.», e as denúncias dela são fechadas. A remoção fica registrada.`,
+      done: 'Mensagem removida.',
+      alsoLabel: 'Remover a mensagem também',
+      alsoDone: 'Mensagem removida.',
     };
   }
   if (entry.isOpening) {
@@ -96,7 +111,7 @@ export function ignoredMessage(entry: MessageReportEntry | PartnerReportEntry): 
   if (entry.source === 'partner') {
     return `Denúncias ignoradas. O espaço continua ${entry.partner.paused ? 'pausado' : 'no ar'}.`;
   }
-  const where = { diary: 'no diário', discussion: 'na discussão', room: 'na sala' } as const;
+  const where = { diary: 'no diário', discussion: 'na discussão', room: 'na sala', community: 'na aba' } as const;
 
   return `Denúncias ignoradas. A mensagem continua ${where[entry.source]}.`;
 }

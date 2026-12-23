@@ -5,6 +5,7 @@ import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { captchaHandlers } from '../mocks/captchaHandlers';
 import { legalConfigHandlers } from '../mocks/legalConfigHandlers';
+import { communityHandlers } from '../mocks/communityHandlers';
 import { dataHandlers } from '../mocks/dataHandlers';
 import { diariesHandlers } from '../mocks/diariesHandlers';
 import { discussionsHandlers } from '../mocks/discussionsHandlers';
@@ -32,6 +33,7 @@ export const server = setupServer(
   ...publicDiariesHandlers(),
   ...diariesHandlers({ diaries: 'default' }),
   ...discussionsHandlers({ discussions: 'default' }),
+  ...communityHandlers({ community: 'default' }),
   ...partnersHandlers({ partners: 'default' }),
   ...roomHandlers({ partners: 'default' }),
   ...mediaHandlers(),

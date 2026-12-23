@@ -25,6 +25,7 @@ import {
 } from '../features/access/accessContract';
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { type AccessScenario, accessHandlers, accessPaths } from './accessHandlers';
+import { communitySeedRules } from './accessStore';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
 import { issueMockSession } from './sessionHandlers';
 
@@ -96,7 +97,14 @@ describe('the access mocks', () => {
     const token = adminToken();
 
     expect(parseCatalog(await json(request('GET', accessPaths.catalog, token)))).toEqual(catalogDefault.body);
-    expect(parseRules(await json(request('GET', accessPaths.rules, token)))).toEqual(rulesDefault.body.rules);
+    const rules = parseRules(await json(request('GET', accessPaths.rules, token)));
+
+    // `rules.default.json` predates Comunidade: the mock adds its migration's rules, in catalogue order.
+    expect(rules.filter((entry) => entry.targetId !== 'comunidade')).toEqual(rulesDefault.body.rules);
+    expect(rules.filter((entry) => entry.targetId === 'comunidade')).toEqual(communitySeedRules);
+    expect(rules.findIndex((entry) => entry.targetId === 'comunidade') + communitySeedRules.length).toBe(
+      rules.findIndex((entry) => entry.targetId === 'parceiros'),
+    );
   });
 
   it('writes a rule in catalogue order, refuses a stale one, and removes it', async () => {
@@ -122,6 +130,9 @@ describe('the access mocks', () => {
       'diarios.view',
       'diarios.participate',
       'diarios.create-space',
+      'comunidade.view',
+      'comunidade.participate',
+      'comunidade.moderate',
       'parceiros.view',
       'parceiros.moderate',
       'parceiros.oficiais.create-space',
@@ -175,7 +186,9 @@ describe('the access mocks', () => {
 
     expect(await check('academia.aula-ao-vivo', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'academia' });
     expect(await check('diarios', 'view')).toEqual({ allowed: true, layer: 'override-allow', ruleTargetId: 'diarios' });
-    expect(await check('comunidade', 'view')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
+    expect(await check('biblioteca', 'view')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
+    expect(await check('comunidade.boteco', 'participate')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'comunidade' });
+    expect(await check('comunidade.boteco', 'moderate')).toEqual({ allowed: false, layer: 'area-rule', ruleTargetId: 'comunidade' });
     expect(await check('discussoes.duvidas', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'discussoes' });
     expect(await check('discussoes.breeders', 'view')).toEqual({ allowed: false, layer: 'page-rule', ruleTargetId: 'discussoes.breeders' });
     expect(await check('parceiros.oficiais', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'parceiros' });

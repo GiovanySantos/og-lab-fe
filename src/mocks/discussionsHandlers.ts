@@ -1190,6 +1190,14 @@ export function discussionsHandlers(scenarios: {
   ];
 }
 
+/**
+ * How many discussions this account has pinned: Comunidade's mock counts them too, since a reader
+ * has at most 10 pinned feeds of every kind (`contracts/community/v1/`, readings chosen 5).
+ */
+export function mockPinnedDiscussionCount(accountId: string): number {
+  return (state.pins.get(accountId) ?? []).length;
+}
+
 /** Tests: whether this account reported this message. */
 export function mockDiscussionReported(accountId: string, messageId: string): boolean {
   return state.reports.has(`${accountId}:${messageId}`);

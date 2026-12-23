@@ -51,7 +51,7 @@ function expectSecurityHeaders(response: Response) {
 }
 
 describe('isApiPath', () => {
-  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/discussions', '/discussions/forums', '/discussions/abc/messages?before=p20', '/admin/reports', '/partners/overview', '/partners/abc/report', '/access/me', '/telemetry/client-errors', '/media/images/9b2f1c4e-3d5a-4e8b-a1c7-0f6d2e8b4a90'])(
+  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/discussions', '/discussions/forums', '/discussions/abc/messages?before=p20', '/community/tabs', '/community/tabs/boteco/read', '/admin/reports', '/partners/overview', '/partners/abc/report', '/access/me', '/telemetry/client-errors', '/media/images/9b2f1c4e-3d5a-4e8b-a1c7-0f6d2e8b4a90'])(
     'counts %s as og-lab-be’s',
     (path) => {
       expect(isApiPath(path)).toBe(true);

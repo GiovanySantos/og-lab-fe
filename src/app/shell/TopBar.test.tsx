@@ -19,7 +19,7 @@ const menuAreas = [
   'Política',
   'Biblioteca',
 ];
-const unbuiltAreas = menuAreas.filter((area) => !['Academia OG', 'Início', 'Discussões', 'Diários', 'Parceiros'].includes(area));
+const unbuiltAreas = menuAreas.filter((area) => !['Academia OG', 'Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros'].includes(area));
 
 function renderTopBar() {
   const rendered = renderAcademiaRoute('/academia');
@@ -81,7 +81,7 @@ describe('TopBar', () => {
       expect(item).toHaveTextContent(`${area}Em breve`);
       expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
     }
-    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/discussoes', '/diarios', '/parceiros']);
+    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/discussoes', '/diarios', '/comunidade', '/parceiros']);
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
   });
 
@@ -107,7 +107,7 @@ describe('TopBar', () => {
     expect(signOut.closest('ul')?.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('lets the keyboard stop on Início, Academia OG, Discussões, Diários and Parceiros, then on «Sair»', async () => {
+  it('lets the keyboard stop on Início, Academia OG, Discussões, Diários, Comunidade and Parceiros, then on «Sair»', async () => {
     const user = userEvent.setup();
     const { menu } = renderTopBar();
     const pageTitle = screen.getByRole('heading', { level: 1, name: 'Academia OG' });
@@ -131,6 +131,9 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('link', { name: 'Diários' })).toHaveFocus();
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Comunidade' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('link', { name: 'Parceiros' })).toHaveFocus();
 
     await user.tab();
@@ -150,6 +153,7 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current');
 
     screen.getByRole('heading', { level: 1 }).blur();
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

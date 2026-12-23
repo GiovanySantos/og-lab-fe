@@ -57,13 +57,35 @@ let created = 0;
 const ok = <T>(value: T): AccessOutcome<T> => ({ ok: true, value });
 const refuse = <T>(refusal: AccessRefusal): AccessOutcome<T> => ({ ok: false, refusal });
 
+const members = { levelAndPlan: { minLevelId: 'novato', minPlanId: 'basic' }, roleIds: [] } as const;
+
+/**
+ * The rules the Comunidade migration seeds (`contracts/access/v1/`, readings chosen 3, 2026-12-23):
+ * every member reads and writes in every tab, and Moderador removes messages. `rules.default.json`
+ * predates that migration, so the mock adds them here.
+ */
+export const communitySeedRules: readonly RuleEntry[] = [
+  { targetId: 'comunidade', action: 'view', rule: members },
+  { targetId: 'comunidade', action: 'participate', rule: members },
+  { targetId: 'comunidade', action: 'moderate', rule: { levelAndPlan: null, roleIds: [seededFunctionIds.moderador] } },
+];
+
+/** The rules in the order of reading 10: by target in catalogue order, then by action. */
+function sortRules(catalog: Catalog, rules: readonly RuleEntry[]): RuleEntry[] {
+  const order = (entry: RuleEntry) =>
+    [...catalog.areas, ...catalog.pages].findIndex((target) => target.id === entry.targetId) * 10 + accessActions.indexOf(entry.action);
+
+  return [...rules].sort((left, right) => order(left) - order(right));
+}
+
 function seed(): State {
   const ana = parseAccountAccess(accountAccessDefault.body);
   const { accountId, ...anaAccess } = ana;
+  const catalog = parseCatalog(catalogDefault.body);
 
   return {
-    catalog: parseCatalog(catalogDefault.body),
-    rules: [...parseRules(rulesDefault.body)],
+    catalog,
+    rules: sortRules(catalog, [...parseRules(rulesDefault.body), ...communitySeedRules]),
     accounts: new Map([[accountId, { ...anaAccess, standing: { ...anaAccess.standing }, overrides: [...anaAccess.overrides] }]]),
   };
 }
@@ -197,13 +219,9 @@ export function setRule(targetId: string, action: string, rule: AccessRule | nul
     return refuse('stale');
   }
 
-  const order = (entry: RuleEntry) =>
-    [...state.catalog.areas, ...state.catalog.pages].findIndex((target) => target.id === entry.targetId) * 10 +
-    accessActions.indexOf(entry.action);
-
   state.rules = state.rules.filter((entry) => !(entry.targetId === targetId && entry.action === action));
   if (rule !== null) {
-    state.rules = [...state.rules, { targetId, action, rule }].sort((left, right) => order(left) - order(right));
+    state.rules = sortRules(state.catalog, [...state.rules, { targetId, action, rule }]);
   }
   return ok({ targetId, action, rule });
 }

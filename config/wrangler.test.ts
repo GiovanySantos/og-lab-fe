@@ -52,7 +52,7 @@ describe('wrangler.jsonc', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
     const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath, legalConfigPath];
 
-    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'discussions', 'partners', 'access', 'telemetry', 'media']);
+    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'discussions', 'community', 'partners', 'access', 'telemetry', 'media']);
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
   });
 

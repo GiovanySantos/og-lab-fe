@@ -42,6 +42,8 @@
       "/diaries/*",
       "/discussions",
       "/discussions/*",
+      "/community",
+      "/community/*",
       "/partners",
       "/partners/*",
       "/access",

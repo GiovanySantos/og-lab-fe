@@ -11,7 +11,8 @@ import reportsDefault from '../../../contracts/diaries/v1/reports.default.json';
 import { buttonClasses } from '../../components/buttonClasses';
 import { type ReportsScenario, diariesHandlers, mockMessageExists, resetMockDiaries } from '../../mocks/diariesHandlers';
 import { mockMediaSpace, resetMockMedia } from '../../mocks/mediaHandlers';
-import { mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
+import { brunoId, mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
+import { mockResolveCommunityReport } from '../../mocks/communityHandlers';
 import { mockResolveRoomReport } from '../../mocks/roomHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { gate, recordRequests } from '../../test/authMocks';
@@ -635,10 +636,15 @@ describe('/gestao: «Aulas ao vivo»', () => {
   });
 });
 
-/** Closes the room message's report, the newest, so the panel's two are the discussion reply and @stoned's message. */
+/**
+ * Closes the room message's and the community message's reports, the two newest, so the panel's
+ * two are the discussion reply and @stoned's message.
+ */
 function withoutRoomReport() {
   const room = reportsDefault.body.reports.find((entry) => entry.source === 'room');
+  const community = reportsDefault.body.reports.find((entry) => entry.source === 'community');
   mockResolveRoomReport(room?.messageId ?? '', 'ignore');
+  mockResolveCommunityReport(community?.messageId ?? '', 'ignore', brunoId, '');
 }
 
 describe('/gestao: «Denúncias»', () => {
@@ -647,7 +653,7 @@ describe('/gestao: «Denúncias»', () => {
     const reports = tile('Denúncias');
 
     expect(reports).toHaveClass('bg-tile-gold');
-    expect(within(reports).getByText('6 abertas')).toBeInTheDocument();
+    expect(within(reports).getByText('7 abertas')).toBeInTheDocument();
     expect(within(within(reports).getByRole('list', { name: 'Mensagens denunciadas' })).getAllByRole('button')).toHaveLength(2);
     expect(within(reports).getByRole('link', { name: 'Revisar' })).toHaveAttribute('href', '/gestao/denuncias');
   });
@@ -729,7 +735,7 @@ describe('/gestao: «Denúncias»', () => {
     useReports('default');
     await user.click(within(reports).getByRole('button', { name: 'Tentar novamente' }));
 
-    expect(await within(tile('Denúncias')).findByText('6 abertas')).toBeInTheDocument();
+    expect(await within(tile('Denúncias')).findByText('7 abertas')).toBeInTheDocument();
   });
 
   it('says «Sua conta não tem acesso à gestão.» on a 403', async () => {
