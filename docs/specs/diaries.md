@@ -1,6 +1,6 @@
 # Grow diaries (v1)
 
-- Date: 2026-12-09, amended 2026-12-11. Status: built in the app against the mocks: the members' part (list, diary, feed, pin, settings, reports sent; `src/features/diarios/`, route `/diarios`), the public pages (`src/features/diarios/public/`, `/public/diaries`), «Gestão» › Denúncias (`src/features/gestao/reports/`, `/gestao/denuncias`) and Início's «Diário fixado». og-lab-be does not implement the contract yet.
+- Date: 2026-12-09, amended 2026-12-11 and 2026-12-23. Status: built in the app against the mocks: the members' part (list, diary, feed, pin, settings, reports sent; `src/features/diarios/`, route `/diarios`), the public pages (`src/features/diarios/public/`, `/public/diaries`), «Gestão» › Denúncias (`src/features/gestao/reports/`, `/gestao/denuncias`) and Início's «Diário fixado». og-lab-be does not implement the contract yet.
 - Layout: the prototypes approved by the owner on 2026-12-11 ([«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), list B and messages C; [part 2 prototype](https://claude.ai/artifact/Q4aHVxYT81mxgQdXoRyzCA): the public pages, «Denúncias», the pinned tile) win over the canvas boards below for the layout; the canvas keeps the states and structure ([decisions.md](../decisions.md), 2026-12-11).
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)), the final screens plan approved by the owner on 2026-12-09 ([canvas «OG Lab — Telas: plano final de implementação»](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Lista*`, `V2Diario*`, `V2NovoDiario*`, `V2NovaEntradaCelular`, `V2Publica*` and `V2Denuncias`), which wins over the earlier [«OG Lab — Diários»](https://claude.ai/artifact/4jTfpqeJfq3pHims2C72BM) canvas wherever the two differ.
 - Contract: [`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md). The nickname lives in the profile ([profile.md](profile.md), [`contracts/profile/v1/`](../../contracts/profile/v1/README.md)).
@@ -9,7 +9,7 @@
 ## What a diary is
 
 - A diary belongs to one member, its owner, and has a name and one or more strains («genéticas»). A diary has no description or other free text; everything else is in its feed.
-- **Text only.** No photos or videos in v1: they come once og-lab-be has storage that strips every metadata before storing ([AGENTS.md](../../AGENTS.md), privacy).
+- **Text only.** No photos or videos in v1: they come once og-lab-be has storage that strips every metadata before storing ([AGENTS.md](../../AGENTS.md), privacy). Amended 2026-12-23: superseded for photos, since a message may carry one image ([`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md), readings chosen 19; [decision](../decisions/2026-12-23-diary-images.md)); videos stay out.
 - **A continuous feed in the style of Discord.** One text box at the bottom; every member who may open the diary can write in it, the owner included. The newest messages show first at the bottom, and older ones load as the reader scrolls up. There are no "entries" separate from comments: every message is a message.
 - **No notifications** of any kind in v1.
 - The Discord forums of «Diário de Cultivo» (parts 1 to 3) are where the habit comes from; their history is not imported ([decisions.md](../decisions.md), 2026-12-09).
