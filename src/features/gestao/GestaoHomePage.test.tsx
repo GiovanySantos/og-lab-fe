@@ -4,14 +4,18 @@ import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import unavailable from '../../../contracts/admin/v1/unavailable.json';
+import mediaForbidden from '../../../contracts/media/v1/forbidden.json';
+import spaceDefault from '../../../contracts/media/v1/space.default.json';
 import forbidden from '../../../contracts/diaries/v1/forbidden.json';
 import reportsDefault from '../../../contracts/diaries/v1/reports.default.json';
 import { buttonClasses } from '../../components/buttonClasses';
 import { type ReportsScenario, diariesHandlers, mockMessageExists, resetMockDiaries } from '../../mocks/diariesHandlers';
+import { mockMediaSpace, resetMockMedia } from '../../mocks/mediaHandlers';
 import { mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
 import { mockResolveRoomReport } from '../../mocks/roomHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { gate, recordRequests } from '../../test/authMocks';
+import { expectStableLayout, layoutShape } from '../../test/layoutStability';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { adminPaths } from './api/adminApi';
@@ -56,7 +60,7 @@ function addAccounts(count: number) {
 }
 
 describe('/gestao: the panel', () => {
-  it('has the h1 «Gestão» for screen readers only, and the four tiles', async () => {
+  it('has the h1 «Gestão» for screen readers only, and the five tiles', async () => {
     await openPanel();
 
     const title = screen.getByRole('heading', { level: 1, name: 'Gestão' });
@@ -70,6 +74,7 @@ describe('/gestao: the panel', () => {
       'Denúncias',
       'Cargos',
       'Aulas ao vivo',
+      'Imagens e vídeos',
     ]);
     expect(screen.queryByRole('navigation', { name: 'Gestão' })).not.toBeInTheDocument();
   });
@@ -92,7 +97,7 @@ describe('/gestao: the panel', () => {
     });
   });
 
-  it('reads the four lists, and nothing else of /admin', async () => {
+  it('reads the four lists and the image space, and nothing else of /admin', async () => {
     const seen: string[] = [];
     server.use(
       http.all('/admin/*', ({ request }) => {
@@ -104,6 +109,7 @@ describe('/gestao: the panel', () => {
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
       'GET /admin/live-classes',
+      'GET /admin/media/space',
       'GET /admin/reports',
       'GET /admin/roles',
     ]);
@@ -732,5 +738,222 @@ describe('/gestao: «Denúncias»', () => {
 
     const reports = await screen.findByRole('region', { name: 'Denúncias' });
     expect(await within(reports).findByText('Sua conta não tem acesso à gestão.')).toBeInTheDocument();
+  });
+});
+
+describe('/gestao: «Imagens e vídeos»', () => {
+  const media = () => tile('Imagens e vídeos');
+
+  async function openMedia() {
+    const opened = await openPanel();
+    await within(media()).findByRole('button', { name: /^Revisar/ });
+    return opened;
+  }
+
+  it('is the dark tile with «Envios liberados» while the space is open', async () => {
+    await openMedia();
+
+    expect(media()).toHaveClass('bg-forest-green');
+    expect(within(media()).getByText('Envios liberados')).toBeInTheDocument();
+    expect(within(media()).getByRole('progressbar', { name: 'Espaço usado: Produção' })).toHaveAttribute('aria-valuenow', '26');
+    expect(media()).toHaveTextContent(
+      'Produção: 2,4 GB de 9 GB. Com 80% do teto, a equipe é avisada; com 90%, novos envios param até um admin liberar.',
+    );
+    expect(within(media()).getByRole('button', { name: 'Revisar' })).toHaveClass(...buttonClasses('secondary', false).split(' '));
+  });
+
+  it('is gold with «Perto do limite» from 80 %', async () => {
+    resetMockMedia('warning');
+    await openMedia();
+
+    expect(media()).toHaveClass('bg-tile-gold');
+    expect(within(media()).getByText('Perto do limite')).toBeInTheDocument();
+    expect(media()).toHaveTextContent('Produção: 7,5 GB de 9 GB. 83% do teto. Com 90%, novos envios param até um admin liberar.');
+    expect(within(media()).getByRole('button', { name: 'Revisar' })).toHaveClass(...buttonClasses('on-gold', false).split(' '));
+  });
+
+  it('is gold with «Envios pausados» from 90 %, and says what is kept', async () => {
+    resetMockMedia('paused');
+    await openMedia();
+
+    expect(media()).toHaveClass('bg-tile-gold');
+    expect(within(media()).getByText('Envios pausados')).toBeInTheDocument();
+    expect(media()).toHaveTextContent(
+      'Produção: 8,2 GB de 9 GB. 91% do teto: novas fotos e vídeos estão pausados. O que já foi enviado continua visível.',
+    );
+  });
+
+  it('says the beta\'s space, and a hold by an admin, with the bar full past the ceiling', async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get('/admin/media/space', () =>
+        HttpResponse.json(
+          { space: { ...spaceDefault.body.space, env: 'beta', usedBytes: 1_200_000_000, ceilingBytes: 1_000_000_000, state: 'paused', held: true } },
+          { headers: { 'Cache-Control': 'no-store' } },
+        ),
+      ),
+    );
+    await openMedia();
+
+    expect(media()).toHaveTextContent(
+      'Beta: 1,2 GB de 1 GB. 120% do teto: um admin pausou o envio de novas fotos e vídeos. O que já foi enviado continua visível.',
+    );
+    expect(within(media()).getByRole('progressbar', { name: 'Espaço usado: Beta' })).toHaveAttribute('aria-valuenow', '100');
+
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Espaço de imagens e vídeos' });
+    expect(within(dialog).getByText('Até 1 GB fica no plano grátis. Um teto maior pode gerar cobrança.')).toBeInTheDocument();
+    expect(within(dialog).getByRole('checkbox', { name: 'Manter novos envios pausados' })).toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+  });
+
+  it('opens the decision with the numbers, the free tier and the last decision', async () => {
+    resetMockMedia('paused');
+    const { user } = await openMedia();
+
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Espaço de imagens e vídeos' });
+
+    expect(dialog).toHaveAccessibleDescription('Produção: 8,2 GB de 9 GB (91%)');
+    expect(within(dialog).getByRole('progressbar')).toHaveAttribute('aria-valuenow', '91');
+    expect(dialog).toHaveTextContent('O plano grátis da Cloudflare guarda 10 GB por mês, somando produção (teto de 9 GB) e beta (1 GB).');
+    expect(dialog).toHaveTextContent('cada GB custa cerca de US$ 0,015 por mês.');
+    const ceiling = within(dialog).getByRole('textbox', { name: 'Novo teto (GB)' });
+    expect(ceiling).toHaveValue('9');
+    expect(ceiling).toHaveFocus();
+    expect(ceiling).toHaveAccessibleDescription('Até 9 GB fica no plano grátis. Um teto maior pode gerar cobrança.');
+    expect(within(dialog).getByText('Última decisão: Bruno Lima em 22/12, 10:12, teto de 9 GB.')).toBeInTheDocument();
+
+    const box = within(dialog).getByRole('checkbox', { name: 'Manter novos envios pausados' });
+    expect(box).not.toBeChecked();
+    expect(within(dialog).getByRole('button', { name: 'Liberar envios' })).toBeInTheDocument();
+    await user.click(box);
+    expect(within(dialog).getByRole('button', { name: 'Salvar' })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(media()).getByRole('button', { name: 'Revisar' })).toHaveFocus();
+  });
+
+  it('says «Nenhuma decisão ainda.» before any decision', async () => {
+    const { user } = await openMedia();
+
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+
+    expect(within(screen.getByRole('dialog')).getByText('Nenhuma decisão ainda.')).toBeInTheDocument();
+  });
+
+  it('checks the new ceiling before sending, in Portuguese, keeping the dialog\'s size', async () => {
+    const puts = recordRequests('/admin/media/space');
+    const { user } = await openMedia();
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Espaço de imagens e vídeos' });
+    const ceiling = within(dialog).getByRole('textbox', { name: 'Novo teto (GB)' });
+    const shape = layoutShape(dialog);
+
+    for (const [typed, error] of [
+      ['', 'Informe o novo teto em GB.'],
+      ['nove', 'Use só números, como 9 ou 9,5.'],
+      ['9,5,1', 'Use só números, como 9 ou 9,5.'],
+      ['0,5', 'Use um teto de 1 a 100 GB.'],
+      ['100,1', 'Use um teto de 1 a 100 GB.'],
+    ] as const) {
+      await user.clear(ceiling);
+      if (typed !== '') {
+        await user.type(ceiling, typed);
+      }
+      await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+      expect(await within(dialog).findByText(error)).toBeInTheDocument();
+      expect(ceiling).toHaveAttribute('aria-invalid', 'true');
+      expectStableLayout(dialog, shape);
+    }
+    expect(puts.filter((request) => request.method === 'PUT')).toHaveLength(0);
+  });
+
+  it('refuses a ceiling that leaves the uploads paused, then releases them with a toast', async () => {
+    resetMockMedia('paused');
+    const puts = recordRequests('/admin/media/space');
+    const { user } = await openMedia();
+    const tileShape = layoutShape(media());
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Espaço de imagens e vídeos' });
+    const shape = layoutShape(dialog);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Liberar envios' }));
+    expect(await within(dialog).findByText('Esse teto ainda deixa os envios pausados. Escolha um teto maior ou mantenha pausado.')).toBeInTheDocument();
+    expectStableLayout(dialog, shape);
+
+    const ceiling = within(dialog).getByRole('textbox', { name: 'Novo teto (GB)' });
+    await user.clear(ceiling);
+    await user.type(ceiling, '20.5');
+    await user.click(within(dialog).getByRole('button', { name: 'Liberar envios' }));
+
+    expect(await screen.findByText('Decisão salva.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const sent = puts.filter((request) => request.method === 'PUT');
+    await expect(sent[0]?.json()).resolves.toEqual({ ceilingBytes: 9_000_000_000, held: false });
+    await expect(sent[1]?.json()).resolves.toEqual({ ceilingBytes: 20_500_000_000, held: false });
+    expect(await within(media()).findByText('Envios liberados')).toBeInTheDocument();
+    expect(media()).toHaveTextContent('Produção: 8,2 GB de 20,5 GB.');
+    expect(media()).toHaveClass('bg-forest-green');
+    expectStableLayout(media(), tileShape);
+    expect(mockMediaSpace().lastDecision).toMatchObject({ by: 'Bruno Lima', ceilingBytes: 20_500_000_000, held: false });
+  });
+
+  it('holds the uploads at an open space when asked', async () => {
+    const { user } = await openMedia();
+    await user.click(within(media()).getByRole('button', { name: 'Revisar' }));
+    const dialog = screen.getByRole('dialog', { name: 'Espaço de imagens e vídeos' });
+
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Manter novos envios pausados' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+
+    expect(await screen.findByText('Decisão salva.')).toBeInTheDocument();
+    expect(await within(media()).findByText('Envios pausados')).toBeInTheDocument();
+    expect(media()).toHaveTextContent('26% do teto: um admin pausou o envio de novas fotos e vídeos.');
+  });
+
+  it('shows a failed read of the space and reads it again', async () => {
+    const user = userEvent.setup();
+    let reads = 0;
+    server.use(
+      http.get('/admin/media/space', () => {
+        reads += 1;
+        return reads === 1 ? fixtureResponse(unavailable) : undefined;
+      }),
+    );
+    renderRoute('/gestao', { session: 'admin' });
+    await screen.findByRole('region', { name: 'Imagens e vídeos' });
+
+    expect(await within(media()).findByText('Não foi possível carregar o espaço de imagens e vídeos.')).toBeInTheDocument();
+    expect(within(media()).queryByRole('button', { name: 'Revisar' })).not.toBeInTheDocument();
+    await user.click(within(media()).getByRole('button', { name: 'Tentar novamente' }));
+
+    expect(await within(media()).findByText('Envios liberados')).toBeInTheDocument();
+  });
+
+  it('says «Sua conta não tem acesso à gestão.» on a 403, with no retry', async () => {
+    server.use(http.get('/admin/media/space', () => fixtureResponse(mediaForbidden)));
+    renderRoute('/gestao', { session: 'admin' });
+    await screen.findByRole('region', { name: 'Imagens e vídeos' });
+
+    expect(await within(media()).findByText('Sua conta não tem acesso à gestão.')).toBeInTheDocument();
+    expect(within(media()).queryByRole('button', { name: 'Tentar novamente' })).not.toBeInTheDocument();
+  });
+
+  it('says «Carregando…» while the space loads', async () => {
+    const held = gate();
+    server.use(
+      http.get('/admin/media/space', async () => {
+        await held.opened;
+        return undefined;
+      }),
+    );
+    renderRoute('/gestao', { session: 'admin' });
+    await screen.findByRole('region', { name: 'Imagens e vídeos' });
+
+    expect(await within(media()).findByRole('status')).toHaveTextContent('Carregando o espaço de imagens e vídeos…');
+    held.open();
+    expect(await within(media()).findByText('Envios liberados')).toBeInTheDocument();
   });
 });

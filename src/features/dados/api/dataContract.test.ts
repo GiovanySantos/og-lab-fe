@@ -11,6 +11,8 @@ import invalidInput from '../../../../contracts/data/v1/invalid-input.json';
 import rateLimited from '../../../../contracts/data/v1/rate-limited.json';
 import routesDefault from '../../../../contracts/data/v1/routes.default.json';
 import routesEmpty from '../../../../contracts/data/v1/routes.empty.json';
+import storageDefault from '../../../../contracts/data/v1/storage.default.json';
+import storageEmpty from '../../../../contracts/data/v1/storage.empty.json';
 import summaryDefault from '../../../../contracts/data/v1/summary.default.json';
 import summaryEmpty from '../../../../contracts/data/v1/summary.empty.json';
 import unavailable from '../../../../contracts/data/v1/unavailable.json';
@@ -27,8 +29,10 @@ import {
   parseClientErrors,
   parseErrors,
   parseRoutes,
+  parseStorage,
   parseSummary,
   parseUsage,
+  storageNeedsAttention,
 } from './dataContract';
 
 const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
@@ -115,6 +119,39 @@ describe('contracts/data/v1', () => {
     expect(() => parseClientErrors({ clientErrors: { ...body, groups: [{ ...group, page: '' }] } })).toThrow(DataContractError);
     expect(() => parseClientErrors({ clientErrors: { ...body, range: '1y' } })).toThrow(DataContractError);
     expect(() => parseClientErrors({ errors: body })).toThrow(DataContractError);
+  });
+
+  it('reads the image storage, and warns at 80 % of an allowance, a failed operation or a stopped removal', () => {
+    const storage = parseStorage(storageDefault.body);
+    expect(storage.account.storedBytes).toEqual({ used: 1288490188, limit: 10737418240 });
+    expect(storage.bucket).toEqual({ storedBytes: 1073741824, objects: 2311, operationErrors: 2 });
+    expect(storage.uploads.tooLarge).toBe(3);
+    expect(storageNeedsAttention(storage)).toBe(true);
+
+    const quiet = parseStorage(storageEmpty.body);
+    expect(quiet.env).toBe('beta');
+    expect(storageNeedsAttention(quiet)).toBe(false);
+
+    const with_ = (change: object) => ({ ...quiet, ...change });
+    expect(storageNeedsAttention(with_({ account: { ...quiet.account, reads: { used: 8_000_000, limit: 10_000_000 } } }))).toBe(true);
+    expect(storageNeedsAttention(with_({ account: { ...quiet.account, writes: { used: 799_999, limit: 1_000_000 } } }))).toBe(false);
+    expect(storageNeedsAttention(with_({ cleanup: { awaitingRemoval: 1, expiredPending: 0 } }))).toBe(true);
+    expect(storageNeedsAttention(with_({ cleanup: { awaitingRemoval: 0, expiredPending: 4 } }))).toBe(true);
+  });
+
+  it('refuses a storage body off the contract', () => {
+    const body = storageDefault.body.storage;
+    const off = (change: object) => () => parseStorage({ storage: { ...body, ...change } });
+
+    expect(off({ extra: 1 })).toThrow(DataContractError);
+    expect(off({ env: 'dev' })).toThrow(DataContractError);
+    expect(off({ monthStart: 'dezembro' })).toThrow(DataContractError);
+    expect(off({ account: { ...body.account, reads: { used: 1 } } })).toThrow(DataContractError);
+    expect(off({ account: { storedBytes: body.account.storedBytes, writes: body.account.writes } })).toThrow(DataContractError);
+    expect(off({ bucket: { ...body.bucket, objects: -1 } })).toThrow(DataContractError);
+    expect(off({ uploads: { ...body.uploads, rateLimited: '0' } })).toThrow(DataContractError);
+    expect(off({ cleanup: { awaitingRemoval: 0 } })).toThrow(DataContractError);
+    expect(() => parseStorage({ usage: body })).toThrow(DataContractError);
   });
 
   it('pins the refusals it tells apart to the fixtures, and says each in Portuguese', () => {

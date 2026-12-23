@@ -4,6 +4,7 @@ import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
 import { dataHandlers, readDataScenario } from './dataHandlers';
 import { captchaHandlers, readCaptchaScenario } from './captchaHandlers';
+import { legalConfigHandlers, readLegalConfigScenario } from './legalConfigHandlers';
 import {
   diariesHandlers,
   readDiariesScenario,
@@ -17,6 +18,7 @@ import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiarie
 import { roomHandlers } from './roomHandlers';
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
+import { mediaHandlers } from './mediaHandlers';
 import { profileHandlers, readProfileScenario } from './profileHandlers';
 import {
   readEmailLinkScenario,
@@ -30,11 +32,11 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, home, diaries, discussions, partners and creators' rooms mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, media, home, diaries, discussions, partners and creators' rooms mocks
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `partners` and `partnerWrites` parameters then have
+ * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `partners` and `partnerWrites` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -46,7 +48,10 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     liveClasses: readMockScenario(params.get('liveClasses')),
   };
 
-  const captcha = captchaHandlers(readCaptchaScenario(params.get('captcha')));
+  const captcha = [
+    ...captchaHandlers(readCaptchaScenario(params.get('captcha'))),
+    ...legalConfigHandlers(readLegalConfigScenario(params.get('legal'))),
+  ];
 
   if (mode === 'be') {
     // No mock session scenario here: `session=expired` would answer 401 before og-lab-be is asked.
@@ -65,6 +70,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...academyHandlers({ ...academy, session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
     ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
+    ...mediaHandlers({ session }),
     ...homeHandlers({
       notices: readNoticesScenario(params.get('notices')),
       rules: readRulesScenario(params.get('rules')),

@@ -4,6 +4,7 @@ import discussionsDefault from '../../contracts/discussions/v1/discussions.defau
 import forbidden from '../../contracts/discussions/v1/forbidden.json';
 import forumsDefault from '../../contracts/discussions/v1/forums.default.json';
 import hasReplies from '../../contracts/discussions/v1/has-replies.json';
+import imageUnusable from '../../contracts/discussions/v1/image-unusable.json';
 import invalidInput from '../../contracts/discussions/v1/invalid-input.json';
 import locked from '../../contracts/discussions/v1/locked.json';
 import messagesDefault from '../../contracts/discussions/v1/messages.default.json';
@@ -17,11 +18,12 @@ import unavailable from '../../contracts/discussions/v1/unavailable.json';
 import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import type { AccessAction } from '../features/access/accessContract';
 import { discussionPaths } from '../features/discussoes/api/discussionPaths';
-import type { Discussion, DiscussionMessage, DiscussionStatus, Forum } from '../features/discussoes/api/discussionsContract';
+import type { Discussion, DiscussionMessage, DiscussionStatus, Forum, MessageImage } from '../features/discussoes/api/discussionsContract';
 import { parseReports } from '../features/gestao/reports/reportsContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
+import { mockAttachMessageImage } from './mediaHandlers';
 import { type MockAccount, anaId } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf, noContentResponse } from './sessionHandlers';
@@ -73,6 +75,8 @@ interface StoredMessage {
   readonly discussionId: string;
   readonly author: string;
   text: string;
+  /** The message's one image, which never changes until a removal deletes it (readings chosen 15). */
+  image: MessageImage | null;
   readonly createdAt: string;
   editedAt: string | null;
   readonly isOpening: boolean;
@@ -197,6 +201,7 @@ function seed(scenario: DiscussionsScenario): State {
             discussionId: first,
             author: item.author.nickname,
             text: item.text ?? 'Vende-se clone, chama no privado.',
+            image: item.image,
             createdAt: item.createdAt,
             editedAt: item.editedAt,
             isOpening: item.isOpening,
@@ -211,6 +216,7 @@ function seed(scenario: DiscussionsScenario): State {
       discussionId: discussion.id,
       author: discussion.author,
       text: `${discussion.title}. Alguém já passou por isso?`,
+      image: null,
       createdAt: discussion.createdAt,
       editedAt: null,
       isOpening: true,
@@ -223,6 +229,7 @@ function seed(scenario: DiscussionsScenario): State {
         discussionId: discussion.id,
         author: otherAuthors[(index + 1) % otherAuthors.length] ?? 'zion',
         text: `Resposta ${String(index + 1)}.`,
+        image: null,
         createdAt: new Date(Date.parse(discussion.createdAt) + (index + 1) * hour).toISOString(),
         editedAt: null,
         isOpening: false,
@@ -342,6 +349,7 @@ function messageBody(message: StoredMessage, discussion: StoredDiscussion, reade
       id: message.id,
       author: { nickname: message.author },
       text: null,
+      image: null,
       createdAt: message.createdAt,
       editedAt: message.editedAt,
       isOpening: message.isOpening,
@@ -356,6 +364,7 @@ function messageBody(message: StoredMessage, discussion: StoredDiscussion, reade
     id: message.id,
     author: { nickname: message.author },
     text: message.text,
+    image: message.image,
     createdAt: message.createdAt,
     editedAt: message.editedAt,
     isOpening: message.isOpening,
@@ -405,6 +414,44 @@ function cleanOne(value: unknown, min: number, max: number, lineBreaks: boolean)
   const length = Array.from(text).length;
 
   return length < min || length > max || forbiddenCharacter.test(text) ? null : text;
+}
+
+/** A text that may be empty, as beside an image: 0 to `max` characters after NFC and trimming. */
+function cleanOptional(value: unknown, max: number): string | null {
+  return typeof value === 'string' && value.normalize('NFC').trim() === '' ? '' : cleanOne(value, 1, max, true);
+}
+
+/** An `imageId`: a UUID in lower case (readings chosen 15). */
+const lowerUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/**
+ * A body of exactly `keys`, or of `keys` and `imageId` (readings chosen 15): its fields, the
+ * `imageId` (`null` without one, `undefined` when it is not a lower-case UUID) and its `text`,
+ * which may be empty beside an image; `null` for any other body.
+ */
+async function readPost(
+  request: Request,
+  keys: readonly string[],
+): Promise<{ readonly fields: Readonly<Record<string, unknown>>; readonly imageId: string | null | undefined; readonly text: string | null } | null> {
+  const data: unknown = await request.json().catch(() => null);
+
+  if (hasExactKeys(data, [...keys, 'imageId'])) {
+    const imageId = data['imageId'];
+    return {
+      fields: data,
+      imageId: typeof imageId === 'string' && lowerUuidPattern.test(imageId) ? imageId : undefined,
+      text: cleanOptional(data['text'], 4000),
+    };
+  }
+  return hasExactKeys(data, keys) ? { fields: data, imageId: null, text: cleanOne(data['text'], 1, 4000, true) } : null;
+}
+
+/** A refused post attaches nothing: the image is attached only once every other check passed. */
+function attach(imageId: string | null): MessageImage | null | Response {
+  if (imageId === null) {
+    return null;
+  }
+  return mockAttachMessageImage(imageId) ?? fixtureResponse(imageUnusable);
 }
 
 async function readJson(request: Request, keys: readonly string[]): Promise<Readonly<Record<string, unknown>> | null> {
@@ -646,12 +693,14 @@ export function discussionsHandlers(scenarios: {
     http.post(
       discussionPaths.list,
       guard(async (request, reader) => {
-        const body = await readJson(request, ['forumId', 'topicIds', 'title', 'text']);
+        const post = await readPost(request, ['forumId', 'topicIds', 'title', 'text']);
+        const body = post?.fields;
         const forumId = body?.['forumId'];
         const title = cleanOne(body?.['title'], 3, 120, false);
-        const text = cleanOne(body?.['text'], 1, 4000, true);
+        const text = post?.text ?? null;
+        const imageId = post?.imageId;
 
-        if (typeof forumId !== 'string' || !slugPattern.test(forumId) || title === null || text === null) {
+        if (typeof forumId !== 'string' || !slugPattern.test(forumId) || title === null || text === null || imageId === undefined) {
           return fixtureResponse(invalidInput);
         }
 
@@ -671,6 +720,12 @@ export function discussionsHandlers(scenarios: {
         }
         if (reader.nickname === null) {
           return fixtureResponse(nicknameRequired);
+        }
+
+        const image = attach(imageId);
+
+        if (image instanceof Response) {
+          return image;
         }
 
         const now = new Date().toISOString();
@@ -693,6 +748,7 @@ export function discussionsHandlers(scenarios: {
           discussionId: discussion.id,
           author: reader.nickname,
           text,
+          image,
           createdAt: now,
           editedAt: null,
           isOpening: true,
@@ -874,6 +930,7 @@ export function discussionsHandlers(scenarios: {
         discussion.removed = true;
         for (const message of state.messages.filter((item) => item.discussionId === discussion.id)) {
           closeReports(message.id);
+          message.image = null;
         }
         return noContentResponse(noContent);
       }),
@@ -991,9 +1048,11 @@ export function discussionsHandlers(scenarios: {
           return discussion;
         }
 
-        const text = cleanOne((await readJson(request, ['text']))?.['text'], 1, 4000, true);
+        const post = await readPost(request, ['text']);
+        const text = post?.text ?? null;
+        const imageId = post?.imageId;
 
-        if (text === null) {
+        if (text === null || imageId === undefined) {
           return fixtureResponse(invalidInput);
         }
 
@@ -1009,11 +1068,18 @@ export function discussionsHandlers(scenarios: {
           return fixtureResponse(nicknameRequired);
         }
 
+        const image = attach(imageId);
+
+        if (image instanceof Response) {
+          return image;
+        }
+
         const message: StoredMessage = {
           id: mockId(),
           discussionId: discussion.id,
           author: reader.nickname,
           text,
+          image,
           createdAt: new Date().toISOString(),
           editedAt: null,
           isOpening: false,
@@ -1034,7 +1100,9 @@ export function discussionsHandlers(scenarios: {
         }
 
         const [discussion, message] = found;
-        const text = cleanOne((await readJson(request, ['text']))?.['text'], 1, 4000, true);
+        const raw = (await readJson(request, ['text']))?.['text'];
+        // A message with an image may be left with no text (readings chosen 15).
+        const text = message.image === null ? cleanOne(raw, 1, 4000, true) : cleanOptional(raw, 4000);
 
         if (text === null) {
           return fixtureResponse(invalidInput);
@@ -1092,6 +1160,8 @@ export function discussionsHandlers(scenarios: {
           return fixtureResponse(invalidInput);
         }
         message.removal = { by: reader.nickname ?? reader.account.id, reason };
+        // The removal deletes the image at once (readings chosen 15).
+        message.image = null;
         touchMessage(message);
         closeReports(message.id);
         clearAnswer(message.id);
@@ -1130,13 +1200,14 @@ export function mockDiscussionRemovals(): readonly { readonly targetId: string; 
   return state.removals;
 }
 
-/** Tests and development: another member replies, as if from another browser. */
-export function mockReplyAs(discussionId: string, author: string, text: string): string {
+/** Tests and development: another member replies, as if from another browser, maybe with an image. */
+export function mockReplyAs(discussionId: string, author: string, text: string, image: MessageImage | null = null): string {
   const message: StoredMessage = {
     id: mockId(),
     discussionId,
     author,
     text,
+    image,
     createdAt: new Date().toISOString(),
     editedAt: null,
     isOpening: false,
@@ -1155,6 +1226,8 @@ export interface MockDiscussionReport {
   readonly isOpening: boolean;
   readonly author: string;
   readonly text: string;
+  /** The message's image, which the queue shows (diaries v1, readings chosen 19). */
+  readonly image: MessageImage | null;
   readonly sentAt: string;
   readonly reports: readonly { readonly reporter: string; readonly at: string }[];
 }
@@ -1186,6 +1259,7 @@ export function mockDiscussionReportQueue(seeded = true): readonly MockDiscussio
             isOpening: message.isOpening,
             author: message.author,
             text: message.text,
+            image: message.image,
             sentAt: message.createdAt,
             reports,
           },
@@ -1211,11 +1285,13 @@ export function mockResolveDiscussionReport(messageId: string, action: 'ignore' 
     state.removals.push({ targetId: discussion.id, by, reason });
     for (const item of state.messages.filter((candidate) => candidate.discussionId === discussion.id)) {
       closeReports(item.id);
+      item.image = null;
     }
     return true;
   }
   if (action === 'remove') {
     message.removal = { by, reason };
+    message.image = null;
     state.removals.push({ targetId: message.id, by, reason });
     touchMessage(message);
     clearAnswer(message.id);

@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type SubmitEvent, useId, useLayoutEffect, useRef, useState } from 'react';
 
+import { failedTitle, fieldTitle, showErrorToast } from '../../../components/errorToast';
+import { fieldLabel } from '../../../components/useFieldAlert';
 import { fieldFillClasses } from '../../../components/fieldErrorClasses';
 import { useLiveText } from '../../../components/useLiveText';
 import { cleanText, messageCountFrom, messageMax, messageTextError, textLength } from '../../diarios/api/diariesContract';
@@ -55,9 +57,10 @@ export function RoomComposer({ roomId, creator }: { readonly roomId: string; rea
     }
   }, [text]);
 
-  function fail(message: string) {
+  function fail(message: string, title: string = failedTitle) {
     setError(message);
     alert.announce(message);
+    showErrorToast({ title, detail: message });
   }
 
   const submit = () => {
@@ -67,7 +70,7 @@ export function RoomComposer({ roomId, creator }: { readonly roomId: string; rea
     const refused = messageTextError(text);
 
     if (refused !== undefined) {
-      fail(refused);
+      fail(refused, fieldTitle(fieldLabel(boxRef.current)));
       return;
     }
     setError(undefined);

@@ -12,6 +12,7 @@ import worker, {
   isApiPath,
   isPublicDiariesPath,
 } from './index.ts';
+import { legalConfigPath } from '../src/lib/legalConfig.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
 const origin = 'https://beta.oglab.app.br';
@@ -50,7 +51,7 @@ function expectSecurityHeaders(response: Response) {
 }
 
 describe('isApiPath', () => {
-  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/discussions', '/discussions/forums', '/discussions/abc/messages?before=p20', '/admin/reports', '/partners/overview', '/partners/abc/report', '/access/me', '/telemetry/client-errors'])(
+  it.each(['/session', '/session/refresh', '/admin', '/admin/accounts/1', '/academy', '/academy/courses', '/profile', '/home/notices', '/diaries/pinned', '/diaries/public', '/diaries/public/1/messages', '/discussions', '/discussions/forums', '/discussions/abc/messages?before=p20', '/admin/reports', '/partners/overview', '/partners/abc/report', '/access/me', '/telemetry/client-errors', '/media/images/9b2f1c4e-3d5a-4e8b-a1c7-0f6d2e8b4a90'])(
     'counts %s as og-lab-be’s',
     (path) => {
       expect(isApiPath(path)).toBe(true);
@@ -451,6 +452,43 @@ describe('the hosting Worker', () => {
     const response = await handleRequest(
       new Request(`${origin}${captchaConfigPath}`, { method: 'POST', body: '{}' }),
       betaEnv(recordingBinding().binding, { TURNSTILE_SITE_KEY: '1x00000000000000000000AA' }),
+    );
+
+    expect(response.status).toBe(405);
+  });
+
+  it('serves who operates the installation, never cached, and never asks og-lab-be', async () => {
+    const api = recordingBinding();
+
+    const response = await handleRequest(
+      new Request(`${origin}${legalConfigPath}`),
+      betaEnv(api.binding, {
+        LEGAL_CONTROLLER_NAME: ' OG Lab Ltda. ',
+        LEGAL_CONTROLLER_DOCUMENT: '00.000.000/0001-00',
+        LEGAL_PRIVACY_EMAIL: 'privacidade@example.com',
+        LEGAL_DPO_NAME: '',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toEqual({
+      controller: {
+        name: 'OG Lab Ltda.',
+        document: '00.000.000/0001-00',
+        address: null,
+        dpoName: null,
+        privacyEmail: 'privacidade@example.com',
+      },
+    });
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    expectSecurityHeaders(response);
+    expect(api.received).toHaveLength(0);
+  });
+
+  it('refuses anything but GET and HEAD for the operator', async () => {
+    const response = await handleRequest(
+      new Request(`${origin}${legalConfigPath}`, { method: 'POST', body: '{}' }),
+      betaEnv(recordingBinding().binding),
     );
 
     expect(response.status).toBe(405);

@@ -1,4 +1,5 @@
 import { hasExactKeys } from '../../../lib/json';
+import { type MessageImage, readMessageImage } from '../../media/api/messageImage';
 
 /*
  * The field checks shared by the members' and the public shapes of `contracts/diaries/v1/`, with
@@ -69,4 +70,16 @@ export function parseFeedChanges<T>(data: unknown, parseItem: (value: unknown) =
     messages: messages.map(parseItem),
     deletedIds: deletedIds.filter((id): id is string => typeof id === 'string'),
   };
+}
+
+export type { MessageImage } from '../../media/api/messageImage';
+
+/** A message's `image`: `null`, or exactly `{ id, width, height }` (`readMessageImage`). */
+export function parseMessageImage(value: unknown, what: string): MessageImage | null {
+  const image = readMessageImage(value);
+
+  if (image === undefined) {
+    throw new DiariesContractError(`${what} whose image is not null or exactly «id», «width» and «height» of the contract`);
+  }
+  return image;
 }

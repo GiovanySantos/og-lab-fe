@@ -1,7 +1,7 @@
 import { MutationObserver, QueryClient, onlineManager } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { errorToastDetails, subscribeErrorToast } from '../components/errorToast';
+import { errorToastDetails, failedTitle, fallbackDelayMs, subscribeErrorToast } from '../components/errorToast';
 import { ContractError } from '../features/academia/api/academyContract';
 import { HttpError, NetworkError, NoSessionError, TimeoutError } from '../lib/http';
 import { createQueryClient, queryDefaults, shouldRetry } from './queryClient';
@@ -81,7 +81,8 @@ describe('the error toast of a failed write', () => {
 
     try {
       await observer.mutate().catch(() => undefined);
-      expect(listener).toHaveBeenCalledWith(errorToastDetails.server);
+      await new Promise((resolve) => setTimeout(resolve, fallbackDelayMs));
+      expect(listener).toHaveBeenCalledWith({ title: failedTitle, detail: errorToastDetails.server });
     } finally {
       stop();
     }
@@ -97,6 +98,7 @@ describe('the error toast of a failed write', () => {
 
     try {
       await observer.mutate().catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, fallbackDelayMs));
       expect(listener).not.toHaveBeenCalled();
     } finally {
       stop();

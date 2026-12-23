@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import createDefault from '../../../contracts/session/v1/create.default.json';
 import createInvalidCredentials from '../../../contracts/session/v1/create.invalid-credentials.json';
 import { fixtureResponse, sessionHandlers } from '../../mocks/sessionHandlers';
@@ -103,9 +104,11 @@ describe('LoginPage: layout and fields', () => {
     expect(within(main).getByText('OG LAB')).toBeInTheDocument();
     expect(within(main).getByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
     expect(within(main).getByText(helpText)).toHaveClass('text-green-gray');
-    // «Esqueci minha senha» is the page's only link.
+    // «Esqueci minha senha» and the two legal texts are the page's links.
     expect(within(main).getAllByRole('link').map((link) => [link.textContent, link.getAttribute('href')])).toEqual([
       ['Esqueci minha senha', '/esqueci-senha'],
+      ['Termos de uso', '/termos'],
+      ['Aviso de privacidade', '/privacidade'],
     ]);
     await waitFor(() => {
       expect(document.title).toBe('Entrar · OGLAB');
@@ -359,6 +362,9 @@ describe('LoginPage: request', () => {
     release.open();
 
     expect(await screen.findByText('E-mail ou senha incorretos.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. E-mail ou senha incorretos.');
+    });
     expect(pendingStatus).toBeEmptyDOMElement();
   });
 

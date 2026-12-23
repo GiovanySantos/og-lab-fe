@@ -1,6 +1,6 @@
 # Grow diaries (v1)
 
-- Date: 2026-12-09, amended 2026-12-11. Status: built in the app against the mocks: the members' part (list, diary, feed, pin, settings, reports sent; `src/features/diarios/`, route `/diarios`), the public pages (`src/features/diarios/public/`, `/public/diaries`), «Gestão» › Denúncias (`src/features/gestao/reports/`, `/gestao/denuncias`) and Início's «Diário fixado». og-lab-be does not implement the contract yet.
+- Date: 2026-12-09, amended 2026-12-11 and 2026-12-23. Status: built in the app against the mocks: the members' part (list, diary, feed, pin, settings, reports sent; `src/features/diarios/`, route `/diarios`), the public pages (`src/features/diarios/public/`, `/public/diaries`), «Gestão» › Denúncias (`src/features/gestao/reports/`, `/gestao/denuncias`) and Início's «Diário fixado». og-lab-be does not implement the contract yet.
 - Layout: the prototypes approved by the owner on 2026-12-11 ([«Diários» prototype](https://claude.ai/artifact/5M6ZXthV6sZCbEtWvuuzJV), list B and messages C; [part 2 prototype](https://claude.ai/artifact/Q4aHVxYT81mxgQdXoRyzCA): the public pages, «Denúncias», the pinned tile) win over the canvas boards below for the layout; the canvas keeps the states and structure ([decisions.md](../decisions.md), 2026-12-11).
 - Sources: the owner's decisions of 2026-12-09 ([decisions.md](../decisions.md)), the final screens plan approved by the owner on 2026-12-09 ([canvas «OG Lab — Telas: plano final de implementação»](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN), boards `V2Lista*`, `V2Diario*`, `V2NovoDiario*`, `V2NovaEntradaCelular`, `V2Publica*` and `V2Denuncias`), which wins over the earlier [«OG Lab — Diários»](https://claude.ai/artifact/4jTfpqeJfq3pHims2C72BM) canvas wherever the two differ.
 - Contract: [`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md). The nickname lives in the profile ([profile.md](profile.md), [`contracts/profile/v1/`](../../contracts/profile/v1/README.md)).
@@ -9,7 +9,7 @@
 ## What a diary is
 
 - A diary belongs to one member, its owner, and has a name and one or more strains («genéticas»). A diary has no description or other free text; everything else is in its feed.
-- **Text only.** No photos or videos in v1: they come once og-lab-be has storage that strips every metadata before storing ([AGENTS.md](../../AGENTS.md), privacy).
+- **Text only.** No photos or videos in v1: they come once og-lab-be has storage that strips every metadata before storing ([AGENTS.md](../../AGENTS.md), privacy). Amended 2026-12-23: superseded for photos, since a message may carry one image ([`contracts/diaries/v1/`](../../contracts/diaries/v1/README.md), readings chosen 19; [decision](../decisions/2026-12-23-diary-images.md)); videos stay out.
 - **A continuous feed in the style of Discord.** One text box at the bottom; every member who may open the diary can write in it, the owner included. The newest messages show first at the bottom, and older ones load as the reader scrolls up. There are no "entries" separate from comments: every message is a message.
 - **No notifications** of any kind in v1.
 - The Discord forums of «Diário de Cultivo» (parts 1 to 3) are where the habit comes from; their history is not imported ([decisions.md](../decisions.md), 2026-12-09).
@@ -18,7 +18,7 @@
 
 | Screen | Canvas board | Notes |
 |---|---|---|
-| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos» and «Meus diários», «Novo diário». Each item: title, `@apelido`, strains, «Público por link» or «Só membros», last activity. |
+| List | `V2Lista`, `V2ListaCelular` | Search, the filters «Todos» and «Meus diários», «Novo diário». Each item: title, `@apelido`, strains, «Só membros» (also for a public diary while public diaries are closed, 2026-12-22), last activity. |
 | Diary | `V2Diario`, `V2DiarioCelular`, `V2NovaEntradaCelular` | One tile holding only the feed and the text box; the gear opens the settings modal (owner only). |
 | New diary | `V2NovoDiario`, `V2NovoDiarioCelular` | Modal. |
 | Settings | `V2DiarioConfig` | Modal, owner only. |
@@ -28,7 +28,7 @@
 
 ## Creating a diary
 
-- «Novo diário» shows only to whom `GET /access/me` allows `create-space` on `diarios` (see "Access"). It asks for the name, one or more strains and the checkbox «Público por link». Every field can be changed later in the settings.
+- «Novo diário» shows only to whom `GET /access/me` allows `create-space` on `diarios` (see "Access"). It asks for the name, one or more strains and, until public diaries closed on 2026-12-22, the checkbox «Público por link». Every field can be changed later in the settings.
 - Unchecked means **members only**: any signed-in member who may view Diários reads it. Checked means **public**: also readable without signing in, by its link and in the public list (see "Public diaries").
 - **The form does not ask for an `@apelido`.** Every member already has one before creating a diary: it is asked on Início at the first sign-in ([home.md](home.md#first-sign-in-the-nickname)) and edited in the profile ([profile.md](profile.md)).
 
@@ -71,9 +71,11 @@ Decided by the owner: a nickname may not suggest a staff role or official author
 
 ## The settings modal
 
-Opened by the gear on the diary, owner only. It holds only: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public, «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». No description, start date, message count or pin toggle. A save sends the whole set and refuses a stale write (another tab changed it since).
+Opened by the gear on the diary, owner only. It holds only: the name, the strains (add and remove chips; at least one), «Público por link» with the public link and «Copiar link» when public (hidden while public diaries are closed, 2026-12-22; a save keeps the diary's visibility), «Apagar diário» (red, with confirmation), «Cancelar» and «Salvar». No description, start date, message count or pin toggle. A save sends the whole set and refuses a stale write (another tab changed it since).
 
 ## Public diaries
+
+**Closed since 2026-12-22** until the data protection impact assessment is done ([decisions.md](../decisions.md), 2026-12-22): every address under `/public/diaries` shows «Os diários públicos estão fechados» with no link and no request, the not-found page has no link, the diary form has no «Público por link» and no public link, and every diary shows «Só membros». They come back later by link only, with no list and no search. The rest of this section describes the pages as they stay in the code.
 
 This changes the 2026-12-06 decision that a public diary is reachable only by its link ([decisions.md](../decisions.md), 2026-12-09).
 

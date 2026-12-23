@@ -10,6 +10,7 @@ import {
   mockDiscussionRemovals,
   resetMockDiscussions,
 } from '../../mocks/discussionsHandlers';
+import { errorToastText } from '../../test/errorToast';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { discussionPath, discussoesPath, forumPath, topicPath } from './discussoesPaths';
@@ -311,7 +312,9 @@ describe('Discussões, a discussion', () => {
     renderRoute(discussionPath(folhas));
 
     await user.click(await screen.findByRole('button', { name: 'Fixar no Início' }));
-    expect(await screen.findByText('Sua conta não pode fazer isso em Discussões.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. Sua conta não pode fazer isso em Discussões.');
+    });
   });
 
   it('edits, deletes and reports messages', async () => {
@@ -323,9 +326,8 @@ describe('Discussões, a discussion', () => {
     await user.click(within(opening).getByRole('button', { name: 'Editar' }));
     const edit = await screen.findByRole('dialog', { name: 'Editar mensagem' });
     const field = within(edit).getByRole('textbox', { name: 'Mensagem' });
+    // The opening message carries a photo, so its text may be emptied (DiscussionPhotos.test.tsx).
     await user.clear(field);
-    await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
-    expect(await within(edit).findByText('Escreva a mensagem.')).toBeInTheDocument();
     await user.type(field, 'Amarelando de baixo para cima.');
     await user.click(within(edit).getByRole('button', { name: 'Salvar' }));
     expect(await within(feed).findByText('Amarelando de baixo para cima.')).toBeInTheDocument();
@@ -474,9 +476,11 @@ describe('Discussões, the moderation in place', () => {
     await openAsModerator();
 
     await user.click(within(moderation()).getByRole('button', { name: 'Trancar discussão' }));
-    expect(
-      await screen.findByText('Esta discussão mudou em outra aba. Os dados foram atualizados: confira e salve de novo.'),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe(
+        'Não foi possível concluir. Esta discussão mudou em outra aba. Os dados foram atualizados: confira e salve de novo.',
+      );
+    });
   });
 
   it('removes the discussion with a required reason, and goes back to its topic', async () => {

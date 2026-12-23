@@ -24,6 +24,8 @@ import insightsRetentionEmpty from '../../contracts/data/v1/insights-retention.e
 import rateLimited from '../../contracts/data/v1/rate-limited.json';
 import routesDefault from '../../contracts/data/v1/routes.default.json';
 import routesEmpty from '../../contracts/data/v1/routes.empty.json';
+import storageDefault from '../../contracts/data/v1/storage.default.json';
+import storageEmpty from '../../contracts/data/v1/storage.empty.json';
 import summaryDefault from '../../contracts/data/v1/summary.default.json';
 import summaryEmpty from '../../contracts/data/v1/summary.empty.json';
 import unavailable from '../../contracts/data/v1/unavailable.json';
@@ -132,6 +134,11 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       );
     })),
     http.get('/admin/data/health/usage', on(() => fixtureResponse(usageDefault))),
+    http.get('/admin/data/health/storage', on((request) => {
+      const { env, range } = query(request);
+      const base = (empty ? storageEmpty : storageDefault).body.storage;
+      return HttpResponse.json({ storage: { ...base, env, range } }, { headers: noStore });
+    })),
     // «Insights»: the default fixtures, or the quiet ones for `empty` (the journey hidden), with the period asked for.
     http.get('/admin/data/insights/community', on((request) => {
       const base = (empty ? insightsCommunityEmpty : insightsCommunityDefault).body.community;

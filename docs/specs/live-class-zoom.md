@@ -32,7 +32,7 @@ A signed-in student clicks «Entrar na aula» and watches the live class inside 
 - **2026-11-28, Tech Lead, after the review.**
   - **Gate 0: the room (A1, A5).** Route (a), overriding the SDK's peers to React 19, is dropped: the 6.10.5 bundle uses React 18 internals (`__SECRET_INTERNALS_DO_NOT_USE_OR_YOU_WILL_BE_FIRED`), `findDOMNode` (removed in React 19) and the old `react.element` symbol. Route (c), waiting for Zoom, is dropped. Route (b) is the design: a room document on its own origin, built as its own package (Frontend, The room). `--legacy-peer-deps` stays rejected.
   - **Catalogue (A9, T2 adopted).** The backend is the single status source for the list and the join, over a Supabase table read only with the service role.
-  - **Pseudonymous registration (A14, T6 adopted).** Zoom gets the display name and an opaque e-mail, never the student's e-mail.
+  - **Pseudonymous registration (A14, T6 adopted).** Zoom gets the display name and an opaque e-mail, never the student's e-mail. Later (LGPD, 2026-12-22): Zoom gets `@apelido` in place of the display name, so it holds no real name at all ([decisions.md](../decisions.md)).
   - **Registrants (A6).** The backend registers with `auto_approve: true` on meetings whose `approval_type` is 1 (manual), so registrations made on Zoom's own page stay pending.
   - **In-memory state, an explicit decision under og-lab-be `AGENTS.md`'s caching rule (A3).** The join limiter, the global queue and the Zoom circuit breaker keep counters and timestamps in process memory: never Zoom data or tokens, lost on restart, and correct for one process. More instances multiply the caps; a shared store is a later decision.
   - **JWKS cache, the same kind of decision (A10).** The verifier keeps `jose`'s in-memory key set (`createRemoteJWKSet`) with explicit options: a 3 s fetch timeout, a 30 s cooldown and a 10 min maximum age.
@@ -46,7 +46,7 @@ The academy v1 conventions apply (decision log, 2026-11-26): one fixture per res
 | Fixture | Status | Body |
 |---|---|---|
 | `join.default.json` | 200 | `{ "join": { meetingNumber, passcode, signature, userName, userEmail, registrantToken } }`. All are non-empty strings. `meetingNumber` holds digits only, 9 or more: Zoom ids are int64 and can pass 10 digits, so it is never parsed to a number (A21). `signature` is an invalid JWT-shaped fake whose payload names a fictitious Client ID (A21). `userEmail` is 32 hex characters at a fictitious domain. |
-| `join.forbidden.json` | 403 | The token is valid, but the account cannot join: it has no display name (Q4), or its Zoom registrant is `denied`. |
+| `join.forbidden.json` | 403 | The token is valid, but the account cannot join: it has no nickname (since 2026-12-22; before, no display name, Q4), or its Zoom registrant is `denied`. |
 | `join.not-found.json` | 404 | Unknown class id. |
 | `join.not-live.json` | 409 | The class is not `live`. |
 | `join.rate-limited.json` | 429 | A join is in flight for this account, or its per-minute cap is spent. Its `headers` add `Retry-After` (A3). |

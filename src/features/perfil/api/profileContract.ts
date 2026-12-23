@@ -1,5 +1,5 @@
 import { HttpError, isContractError } from '../../../lib/http';
-import { hasExactKeys } from '../../../lib/json';
+import { hasExactKeys, isRecord } from '../../../lib/json';
 
 /** `ela`, `ele`, `elu`, or `null` when none was chosen (`contracts/profile/v1/`). */
 export type Pronoun = 'ela' | 'ele' | 'elu';
@@ -50,6 +50,85 @@ export function parseProfileBody(data: unknown): Profile {
   return parseProfile(data['profile']);
 }
 
+/** The body of `erasure.default.json`: when the account will be erased, an ISO 8601 instant. */
+export function parseErasureBody(data: unknown): { readonly eraseAfter: string } {
+  if (!hasExactKeys(data, ['erasure'])) {
+    throw new ProfileContractError('An erasure body without exactly the key «erasure»');
+  }
+
+  const erasure = data['erasure'];
+
+  if (!hasExactKeys(erasure, ['eraseAfter']) || typeof erasure['eraseAfter'] !== 'string' || Number.isNaN(Date.parse(erasure['eraseAfter']))) {
+    throw new ProfileContractError('An erasure without a valid «eraseAfter»');
+  }
+  return { eraseAfter: erasure['eraseAfter'] };
+}
+
+/**
+ * The export of one's own data (`export.default.json`, reading 11): a JSON object whose `format`
+ * is `oglab-export/1`. Only the format is checked; the app saves the object as it came.
+ */
+export type AccountExport = Readonly<Record<string, unknown>> & { readonly format: 'oglab-export/1' };
+
+/** The body of `export.default.json`: `{ "export": … }`. */
+export function parseExportBody(data: unknown): AccountExport {
+  if (!hasExactKeys(data, ['export'])) {
+    throw new ProfileContractError('An export body without exactly the key «export»');
+  }
+
+  const exported = data['export'];
+
+  if (!isRecord(exported) || exported['format'] !== 'oglab-export/1') {
+    throw new ProfileContractError('An export whose format is not oglab-export/1');
+  }
+  return { ...exported, format: 'oglab-export/1' };
+}
+
+/** The account's privacy choices (reading 12): whether «Dados» may count its activity. */
+export interface PrivacyChoices {
+  readonly activityMetrics: boolean;
+}
+
+/** The body of `privacy.default.json` and `privacy.opted-out.json`: `{ "privacy": … }`. */
+export function parsePrivacyBody(data: unknown): PrivacyChoices {
+  if (!hasExactKeys(data, ['privacy'])) {
+    throw new ProfileContractError('A privacy body without exactly the key «privacy»');
+  }
+
+  const privacy = data['privacy'];
+
+  if (!hasExactKeys(privacy, ['activityMetrics']) || typeof privacy['activityMetrics'] !== 'boolean') {
+    throw new ProfileContractError('Privacy choices without a boolean «activityMetrics»');
+  }
+  return { activityMetrics: privacy['activityMetrics'] };
+}
+
+/** The terms and the privacy notice in force, and whether this account accepted them (reading 14). */
+export interface LegalStanding {
+  readonly termsVersion: string;
+  readonly privacyVersion: string;
+  readonly accepted: boolean;
+}
+
+/** The body of `legal.default.json` and `legal.pending.json`: `{ "legal": … }`. */
+export function parseLegalBody(data: unknown): LegalStanding {
+  if (!hasExactKeys(data, ['legal'])) {
+    throw new ProfileContractError('A legal body without exactly the key «legal»');
+  }
+
+  const legal = data['legal'];
+
+  if (
+    !hasExactKeys(legal, ['termsVersion', 'privacyVersion', 'accepted']) ||
+    typeof legal['termsVersion'] !== 'string' ||
+    typeof legal['privacyVersion'] !== 'string' ||
+    typeof legal['accepted'] !== 'boolean'
+  ) {
+    throw new ProfileContractError('A legal standing off its shape');
+  }
+  return { termsVersion: legal['termsVersion'], privacyVersion: legal['privacyVersion'], accepted: legal['accepted'] };
+}
+
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
@@ -66,6 +145,10 @@ export const profileRefusals = {
   nicknameTaken: { status: 409, error: 'This nickname is taken.' },
   currentWrong: { status: 422, error: 'The current password is wrong.' },
   weak: { status: 422, error: 'This password cannot be used.' },
+  erasurePasswordWrong: { status: 422, error: 'The password is wrong.' },
+  erasureAdmin: { status: 409, error: 'An admin account cannot be erased.' },
+  photoUnusable: { status: 422, error: 'The image cannot be the profile photo.' },
+  legalOutdated: { status: 409, error: 'These are not the current versions of the terms and the privacy notice.' },
 } as const;
 
 export type ProfileRefusal = keyof typeof profileRefusals;
@@ -151,3 +234,31 @@ export const profileUnavailableMessage = 'Não foi possível salvar agora. Tente
 
 /** Every text `profileFailureMessage` can return: the room a profile form's request alert keeps. */
 export const profileFailureMessages: readonly string[] = [invalidInputMessage, profileRateLimitedMessage, profileUnavailableMessage];
+
+/** The profile photo (reading 13): a media v1 image id, or `null`. */
+export interface ProfilePhoto {
+  readonly imageId: string | null;
+}
+
+const photoIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+/** `photo.default.json`, `photo.none.json`: `{ "photo": { "imageId" } }`. */
+export function parsePhotoBody(data: unknown): ProfilePhoto {
+  if (!hasExactKeys(data, ['photo'])) {
+    throw new ProfileContractError('A photo body without exactly the key «photo»');
+  }
+
+  const photo = data['photo'];
+
+  if (!hasExactKeys(photo, ['imageId'])) {
+    throw new ProfileContractError('A photo without exactly the key «imageId»');
+  }
+
+  const imageId = photo['imageId'];
+
+  if (imageId !== null && (typeof imageId !== 'string' || !photoIdPattern.test(imageId))) {
+    throw new ProfileContractError('A photo whose «imageId» is neither null nor an image id');
+  }
+  return { imageId };
+}
+

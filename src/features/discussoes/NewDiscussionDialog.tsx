@@ -2,13 +2,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { fieldTitle, showErrorToast } from '../../components/errorToast';
 import { fieldErrorClasses } from '../../components/fieldErrorClasses';
 import { FormDialog } from '../../components/FormDialog';
 import { ReservedMessage } from '../../components/ReservedMessage';
 import { TextAreaField } from '../../components/TextAreaField';
 import { TextField } from '../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
-import { discussionKeys, discussionsApi, storeDiscussion } from './api/discussionsApi';
+import { imageUnreadableMessage, mediaFailureMessages } from '../media/api/mediaContract';
+import { AttachPhotoButton, PhotoFileInput, PhotoRow } from '../media/PhotoAttach';
+import { type ChosenPhoto, photoUploadFailure, useChosenPhoto } from '../media/useChosenPhoto';
+import { type DiscussionDraft, discussionKeys, discussionsApi, storeDiscussion } from './api/discussionsApi';
 import {
   type Discussion,
   type Forum,
@@ -17,6 +21,7 @@ import {
   discussionFailureTexts,
   discussionTitleError,
   discussionTitleMessages,
+  isDiscussionRefusal,
   messageMax,
   messageTextError,
   messageTextMessages,
@@ -25,7 +30,8 @@ import {
   topicsMax,
 } from './api/discussionsContract';
 
-const failureMessages: readonly string[] = Object.values(discussionFailureTexts);
+/** Every failure the dialog's alert can say: the post's, and the photo's (media v1's words). */
+const failureMessages: readonly string[] = [...Object.values(discussionFailureTexts), ...mediaFailureMessages, imageUnreadableMessage];
 
 /** A pressed-or-not pill of a single or multiple choice, as the canvas draws «Fórum» and «Temas». */
 function ChoicePill({
@@ -68,7 +74,9 @@ interface NewDiscussionDialogProps {
 
 /**
  * «Nova discussão» (canvas `DiscussoesBNova`): the forum, its topics (1 to 3, none in a forum
- * without topics), the title (3 to 120 characters) and the opening message (1 to 4000).
+ * without topics), the title (3 to 120 characters), the opening message (1 to 4000) and one
+ * optional photo on it (readings chosen 15): with a photo the message may be left empty, while
+ * the title stays required. The photo's row keeps its size whether a photo is chosen or not.
  */
 export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClose, onCreated }: NewDiscussionDialogProps) {
   const queryClient = useQueryClient();
@@ -89,8 +97,22 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
     readonly text?: string | undefined;
   }>({});
 
+  const photoId = useId();
+  const [photoError, setPhotoError] = useState<string | undefined>(undefined);
+  const chosen = useChosenPhoto({
+    onStart: () => {
+      setPhotoError(undefined);
+      create.reset();
+    },
+    onFail: setPhotoError,
+  });
+
   const create = useMutation({
-    mutationFn: discussionsApi.create,
+    mutationFn: async ({ draft, attached }: { readonly draft: Omit<DiscussionDraft, 'imageId'>; readonly attached: ChosenPhoto | null }) =>
+      discussionsApi.create({ ...draft, imageId: attached === null ? null : await chosen.upload(attached) }),
+    onError: (failure) => {
+      chosen.settleFailure(failure, isDiscussionRefusal(failure, 'imageUnusable'));
+    },
     onSuccess: (created) => {
       storeDiscussion(queryClient, created);
       void queryClient.invalidateQueries({ queryKey: discussionKeys.lists });
@@ -108,12 +130,15 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
       pendingLabel="Publicando…"
       size="md"
       pending={create.isPending}
-      error={create.isError ? discussionFailureMessage(create.error) : undefined}
+      error={create.isError ? (photoUploadFailure(create.error) ?? discussionFailureMessage(create.error)) : photoError}
       errorMessages={failureMessages}
       fieldAlert={fieldAlert.text}
       initialFocusRef={titleRef}
       onCancel={onClose}
       onSubmit={(form) => {
+        if (chosen.preparing) {
+          return;
+        }
         const titleValue = form.get('title');
         const textValue = form.get('text');
         const title = typeof titleValue === 'string' ? titleValue : '';
@@ -121,10 +146,12 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         const next = {
           title: discussionTitleError(title),
           topics: topicIdsError(topicIds, available),
-          text: messageTextError(text),
+          // Beside a photo the opening text may be left empty (readings chosen 15).
+          text: messageTextError(text, chosen.photo !== null),
         };
 
         create.reset();
+        setPhotoError(undefined);
         flushSync(() => {
           setErrors(next);
           fieldAlert.clear();
@@ -135,12 +162,13 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         if (!failed && next.topics !== undefined) {
           topicsRef.current?.querySelector('button')?.focus();
           fieldAlert.announceLater(next.topics);
+          showErrorToast({ title: fieldTitle('Temas'), detail: next.topics });
           failed = true;
         }
         failed ||= reportFirstInvalid([{ input: textRef.current, error: next.text }], fieldAlert.announceLater);
 
         if (!failed && forum !== undefined) {
-          create.mutate({ forumId: forum.id, topicIds, title: cleanText(title), text: cleanText(text) });
+          create.mutate({ draft: { forumId: forum.id, topicIds, title: cleanText(title), text: cleanText(text) }, attached: chosen.photo });
         }
       }}
     >
@@ -214,6 +242,19 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         error={errors.text}
         errorMessages={messageTextMessages}
         sizeClassName="min-h-32"
+      />
+      <PhotoFileInput chosen={chosen} />
+      <PhotoRow
+        photo={chosen.photo}
+        preparing={chosen.preparing}
+        sending={create.isPending}
+        paused={chosen.paused}
+        pausedId={photoId}
+        onRemove={() => {
+          chosen.remove();
+          textRef.current?.focus();
+        }}
+        emptyAction={<AttachPhotoButton chosen={chosen} busy={create.isPending || chosen.preparing} pausedId={photoId} />}
       />
     </FormDialog>
   );

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import storageDefault from '../../../contracts/data/v1/storage.default.json';
 import usageDefault from '../../../contracts/data/v1/usage.default.json';
 import { type DataScenario, dataHandlers } from '../../mocks/dataHandlers';
 import { recordRequests } from '../../test/authMocks';
@@ -26,6 +27,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Erros')).findByRole('list', { name: 'Erros agrupados' });
   await within(tile('Erros')).findByRole('list', { name: 'Erros no navegador' });
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
+  await within(tile('Imagens')).findByText('Armazenado');
   return { ...rendered, user };
 }
 
@@ -45,6 +47,7 @@ describe('/dados/saude', () => {
       'Disponibilidade',
       'Erros',
       'Plano gratuito hoje',
+      'Imagens',
     ]);
     expect(screen.getByRole('link', { name: 'Saúde' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Produção' })).toHaveAttribute('aria-pressed', 'true');
@@ -96,6 +99,21 @@ describe('/dados/saude', () => {
     expect(within(usage).getByRole('progressbar', { name: 'Requisições dos Workers' })).toHaveAttribute('aria-valuenow', '3');
     expect(within(usage).getByText('1.420 · 3 com erro')).toBeInTheDocument();
     expect(within(usage).getByText('A cota zera às 21:00 (00:00 UTC).')).toBeInTheDocument();
+
+    const images = tile('Imagens');
+    expect(images).toHaveClass('bg-tile-gold');
+    expect(within(images).getByRole('progressbar', { name: 'Armazenado' })).toHaveAttribute('aria-valuenow', '12');
+    expect(within(images).getByText('1,2 GB de 10 GB no mês')).toBeInTheDocument();
+    expect(within(images).getByText('18.240 de 1.000.000 no mês')).toBeInTheDocument();
+    expect(within(images).getByText('402.310 de 10.000.000 no mês')).toBeInTheDocument();
+    expect(within(images).getByText('Bucket de produção').nextElementSibling).toHaveTextContent(
+      '1 GB em 2.311 arquivos · 2 operações com falha nas últimas 24 horas',
+    );
+    expect(within(images).getByText('Envios nas últimas 24 horas').nextElementSibling).toHaveTextContent(
+      '148 aceitos · 3 grandes demais, 1 inválidas, 0 acima do limite',
+    );
+    expect(within(images).getByText('Em dia: nenhum arquivo atrasado.')).toBeInTheDocument();
+    expect(within(images).getByText('Os limites do mês voltam a zero em 31/12/2026 21:00.')).toBeInTheDocument();
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
   });
 
@@ -138,6 +156,36 @@ describe('/dados/saude', () => {
     await openHealth();
 
     expect(tile('Plano gratuito hoje')).toHaveClass('bg-tile-gold');
+  });
+
+  it('reads the images of the chosen environment and period, dark while all is well', async () => {
+    useData('empty');
+    const storage = recordRequests('/admin/data/health/storage');
+    renderRoute('/dados/saude?ambiente=beta&periodo=1h', { session: 'admin' });
+
+    const images = await screen.findByRole('region', { name: 'Imagens' });
+    await within(images).findByText('Armazenado');
+    expect(new URL(storage[0]?.url ?? '').search).toBe('?env=beta&range=1h');
+    expect(images).toHaveClass('bg-forest-green');
+    expect(within(images).getByText('Bucket de beta').nextElementSibling).toHaveTextContent('0 B em 0 arquivos');
+    expect(within(images).getByText('Envios na última hora').nextElementSibling).toHaveTextContent('0 aceitos · nenhum recusado');
+  });
+
+  it('turns the images tile gold and says the removal stopped when files wait past their time', async () => {
+    const base = storageDefault.body.storage;
+    server.use(
+      http.get('/admin/data/health/storage', () =>
+        HttpResponse.json({
+          storage: { ...base, bucket: { ...base.bucket, operationErrors: 0 }, cleanup: { awaitingRemoval: 4, expiredPending: 1 } },
+        }),
+      ),
+    );
+    await openHealth();
+
+    const images = tile('Imagens');
+    expect(images).toHaveClass('bg-tile-gold');
+    expect(within(images).getByText('Parada: 4 apagadas e 1 expiradas ainda guardadas.')).toBeInTheDocument();
+    expect(within(images).getByText('Bucket de produção').nextElementSibling).toHaveTextContent(/^1 GB em 2\.311 arquivos$/);
   });
 
   it('shows a bucket’s value while the pointer is over its column', async () => {

@@ -1,5 +1,6 @@
 import { type ReactNode, type RefObject, useId, useRef } from 'react';
 
+import { useErrorToast } from './errorToast';
 import { Button } from './Button';
 import { Dialog, type DialogSize } from './Dialog';
 import { panelClasses } from './panelClasses';
@@ -109,13 +110,17 @@ interface RequestAlertProps {
   readonly errorMessages?: readonly string[] | undefined;
   /** Placement only, such as the space above it. */
   readonly className?: string;
+  /** Messages the caller puts in the error toast itself, in more precise words. */
+  readonly quietMessages?: readonly string[] | undefined;
 }
 
 /**
  * A dialog's request alert, present from the first render. With `errorMessages` its room is kept
- * (design-system.md, «Layout stability»); without it, empty, it takes no room.
+ * (design-system.md, «Layout stability»); without it, empty, it takes no room. Each new message
+ * is also said by the error toast, in the middle of the window.
  */
-export function RequestAlert({ error, errorMessages, className = '' }: RequestAlertProps) {
+export function RequestAlert({ error, errorMessages, className = '', quietMessages = [] }: RequestAlertProps) {
+  useErrorToast(error !== undefined && quietMessages.includes(error) ? undefined : error);
   const alertClasses = `${panelClasses('alert')} px-4 py-3`;
 
   if (errorMessages !== undefined) {

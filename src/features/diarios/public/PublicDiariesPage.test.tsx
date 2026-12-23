@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import diariesDefault from '../../../../contracts/diaries/v1/diaries.default.json';
 import publicDiariesDefault from '../../../../contracts/diaries/v1/public-diaries.default.json';
-import { publicRoutes } from '../../../app/publicRoutes';
+import { publicRoutesFor } from '../../../app/publicRoutes';
 import { mutationDefaults, queryDefaults } from '../../../app/queryClient';
 import { resetMockDiaries } from '../../../mocks/diariesHandlers';
 import { type PublicDiariesScenario, publicDiariesHandlers } from '../../../mocks/publicDiariesHandlers';
@@ -35,7 +35,7 @@ function renderPublic(path: string, scenario: PublicDiariesScenario = 'default')
   if (scenario !== 'default') {
     server.use(...publicDiariesHandlers(scenario));
   }
-  const router = createMemoryRouter(publicRoutes, { initialEntries: [path] });
+  const router = createMemoryRouter(publicRoutesFor(true), { initialEntries: [path] });
   const queryClient = new QueryClient({
     defaultOptions: { queries: { ...queryDefaults, retry: false }, mutations: mutationDefaults },
   });
@@ -236,11 +236,11 @@ describe('the public diaries', () => {
     }
   });
 
-  it('shows the not-found page for any other address under /public, linking only to the list', async () => {
+  it('shows the not-found page for any other address under /public, with no link', async () => {
     for (const path of ['/public', '/public/', '/public/diarios', '/public/diaries/x/y', '/public/entrar']) {
       const view = renderPublic(path);
       expect(await screen.findByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeInTheDocument();
-      expect(expectOnlyPublicLinks()).toEqual(['/public/diaries']);
+      expect(expectOnlyPublicLinks()).toEqual([]);
       view.router.dispose();
       document.body.innerHTML = '';
     }

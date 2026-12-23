@@ -11,8 +11,10 @@ import forbidden from '../../../../contracts/discussions/v1/forbidden.json';
 import forumsDefault from '../../../../contracts/discussions/v1/forums.default.json';
 import forumsEmpty from '../../../../contracts/discussions/v1/forums.empty.json';
 import hasReplies from '../../../../contracts/discussions/v1/has-replies.json';
+import imageUnusable from '../../../../contracts/discussions/v1/image-unusable.json';
 import invalidInput from '../../../../contracts/discussions/v1/invalid-input.json';
 import locked from '../../../../contracts/discussions/v1/locked.json';
+import messageCreatedImage from '../../../../contracts/discussions/v1/message.created-image.json';
 import messageCreated from '../../../../contracts/discussions/v1/message.created.json';
 import messageDefault from '../../../../contracts/discussions/v1/message.default.json';
 import messagesDefault from '../../../../contracts/discussions/v1/messages.default.json';
@@ -98,6 +100,30 @@ describe('the discussions contract validator', () => {
     expect(parseNoContent(null)).toBeNull();
   });
 
+  it('reads the images of the messages, the opening one included (readings chosen 15)', () => {
+    const feed = parseDiscussionMessagePage(messagesDefault.body).messages;
+
+    expect(feed.map((item) => item.image)).toEqual([
+      { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 1536, height: 2048 },
+      null,
+      null,
+      null,
+      { id: 'b2d4f6a8-3c5e-4a7b-9d1f-2e4a6c8e0d3f', width: 2048, height: 1536 },
+    ]);
+    expect(feed[0]?.isOpening).toBe(true);
+    expect(feed.at(-1)?.text).toBe('');
+    // A removed message carries neither its text nor its image.
+    expect(feed.find((item) => item.removed)).toMatchObject({ text: null, image: null });
+    expect(parseDiscussionMessageBody(messageCreatedImage.body)).toMatchObject({
+      text: '',
+      image: { id: 'c3e5a7b9-4d6f-4b8c-8e2a-3f5b7d9f1e4a', width: 2048, height: 1536 },
+    });
+    expect(parseDiscussionMessageBody(messageCreated.body).image).toBeNull();
+    expect(parseDiscussionMessageBody(messageDefault.body).image).not.toBeNull();
+    expect(parseDiscussionChanges(changesDefault.body).messages.map((item) => item.image)).toEqual([null, null]);
+    expect(imageUnusable.status).toBe(422);
+  });
+
   const forum = forumsDefault.body.forums[0];
   const discussion = discussionDefault.body.discussion;
   const message = messageCreated.body.message;
@@ -154,6 +180,16 @@ describe('the discussions contract validator', () => {
     ['a removed message that can be removed again', { ...removed, canRemove: true }],
     ['a removed message that can be edited', { ...removed, canEdit: true }],
     ['a removed message that can be deleted', { ...removed, canDelete: true }],
+    ['a removed message with an image', { ...removed, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 1, height: 1 } }],
+    ['no image key', Object.fromEntries(Object.entries(message).filter(([key]) => key !== 'image'))],
+    ['an image without its size', { ...message, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e' } }],
+    ['an image with an extra key', { ...message, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 1, height: 1, url: 'x' } }],
+    ['an image id in upper case', { ...message, image: { id: 'A1C3E5F7-2B4D-4F6A-8C0E-1D3F5A7B9C2E', width: 1, height: 1 } }],
+    ['an image id that is not a UUID', { ...message, image: { id: 'foto', width: 1, height: 1 } }],
+    ['an image of no width', { ...message, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 0, height: 1 } }],
+    ['an image over 4096 pixels', { ...message, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 1, height: 4097 } }],
+    ['an image of a fractional size', { ...message, image: { id: 'a1c3e5f7-2b4d-4f6a-8c0e-1d3f5a7b9c2e', width: 1.5, height: 1 } }],
+    ['an image that is a string', { ...message, image: 'foto.jpg' }],
   ])('refuses a message with %s', (_case, value) => {
     expect(() => parseDiscussionMessage(value)).toThrow(DiscussionsContractError);
   });
@@ -187,6 +223,7 @@ describe('the discussions contract validator', () => {
       [discussionRefusals.locked, locked],
       [discussionRefusals.hasReplies, hasReplies],
       [discussionRefusals.pinsFull, pinsFull],
+      [discussionRefusals.imageUnusable, imageUnusable],
     ] as const;
 
     for (const [refusal, fixture] of pairs) {
@@ -204,6 +241,7 @@ describe('the discussions contract validator', () => {
     expect(discussionFailureMessage(httpError(locked))).toBe(discussionFailureTexts.locked);
     expect(discussionFailureMessage(httpError(hasReplies))).toBe(discussionFailureTexts.hasReplies);
     expect(discussionFailureMessage(httpError(pinsFull))).toBe(discussionFailureTexts.pinsFull);
+    expect(discussionFailureMessage(httpError(imageUnusable))).toBe('Não foi possível anexar esta foto. Escolha de novo.');
     expect(discussionFailureMessage(httpError(invalidInput))).toBe(discussionFailureTexts.invalidInput);
     expect(discussionFailureMessage(httpError(rateLimited))).toBe(discussionFailureTexts.rateLimited);
     expect(discussionFailureMessage(httpError(unavailable))).toBe(discussionFailureTexts.unavailable);

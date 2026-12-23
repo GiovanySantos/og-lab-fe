@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
+import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import { Tile } from '../../components/Tile';
@@ -148,7 +149,7 @@ function LoadedDiary({ diary, titleId, standalone, onDeleted }: LoadedDiaryProps
       );
     },
     onError: (error) => {
-      showToast(diaryFailureMessage(error));
+      showErrorToast({ title: failedTitle, detail: diaryFailureMessage(error) });
     },
   });
 
@@ -192,7 +193,7 @@ function LoadedDiary({ diary, titleId, standalone, onDeleted }: LoadedDiaryProps
       <PanelHeader titleId={titleId} title={diary.title} standalone={standalone} actions={actions} />
       <div className="-mx-5 -mt-1 flex items-center gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] max-md:flex-nowrap md:flex-wrap short:-mx-4 short:px-4">
         <span className="flex-none text-sm whitespace-nowrap text-green-gray">por @{diary.owner.nickname}</span>
-        <DiaryChips strains={diary.strains} visibility={diary.visibility} />
+        <DiaryChips strains={diary.strains} />
       </div>
       <MessageFeed
         diary={diary}

@@ -1,11 +1,13 @@
 import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys, isRecord } from '../../../lib/json';
-import { DiariesContractError, isInstant } from '../../diarios/api/diaryFields';
+import { DiariesContractError, type MessageImage, isInstant, parseMessageImage } from '../../diarios/api/diaryFields';
 
 interface MessageReportBase {
   readonly messageId: string;
   readonly author: { readonly accountId: string; readonly nickname: string; readonly isAdmin: boolean };
   readonly text: string;
+  /** The reported message's image, or `null`; always `null` for a discussion's or a room's (readings chosen 19). */
+  readonly image: MessageImage | null;
   readonly sentAt: string;
   readonly firstReportedAt: string;
   readonly lastReportedAt: string;
@@ -100,6 +102,7 @@ const entryKeys = [
   'isOpening',
   'author',
   'text',
+  'image',
   'sentAt',
   'firstReportedAt',
   'lastReportedAt',
@@ -127,7 +130,7 @@ function parseDiscussion(value: unknown): ReportedDiscussion {
   return { id: value['id'], title: value['title'], forum: { id: value['forum']['id'], name: value['forum']['name'] } };
 }
 
-const roomEntryKeys = ['messageId', 'source', 'room', 'author', 'text', 'sentAt', 'firstReportedAt', 'lastReportedAt', 'reporters'] as const;
+const roomEntryKeys = ['messageId', 'source', 'room', 'author', 'text', 'image', 'sentAt', 'firstReportedAt', 'lastReportedAt', 'reporters'] as const;
 
 function parseRoom(value: unknown): { readonly id: string; readonly name: string } {
   if (!hasExactKeys(value, ['id', 'name']) || typeof value['id'] !== 'string' || typeof value['name'] !== 'string') {
@@ -222,6 +225,7 @@ function parseMessageBase(value: Readonly<Record<string, unknown>>): MessageRepo
     messageId,
     author: { accountId: author['accountId'], nickname: author['nickname'], isAdmin: author['isAdmin'] },
     text,
+    image: parseMessageImage(value['image'], 'A report entry'),
     sentAt,
     firstReportedAt,
     lastReportedAt,
@@ -235,12 +239,12 @@ function parseEntry(value: unknown): ReportEntry {
   }
   if (isRecord(value) && value['source'] === 'room') {
     if (!hasExactKeys(value, roomEntryKeys)) {
-      throw new DiariesContractError('A room message entry without exactly its nine keys');
+      throw new DiariesContractError('A room message entry without exactly its ten keys');
     }
     return { ...parseMessageBase(value), source: 'room', room: parseRoom(value['room']) };
   }
   if (!hasExactKeys(value, entryKeys)) {
-    throw new DiariesContractError('A report entry without exactly its eleven keys');
+    throw new DiariesContractError('A report entry without exactly its twelve keys');
   }
 
   const base = parseMessageBase(value);

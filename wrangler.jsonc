@@ -24,7 +24,8 @@
     "not_found_handling": "single-page-application",
     // The script runs for og-lab-be's paths (src/lib/apiPaths.ts; config/wrangler.test.ts holds
     // the two in step), for the hashed files, so a missing one answers 404 rather than index.html
-    // cached for a year, and for the Turnstile site key of the recovery page. The SPA's
+    // cached for a year, for the Turnstile site key of the recovery page and for the operator's
+    // identity of the privacy notice (/app-config/legal). The SPA's
     // navigations and the files at the root never invoke it.
     "run_worker_first": [
       "/session",
@@ -47,8 +48,11 @@
       "/access/*",
       "/telemetry",
       "/telemetry/*",
+      "/media",
+      "/media/*",
       "/assets/*",
-      "/app-config/captcha"
+      "/app-config/captcha",
+      "/app-config/legal"
     ]
   },
   "env": {

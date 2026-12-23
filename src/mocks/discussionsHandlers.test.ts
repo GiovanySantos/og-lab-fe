@@ -4,6 +4,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import discussionsDefault from '../../contracts/discussions/v1/discussions.default.json';
 import forbidden from '../../contracts/discussions/v1/forbidden.json';
 import hasReplies from '../../contracts/discussions/v1/has-replies.json';
+import imageUnusable from '../../contracts/discussions/v1/image-unusable.json';
 import invalidInput from '../../contracts/discussions/v1/invalid-input.json';
 import locked from '../../contracts/discussions/v1/locked.json';
 import messagesDefault from '../../contracts/discussions/v1/messages.default.json';
@@ -29,12 +30,15 @@ import {
   type DiscussionsScenario,
   discussionsHandlers,
   mockDiscussionRemovals,
+  mockDiscussionReportQueue,
   mockDiscussionReported,
   mockReplyAs,
+  mockResolveDiscussionReport,
   readDiscussionWriteScenario,
   readDiscussionsScenario,
   resetMockDiscussions,
 } from './discussionsHandlers';
+import { mediaHandlers } from './mediaHandlers';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
 import { issueMockSession } from './sessionHandlers';
 
@@ -68,6 +72,22 @@ function request(method: string, path: string, token: string | null, body?: unkn
     headers['Sec-Fetch-Site'] = 'cross-site';
   }
   return new Request(new URL(path, window.location.origin), { method, headers, body: body === undefined ? null : JSON.stringify(body) });
+}
+
+/** Sends an image with `use=message` as `token`, as the composer does, and gives back its id. */
+async function uploadMessageImage(token: string): Promise<string> {
+  const uploaded = await getResponse(
+    mediaHandlers(),
+    new Request(new URL('/media/images?use=message', window.location.origin), {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${token}` },
+      body: new Uint8Array([1, 2, 3]),
+    }),
+  );
+  const body: unknown = await uploaded?.json();
+  return typeof body === 'object' && body !== null && 'image' in body && typeof body.image === 'object' && body.image !== null && 'id' in body.image
+    ? String(body.image.id)
+    : '';
 }
 
 async function send(sent: Request, scenarios: { discussions?: DiscussionsScenario; writes?: DiscussionWriteScenario; session?: 'expired' } = {}) {
@@ -315,5 +335,74 @@ describe('the discussions mock against contracts/discussions/v1', () => {
     expect((await send(request('GET', discussionPaths.discussion(yellowingId), token))).status).toBe(404);
     expect(parsePinnedDiscussions((await send(request('GET', discussionPaths.pinned, token))).body)).toEqual([]);
     expect(mockDiscussionRemovals().map((item) => item.reason)).toEqual(['Ofensa.', 'Duplicada.']);
+  });
+
+  it('posts a reply with a pending message image once, its text maybe empty, and attaches nothing on a refusal (readings chosen 15)', async () => {
+    const ana = issueMockSession();
+    const imageId = await uploadMessageImage(ana);
+    const post = (id: string, body: unknown) => send(request('POST', discussionPaths.messages(id), ana, body));
+
+    // Locked: refused, and the image stays pending.
+    expect((await post(featuredId, { text: '', imageId })).body).toEqual(locked.body);
+    expect((await post(yellowingId, { text: 'x', imageId: imageId.toUpperCase() })).body).toEqual(invalidInput.body);
+    expect((await post(yellowingId, { text: 'x', imageId: 7 })).body).toEqual(invalidInput.body);
+    expect((await post(yellowingId, { text: 'x', other: 1 })).body).toEqual(invalidInput.body);
+    expect((await post(yellowingId, { text: '' })).body).toEqual(invalidInput.body);
+    expect((await post(yellowingId, { text: 'x', imageId: missing })).body).toEqual(imageUnusable.body);
+
+    const sent = await post(yellowingId, { text: '  ', imageId });
+    expect(sent.status).toBe(201);
+    const message = parseDiscussionMessageBody(sent.body);
+    expect(message).toMatchObject({ text: '', image: { id: imageId, width: 2048, height: 1536 }, isOpening: false });
+    // Attached already: the same answer as for any other id.
+    expect((await post(yellowingId, { text: 'x', imageId })).body).toEqual(imageUnusable.body);
+
+    // An edit may empty the text of a message with an image only, and keeps the image.
+    const edit = (id: string, text: string) => send(request('PUT', discussionPaths.message(yellowingId, id), ana, { text }));
+    expect(parseDiscussionMessageBody((await edit(message.id, 'Legenda')).body)).toMatchObject({ text: 'Legenda', image: { id: imageId } });
+    expect(parseDiscussionMessageBody((await edit(message.id, '')).body).text).toBe('');
+    const plainReply = parseDiscussionMessageBody((await post(yellowingId, { text: 'Só texto.' })).body);
+    expect((await edit(plainReply.id, '')).body).toEqual(invalidInput.body);
+
+    const feed = parseDiscussionMessagePage((await send(request('GET', discussionPaths.messages(yellowingId), ana))).body);
+    expect(feed.messages.find((item) => item.id === message.id)?.image?.id).toBe(imageId);
+    expect(feed.messages[0]?.image?.id).toBe(opening?.image?.id);
+  });
+
+  it('opens a discussion whose opening message carries an image, the title still required (readings chosen 15)', async () => {
+    const ana = issueMockSession();
+    const imageId = await uploadMessageImage(ana);
+    const draft = { forumId: 'duvidas', topicIds: ['pragas'], title: 'Ácaro rajado?', text: '', imageId };
+    const create = (body: unknown) => send(request('POST', discussionPaths.list, ana, body));
+    const before = parseDiscussionPage((await send(request('GET', discussionPaths.list, ana))).body).discussions.length;
+
+    expect((await create({ ...draft, title: '' })).body).toEqual(invalidInput.body);
+    expect((await create({ ...draft, imageId: 'foto' })).body).toEqual(invalidInput.body);
+    expect((await create({ ...draft, imageId: missing })).body).toEqual(imageUnusable.body);
+    // Nothing was created by the refusals.
+    expect(parseDiscussionPage((await send(request('GET', discussionPaths.list, ana))).body).discussions).toHaveLength(before);
+
+    const created = parseDiscussionBody((await create(draft)).body);
+    const feed = parseDiscussionMessagePage((await send(request('GET', discussionPaths.messages(created.id), ana))).body);
+    expect(feed.messages).toEqual([expect.objectContaining({ isOpening: true, text: '', image: { id: imageId, width: 2048, height: 1536 } })]);
+    expect((await create({ ...draft, title: 'Outra' })).body).toEqual(imageUnusable.body);
+  });
+
+  it('drops the image of a message the moderation removes, and carries it to the report queue (readings chosen 15)', async () => {
+    const image = { id: 'b2d4f6a8-3c5e-4a7b-9d1f-2e4a6c8e0d3f', width: 2048, height: 1536 };
+    const photo = mockReplyAs(yellowingId, 'cobalo', 'Olha a minha.', image);
+    const other = mockReplyAs(yellowingId, 'zion', '', image);
+    const ana = issueMockSession();
+
+    expect((await send(request('POST', discussionPaths.reports(yellowingId, photo), ana))).status).toBe(204);
+    expect(mockDiscussionReportQueue().find((entry) => entry.messageId === photo)).toMatchObject({ text: 'Olha a minha.', image });
+    expect(mockResolveDiscussionReport(photo, 'remove', 'bruno', 'Removida em «Denúncias».')).toBe(true);
+
+    const token = moderatorToken();
+    expect((await send(request('POST', discussionPaths.messageRemoval(yellowingId, other), token, { reason: 'Ofensa.' }))).status).toBe(204);
+    const feed = parseDiscussionMessagePage((await send(request('GET', discussionPaths.messages(yellowingId), token))).body).messages;
+    for (const id of [photo, other]) {
+      expect(feed.find((item) => item.id === id)).toMatchObject({ removed: true, text: null, image: null });
+    }
   });
 });

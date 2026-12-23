@@ -6,7 +6,8 @@ import { IconButton } from '../../components/IconButton';
 import { useReachEdge } from '../../lib/useReachEdge';
 import { diariesApi, diaryKeys, feedMessages, formatDiaryDay, useDiaryMessages } from './api/diariesApi';
 import { type Diary, type DiaryMessage, isDiaryRefusal } from './api/diariesContract';
-import { BodyState, DayDivider, FeedArrivals, MessageBubble } from './diaryParts';
+import { BodyState, DayDivider, FeedArrivals, MessageBubble, NicknameAvatar } from './diaryParts';
+import { PhotoMessageBody } from '../media/MessagePhoto';
 import { DiaryIcon } from './diaryIcons';
 import { useFeedFreshness } from './useFeedFreshness';
 import { useFeedScroll } from './useFeedScroll';
@@ -140,7 +141,8 @@ export function MessageFeed({ diary, onArrived }: { readonly diary: Diary; reado
 
 /**
  * One message: the avatar, the bubble (in its author's tone) with the nickname, the time
- * (HH:MM) and the text, and the actions the reader may use beside it. They show on hover and
+ * (HH:MM) and the text, or, for a message with a photo, the photo and its caption
+ * (`PhotoMessageBody`), and the actions the reader may use beside it. They show on hover and
  * on focus; on touch a tap on the message focuses it, which shows them.
  */
 function MessageRow({
@@ -154,7 +156,14 @@ function MessageRow({
 
   return (
     <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
-      <MessageBubble message={message} />
+      {message.image === null ? (
+        <MessageBubble message={message} />
+      ) : (
+        <>
+          <NicknameAvatar nickname={message.author.nickname} />
+          <PhotoMessageBody message={{ ...message, image: message.image }} />
+        </>
+      )}
       {hasActions && (
         <div className="flex flex-none gap-1 rounded-[1.125rem] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:absolute max-md:top-0.5 max-md:right-1 max-md:bg-forest-green [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-focus-within:pointer-events-auto forced-colors:opacity-100">
           {message.canEdit && (

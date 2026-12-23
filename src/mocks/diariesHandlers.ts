@@ -11,17 +11,19 @@ import notFound from '../../contracts/diaries/v1/not-found.json';
 import rateLimited from '../../contracts/diaries/v1/rate-limited.json';
 import stale from '../../contracts/diaries/v1/stale.json';
 import unavailable from '../../contracts/diaries/v1/unavailable.json';
+import imageUnusable from '../../contracts/diaries/v1/image-unusable.json';
 import accessSelf from '../../contracts/access/v1/self.json';
 import accessTargetIsAdmin from '../../contracts/access/v1/target-is-admin.json';
 import { diaryPaths } from '../features/diarios/api/diariesApi';
 import { reportPaths } from '../features/gestao/reports/reportsApi';
 import { type MessageReportEntry, type ReportEntry, parseReports, reportId } from '../features/gestao/reports/reportsContract';
-import type { Diary, DiaryMessage, DiaryVisibility } from '../features/diarios/api/diariesContract';
+import type { Diary, DiaryMessage, DiaryVisibility, MessageImage } from '../features/diarios/api/diariesContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirectory';
 import { type MockDiscussionReport, mockDiscussionReportQueue, mockResolveDiscussionReport } from './discussionsHandlers';
 import { type MockPartnerReport, mockPartnerReportQueue, mockResolvePartnerReport } from './partnersHandlers';
+import { mockAttachMessageImage } from './mediaHandlers';
 import { mockNicknameOf } from './profileHandlers';
 import { type MockRoomReportEntry, mockResolveRoomReport, mockRoomReportQueue } from './roomHandlers';
 import {
@@ -98,6 +100,8 @@ export interface StoredMessage {
   readonly diaryId: string;
   readonly author: string;
   text: string;
+  /** The message's one image, which never changes (readings chosen 19). */
+  readonly image: MessageImage | null;
   readonly createdAt: string;
   editedAt: string | null;
 }
@@ -194,10 +198,10 @@ function manyDiaries(): StoredDiary[] {
 }
 
 const extraMessages: readonly Omit<StoredMessage, 'diaryId'>[] = [
-  { id: uuid(0xe1), author: 'zion', text: 'Fica de olho na umidade agora que esfriou. Aqui o meu passou de 70% e precisei de exaustor.', createdAt: '2026-12-08T13:30:00.000Z', editedAt: null },
-  { id: uuid(0xe2), author: 'clorofilhas', text: 'Concordo. E vale abrir um pouco a copa pra circular ar embaixo.', createdAt: '2026-12-08T14:05:00.000Z', editedAt: null },
-  { id: uuid(0xe3), author: 'aninha', text: 'Fiz LST hoje nas duas maiores.\nVou mandar notícias amanhã.', createdAt: '2026-12-09T00:40:00.000Z', editedAt: null },
-  { id: uuid(0xe4), author: 'aninha', text: 'Responderam bem ao LST: copa mais plana, todas as pontas na mesma altura.', createdAt: '2026-12-09T10:55:00.000Z', editedAt: null },
+  { id: uuid(0xe1), author: 'zion', text: 'Fica de olho na umidade agora que esfriou. Aqui o meu passou de 70% e precisei de exaustor.', image: null, createdAt: '2026-12-08T13:30:00.000Z', editedAt: null },
+  { id: uuid(0xe2), author: 'clorofilhas', text: 'Concordo. E vale abrir um pouco a copa pra circular ar embaixo.', image: null, createdAt: '2026-12-08T14:05:00.000Z', editedAt: null },
+  { id: uuid(0xe3), author: 'aninha', text: 'Fiz LST hoje nas duas maiores.\nVou mandar notícias amanhã.', image: null, createdAt: '2026-12-09T00:40:00.000Z', editedAt: null },
+  { id: uuid(0xe4), author: 'aninha', text: 'Responderam bem ao LST: copa mais plana, todas as pontas na mesma altura.', image: null, createdAt: '2026-12-09T10:55:00.000Z', editedAt: null },
 ];
 
 /** A nickname of the longest length (20 characters), for the layout audit at 320 px. */
@@ -208,8 +212,8 @@ const manyAuthors = ['aninha', 'cobalo', 'zion', 'clorofilhas', 'stoned', 'ganja
 
 /** Messages in two more diaries, reported in the `default` queue (as on the part 2 prototype). */
 const reportedMessages: readonly StoredMessage[] = [
-  { id: uuid(0xe6), diaryId: uuid(0xd3), author: 'stoned', text: 'Vendo sementes, chama no privado que eu passo o contato.', createdAt: '2026-12-06T21:14:00.000Z', editedAt: null },
-  { id: uuid(0xe7), diaryId: uuid(0xd1), author: 'bruno', text: 'Olha o link do meu canal pra mais dicas: www.exemplo.com/canal', createdAt: '2026-12-05T11:30:00.000Z', editedAt: null },
+  { id: uuid(0xe6), diaryId: uuid(0xd3), author: 'stoned', text: 'Vendo sementes, chama no privado que eu passo o contato.', image: null, createdAt: '2026-12-06T21:14:00.000Z', editedAt: null },
+  { id: uuid(0xe7), diaryId: uuid(0xd1), author: 'bruno', text: 'Olha o link do meu canal pra mais dicas: www.exemplo.com/canal', image: null, createdAt: '2026-12-05T11:30:00.000Z', editedAt: null },
 ];
 
 /** The fixture's diary report: the queue's discussion report is `discussionsHandlers.ts`'. */
@@ -239,6 +243,7 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
       diaryId: northernId,
       author: manyAuthors[index % manyAuthors.length] ?? 'aninha',
       text: `Mensagem ${String(index + 1)} do diário.`,
+      image: null,
       createdAt: new Date(Date.UTC(2026, 10, 20, 12) + index * 5 * 60 * 60 * 1000).toISOString(),
       editedAt: null,
     }));
@@ -249,6 +254,7 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
       diaryId: northernId,
       author: message.author.nickname,
       text: message.text,
+      image: message.image,
       createdAt: message.createdAt,
       editedAt: message.editedAt,
     })),
@@ -258,6 +264,7 @@ function seededMessages(scenario: MessagesScenario): StoredMessage[] {
       diaryId: cobaloIndoor?.id ?? '',
       author: 'cobalo',
       text: 'Primeira semana de flora. Baixei a umidade para 50%.',
+      image: null,
       createdAt: cobaloIndoor?.lastActivityAt ?? '2026-12-07T21:10:00.000Z',
       editedAt: null,
     },
@@ -417,6 +424,7 @@ function reportQueue() {
           isOpening: false,
           author: { ...authorAccount(message.author), nickname: message.author },
           text: message.text,
+          image: message.image,
           sentAt: message.createdAt,
           firstReportedAt: times[0] ?? message.createdAt,
           lastReportedAt: times.at(-1) ?? message.createdAt,
@@ -440,6 +448,7 @@ function roomEntry(report: MockRoomReportEntry): MessageReportEntry {
     room: report.room,
     author: { ...authorAccount(report.author), nickname: report.author },
     text: report.text,
+    image: null,
     sentAt: report.sentAt,
     firstReportedAt: times[0] ?? report.sentAt,
     lastReportedAt: times.at(-1) ?? report.sentAt,
@@ -473,6 +482,7 @@ function discussionEntry(report: MockDiscussionReport): MessageReportEntry {
     isOpening: report.isOpening,
     author: { ...authorAccount(report.author), nickname: report.author },
     text: report.text,
+    image: report.image,
     sentAt: report.sentAt,
     firstReportedAt: times[0] ?? report.sentAt,
     lastReportedAt: times.at(-1) ?? report.sentAt,
@@ -494,10 +504,13 @@ export function mockPublicDiaries() {
     }));
 }
 
-/** A diary's messages, oldest first, in their public shape. */
+/**
+ * A diary's messages, oldest first, in their public shape: no image, and a message that is only
+ * an image left out (readings chosen 19).
+ */
 export function mockPublicMessages(diaryId: string) {
   return state.messages
-    .filter((message) => message.diaryId === diaryId)
+    .filter((message) => message.diaryId === diaryId && message.text !== '')
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id))
     .map((message) => ({
       id: message.id,
@@ -563,6 +576,7 @@ function messageBody(message: StoredMessage, diary: StoredDiary, reader: Reader)
     id: message.id,
     author: { nickname: message.author },
     text: message.text,
+    image: message.image,
     createdAt: message.createdAt,
     editedAt: message.editedAt,
     canEdit: mine,
@@ -578,6 +592,8 @@ function plain(value: string): string {
 
 const noStore = { 'Cache-Control': 'no-store' };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** An `imageId`: a UUID in lower case (readings chosen 19). */
+const lowerUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 function cleanOne(value: unknown, max: number, lineBreaks: boolean): string | null {
   if (typeof value !== 'string') {
@@ -589,6 +605,11 @@ function cleanOne(value: unknown, max: number, lineBreaks: boolean): string | nu
   const length = Array.from(text).length;
 
   return length === 0 || length > max || forbiddenCharacter.test(text) ? null : text;
+}
+
+/** A text that may be empty, as beside an image: 0 to `max` characters after NFC and trimming. */
+function cleanText(value: unknown, max: number): string | null {
+  return value === '' || (typeof value === 'string' && value.normalize('NFC').trim() === '') ? '' : cleanOne(value, max, true);
 }
 
 async function readJson(request: Request, keys: readonly string[]): Promise<Readonly<Record<string, unknown>> | null> {
@@ -1041,13 +1062,24 @@ export function diariesHandlers(scenarios: {
           return diary;
         }
 
-        const text = cleanOne((await readJson(request, ['text']))?.['text'], 4000, true);
+        const body: unknown = await request.json().catch(() => null);
+        const withImage = hasExactKeys(body, ['text', 'imageId']);
+        const fields = withImage || hasExactKeys(body, ['text']) ? body : null;
+        const imageId = fields?.['imageId'];
+        const text = withImage ? cleanText(fields?.['text'], 4000) : cleanOne(fields?.['text'], 4000, true);
 
-        if (text === null) {
+        if (text === null || (withImage && (typeof imageId !== 'string' || !lowerUuidPattern.test(imageId)))) {
           return fixtureResponse(invalidInput);
         }
         if (reader.nickname === null) {
           return fixtureResponse(nicknameRequired);
+        }
+
+        // Only the sender's own pending `message` image may be attached, once (readings chosen 19).
+        const image = typeof imageId === 'string' ? mockAttachMessageImage(imageId) : null;
+
+        if (typeof imageId === 'string' && image === null) {
+          return fixtureResponse(imageUnusable);
         }
 
         const message: StoredMessage = {
@@ -1055,6 +1087,7 @@ export function diariesHandlers(scenarios: {
           diaryId: diary.id,
           author: reader.nickname,
           text,
+          image,
           createdAt: new Date().toISOString(),
           editedAt: null,
         };
@@ -1073,7 +1106,9 @@ export function diariesHandlers(scenarios: {
           return message instanceof Response ? message : fixtureResponse(notFound);
         }
 
-        const text = cleanOne((await readJson(request, ['text']))?.['text'], 4000, true);
+        const raw = (await readJson(request, ['text']))?.['text'];
+        // A message with an image may be left with no text (readings chosen 19).
+        const text = message.image === null ? cleanOne(raw, 4000, true) : cleanText(raw, 4000);
 
         if (text === null) {
           return fixtureResponse(invalidInput);
@@ -1138,8 +1173,8 @@ export function mockSuspensionOf(accountId: string): MockSuspension | undefined 
 }
 
 /** Tests and development: another member posts in a diary, as if from another browser. */
-export function mockPostAs(diaryId: string, author: string, text: string): string {
-  const message: StoredMessage = { id: mockId(), diaryId, author, text, createdAt: new Date().toISOString(), editedAt: null };
+export function mockPostAs(diaryId: string, author: string, text: string, image: MessageImage | null = null): string {
+  const message: StoredMessage = { id: mockId(), diaryId, author, text, image, createdAt: new Date().toISOString(), editedAt: null };
 
   state.messages.push(message);
   touchMessage(message);

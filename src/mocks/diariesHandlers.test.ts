@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import diariesDefault from '../../contracts/diaries/v1/diaries.default.json';
 import forbidden from '../../contracts/diaries/v1/forbidden.json';
+import imageUnusable from '../../contracts/diaries/v1/image-unusable.json';
 import invalidInput from '../../contracts/diaries/v1/invalid-input.json';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
 import nicknameRequired from '../../contracts/diaries/v1/nickname-required.json';
@@ -37,6 +38,7 @@ import {
   resetMockDiaries,
   touchMockDiary,
 } from './diariesHandlers';
+import { mediaHandlers } from './mediaHandlers';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
 import { resetMockProfiles } from './profileHandlers';
 import { issueMockSession } from './sessionHandlers';
@@ -311,5 +313,43 @@ describe('the diaries mock against contracts/diaries/v1', () => {
     expect((await send(request('POST', diaryPaths.messages(northern), issueMockSession(), { text: 'oi' }))).body).toEqual(
       nicknameRequired.body,
     );
+  });
+
+  it('posts a message with a pending message image once, and lets its text be empty (readings chosen 19)', async () => {
+    const ana = issueMockSession();
+    const uploaded = await getResponse(
+      mediaHandlers(),
+      new Request(new URL('/media/images?use=message', window.location.origin), {
+        method: 'POST',
+        headers: { 'Content-Type': 'image/png', Authorization: `Bearer ${ana}` },
+        body: new Uint8Array([1, 2, 3]),
+      }),
+    );
+    const upload: unknown = await uploaded?.json();
+    const imageId = typeof upload === 'object' && upload !== null && 'image' in upload && typeof upload.image === 'object' && upload.image !== null && 'id' in upload.image ? String(upload.image.id) : '';
+
+    const sent = await send(request('POST', diaryPaths.messages(northern), ana, { text: '  ', imageId }));
+    expect(sent.status).toBe(201);
+    const message = parseMessageBody(sent.body);
+    expect(message).toMatchObject({ text: '', image: { id: imageId, width: 2048, height: 1536 } });
+    // Attached already: the same answer as for any other id.
+    expect((await send(request('POST', diaryPaths.messages(northern), ana, { text: 'x', imageId }))).body).toEqual(imageUnusable.body);
+    expect((await send(request('POST', diaryPaths.messages(northern), ana, { text: 'x', imageId: missing }))).body).toEqual(imageUnusable.body);
+    expect((await send(request('POST', diaryPaths.messages(northern), ana, { text: 'x', imageId: imageId.toUpperCase() }))).body).toEqual(invalidInput.body);
+    expect((await send(request('POST', diaryPaths.messages(northern), ana, { text: 'x', imageId: 7 }))).body).toEqual(invalidInput.body);
+    expect((await send(request('POST', diaryPaths.messages(northern), ana, { text: 'x', other: 1 }))).body).toEqual(invalidInput.body);
+
+    // An edit may empty the text of a message with an image only.
+    const emptied = parseMessageBody((await send(request('PUT', diaryPaths.message(northern, message.id), ana, { text: 'Legenda' }))).body);
+    expect(emptied.text).toBe('Legenda');
+    expect(parseMessageBody((await send(request('PUT', diaryPaths.message(northern, message.id), ana, { text: '' }))).body).text).toBe('');
+    expect((await send(request('PUT', diaryPaths.message(northern, anaMessage), ana, { text: '' }))).body).toEqual(invalidInput.body);
+
+    // The feed carries it; the image's bytes are what was sent.
+    const feed = parseMessagePage((await send(request('GET', diaryPaths.messages(northern), ana))).body);
+    expect(feed.messages.find((item) => item.id === message.id)?.image?.id).toBe(imageId);
+    const bytes = await getResponse(mediaHandlers(), new Request(new URL(`/media/images/${imageId}`, window.location.origin)));
+    expect(new Uint8Array(await bytes?.arrayBuffer() ?? new ArrayBuffer(0))).toEqual(new Uint8Array([1, 2, 3]));
+    expect(bytes?.headers.get('Content-Type')).toBe('image/png');
   });
 });

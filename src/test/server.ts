@@ -4,11 +4,13 @@ import { academyHandlers } from '../mocks/academyHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { captchaHandlers } from '../mocks/captchaHandlers';
+import { legalConfigHandlers } from '../mocks/legalConfigHandlers';
 import { dataHandlers } from '../mocks/dataHandlers';
 import { diariesHandlers } from '../mocks/diariesHandlers';
 import { discussionsHandlers } from '../mocks/discussionsHandlers';
 import { homeHandlers } from '../mocks/homeHandlers';
 import { liveHandlers } from '../mocks/liveHandlers';
+import { mediaHandlers } from '../mocks/mediaHandlers';
 import { partnersHandlers } from '../mocks/partnersHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
 import { publicDiariesHandlers } from '../mocks/publicDiariesHandlers';
@@ -18,6 +20,7 @@ import { sessionHandlers } from '../mocks/sessionHandlers';
 export const server = setupServer(
   ...sessionHandlers(),
   ...captchaHandlers(),
+  ...legalConfigHandlers(),
   ...dataHandlers({ data: 'default' }),
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
@@ -31,4 +34,5 @@ export const server = setupServer(
   ...discussionsHandlers({ discussions: 'default' }),
   ...partnersHandlers({ partners: 'default' }),
   ...roomHandlers({ partners: 'default' }),
+  ...mediaHandlers(),
 );

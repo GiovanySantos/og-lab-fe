@@ -10,7 +10,8 @@ import { dadosPaths } from '../features/dados/dadosPaths';
 import { gestaoPaths } from '../features/gestao/gestaoPaths';
 import { RequireAdmin } from '../features/gestao/RequireAdmin';
 import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
-import { NicknameGate } from '../features/perfil/NicknameGate';
+import { LegalDocumentPage } from '../features/legal/LegalDocumentPage';
+import { SignedInGates } from '../features/legal/LegalGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
@@ -174,17 +175,20 @@ const academiaAreaRoutes: RouteObject[] = [
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions` or `/partners`, which the dev proxy and the hosting Worker send to og-lab-be
+ * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/partners`, `/access` or `/telemetry`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
   return [
-    // The public routes: the sign-in and the two pages of the e-mailed links.
+    // The public routes: the sign-in, the two pages of the e-mailed links and the legal texts.
     { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
     // Case-sensitive: hosting's no-store and the recovery page's own CSP match these exact
     // spellings (config/securityHeaders.ts), so no other case may render either page.
     { path: 'esqueci-senha', caseSensitive: true, element: <ForgotPasswordPage />, errorElement: <RouteErrorPage /> },
     { path: 'definir-senha', caseSensitive: true, element: <SetPasswordPage />, errorElement: <RouteErrorPage /> },
+    // The privacy notice and the terms, signed in or out (LGPD, 2026-12-22).
+    { path: 'privacidade', element: <LegalDocumentPage kind="privacy" />, errorElement: <RouteErrorPage /> },
+    { path: 'termos', element: <LegalDocumentPage kind="terms" />, errorElement: <RouteErrorPage /> },
     {
       path: 'trocar-senha',
       element: (
@@ -197,7 +201,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<NicknameGate />} />
+          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<SignedInGates />} />
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,

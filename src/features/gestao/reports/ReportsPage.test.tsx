@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../../test/errorToast';
 import reportsDefault from '../../../../contracts/diaries/v1/reports.default.json';
 import { mockDiscussionReportQueue, mockDiscussionRemovals } from '../../../mocks/discussionsHandlers';
 import { mockPartnerAudit, mockPartnerReportQueue } from '../../../mocks/partnersHandlers';
@@ -404,9 +405,11 @@ describe('«Gestão» › «Denúncias»', () => {
     server.use(http.post(reportPaths.ignore(stonedMessage), () => HttpResponse.json({ error: 'Not found.' }, { status: 404 })));
 
     await user.click(within(detailTile()).getByRole('button', { name: 'Ignorar' }));
-    expect(
-      await screen.findByText('Esta denúncia já foi resolvida ou a mensagem foi apagada. A lista foi atualizada.'),
-    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe(
+        'Não foi possível concluir. Esta denúncia já foi resolvida ou a mensagem foi apagada. A lista foi atualizada.',
+      );
+    });
   });
 
   it('shows the empty queue', async () => {

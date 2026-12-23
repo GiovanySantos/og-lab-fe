@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
+import { type ChangeEvent, type ReactNode, type SubmitEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { fieldTitle, showErrorToast, useErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { CheckboxField } from '../../components/CheckboxField';
 import { PageTitle } from '../../components/PageTitle';
 import { ErrorMessage } from '../../components/QueryStates';
 import { ReservedCopies, ReservedMessage } from '../../components/ReservedMessage';
@@ -12,9 +14,31 @@ import { TextLink } from '../../components/TextLink';
 import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAlert';
 import { useLiveText } from '../../components/useLiveText';
+import { HttpError } from '../../lib/http';
 import { forgotPasswordPath } from '../auth/authPaths';
+import { mediaKeys, uploadImage, useImageUrl, useUploadsStatus } from '../media/api/mediaApi';
+import {
+  imageAccept,
+  imageUnreadableMessage,
+  isMediaRefusal,
+  mediaFailureMessage,
+  mediaFailureMessages,
+  mediaLimits,
+} from '../media/api/mediaContract';
+import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
+import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
-import { greeting, profileApi, profileKeys, useProfile } from './api/profileApi';
+import {
+  greeting,
+  initialsOf,
+  profileApi,
+  profileKeys,
+  readExportImages,
+  saveExport,
+  usePrivacy,
+  useProfile,
+  useProfilePhoto,
+} from './api/profileApi';
 import {
   type Profile,
   type Pronoun,
@@ -28,6 +52,7 @@ import {
   profileFailureMessage,
   profileFailureMessages,
 } from './api/profileContract';
+import { ErasureDialog } from './ErasureDialog';
 import { NicknameField, NicknameWarning } from './NicknameField';
 
 /**
@@ -67,12 +92,14 @@ export function ProfilePage() {
               </p>
               <IdentityTilePlaceholder />
               <PasswordTilePlaceholder />
+              <PhotoTilePlaceholder />
               <PronounTilePlaceholder />
             </>
           ) : (
             <>
               <IdentityTile profile={profile.data} />
               <PasswordTile profile={profile.data} />
+              <PhotoTile profile={profile.data} />
               <PronounTile profile={profile.data} />
             </>
           )}
@@ -90,7 +117,8 @@ export function ProfilePage() {
 // fit scrolls inside.
 const tileFit = 'md:min-h-0 md:scroll-inside';
 const identityPlacement = `md:col-span-7 md:col-start-1 md:row-start-1 ${tileFit}`;
-const pronounPlacement = `md:col-span-7 md:col-start-1 md:row-start-2 ${tileFit}`;
+const pronounPlacement = `md:col-span-4 md:col-start-4 md:row-start-2 ${tileFit}`;
+const photoPlacement = `md:col-span-3 md:col-start-1 md:row-start-2 ${tileFit}`;
 const passwordPlacement = `md:col-span-5 md:col-start-8 md:row-span-2 md:row-start-1 ${tileFit}`;
 
 const identitySavedMessage = 'Nome e apelido salvos.';
@@ -233,6 +261,7 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
     status.clear();
     if (selected === null) {
       setError(pronounMissingMessage);
+      showErrorToast({ title: fieldTitle('Pronome'), detail: pronounMissingMessage });
       firstRadioRef.current?.focus();
       return;
     }
@@ -289,6 +318,170 @@ function PronounTile({ profile }: { readonly profile: Profile }) {
     </Tile>
   );
 }
+
+const photoSavedMessage = 'Foto salva.';
+const photoRemovedMessage = 'Foto removida.';
+const photoUnreadableMessage = imageUnreadableMessage;
+const photoUnusableMessage = 'Esta imagem não pode ser a foto. Escolha outra.';
+const photoErrorMessages = [
+  ...mediaFailureMessages,
+  photoUnreadableMessage,
+  photoUnusableMessage,
+  ...profileFailureMessages,
+];
+const photoAccept = imageAccept;
+const photoNote =
+  'Os membros veem sua foto no menu, nos diários e nas conversas. Antes de guardar, o OG Lab apaga da imagem os dados escondidos, como local e aparelho.';
+const photoPausedTitle = 'Envio de fotos pausado.';
+const photoPausedNote = 'A equipe está revisando o espaço do OG Lab. Sua foto atual continua aparecendo.';
+
+/**
+ * The note under the photo's buttons, or, while uploads are paused (media v1, reading 8), the
+ * pill that says so. Both share one grid cell and the one not shown stays there, invisible, so the
+ * tile keeps the room of the taller whatever the status says.
+ */
+function PhotoNote({ paused }: { readonly paused: boolean }) {
+  return (
+    <div className="grid">
+      <p aria-hidden={paused} className={`col-start-1 row-start-1 text-sm ${paused ? 'invisible' : ''}`}>
+        {photoNote}
+      </p>
+      <p
+        aria-hidden={!paused}
+        className={`col-start-1 row-start-1 self-start rounded-[1.375rem] bg-plant-black/45 px-3 py-2 text-sm ${paused ? '' : 'invisible'}`}
+      >
+        <span className="font-semibold">{photoPausedTitle}</span> {photoPausedNote}
+      </p>
+    </div>
+  );
+}
+
+/** What failed in a change of photo, in words: the reduction here, the upload, or the save. */
+function photoFailureMessage(error: unknown): string {
+  if (error instanceof UnreadableImageError) {
+    return photoUnreadableMessage;
+  }
+  if (error instanceof ImageTooLargeError) {
+    return mediaFailureMessages[0];
+  }
+  if (error instanceof PhotoSaveError) {
+    return isProfileRefusal(error.cause, 'photoUnusable') ? photoUnusableMessage : profileFailureMessage(error.cause);
+  }
+  return mediaFailureMessage(error);
+}
+
+/** The upload went through and the save of the photo failed: the failure is the profile's. */
+class PhotoSaveError extends Error {
+  override readonly name = 'PhotoSaveError';
+}
+
+/**
+ * «Foto» (profile v1, reading 13): the chosen image is reduced here to 512 px and at most 1 MiB,
+ * sent as an avatar and made the photo; og-lab-be strips its metadata before it keeps it. With
+ * no photo the circle shows the initials, as the account menu does.
+ */
+function PhotoTile({ profile }: { readonly profile: Profile }) {
+  const queryClient = useQueryClient();
+  const titleId = useId();
+  const input = useRef<HTMLInputElement>(null);
+  const photo = useProfilePhoto();
+  const imageId = photo.data?.imageId ?? null;
+  const url = useImageUrl(imageId);
+  const status = useLiveText();
+  const paused = useUploadsStatus().data?.paused === true;
+  const mutation = useMutation({
+    mutationFn: async (file: File | null) => {
+      let id: string | null = null;
+      if (file !== null) {
+        const reduced = await reduceImage(file, mediaLimits.reduceTo.avatar, mediaLimits.maxBytes.avatar);
+        id = (await uploadImage('avatar', reduced)).id;
+      }
+      try {
+        return await profileApi.savePhoto(id);
+      } catch (error) {
+        throw new PhotoSaveError('The photo was not saved', { cause: error });
+      }
+    },
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileKeys.photo, saved);
+      status.announce(saved.imageId === null ? photoRemovedMessage : photoSavedMessage);
+    },
+    onError: (error) => {
+      // Paused since the status was read: read it again, so the button says so too.
+      if (isMediaRefusal(error, 'paused')) {
+        void queryClient.invalidateQueries({ queryKey: mediaKeys.uploads });
+      }
+    },
+    gcTime: 0,
+  });
+
+  const start = (file: File | null) => {
+    if (mutation.isPending) {
+      return;
+    }
+    mutation.reset();
+    status.clear();
+    mutation.mutate(file);
+  };
+
+  const choose = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = '';
+    if (file !== undefined) {
+      start(file);
+    }
+  };
+
+  return (
+    <Tile tone="deep-green" labelledBy={titleId} className={photoPlacement}>
+      <TileTitle id={titleId}>Foto</TileTitle>
+      <div className="flex flex-col items-center gap-2.5 text-center">
+        {url === null ? (
+          <div
+            role="img"
+            aria-label={imageId === null ? 'Sem foto' : 'Carregando sua foto'}
+            className={`${photoCircleClasses} flex items-center justify-center bg-tile-green text-3xl font-bold text-off-white`}
+          >
+            {initialsOf(profile.displayName, profile.email)}
+          </div>
+        ) : (
+          <img src={url} alt="Sua foto" className={`${photoCircleClasses} object-cover`} />
+        )}
+        <input ref={input} type="file" accept={photoAccept} tabIndex={-1} aria-hidden="true" className="sr-only" onChange={choose} />
+        <div className="flex flex-wrap justify-center gap-2.5">
+          <Button
+            unavailable={paused}
+            onClick={() => {
+              input.current?.click();
+            }}
+          >
+            {mutation.isPending ? 'Enviando…' : imageId === null ? 'Escolher foto' : 'Trocar foto'}
+          </Button>
+          {imageId !== null && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                start(null);
+              }}
+            >
+              Remover
+            </Button>
+          )}
+        </div>
+      </div>
+      <PhotoNote paused={paused} />
+      <FormMessages
+        error={mutation.isError ? photoFailureMessage(mutation.error) : undefined}
+        errorMessages={photoErrorMessages}
+        status={status.text}
+        statusMessages={[photoSavedMessage, photoRemovedMessage]}
+        className="grid min-w-0 md:mt-auto"
+      />
+    </Tile>
+  );
+}
+
+const photoCircleClasses = 'size-28 rounded-full';
 
 interface PasswordErrors {
   readonly current: string | undefined;
@@ -457,9 +650,155 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
         />
       </form>
+      <ActivityMetrics />
+      <DataExport />
+      <AccountErasure />
+      <LegalLinks />
     </Tile>
   );
 }
+
+const activityLabel = 'Contar minha atividade nas métricas do OG Lab';
+const activityHint =
+  'Os dias em que você abre o app e o que você vê entram nos números da comunidade, sem o seu nome. Desmarque para sair: o que já foi contado é apagado.';
+const activityOffMessage = 'Pronto. Sua atividade não é mais contada, e o que já tinha sido contado foi apagado.';
+const activityOnMessage = 'Pronto. Sua atividade volta a ser contada a partir de agora.';
+const activityLoadFailedMessage = 'Não foi possível carregar esta opção agora. Tente de novo em instantes.';
+const activityMessages = [activityOffMessage, activityOnMessage, activityLoadFailedMessage, ...profileFailureMessages];
+
+/** Leaving the activity metrics (LGPD, reading 12): saved as soon as the box changes. */
+function ActivityMetrics() {
+  const queryClient = useQueryClient();
+  const privacy = usePrivacy();
+  const mutation = useMutation({
+    mutationFn: (activityMetrics: boolean) => profileApi.saveActivityMetrics(activityMetrics),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(profileKeys.privacy, saved);
+    },
+  });
+  const saved = mutation.isSuccess ? (mutation.data.activityMetrics ? activityOnMessage : activityOffMessage) : '';
+  const message = privacy.isError
+    ? activityLoadFailedMessage
+    : mutation.isError
+      ? profileFailureMessage(mutation.error)
+      : saved;
+
+  return (
+    <div className={privacyRowClasses}>
+      {privacy.data === undefined ? (
+        <ActivityMetricsPlaceholder />
+      ) : (
+        <CheckboxField
+          label={activityLabel}
+          hint={activityHint}
+          checked={mutation.isPending ? mutation.variables : privacy.data.activityMetrics}
+          onChange={(event) => {
+            if (!mutation.isPending) {
+              mutation.mutate(event.currentTarget.checked);
+            }
+          }}
+        />
+      )}
+      <ReservedMessage role="status" messages={activityMessages} message={message} messageClassName="text-sm" />
+    </div>
+  );
+}
+
+/** The box's row while the choice loads: its label and hint, with a bar for the box. */
+function ActivityMetricsPlaceholder() {
+  return (
+    <div className="flex flex-col">
+      <div className="flex min-h-11 items-center gap-3">
+        <TilePlaceholder className="size-5 shrink-0" />
+        <span className="py-2">{activityLabel}</span>
+      </div>
+      <p className="pl-8 text-sm text-green-gray">{activityHint}</p>
+    </div>
+  );
+}
+
+const privacyRowClasses = 'mt-3 flex flex-col gap-1 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
+
+const exportPrompt = 'Quer uma cópia de tudo o que o OG Lab guarda sobre você, suas fotos incluídas? Baixe em um arquivo .zip.';
+const exportDoneMessage = 'Pronto. O arquivo com os seus dados e as suas fotos foi baixado.';
+const exportLimitMessage = 'Você já baixou seus dados várias vezes na última hora. Tente de novo mais tarde.';
+const exportUnavailableMessage = 'Não foi possível preparar os seus dados agora. Tente de novo em instantes.';
+const exportMessages = [exportDoneMessage, exportLimitMessage, exportUnavailableMessage];
+
+function exportFailureMessage(error: unknown): string {
+  return error instanceof HttpError && error.status === 429 ? exportLimitMessage : exportUnavailableMessage;
+}
+
+/** A copy of everything the OG Lab keeps about the account (LGPD), its photos included, as one file to download. */
+function DataExport() {
+  const mutation = useMutation({
+    mutationFn: async () => {
+      const data = await profileApi.exportData();
+      const now = new Date();
+      saveExport(data, await readExportImages(data, now, new AbortController().signal), now);
+    },
+  });
+  const message = mutation.isSuccess ? exportDoneMessage : mutation.isError ? exportFailureMessage(mutation.error) : '';
+
+  return (
+    <div className={erasureRowClasses}>
+      <p className="text-sm">{exportPrompt}</p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          // One export at a time: a second press while it is being prepared does nothing.
+          if (!mutation.isPending) {
+            mutation.mutate();
+          }
+        }}
+      >
+        {mutation.isPending ? 'Preparando…' : 'Baixar meus dados'}
+      </Button>
+      <ReservedMessage role="status" messages={exportMessages} message={message} messageClassName="text-sm" className="basis-full" />
+    </div>
+  );
+}
+
+/** The privacy notice and the terms, always at hand for a member already signed in (LGPD). */
+function LegalLinks() {
+  return (
+    <nav aria-label="Documentos" className={`${erasureRowClasses} text-sm`}>
+      <TextLink to={privacyNoticePath}>Aviso de privacidade</TextLink>
+      <TextLink to={termsOfUsePath}>Termos de uso</TextLink>
+    </nav>
+  );
+}
+
+/** The way out of the account (LGPD): under the password, behind its own dialog with the password. */
+function AccountErasure() {
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+
+  return (
+    <div className={erasureRowClasses}>
+      <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>
+      <Button
+        ref={openerRef}
+        variant="secondary"
+        onClick={() => {
+          setOpen(true);
+        }}
+      >
+        Excluir minha conta
+      </Button>
+      {open && (
+        <ErasureDialog
+          returnFocusRef={openerRef}
+          onClose={() => {
+            setOpen(false);
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+const erasureRowClasses = 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 
 const passwordUnavailableMessage = 'Não foi possível trocar a senha agora. Tente de novo em instantes.';
 
@@ -521,6 +860,8 @@ type FormMessagesProps = Omit<FormFooterProps, 'button' | 'extra'> & { readonly 
 
 /** A tile form's one message line: the field error it carries, the request alert and the status, in one reserved cell. */
 function FormMessages({ fieldError, error, errorMessages, status, statusMessages, className }: FormMessagesProps) {
+  useErrorToast(error);
+
   return (
     <div data-reserved="" className={className}>
       {fieldError !== undefined && (
@@ -650,6 +991,24 @@ function IdentityTilePlaceholder() {
   );
 }
 
+function PhotoTilePlaceholder() {
+  const titleId = useId();
+  return (
+    <Tile tone="deep-green" labelledBy={titleId} className={photoPlacement}>
+      <TileTitle id={titleId}>Foto</TileTitle>
+      <div className="flex flex-col items-center gap-2.5">
+        <TilePlaceholder className={photoCircleClasses} />
+        <TilePlaceholder className="h-11.5 w-36" />
+      </div>
+      <PhotoNote paused={false} />
+      <div className={`${footerCellClasses} md:mt-auto`}>
+        <ReservedCopies messages={photoErrorMessages} className={footerAlertClasses} />
+        <ReservedCopies messages={[photoSavedMessage, photoRemovedMessage]} className={footerStatusClasses} />
+      </div>
+    </Tile>
+  );
+}
+
 function PronounTilePlaceholder() {
   const titleId = useId();
   return (
@@ -705,6 +1064,20 @@ function PasswordTilePlaceholder() {
           statusMessages={[passwordChangedMessage]}
         />
       </div>
+      <div className={privacyRowClasses}>
+        <ActivityMetricsPlaceholder />
+        <ReservedMessage messages={activityMessages} messageClassName="text-sm" />
+      </div>
+      <div className={erasureRowClasses}>
+        <p className="text-sm">{exportPrompt}</p>
+        <TilePlaceholder className="h-11.5 w-44" />
+        <ReservedMessage messages={exportMessages} messageClassName="text-sm" className="basis-full" />
+      </div>
+      <div className={erasureRowClasses}>
+        <p className="text-sm">Quer sair do OG Lab de vez? Você pode apagar sua conta e tudo o que escreveu.</p>
+        <TilePlaceholder className="h-11.5 w-48" />
+      </div>
+      <LegalLinks />
     </Tile>
   );
 }

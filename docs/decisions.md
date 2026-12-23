@@ -2,6 +2,8 @@
 
 The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces, and the earlier one ends with a "Later:" line that points to it.
 
+**Closed to new entries since 2026-12-22.** Each new decision is a file of its own in [decisions/](decisions/README.md), named by its date; this file keeps the entries up to that day, and only a "Later:" line may still be added to one of them.
+
 - **Owner**: the person who directs this work and validates each slice.
 - **Repository owner**: the owner of the `og-lab-fe` repository on GitHub.
 - **Tech Lead**: the agent that coordinates the implementation. Its defaults stand until the owner changes them.
@@ -511,6 +513,8 @@ Levels, plans and XP («Roles, plans and access by area», 2026-12-08) are pause
 
 This amends «Gestão», temporary passwords and the password rule (2026-11-30) as to how an account gets its first password and how the team resets one, and «Sign-in returns, through a Worker proxy to og-lab-be» (2026-12-08), whose «Account creation by invitation is a later step» it carries out.
 
+Later: progression alone is no longer paused, see decisions/2026-12-18-xp-progression.md.
+
 ## 2026-12-09: Security review fixes, and a Turnstile captcha on «Esqueci minha senha»
 
 Decided by: owner, who accepted every suggestion of the read-only security review of `main` (2026-12-09); the readings marked as technical are the Tech Lead's.
@@ -593,6 +597,8 @@ Decided by: owner.
 - The public page and the public API show only the `@apelido`, never a real name or an e-mail. They stay out of indexes (`robots.txt`, robots meta, `X-Robots-Tag`, crawler user agents refused) and have a per-IP rate limit.
 
 This amends «No indexing and no AI crawlers» (2026-12-06) as to "a public diary will be reachable only by its link"; the no-indexing rules themselves are unchanged.
+
+Later: closed until the impact assessment is done, then back by link only with no list («Public diaries are closed until the impact assessment is done (LGPD)», 2026-12-22).
 
 ## 2026-12-09: The profile, the pronoun greeting and a new password rule
 
@@ -1002,15 +1008,6 @@ Decided by: owner (what: «O criar espaço deve ficar disponível 1 em cada card
 
 Later: the creators' «Em destaque» and coupons are gone (2026-12-20, «Parceiros, the creators' rooms»).
 
-## 2026-12-18: XP progression, its scale and the actions that earn XP
-
-Decided by: owner; recorded in [contracts/access/v1/](../contracts/access/v1/README.md). This lifts the pause of «Levels, plans and XP» (2026-12-08, under «Gestão», temporary passwords and the password rule) for progression only, and answers its «To discuss later» on which actions earn XP, how many points and the anti-farming values. No screen of access v1 is part of it.
-
-- **The scale, times 20.** Novato 0, Aluno 2000, Grower 6000, Crosser 14000, Pólen Chucker 30000, Breeder 60000. The smallest action is worth 100. At about 300 XP a day, a moderate member reaches Aluno in about a week, Crosser in about a month and a half and Breeder in about seven months.
-- **The actions and their limits.** Accepting the house rules 500, once per account; creating a diary 300, once a day; posting in one's own diary 100, three a day; opening a discussion 200, twice a day; posting in another person's diary or discussion 100, five a day and at least a minute apart; a partner space approved 1000, once per account; a recorded lesson completed 200, once per lesson; a course completed 1000, once per course; a live class joined 500, once per class. A day is a calendar day in America/Sao_Paulo. Nothing one does on one's own content counts as a reply. The Academia actions follow once the courses and the live classes reach `dev`.
-- **Nothing takes XP away.** XP and levels only go up. Deleting or removing a message, a diary, a discussion or a space keeps the XP it earned, and an admin's XP adjustment only adds (`delta` from 1 to 1000000). Farming is answered by the limits, a suspension or freezing the account's progression, which already exist.
-- **Where it is computed.** og-lab-be grants the XP in the same transaction as the action, as decided on 2026-12-08; the app computes nothing.
-
 ## 2026-12-20: Parceiros, the creators' rooms
 
 Decided by: owner (what: «não quero que seja uma vitrine e sim um chat e sem cupons», then «Sala aberta: criador e membros» on 2026-12-18, and the screens `SalaCriador`, `SalaCriadorCelular`, `ParceirosC1Salas` and `PerfilCriadorSala` approved on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN)), Tech Lead (how); recorded in [contracts/creator-rooms/v1/](../contracts/creator-rooms/v1/README.md), [contracts/partners/v1/](../contracts/partners/v1/README.md) (readings chosen 12), [contracts/diaries/v1/](../contracts/diaries/v1/README.md) (readings chosen 18) and [specs/partners.md](specs/partners.md). This replaces, for «Criadores de conteúdo», the «Em destaque» and coupons of «A space per section, by function» (2026-12-18).
@@ -1028,3 +1025,100 @@ Decided by: owner (what: «sempre que um formulário der erro, precisamos dar um
 - **Every write, in one place.** The app's query cache (`createQueryClient`) shows the error toast whenever a mutation fails, so every form, dialog and action that writes gets it, today's and tomorrow's, with no code in each form. A failed read keeps its section's own error state. A write that is not a form's opts out with `meta: { errorToast: false }`: today only the live class join, whose page has its own states.
 - **What it says.** «Não foi possível concluir.» and the kind of failure: no answer or a timeout, the server failing (5xx), the session gone, or a refusal, which points to the form («Veja o motivo no formulário.»), where the precise reason stays. The server's text is never shown.
 - **Over everything, read once.** It is a manual popover, in the top layer above an open dialog, in the middle of the window, for 6 seconds, taking no pointer and moving nothing. It is `aria-hidden`: the form's own `alert` already reads the failure to a screen reader, with its reason.
+
+## 2026-12-21: Every form error in the middle of the window
+
+Decided by: owner (what: «coloque esse toast em TODAS as validações de form quando for clicar em salvar, não quero só o campo em vermelho, quero UM TOAST BEM NO MEIO DA TELA EM CIMA EXPLICANDO QUAL CAMPO FALTA. Nunca deixe uma mensagem de erro em validação de campo como essa ficar escondida, é uma falha grave de UX», after «Enviar para revisão» on a creator's space said only «Complete o que falta, na lista «Para enviar», e envie de novo.»), Tech Lead (how); recorded in [design-system.md](design-system.md), «Error toast». This extends «A failed write shows a toast in the middle of the window» (2026-12-21), whose toast only named the kind of failure.
+
+- **Which field, in words.** A check that fails names every field that failed and says each one's message; a sending that misses items names them and where to fill each one; a refused write says the form's own message. The generic kind of failure is only the fallback for a write whose form says nothing more.
+- **For every form, now and later.** The shared pieces carry it (`reportFirstInvalid`, `RequestAlert`, `FormFailure`, `useErrorToast`), so a new form built from them gets it with no code of its own. A new form that checks or fails outside them must call `showErrorToast` itself: no form error may show only beside its field.
+- **Failures of actions are errors.** A refused pin, mark as solved or «Ignorar» shows the error toast, not the bottom notice, which stays for what went well.
+
+## 2026-12-21: Images: private storage, stripped by og-lab-be, and their health in «Saúde»
+
+Decided by: owner (what: «vamos começar a permitir salvar imagens no perfil e mandar imagens nos chats», the design approved with its recommendations, and «colocar o monitoramento do r2 na tela de saúde»), Tech Lead (how); recorded in [contracts/media/v1/](../contracts/media/v1/README.md), the `storage` route of [contracts/data/v1/](../contracts/data/v1/README.md) and [specs/media.md](specs/media.md).
+
+- **Through og-lab-be only.** An image is sent to og-lab-be, which checks it, removes all of its metadata and stores it in the environment's private R2 bucket; it is read back only through og-lab-be, which decides on every request who may see it. No bucket has a public URL. The app reduces a photo before sending to save the member's data, never as the privacy measure (AGENTS.md).
+- **The limits.** JPEG, PNG or WebP, not animated, at most 4096 pixels a side; 1 MiB for a profile photo, 5 MiB for an image in a message; 30 images an hour per account; one image per message in the first versions.
+- **The browser keeps an image for a day.** `Cache-Control: private, max-age=86400` on the image alone, so scrolling a conversation does not spend the free plan's Worker requests again; an image deleted after someone saw it may stay on that person's screen for up to a day. Every other answer stays `no-store`.
+- **Public diaries show no image** in their first version with images: the public page says the image is for members only.
+- **«Saúde» watches the storage.** A `storage` route and an «Imagens» tile, whose layout is shown before it is built.
+
+## 2026-12-22: «Excluir minha conta» in «Perfil» (LGPD)
+
+Decided by: owner («tem que deixar fácil a opção de apagar a própria conta e todos os dados de fotos e etc»; «quando a pessoa exclui a própria conta ou é banida, após 7 dias a conta deve ser apagada se não for revisto o ban ou se não for logado novamente»).
+
+- The «Senha» tile of «Perfil» ends with «Excluir minha conta», which asks for the password and calls `POST /profile/erasure` (`contracts/profile/v1/`, reading 10). The account and everything it wrote are erased 7 days later; every session ends at once and signing in again before then cancels it. See [specs/profile.md](specs/profile.md#deleting-the-account).
+- The account's photos go with it: og-lab-be's hourly media removal deletes the images of an erased account.
+- og-lab-be implements the route, the 7 days, the erasure of banned accounts and the daily retention purge in its own pull request ([og-lab-be #57](https://github.com/GiovanySantos/og-lab-be/pull/57)).
+
+## 2026-12-22: Public diaries are closed until the impact assessment is done (LGPD)
+
+Decided by: owner («ok» to closing public diaries until the data protection impact assessment is done, and bringing them back by link only, with no list and no search).
+
+- Every address under `/public/diaries` shows «Os diários públicos estão fechados», with no link and no request. The not-found page under `/public` loses its link to the list. og-lab-be answers `404` on every public diary route ([og-lab-be #61](https://github.com/GiovanySantos/og-lab-be/pull/61)).
+- «Público por link» and the public link with «Copiar link» are gone from «Novo diário» and «Configurações do diário»; a new diary is for members, and a save keeps the visibility a diary already has. Every diary shows «Só membros», since nobody outside the members can read one.
+- The public pages stay in the code behind `publicRoutesFor(open)`, served with `open` false, for their return by link only. That return is a later decision, after the assessment.
+
+This replaces «Public diaries are listed and readable without a session» (2026-12-09) while it lasts.
+
+## 2026-12-22: «Baixar meus dados» in «Perfil» (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: «podemos abrir mão de features, mas não da lgpd»), Tech Lead (where and how).
+
+- The «Senha» tile of «Perfil» gets «Baixar meus dados», above «Excluir minha conta», which downloads `GET /profile/export` (`contracts/profile/v1/`, reading 11) as a JSON file. JSON covers both the access right (art. 18, II) and portability (art. 18, V). See [specs/profile.md](specs/profile.md#downloading-ones-own-data).
+- The app checks only the export's `format` and saves the object as it came, so og-lab-be can add keys without an app release.
+- og-lab-be implements the route, its limit of 5 per hour per account and what goes in in its own pull request ([og-lab-be #62](https://github.com/GiovanySantos/og-lab-be/pull/62)). The photos' files are a later step.
+
+## 2026-12-22: Leaving the activity metrics in «Perfil» (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21), Tech Lead (where and how).
+
+- «Dados» counts active days and views under legitimate interest, and the person can object (art. 18, § 2). The «Senha» tile of «Perfil» gets the checkbox «Contar minha atividade nas métricas do OG Lab», saved as soon as it changes through `PUT /profile/privacy` (`contracts/profile/v1/`, reading 12). See [specs/profile.md](specs/profile.md#leaving-the-activity-metrics).
+- Saying no erases what was already counted; saying yes counts again from then on. og-lab-be implements it in its own pull request ([og-lab-be #63](https://github.com/GiovanySantos/og-lab-be/pull/63)).
+- The export (reading 11) carries the choice under `preferences`.
+
+## 2026-12-22: «Saúde» shows the images' storage
+
+Decided by: owner (asked for R2 on «Saúde», 2026-12-21; approved the prototype on 2026-12-22).
+
+- A seventh tile, **«Imagens»**, reads `GET /admin/data/health/storage` (data v1, served by og-lab-be since [og-lab-be #60](https://github.com/GiovanySantos/og-lab-be/pull/60)) for the chosen environment and period: the whole account's R2 this month against the free tier (stored bytes, writes, reads), the environment's bucket and its failed operations, the uploads by answer and the hourly removal's backlog.
+- It sits in the mosaic's last row, between «Rotas» and «Plano gratuito hoje», so the page still never scrolls; «Rotas» narrows to five columns and its table scrolls sideways where it does not fit, as on a 1366 px screen.
+- It turns gold at 80 % of an allowance, at any failed operation and while any image waits past its removal, the contract's warning rule (`storageNeedsAttention`).
+
+
+## 2026-12-22: The profile photo
+
+Decided by: owner (asked for images on the profile, 2026-12-21; approved the prototype on 2026-12-22).
+
+- «Perfil» gets a fourth tile, **«Foto»**, beside «Pronome» in the left column's second row: a 112 px circle with the photo or the initials, «Escolher foto» or «Trocar foto», and «Remover» once there is a photo. It says who sees the photo and that og-lab-be erases the hidden data, such as place and device, before keeping it.
+- The chosen file (JPEG, PNG, WebP or HEIC where the browser opens it) is drawn upright on a canvas at most 512 px on its long side and sent as WebP, or JPEG where the browser cannot write WebP, lowering the quality until it fits 1 MiB (media v1, reading 5). It is sent with `POST /media/images?use=avatar` and made the photo with `PUT /profile/photo` (profile v1, reading 13). Drawing it anew already leaves the metadata behind, but the app never relies on that: og-lab-be strips it.
+- An image of media v1 is read with the session's token, so the app reads its bytes with `getBlob` (`src/lib/http.ts`) and shows them from an object URL, revoked when it changes. The built app's CSP adds `blob:` to `img-src` for that, and nothing else. The browser's cache keeps the bytes for a day (`private, max-age=86400`).
+- The account menu shows the photo in place of the initials. The Worker forwards `/media` to og-lab-be with the other API paths.
+- og-lab-be serves the routes from [og-lab-be #65](https://github.com/GiovanySantos/og-lab-be/pull/65).
+
+## 2026-12-22: Zoom shows the nickname, not the name (LGPD)
+
+Decided by: owner («ok» to sending Zoom the nickname in place of the name, 2026-12-21).
+
+- og-lab-be gives Zoom `@apelido` as the registrant's name and answers it as `userName` in the join ([og-lab-be #64](https://github.com/GiovanySantos/og-lab-be/pull/64)); `contracts/live/v1/` follows (`join.default.json`, the 403 reading). The app and the room pass `userName` through unchanged, so neither changes.
+- In the live class, other participants see `@apelido`, as everywhere else in the community. This amends the 2026-11-28 decision Q4 as to which name Zoom shows; an account without a nickname cannot join, as one without a name could not.
+
+## 2026-12-22: The privacy notice, the terms and their acceptance with the 18+ declaration (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: the privacy notice, the terms with a versioned acceptance and the 18+ declaration; «Não vamos deixar nenhuma brecha que estamos incentivando ou validando o uso medicinal de cannabis nem incentivando o uso de drogas. Temos que garantir o acolhimento aos usuários sem comprometer a segurança jurídica», 2026-12-21; the controller is a company, «mas isso tem que ser adaptado ao open source», 2026-12-22), Tech Lead (how). Spec: [legal.md](specs/legal.md).
+
+- `/privacidade` and `/termos` are public pages, signed in or out, linked from the sign-in and from «Perfil». Their texts are in `src/features/legal/legalTexts.ts`, each with a version that is its date; og-lab-be pins the same pair (contracts/profile/v1, reading 14).
+- Every signed-in page shows «Antes de continuar» until the account accepts the versions in force, with two boxes, «Tenho 18 anos ou mais.» and «Li e aceito…»; it comes before the nickname dialog, and «Sair» is the way out. A new version asks every member again.
+- No company data in the code: the hosting Worker serves the operator from its `LEGAL_*` variables (`/app-config/legal`), so another installation publishes its own; unset fields read «a informar».
+- The acceptance dialog waits until `LEGAL_CONTROLLER_NAME` and `LEGAL_PRIVACY_EMAIL` are set: nobody is asked to accept texts that do not yet name who holds their data or where to write (owner, 2026-12-22). The pages stay public either way.
+- The nickname warning no longer speaks of readers «pelo link sem entrar», since the public diaries are closed: it says the nickname shows to every member, in diaries, discussions and live classes.
+- On health, the app asks nothing and validates nothing. The terms say OG Lab gives no health advice and does not indicate, validate or encourage any use; one reminder, the same for everyone, sits in the acceptance and in the diary form, never aimed at a person.
+
+## 2026-12-22: Every pull request answers whether it touches personal data (LGPD)
+
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21; privacy by design is in its phase 7), Tech Lead (how). Recorded in `.github/PULL_REQUEST_TEMPLATE.md`, the same template in og-lab-be and og-lab-fe.
+
+- **The question.** The section «Personal data» asks whether the change collects, shows, keeps, shares or erases personal data. «No» is enough when it does not; otherwise the answer names the data, the purpose, the period and who receives it.
+- **The rule.** A change that answers yes updates the privacy notice (`src/features/legal/legalTexts.ts`, with a new version date in both repositories) and the record of processing in the same change. No new external service receives personal data without that.
+- `.gitignore` also ignores `.dev.vars`, wrangler's local secrets, as og-lab-be's does (security audit of 2026-12-11).

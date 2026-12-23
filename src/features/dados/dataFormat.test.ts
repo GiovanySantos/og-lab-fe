@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   bucketLabel,
+  formatBytes,
   formatCount,
   formatDecimal,
   formatMs,
@@ -20,6 +21,15 @@ describe('the data screen’s formats', () => {
     expect(formatShare(1, 0)).toBe('—');
     expect(formatMs(42)).toBe('42 ms');
     expect(formatMs(null)).toBe('—');
+  });
+
+  it('writes sizes in binary units, to one decimal', () => {
+    expect(formatBytes(0)).toBe('0 B');
+    expect(formatBytes(1023)).toBe('1.023 B');
+    expect(formatBytes(38_410)).toBe('37,5 KB');
+    expect(formatBytes(1_288_490_188)).toBe('1,2 GB');
+    expect(formatBytes(10_737_418_240)).toBe('10 GB');
+    expect(formatBytes(5 * 1024 ** 5)).toBe('5.120 TB');
   });
 
   it('names targets and buckets', () => {

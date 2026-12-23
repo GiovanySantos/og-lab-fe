@@ -169,9 +169,11 @@ export function publicDiariesHandlers(scenario: PublicDiariesScenario = 'default
       if (changes === null) {
         return fixtureResponse(publicNotFound);
       }
+      // A message left with no text has no public shape: it leaves the public feed (readings chosen 19).
       return answer({
         ...changes,
-        messages: changes.messages.map((message) => ({
+        deletedIds: [...changes.deletedIds, ...changes.messages.filter((message) => message.text === '').map((message) => message.id)],
+        messages: changes.messages.filter((message) => message.text !== '').map((message) => ({
           id: message.id,
           author: { nickname: message.author },
           text: message.text,

@@ -10,6 +10,7 @@ import {
   useHealthErrors,
   useHealthRoutes,
   useHealthSummary,
+  useStorage,
   useUsage,
 } from './api/dataApi';
 import { type HealthEnvironment, healthRanges } from './api/dataContract';
@@ -17,6 +18,7 @@ import { DadosTabs } from './DadosTabs';
 import { formatDataTime, rangeLabels, readEnvironment, readRange } from './dataFormat';
 import { AvailabilityTile } from './saude/AvailabilityTile';
 import { ErrorsTile } from './saude/ErrorsTile';
+import { ImagesTile } from './saude/ImagesTile';
 import { RoutesTile } from './saude/RoutesTile';
 import { SignalsTile } from './saude/SignalsTile';
 import { TrafficTile } from './saude/TrafficTile';
@@ -32,8 +34,9 @@ const rangeOptions = healthRanges.map((value) => ({ value, label: rangeLabels[va
 
 /**
  * `/dados/saude`, the app's health (owner, 2026-12-12): the environment and the period, then a
- * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left and «Disponibilidade»,
- * «Erros» and «Plano gratuito hoje» on the right. Six reads on opening; each answer is kept 60 seconds
+ * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left, «Disponibilidade»,
+ * «Erros» and «Plano gratuito hoje» on the right, and «Imagens» (2026-12-22) between «Rotas» and
+ * «Plano gratuito hoje» in the last row. Seven reads on opening; each answer is kept 60 seconds
  * and nothing refreshes by itself: «Atualizar» reads them all again.
  */
 export function SaudePage() {
@@ -47,6 +50,7 @@ export function SaudePage() {
   const clientErrors = useClientErrors(env, range);
   const availability = useAvailability(range);
   const usage = useUsage();
+  const storage = useStorage(env, range);
   const fetching = useIsFetching({ queryKey: dataKeys.all }) > 0;
 
   const choose = (name: 'ambiente' | 'periodo', value: string) => {
@@ -100,7 +104,7 @@ export function SaudePage() {
         <div className="flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,auto)_minmax(0,1.25fr)_minmax(0,1fr)]">
           <SignalsTile summary={summary} usage={usage} range={range} className={`md:col-span-8 md:row-start-1 ${tileFit}`} />
           <TrafficTile summary={summary} className={`min-h-72 md:col-span-8 md:row-start-2 ${tileFit}`} />
-          <RoutesTile routes={routes} className={`md:col-span-8 md:row-start-3 ${tileFit}`} />
+          <RoutesTile routes={routes} className={`md:col-span-5 md:row-start-3 ${tileFit}`} />
           {/* Its height never sizes the first row, which «Sinais vitais» sets: it fills the row and scrolls inside. */}
           <AvailabilityTile
             availability={availability}
@@ -108,6 +112,7 @@ export function SaudePage() {
           />
           <ErrorsTile errors={errors} clientErrors={clientErrors} className={`md:col-span-4 md:col-start-9 md:row-start-2 ${tileFit}`} />
           <UsageTile usage={usage} className={`md:col-span-4 md:col-start-9 md:row-start-3 ${tileFit}`} />
+          <ImagesTile storage={storage} range={range} className={`md:col-span-3 md:col-start-6 md:row-start-3 ${tileFit}`} />
         </div>
       </div>
     </>

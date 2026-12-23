@@ -2,7 +2,9 @@ import { act, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ErrorToastHost } from './ErrorToast';
-import { errorToastDetails, errorToastMs, errorToastTitle, showErrorToast } from './errorToast';
+import { errorToastMs, showErrorToast } from './errorToast';
+
+const missingChannel = { title: 'Falta para enviar: Um canal.', detail: 'Adicione pelo menos um canal em «Onde você publica».' };
 
 function toast(container: HTMLElement): HTMLElement {
   const element = container.querySelector<HTMLElement>('[data-error-toast]');
@@ -29,15 +31,15 @@ describe('ErrorToastHost', () => {
     expect(toast(container)).not.toHaveAttribute('data-popover-open');
   });
 
-  it('shows the failure in the middle of the window and hides it after its time', () => {
+  it('shows what failed in the middle of the window and hides it after its time', () => {
     const { container } = render(<ErrorToastHost />);
 
     act(() => {
-      showErrorToast(errorToastDetails.server);
+      showErrorToast(missingChannel);
     });
 
     expect(toast(container)).toHaveAttribute('data-popover-open');
-    expect(toast(container)).toHaveTextContent(`${errorToastTitle}${errorToastDetails.server}`);
+    expect(toast(container)).toHaveTextContent(`${missingChannel.title}${missingChannel.detail}`);
 
     act(() => {
       vi.advanceTimersByTime(errorToastMs);
@@ -49,11 +51,11 @@ describe('ErrorToastHost', () => {
     const { container } = render(<ErrorToastHost />);
 
     act(() => {
-      showErrorToast(errorToastDetails.network);
+      showErrorToast(missingChannel);
     });
     act(() => {
       vi.advanceTimersByTime(errorToastMs - 1000);
-      showErrorToast(errorToastDetails.network);
+      showErrorToast(missingChannel);
     });
     act(() => {
       vi.advanceTimersByTime(errorToastMs - 1000);
@@ -71,7 +73,7 @@ describe('ErrorToastHost', () => {
     const element = toast(container);
     unmount();
 
-    showErrorToast(errorToastDetails.refused);
+    showErrorToast(missingChannel);
 
     expect(element).not.toHaveAttribute('data-popover-open');
   });

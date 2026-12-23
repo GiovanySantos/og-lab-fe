@@ -6,7 +6,7 @@ import { RouterProvider, createMemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
-import { publicRoutes } from '../../app/publicRoutes';
+import { publicRoutesFor } from '../../app/publicRoutes';
 import { mutationDefaults, queryDefaults } from '../../app/queryClient';
 import unavailable from '../../../contracts/diaries/v1/unavailable.json';
 import {
@@ -228,7 +228,7 @@ describe('a public diary’s feed, kept up to date', () => {
 
   async function openPublic() {
     // The public app as `PublicApp` mounts it: a query cache and the public routes, nothing else.
-    const router = createMemoryRouter(publicRoutes, { initialEntries: [publicDiaryPath(northern)] });
+    const router = createMemoryRouter(publicRoutesFor(true), { initialEntries: [publicDiaryPath(northern)] });
     const queryClient = new QueryClient({ defaultOptions: { queries: { ...queryDefaults, retry: false }, mutations: mutationDefaults } });
     render(
       <QueryClientProvider client={queryClient}>

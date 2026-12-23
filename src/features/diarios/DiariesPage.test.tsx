@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { errorToastText } from '../../test/errorToast';
 import meDefault from '../../../contracts/access/v1/me.default.json';
 import diariesDefault from '../../../contracts/diaries/v1/diaries.default.json';
 import { myAccessPath } from '../access/accessApi';
@@ -98,6 +99,10 @@ async function openNorthern() {
   const view = renderRoute('/diarios');
   const tile = await diaryTile('Northern Lights no armário');
   await within(tile).findByText(/Semana 3 de vega/);
+  // The feed's three photos have arrived, so nothing changes under a test that compares layouts.
+  await waitFor(() => {
+    expect(within(tile).getAllByRole('button', { name: /^Foto de @/ })).toHaveLength(3);
+  });
   return { ...view, tile };
 }
 
@@ -112,7 +117,9 @@ describe('the diaries page, side by side', () => {
     expect(rows[0]).toHaveAttribute('aria-current', 'page');
     expect(rows[0]).toHaveTextContent('@aninha · 09/12/2026');
     expect(rows[0]).toHaveTextContent('Fixado');
-    expect(rows[0]).toHaveTextContent('Público por link');
+    // A public diary reads «Só membros» while public diaries are closed (decisions, 2026-12-22).
+    expect(rows[0]).toHaveTextContent('Só membros');
+    expect(rows[0]).not.toHaveTextContent('Público por link');
     expect(within(listTile()).getByRole('link', { name: /Primeiro indoor do Cobalo/ })).toHaveTextContent(', tem novidade');
     expect(within(listTile()).getByRole('status')).toHaveTextContent('6 diários');
 
@@ -140,7 +147,9 @@ describe('the diaries page, side by side', () => {
       return;
     }
     expect(within(own).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Editar', 'Apagar']);
-    expect(within(other).getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual([
+    // Cobalo's message carries a photo: the photo itself is a button that opens the viewer.
+    expect(within(other).getAllByRole('button')[0]).toHaveAccessibleName('Foto de @cobalo, ampliar');
+    expect(within(other).getAllByRole('button').slice(1).map((button) => button.getAttribute('aria-label'))).toEqual([
       'Apagar',
       'Denunciar',
     ]);
@@ -211,14 +220,16 @@ describe('the diaries page, side by side', () => {
     expect(await screen.findByText('Diário fixado no seu início.')).toBeInTheDocument();
   });
 
-  it('tells a failed pin in a notice', async () => {
+  it('tells a failed pin in the error toast', async () => {
     const user = userEvent.setup();
     useScenarios({ writes: 'rate-limited' });
     renderRoute(diaryPath(cobalo));
     const tile = await diaryTile('Primeiro indoor do Cobalo');
 
     await user.click(within(tile).getByRole('button', { name: 'Fixar no início' }));
-    expect(await screen.findByText('Muitas ações seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(errorToastText()).toBe('Não foi possível concluir. Muitas ações seguidas. Aguarde um minuto e tente de novo.');
+    });
   });
 
   it('lets an admin delete another member’s diary', async () => {
