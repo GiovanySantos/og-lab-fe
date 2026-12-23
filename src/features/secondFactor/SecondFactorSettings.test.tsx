@@ -107,7 +107,7 @@ describe('«Verificação em duas etapas» in «Perfil»', () => {
 
     await user.click(within(dialog()).getByRole('button', { name: 'Fechar' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(within(senha()).queryByText(/^Pronto|removido/)).not.toBeInTheDocument();
+    expect(within(senha()).queryByText(/^(?:Pronto|.*removido)/)).not.toBeInTheDocument();
   });
 
   it('removes a device after a recent code, and always keeps one', async () => {
