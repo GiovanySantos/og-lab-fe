@@ -25,7 +25,7 @@ git switch -c feature/<topic> origin/dev
 
 - Follow [AGENTS.md](../AGENTS.md) and the documents it points to.
 - Change the tests with the code. Do not lower a coverage floor, skip or delete a test, or add a lint or type suppression to get a green run.
-- Record a dated decision in [decisions.md](decisions.md) when the change sets or reverses a product or engineering decision.
+- Record a dated decision as a new file in [decisions/](decisions/README.md), `YYYY-MM-DD-<topic>.md`, when the change sets or reverses a product or engineering decision. [decisions.md](decisions.md) keeps the entries up to 2026-12-22 and takes no new ones, so parallel branches no longer meet at its end.
 
 ## 3. Run the local gate
 
@@ -52,7 +52,7 @@ npm run check
 ## 5. Open the pull request against `dev`
 
 - Base `dev`, head your branch. A pull request against `main` is wrong: close it and open it again against `dev`.
-- Fill in the [pull request template](../.github/PULL_REQUEST_TEMPLATE.md) in English: title, type, description, context and motivation, AI usage. Disclose the AI models and how they were used; write "unknown" rather than guess a model name.
+- Fill in the [pull request template](../.github/PULL_REQUEST_TEMPLATE.md) in English: title, type, description, context and motivation, personal data, AI usage. Disclose the AI models and how they were used; write "unknown" rather than guess a model name.
 - The checks that run on the pull request:
 
   | Check | Required to merge | Notes |

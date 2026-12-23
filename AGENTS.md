@@ -18,7 +18,7 @@ your branch  --pull request-->  dev  --«Deploy main» job-->  main
 ## Where things are
 
 - [README.md](README.md), in Brazilian Portuguese: running the app, the mock scenarios, the scripts and the CI jobs.
-- [docs/decisions.md](docs/decisions.md): the dated product and engineering decisions. Read the entries that touch your change; add one when your change sets or reverses a decision, without rewriting earlier entries.
+- [docs/decisions/](docs/decisions/README.md) and [docs/decisions.md](docs/decisions.md): the dated product and engineering decisions, the ones since 2026-12-22 one file each in the folder and the earlier ones in the file, which takes no new entries. Read the entries that touch your change; when your change sets or reverses a decision, add a new file as that folder's README says, without rewriting earlier entries.
 - [docs/design-system.md](docs/design-system.md): tokens, type, components, states, focus, motion and accessibility rules.
 - `contracts/`: the API contracts this repository owns and og-lab-be copies byte for byte (see [docs/workflow.md](docs/workflow.md#9-changes-that-span-og-lab-fe-and-og-lab-be)).
 - `src/features/<area>/`: one folder per product area; `src/app/` holds the routes and the shell, `src/lib/` the shared helpers, `src/mocks/` the MSW handlers used by `npm run dev` and the tests.

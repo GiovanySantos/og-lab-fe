@@ -2,6 +2,8 @@
 
 The dated decisions of the OGLAB frontend (`og-lab-fe`), oldest first. Each entry says when it was decided and who decided it. Entries are not rewritten: a later entry that changes an earlier one says which one it replaces, and the earlier one ends with a "Later:" line that points to it.
 
+**Closed to new entries since 2026-12-22.** Each new decision is a file of its own in [decisions/](decisions/README.md), named by its date; this file keeps the entries up to that day, and only a "Later:" line may still be added to one of them.
+
 - **Owner**: the person who directs this work and validates each slice.
 - **Repository owner**: the owner of the `og-lab-fe` repository on GitHub.
 - **Tech Lead**: the agent that coordinates the implementation. Its defaults stand until the owner changes them.
@@ -1111,12 +1113,10 @@ Decided by: owner (asked to carry out the LGPD plan, 2026-12-21: the privacy not
 - The nickname warning no longer speaks of readers «pelo link sem entrar», since the public diaries are closed: it says the nickname shows to every member, in diaries, discussions and live classes.
 - On health, the app asks nothing and validates nothing. The terms say OG Lab gives no health advice and does not indicate, validate or encourage any use; one reminder, the same for everyone, sits in the acceptance and in the diary form, never aimed at a person.
 
-## 2026-12-22: Uploads pause near the free tier
+## 2026-12-22: Every pull request answers whether it touches personal data (LGPD)
 
-Decided by: owner (asked to block images and videos near the free limit until an admin reviews them, 2026-12-22; approved the prototype on 2026-12-22).
+Decided by: owner (asked to carry out the LGPD plan, 2026-12-21; privacy by design is in its phase 7), Tech Lead (how). Recorded in `.github/PULL_REQUEST_TEMPLATE.md`, the same template in og-lab-be and og-lab-fe.
 
-- Cloudflare's free R2 storage, 10 GB a month, is shared by the two environments, so each gets a ceiling: 9 GB for production and 1 GB for beta by default. From 80 % of the ceiling the space is «Perto do limite»; from 90 %, or while an admin holds them, new uploads are paused for every member, admins included, until an admin decides. Reading, attaching and deleting images go on, and nothing already sent is hidden (`contracts/media/v1/`, reading 8).
-- «Gestão» gets a fifth tile, **«Imagens e vídeos»**, under «Pessoas» (seven columns, a fourth grid row at its content's height; «Aulas ao vivo» spans the third and fourth rows). The dark tile while open, gold near the limit and while paused, with a chip («Envios liberados», «Perto do limite», «Envios pausados»), a bar, the usage in decimal GB («Produção: 8,2 GB de 9 GB.») and what the state means. The share is rounded down, so a space under 90 % never reads «90%». The contract has no time for the pause, so the tile names none.
-- «Revisar ›» opens «Espaço de imagens e vídeos»: the usage, the free tier and its price above it (about US$ 0,015 per GB a month), «Novo teto (GB)» (1 to 100, a comma or a dot for decimals, checked here and sent in whole bytes), «Manter novos envios pausados» and the last decision, who and when, in Brasília time. The submit reads «Liberar envios» while paused and not kept paused, «Salvar» otherwise. A ceiling that would leave the uploads paused without holding them is refused by og-lab-be (422) and said in the dialog; a saved decision closes it with the toast «Decisão salva.» and reads the uploads' status again.
-- «Perfil» › «Foto» reads `GET /media/uploads`: while paused, «Escolher foto»/«Trocar foto» is unavailable and the note gives way to «Envio de fotos pausado. A equipe está revisando o espaço do OG Lab. Sua foto atual continua aparecendo.»; «Remover» stays. Both texts share one cell, so the tile keeps its size. An upload refused with the pause (507) says «O envio de imagens está pausado enquanto a equipe revisa o espaço.» and reads the status again.
-- The mocks follow the scenario `media=open|warning|paused`.
+- **The question.** The section «Personal data» asks whether the change collects, shows, keeps, shares or erases personal data. «No» is enough when it does not; otherwise the answer names the data, the purpose, the period and who receives it.
+- **The rule.** A change that answers yes updates the privacy notice (`src/features/legal/legalTexts.ts`, with a new version date in both repositories) and the record of processing in the same change. No new external service receives personal data without that.
+- `.gitignore` also ignores `.dev.vars`, wrangler's local secrets, as og-lab-be's does (security audit of 2026-12-11).
