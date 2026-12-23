@@ -84,7 +84,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Fotos: antes de guardar, apagamos todos os metadados do arquivo, como localização (GPS), aparelho e data. Fica só a imagem.',
             'Sessões: quando cada acesso começou e terminou. A lei (Marco Civil da Internet) pede que guardemos esse registro.',
             'Atividade: os dias em que você abriu o app e o que viu em cada dia, só a data, sem hora nem aparelho. Serve para medir se a comunidade está ativa. Você pode desligar isso no Perfil.',
-            'Nível e pontos: o XP que você ganha ao participar (aceitar as regras, criar diários, escrever, abrir discussões), com a data e a ação. Servem para definir seu nível e o que ele libera.',
+            'Nível e pontos: o XP que você ganha ao participar (aceitar as regras, criar diários, escrever, abrir discussões e ter um espaço de parceiro aprovado) e os pontos que a equipe der, com o motivo. Guardamos a data, a ação e quantos pontos. Servem para definir seu nível e o que ele libera.',
             'Moderação e auditoria: denúncias, decisões da equipe e o registro de quem da equipe fez o quê. Servem para manter a comunidade segura.',
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',

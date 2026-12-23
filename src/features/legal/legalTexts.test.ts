@@ -54,6 +54,8 @@ describe('the legal texts', () => {
     const text = allText(privacyNotice(unset));
 
     expect(text).toContain('Nível e pontos: o XP que você ganha ao participar');
+    expect(text).toContain('ter um espaço de parceiro aprovado');
+    expect(text).toContain('os pontos que a equipe der, com o motivo');
     expect(text).toContain('Nível e pontos: enquanto a conta existir.');
   });
 
