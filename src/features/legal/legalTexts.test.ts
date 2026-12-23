@@ -20,7 +20,7 @@ describe('the legal texts', () => {
   it('carry the versions og-lab-be pins (contracts/profile/v1, reading 14)', () => {
     expect(legalVersions.termsVersion).toBe(legalDefault.body.legal.termsVersion);
     expect(legalVersions.privacyVersion).toBe(legalDefault.body.legal.privacyVersion);
-    expect(privacyNotice(unset).versionLabel).toBe('22/12/2026');
+    expect(privacyNotice(unset).versionLabel).toBe('23/12/2026');
     expect(termsOfUse(unset).versionLabel).toBe('22/12/2026');
   });
 
@@ -48,6 +48,13 @@ describe('the legal texts', () => {
     expect(text).toContain('JS Detections');
     expect(text).toContain('leste da América do Norte');
     expect(text).toContain('maiores de 18 anos');
+  });
+
+  it('tell which data the level and the XP are, what they are for and for how long', () => {
+    const text = allText(privacyNotice(unset));
+
+    expect(text).toContain('Nível e pontos: o XP que você ganha ao participar');
+    expect(text).toContain('Nível e pontos: enquanto a conta existir.');
   });
 
   it('never validate or encourage any use, and remind everyone the same way', () => {

@@ -74,8 +74,8 @@ describe('the profile contract validator', () => {
   });
 
   it('reads the legal fixtures and refuses a standing off its shape', () => {
-    expect(parseLegalBody(legalDefault.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: true });
-    expect(parseLegalBody(legalPending.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-22', accepted: false });
+    expect(parseLegalBody(legalDefault.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-23', accepted: true });
+    expect(parseLegalBody(legalPending.body)).toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-23', accepted: false });
     for (const body of [
       {},
       { legal: {} },

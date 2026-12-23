@@ -18,7 +18,7 @@ describe('the privacy notice and the terms', () => {
     renderRoute('/privacidade', { session: 'signedOut' });
 
     expect(screen.getByRole('heading', { level: 1, name: 'Aviso de privacidade' })).toBeInTheDocument();
-    expect(screen.getByText('Versão de 22/12/2026')).toBeInTheDocument();
+    expect(screen.getByText('Versão de 23/12/2026')).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Carregando…');
     expect(await screen.findByText('Controlador: a informar')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Seus direitos' })).toBeInTheDocument();
@@ -91,7 +91,7 @@ describe('the acceptance over every signed-in page', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
     const put = sent.find((request) => request.method === 'PUT');
-    await expect(put?.json()).resolves.toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-22', adult: true });
+    await expect(put?.json()).resolves.toEqual({ termsVersion: '2026-12-22', privacyVersion: '2026-12-23', adult: true });
   });
 
   it('says the texts changed when og-lab-be holds newer versions', async () => {
