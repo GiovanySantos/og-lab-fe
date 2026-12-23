@@ -32,6 +32,7 @@ const photoReportScreen = '/gestao/denuncias/b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6
 /** Screens with the mocks' scenarios (README, «Cenários»). */
 const screens: readonly string[] = [
   '/perfil?session=remember',
+  '/perfil?session=remember&media=paused',
   '/?session=remember',
   '/?session=admin&rules=pending',
   '/?session=remember&profile=unnamed',
@@ -52,6 +53,8 @@ const screens: readonly string[] = [
   '/gestao?session=admin',
   '/gestao?session=admin&reports=empty',
   '/gestao?session=admin&admin=error',
+  '/gestao?session=admin&media=warning',
+  '/gestao?session=admin&media=paused',
   '/gestao/pessoas?session=admin',
   '/gestao/denuncias?session=admin',
   `${adminReportScreen}?session=admin`,
@@ -319,6 +322,7 @@ const gestaoDialogs: readonly { readonly name: string; readonly clicks: readonly
   { name: 'Acesso às aulas ao vivo', clicks: ['^Editar acesso'] },
   { name: 'Mensagem denunciada', clicks: ['^Vendo sementes'] },
   { name: 'Suspender', clicks: ['^Vendo sementes', '^Suspender @'] },
+  { name: 'Espaço de imagens e vídeos', clicks: ['^Revisar'] },
 ];
 
 /** Whether the panel shows a button for each dialog's first click. */

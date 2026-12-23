@@ -1,15 +1,67 @@
 import { HttpResponse, http } from 'msw';
 
+import forbidden from '../../contracts/media/v1/forbidden.json';
 import invalidImage from '../../contracts/media/v1/invalid-image.json';
 import invalidInput from '../../contracts/media/v1/invalid-input.json';
 import notFound from '../../contracts/media/v1/not-found.json';
+import paused from '../../contracts/media/v1/paused.json';
+import ceilingTooLow from '../../contracts/media/v1/space.ceiling-too-low.json';
+import spaceDefault from '../../contracts/media/v1/space.default.json';
+import spacePaused from '../../contracts/media/v1/space.paused.json';
+import spaceWarning from '../../contracts/media/v1/space.warning.json';
 import tooLarge from '../../contracts/media/v1/too-large.json';
 import uploadAvatar from '../../contracts/media/v1/upload.avatar.json';
 import uploadDefault from '../../contracts/media/v1/upload.default.json';
-import { mediaLimits } from '../features/media/api/mediaContract';
+import uploadsOpen from '../../contracts/media/v1/uploads.open.json';
+import uploadsPaused from '../../contracts/media/v1/uploads.paused.json';
+import { mediaPaths } from '../features/media/api/mediaApi';
+import { type MediaSpace, type SpaceState, mediaLimits, parseMediaSpace, spaceCeilingLimits } from '../features/media/api/mediaContract';
+import { hasExactKeys } from '../lib/json';
+import { mockAccessCheck, refuseRequest } from './accessCheck';
+import { isMockAdmin } from './mockDirectory';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
 import { mockPhotoLandscape, mockPhotoPortraitA, mockPhotoPortraitB } from './mockPhotos';
-import { fixtureResponse } from './sessionHandlers';
+import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
+
+/**
+ * The image space at startup (reading 8): `open` (the default) uses 2,4 GB of 9 GB, `warning`
+ * 7,5 GB, `paused` 8,2 GB, past 90 %, so every upload answers `paused.json`.
+ */
+export type MediaScenario = 'open' | 'warning' | 'paused';
+
+const mediaScenarios: readonly MediaScenario[] = ['open', 'warning', 'paused'];
+
+export function readMediaScenario(value: string | null): MediaScenario {
+  return mediaScenarios.find((scenario) => scenario === value) ?? 'open';
+}
+
+const scenarioSpaces: Readonly<Record<MediaScenario, unknown>> = {
+  open: spaceDefault.body,
+  warning: spaceWarning.body,
+  paused: spacePaused.body,
+};
+
+let space: MediaSpace = parseMediaSpace(spaceDefault.body);
+
+/** Back to the scenario's space (after each test, and when the dev worker starts). */
+export function resetMockMedia(scenario: MediaScenario = 'open'): void {
+  space = parseMediaSpace(scenarioSpaces[scenario]);
+}
+
+/** The mock's space now. */
+export function mockMediaSpace(): MediaSpace {
+  return space;
+}
+
+/** `paused` from 90 % of the ceiling or while held, `warning` from 80 %, `open` below. */
+function stateOf(usedBytes: number, ceilingBytes: number, held: boolean): SpaceState {
+  if (held || usedBytes * 10 >= ceilingBytes * 9) {
+    return 'paused';
+  }
+  return usedBytes * 10 >= ceilingBytes * 8 ? 'warning' : 'open';
+}
+
+const noStore = { 'Cache-Control': 'no-store' };
 
 function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(base64), (character) => character.charCodeAt(0));
@@ -84,11 +136,15 @@ async function sizeOf(body: ArrayBuffer, type: string): Promise<{ readonly width
 
 /**
  * `contracts/media/v1/` against the mocks: a sent image answers its fixture with a fresh id, a
- * file over the use's size `too-large.json`, any other type `invalid-image.json`; reading any
- * image the mock handed out answers its bytes (the fixtures' message images a drawing, the
- * fixtures' uploads a 1×1 PNG), and any other id `not-found.json`.
+ * file over the use's size `too-large.json`, any other type `invalid-image.json`, and
+ * `paused.json` while the space is paused; reading any image the mock handed out answers its
+ * bytes (the fixtures' message images a drawing, the fixtures' uploads a 1×1 PNG), and any other
+ * id `not-found.json`. `GET /media/uploads` says whether sending is paused, to any live session;
+ * the space's routes answer an admin only, anyone else `forbidden.json`.
  */
-export function mediaHandlers() {
+export function mediaHandlers(scenarios: { readonly session?: SessionScenario } = {}) {
+  const expired = scenarios.session === 'expired';
+
   return [
     http.post('/media/images', async ({ request }) => {
       const use = new URL(request.url).searchParams.get('use');
@@ -105,6 +161,9 @@ export function mediaHandlers() {
       const type = request.headers.get('Content-Type') ?? '';
       if (!acceptedTypes.includes(type)) {
         return fixtureResponse(invalidImage);
+      }
+      if (space.state === 'paused') {
+        return fixtureResponse(paused);
       }
       const fixture = use === 'avatar' ? uploadAvatar : uploadDefault;
       const id = crypto.randomUUID();
@@ -131,5 +190,53 @@ export function mediaHandlers() {
         headers: { 'Cache-Control': 'private, max-age=86400', 'Content-Type': kept?.type ?? 'image/png', 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' },
       });
     }),
+    http.get(mediaPaths.uploads, async ({ request }) => {
+      const refused = await refuseRequest(request, expired, mockAccessCheck);
+      if (refused !== null) {
+        return refused;
+      }
+      return fixtureResponse(space.state === 'paused' ? uploadsPaused : uploadsOpen);
+    }),
+    http.get(mediaPaths.space, async ({ request }) => {
+      const refused = await refuseAdmin(request, expired);
+      return refused ?? HttpResponse.json({ space }, { headers: noStore });
+    }),
+    http.put(mediaPaths.space, async ({ request }) => {
+      const refused = await refuseAdmin(request, expired);
+      if (refused !== null) {
+        return refused;
+      }
+      const data: unknown = await request.json().catch(() => null);
+      if (!hasExactKeys(data, ['ceilingBytes', 'held'])) {
+        return fixtureResponse(invalidInput);
+      }
+      const { ceilingBytes, held } = data;
+      if (
+        typeof ceilingBytes !== 'number' ||
+        !Number.isInteger(ceilingBytes) ||
+        ceilingBytes < spaceCeilingLimits.min ||
+        ceilingBytes > spaceCeilingLimits.max ||
+        typeof held !== 'boolean'
+      ) {
+        return fixtureResponse(invalidInput);
+      }
+      const state = stateOf(space.usedBytes, ceilingBytes, held);
+      if (state === 'paused' && !held) {
+        return fixtureResponse(ceilingTooLow);
+      }
+      const by = mockAccountOf(bearerToken(request))?.displayName ?? '';
+      space = { ...space, ceilingBytes, held, state, lastDecision: { by, at: new Date().toISOString(), ceilingBytes, held } };
+      return HttpResponse.json({ space }, { headers: noStore });
+    }),
   ];
+}
+
+/** A live session of an admin passes (`null`); anyone else gets the access refusal or `forbidden.json`. */
+async function refuseAdmin(request: Request, expired: boolean): Promise<Response | null> {
+  const refused = await refuseRequest(request, expired, mockAccessCheck);
+  if (refused !== null) {
+    return refused;
+  }
+  const account = mockAccountOf(bearerToken(request));
+  return account !== null && isMockAdmin(account) ? null : fixtureResponse(forbidden);
 }

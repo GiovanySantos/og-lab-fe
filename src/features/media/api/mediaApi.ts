@@ -1,8 +1,22 @@
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
 import { getBlob, requestJson } from '../../../lib/http';
-import { type ImageUse, type UploadedImage, imagePath, parseUploadedImage } from './mediaContract';
+import {
+  type ImageUse,
+  type MediaSpace,
+  type UploadedImage,
+  imagePath,
+  parseMediaSpace,
+  parseUploadedImage,
+  parseUploadsStatus,
+} from './mediaContract';
+
+/** The routes of media v1 that answer JSON, besides sending an image. */
+export const mediaPaths = {
+  uploads: '/media/uploads',
+  space: '/admin/media/space',
+} as const;
 
 /** Sends an image's bytes (`POST /media/images?use=…`); it stays pending until an area attaches it. */
 export function uploadImage(use: ImageUse, image: Blob): Promise<UploadedImage> {
@@ -16,6 +30,9 @@ export function uploadImage(use: ImageUse, image: Blob): Promise<UploadedImage> 
 
 export const mediaKeys = {
   image: (id: string) => ['media', 'image', id] as const,
+  uploads: ['media', 'uploads'] as const,
+  /** Under `['admin']`, with the other staff reads. */
+  space: ['admin', 'media-space'] as const,
 };
 
 /** An image of media v1 as the page shows it: its address once read, and whether reading it failed. */
@@ -24,6 +41,52 @@ export interface ImageState {
   readonly url: string | null;
   /** The bytes could not be read: the image is gone, the reader may not see it, or the request failed. */
   readonly failed: boolean;
+}
+
+/**
+ * Whether sending images is paused now (reading 8), for every member. A screen that sends images
+ * reads it to say so before a file is chosen; while it loads or fails, sending stays offered and
+ * a paused upload still gets its own message.
+ */
+export function useUploadsStatus() {
+  return useQuery({
+    queryKey: mediaKeys.uploads,
+    queryFn: ({ signal }) => requestJson('GET', mediaPaths.uploads, { parse: parseUploadsStatus, signal }),
+  });
+}
+
+/** The environment's image space, for «Gestão» (admins only). */
+export function useMediaSpace() {
+  return useQuery({
+    queryKey: mediaKeys.space,
+    queryFn: ({ signal }) => requestJson('GET', mediaPaths.space, { parse: parseMediaSpace, signal }),
+  });
+}
+
+/** An admin's decision on the space: a new ceiling in bytes, and whether to hold the uploads. */
+export interface SpaceDecisionInput {
+  readonly ceilingBytes: number;
+  readonly held: boolean;
+}
+
+/** `PUT /admin/media/space`. Never cancelled from the screen: once sent, its answer always lands. */
+export function decideMediaSpace(input: SpaceDecisionInput): Promise<MediaSpace> {
+  return requestJson('PUT', mediaPaths.space, { body: input, parse: parseMediaSpace, signal: new AbortController().signal });
+}
+
+/** Saves a decision, keeps the space it answers and reads the uploads' status again. */
+export function useDecideMediaSpace() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: decideMediaSpace,
+    onSuccess: (space) => {
+      queryClient.setQueryData(mediaKeys.space, space);
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: mediaKeys.uploads });
+    },
+    gcTime: 0,
+  });
 }
 
 /**

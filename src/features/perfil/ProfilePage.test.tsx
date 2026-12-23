@@ -12,6 +12,7 @@ import photoDefault from '../../../contracts/profile/v1/photo.default.json';
 import photoUnusable from '../../../contracts/profile/v1/photo.unusable.json';
 import rateLimited from '../../../contracts/profile/v1/rate-limited.json';
 import unavailable from '../../../contracts/profile/v1/unavailable.json';
+import { resetMockMedia } from '../../mocks/mediaHandlers';
 import { mockWrongCurrentPassword } from '../../mocks/profileHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { recordRequests } from '../../test/authMocks';
@@ -569,6 +570,55 @@ describe('the profile page', () => {
       expect(await within(photo).findByText('Muitas tentativas seguidas. Aguarde um minuto e tente de novo.')).toBeInTheDocument();
       expectStableLayout(photo, shape);
       expect(within(photo).getByRole('img', { name: 'Sem foto' })).toBeInTheDocument();
+    });
+
+    it('offers no new photo while uploads are paused, keeps «Remover» and the tile\'s size', async () => {
+      const user = userEvent.setup();
+      stubImages();
+      server.use(http.get(profilePaths.photo, () => fixtureResponse(photoDefault)));
+      const uploads = recordRequests('/media/images');
+      await openProfile();
+      const photo = tile('Foto');
+      const choose = await within(photo).findByRole('button', { name: 'Trocar foto' });
+      const shape = layoutShape(photo);
+      const pausedNote = within(photo).getByText('Envio de fotos pausado.').parentElement;
+      const note = within(photo).getByText(/apaga da imagem os dados escondidos/);
+      expect(pausedNote).toHaveClass('invisible');
+      expect(pausedNote).toHaveAttribute('aria-hidden', 'true');
+
+      // Paused after the page read the status: the upload is what finds out.
+      resetMockMedia('paused');
+      await user.upload(fileInput(photo), photoFile());
+
+      // The upload answered the pause: the tile says so and reads the status again.
+      await waitFor(() => {
+        expect(within(photo).getByRole('alert')).toHaveTextContent('O envio de imagens está pausado enquanto a equipe revisa o espaço.');
+      });
+      await waitFor(() => {
+        expect(choose).toBeDisabled();
+      });
+      expect(pausedNote).not.toHaveClass('invisible');
+      expect(pausedNote).toHaveAttribute('aria-hidden', 'false');
+      expect(pausedNote).toHaveTextContent('Envio de fotos pausado. A equipe está revisando o espaço do OG Lab. Sua foto atual continua aparecendo.');
+      expect(note).toHaveClass('invisible');
+      expect(within(photo).getByRole('button', { name: 'Remover' })).toBeEnabled();
+      expectStableLayout(photo, shape);
+      expect(uploads).toHaveLength(1);
+
+      await user.click(within(photo).getByRole('button', { name: 'Remover' }));
+      expect(await within(photo).findByText('Foto removida.')).toBeInTheDocument();
+      expect(within(photo).getByRole('button', { name: 'Escolher foto' })).toBeDisabled();
+    });
+
+    it('starts with the button unavailable when uploads are already paused', async () => {
+      resetMockMedia('paused');
+      await openProfile();
+      const photo = tile('Foto');
+
+      await waitFor(() => {
+        expect(within(photo).getByRole('button', { name: 'Escolher foto' })).toBeDisabled();
+      });
+      expect(within(photo).getByText('Envio de fotos pausado.').parentElement).not.toHaveClass('invisible');
     });
 
     it('sends nothing while a photo is on its way, and keeps the same photo as it is', async () => {
