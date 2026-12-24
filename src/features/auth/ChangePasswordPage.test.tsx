@@ -3,9 +3,11 @@ import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import codeRequired from '../../../contracts/second-factor/v1/code-required.json';
 import passwordWeak from '../../../contracts/session/v1/password.weak.json';
 import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { anaId, findMockAccount } from '../../mocks/mockDirectory';
+import { resetMockSecondFactor } from '../../mocks/secondFactorStore';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { recordRequests } from '../../test/authMocks';
 import { renderAcademiaRoute } from '../../test/renderRoute';
@@ -193,5 +195,29 @@ describe('/trocar-senha (criterion 17)', () => {
     expect(signOut).toHaveTextContent('Sair');
     expect(signOut).toHaveFocus();
     expect(router.state.location.pathname).toBe('/trocar-senha');
+  });
+});
+
+describe('/trocar-senha for an admin with a device (second factor v1)', () => {
+  it('asks for the code, then saves the same password', async () => {
+    const user = userEvent.setup();
+    const requests = recordRequests(sessionPaths.password);
+    const { router } = await signInAsBruno(user, '/perfil');
+    // A device registered meanwhile: this session has not confirmed a code.
+    resetMockSecondFactor('on');
+    server.use(http.post(sessionPaths.password, () => fixtureResponse(codeRequired), { once: true }));
+
+    await submit(user, longPhrase);
+
+    expect(await screen.findByText('Confirme que é você com o código do app autenticador para salvar a nova senha.')).toBeInTheDocument();
+    await user.type(await screen.findByRole('textbox', { name: 'Código de 6 dígitos' }), '123456');
+    await user.click(screen.getByRole('button', { name: 'Confirmar' }));
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/perfil');
+    });
+    // The first answer came from the `once` handler above; the mock saw only the one sent again.
+    expect(requests).toHaveLength(1);
+    await expect(requests[0]?.json()).resolves.toEqual({ newPassword: longPhrase });
   });
 });

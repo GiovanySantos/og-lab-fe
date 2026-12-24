@@ -19,6 +19,7 @@ import { type MockAccount, findMockAccountByEmail, mockAccounts, resetMockDirect
 import { readPartnersScenario, resetMockPartners } from './partnersHandlers';
 import { type MockLinkType, onMockMail, restoreMockLink } from './mockMailbox';
 import { readProfileScenario, resetMockProfiles } from './profileHandlers';
+import { readSecondFactorScenario, resetMockSecondFactor } from './secondFactorStore';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 
 /**
@@ -31,6 +32,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   const params = readScenarioParams(search);
 
   resetMockDirectory();
+  resetMockSecondFactor(readSecondFactorScenario(params.get('secondFactor')));
   resetMockAccess();
   resetMockSessions(readSessionScenario(params.get('session')));
   resetMockProfiles(readProfileScenario(params.get('profile')));

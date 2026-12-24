@@ -13,6 +13,7 @@ import { SignedInHomePage } from '../features/inicio/SignedInHomePage';
 import { LegalDocumentPage } from '../features/legal/LegalDocumentPage';
 import { SignedInGates } from '../features/legal/LegalGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
+import { SecondFactorGate } from '../features/secondFactor/SecondFactorGate';
 import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { ToastProvider } from '../components/Toast';
@@ -32,12 +33,23 @@ const gestaoRoute: RouteObject = {
   ),
   children: [
     {
-      index: true,
-      lazy: async () => ({ Component: (await import('../features/gestao/GestaoHomePage')).GestaoHomePage }),
-    },
-    {
-      path: 'pessoas',
-      lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
+      // The second factor's gate (second factor v1): «Denúncias», under the moderators' own
+      // permission, works at either level, so it stays outside.
+      element: (
+        <SecondFactorGate area="Gestão">
+          <Outlet />
+        </SecondFactorGate>
+      ),
+      children: [
+        {
+          index: true,
+          lazy: async () => ({ Component: (await import('../features/gestao/GestaoHomePage')).GestaoHomePage }),
+        },
+        {
+          path: 'pessoas',
+          lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
+        },
+      ],
     },
     // «Cargos» and «Acesso às aulas ao vivo» became the panel's dialogs (2026-12-11).
     { path: 'cargos', element: <Navigate to={gestaoPaths.home} replace /> },
@@ -58,7 +70,9 @@ const dadosRoute: RouteObject = {
   path: 'dados',
   element: (
     <RequireAdmin fallback={<NotFoundPage />}>
-      <Outlet />
+      <SecondFactorGate area="Dados">
+        <Outlet />
+      </SecondFactorGate>
     </RequireAdmin>
   ),
   children: [

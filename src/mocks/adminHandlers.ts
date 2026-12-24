@@ -21,6 +21,7 @@ import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import * as store from './adminStore';
 import { isMockAdmin } from './mockDirectory';
+import { refuseBySecondFactor } from './secondFactorGate';
 import {
   type ContractFixture,
   type SessionScenario,
@@ -84,7 +85,7 @@ function guarded(scenarios: { readonly admin: AdminScenario; readonly session: S
     if (scenarios.admin === 'forbidden' || account === null || !isMockAdmin(account)) {
       return fixtureResponse(forbidden);
     }
-    return route(request, params, { actorId: account.id });
+    return refuseBySecondFactor(bearerToken(request), account.id) ?? route(request, params, { actorId: account.id });
   };
 }
 

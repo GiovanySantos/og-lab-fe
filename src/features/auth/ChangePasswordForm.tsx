@@ -9,6 +9,7 @@ import { reportFirstInvalid, useFieldAlert } from '../../components/useFieldAler
 import type { PasswordChangeFailure, PasswordChangeResult } from './authClient';
 import { newPasswordError, passwordRuleHint } from './passwordRule';
 import { useSession } from './useSession';
+import { SecondFactorConfirm } from '../secondFactor/SecondFactorConfirm';
 
 interface FieldErrors {
   readonly password: string | undefined;
@@ -19,6 +20,7 @@ const noErrors: FieldErrors = { password: undefined, confirmation: undefined };
 
 const failureMessages: Readonly<Record<PasswordChangeFailure, string>> = {
   weak: 'Escolha outra senha: esta não pode ser usada. Evite senhas comuns, seu nome ou seu e-mail.',
+  codeRequired: 'Confirme que é você com o código do app autenticador para salvar a nova senha.',
   rateLimited: 'Muitas tentativas. Aguarde alguns minutos e tente de novo.',
   unavailable: 'Não foi possível salvar a senha agora. Tente de novo em instantes.',
 };
@@ -41,6 +43,8 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
   const confirmationRef = useRef<HTMLInputElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
   const pendingPassword = useRef<string | null>(null);
+  // Kept while the change waits for an admin's code (second factor v1), then sent again.
+  const awaitingCode = useRef<string | null>(null);
   const inFlight = useRef(false);
   const [errors, setErrors] = useState<FieldErrors>(noErrors);
   const fieldAlert = useFieldAlert();
@@ -51,6 +55,9 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
       const password = pendingPassword.current;
       pendingPassword.current = null;
       return password === null ? Promise.resolve(unavailableResult) : changePassword(password);
+    },
+    onSuccess: (result) => {
+      awaitingCode.current = result.ok || result.failure !== 'codeRequired' ? null : awaitingCode.current;
     },
     gcTime: 0,
     networkMode: 'always',
@@ -91,6 +98,7 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
     }
 
     pendingPassword.current = password;
+    awaitingCode.current = password;
     inFlight.current = true;
     setAnnouncePending(document.activeElement !== submitRef.current);
     mutation.mutate(undefined, {
@@ -99,6 +107,22 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
       },
     });
   };
+
+  const resend = () => {
+    pendingPassword.current = awaitingCode.current;
+    inFlight.current = true;
+    mutation.mutate(undefined, {
+      onSettled: () => {
+        inFlight.current = false;
+      },
+    });
+  };
+
+  if (failure === 'codeRequired') {
+    return (
+      <SecondFactorConfirm className="mt-8" message={failureMessages.codeRequired} onConfirmed={resend} wide />
+    );
+  }
 
   return (
     <form method="post" noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">

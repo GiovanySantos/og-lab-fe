@@ -8,6 +8,7 @@ import type {
   EmailLinkResult,
   EmailLinkType,
   RestoreResult,
+  SecondFactorResult,
   SignInResult,
 } from './authClient';
 import { SessionContext, type SessionContextValue } from './sessionContext';
@@ -142,9 +143,32 @@ export function AuthProvider({ client, startReason, initialState, children }: Au
     [client, commit, queryClient],
   );
 
+  const confirmSecondFactor = useCallback(
+    async (factorId: string, code: string): Promise<SecondFactorResult> => {
+      const result = await client.confirmSecondFactor(factorId, code);
+
+      if (result.ok) {
+        // The new level opens «Gestão» and «Dados»: every read runs again with the new token.
+        await queryClient.invalidateQueries();
+      }
+      return result;
+    },
+    [client, queryClient],
+  );
+
   const value = useMemo<SessionContextValue>(
-    () => ({ state, signIn, signOut, retryRestore, abandonRestore, changePassword, requestPasswordRecovery, verifyEmailLink }),
-    [state, signIn, signOut, retryRestore, abandonRestore, changePassword, requestPasswordRecovery, verifyEmailLink],
+    () => ({
+      state,
+      signIn,
+      signOut,
+      retryRestore,
+      abandonRestore,
+      changePassword,
+      requestPasswordRecovery,
+      verifyEmailLink,
+      confirmSecondFactor,
+    }),
+    [state, signIn, signOut, retryRestore, abandonRestore, changePassword, requestPasswordRecovery, verifyEmailLink, confirmSecondFactor],
   );
 
   return <SessionContext value={value}>{children}</SessionContext>;

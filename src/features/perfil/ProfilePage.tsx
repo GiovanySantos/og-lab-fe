@@ -5,6 +5,7 @@ import { flushSync } from 'react-dom';
 import { fieldTitle, showErrorToast, useErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
 import { CheckboxField } from '../../components/CheckboxField';
+import { Dialog } from '../../components/Dialog';
 import { PageTitle } from '../../components/PageTitle';
 import { ErrorMessage } from '../../components/QueryStates';
 import { ReservedCopies, ReservedMessage } from '../../components/ReservedMessage';
@@ -27,6 +28,9 @@ import {
 } from '../media/api/mediaContract';
 import { ImageTooLargeError, UnreadableImageError, reduceImage } from '../media/reduceImage';
 import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
+import { isSecondFactorRefusal } from '../secondFactor/api/secondFactorContract';
+import { SecondFactorConfirm } from '../secondFactor/SecondFactorConfirm';
+import { SecondFactorSettings } from '../secondFactor/SecondFactorSettings';
 import { newPasswordError, newPasswordErrorMessages, passwordChecks } from '../auth/passwordRule';
 import {
   greeting,
@@ -513,6 +517,9 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
   const passwordRef = useRef<HTMLInputElement>(null);
   const confirmationRef = useRef<HTMLInputElement>(null);
   const pending = useRef<{ readonly current: string; readonly next: string } | null>(null);
+  // Kept while an admin confirms a code (second factor v1), then sent again.
+  const awaitingCode = useRef<{ readonly current: string; readonly next: string } | null>(null);
+  const [codeAsked, setCodeAsked] = useState(false);
   const [errors, setErrors] = useState<PasswordErrors>(noPasswordErrors);
   const [typed, setTyped] = useState('');
   const fieldAlert = useFieldAlert();
@@ -525,11 +532,17 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
       return passwords === null ? Promise.reject(new Error('No password to send')) : profileApi.changePassword(passwords.current, passwords.next);
     },
     onSuccess: () => {
+      awaitingCode.current = null;
       formRef.current?.reset();
       setTyped('');
       status.announce(passwordChangedMessage);
     },
     onError: (failure) => {
+      if (isSecondFactorRefusal(failure, 'codeRequired')) {
+        setCodeAsked(true);
+        return;
+      }
+      awaitingCode.current = null;
       const next: PasswordErrors = isProfileRefusal(failure, 'currentWrong')
         ? { ...noPasswordErrors, current: currentPasswordWrongMessage }
         : isProfileRefusal(failure, 'weak')
@@ -585,11 +598,21 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
 
     if (!failed) {
       pending.current = { current, next };
+      awaitingCode.current = pending.current;
       mutation.mutate();
     }
   };
 
-  const fieldRefusal = isProfileRefusal(mutation.error, 'currentWrong') || isProfileRefusal(mutation.error, 'weak');
+  const dropCode = () => {
+    setCodeAsked(false);
+    awaitingCode.current = null;
+    mutation.reset();
+  };
+
+  const fieldRefusal =
+    isProfileRefusal(mutation.error, 'currentWrong') ||
+    isProfileRefusal(mutation.error, 'weak') ||
+    isSecondFactorRefusal(mutation.error, 'codeRequired');
   const requestError = !mutation.isError || fieldRefusal ? undefined : passwordFailureMessage(mutation.error);
 
   return (
@@ -650,6 +673,21 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           button={mutation.isPending ? 'Trocando…' : 'Trocar senha'}
         />
       </form>
+      {codeAsked && (
+        <Dialog title="Confirme que é você" onDismiss={dropCode}>
+          <SecondFactorConfirm
+            className="mt-4"
+            message="Para trocar a senha de uma conta com verificação em duas etapas, digite o código do app autenticador."
+            onCancel={dropCode}
+            onConfirmed={() => {
+              setCodeAsked(false);
+              pending.current = awaitingCode.current;
+              mutation.mutate();
+            }}
+          />
+        </Dialog>
+      )}
+      <SecondFactorSettings className={secondFactorRowClasses} />
       <ActivityMetrics />
       <DataExport />
       <AccountErasure />
@@ -797,6 +835,8 @@ function AccountErasure() {
     </div>
   );
 }
+
+const secondFactorRowClasses = 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 
 const erasureRowClasses = 'mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-off-white/18 pt-3 short:mt-2.5 short:pt-2.5';
 

@@ -29,7 +29,18 @@ export type RestoreResult =
   | { readonly status: 'signedOut' }
   | { readonly status: 'failed' };
 
-export type PasswordChangeFailure = 'weak' | 'rateLimited' | 'unavailable';
+/** `codeRequired`: an admin with a device must confirm a code first (second factor v1). */
+export type PasswordChangeFailure = 'weak' | 'codeRequired' | 'rateLimited' | 'unavailable';
+
+/** `codeInvalid`: a wrong or expired code, never told apart (second factor v1, readings chosen 1). */
+export type SecondFactorFailure = 'codeInvalid' | 'rateLimited' | 'unavailable';
+
+export type SecondFactorResult =
+  | { readonly ok: true }
+  | { readonly ok: false; readonly failure: SecondFactorFailure };
+
+/** The `error` of `contracts/second-factor/v1/code-required.json`, told apart by the exact string. */
+export const codeRequiredError = 'This session must confirm a code from a registered device.';
 
 /**
  * `captchaFailed`: Turnstile refused the token (`password-recovery.captcha-failed.json`);
@@ -88,6 +99,11 @@ export interface AuthClient extends SessionLink {
   requestPasswordRecovery(email: string, captchaToken: string): Promise<PasswordRecoveryResult>;
   /** An e-mailed link, verified only now, on the person's click; signs in like `signIn`. Never rejects. */
   verifyEmailLink(tokenHash: string, type: EmailLinkType): Promise<EmailLinkResult>;
+  /**
+   * A code from a registered device (second factor v1): on success the session's new token, at
+   * `aal2`, replaces the current one. Never rejects.
+   */
+  confirmSecondFactor(factorId: string, code: string): Promise<SecondFactorResult>;
   onChange(listener: (change: AuthChange) => void): () => void;
   /** Stops the refresh timer and forgets the session (tests, hot reload). */
   dispose(): void;
@@ -103,6 +119,8 @@ export const sessionPaths = {
   passwordRecovery: '/session/password-recovery',
   /** Public: turns an e-mailed link into a session with a pending change, on POST only. */
   emailLink: '/session/email-link',
+  /** An admin's code from a registered device: answers a new session body at `aal2`. */
+  secondFactor: '/session/second-factor',
 } as const;
 
 /** `max(expiresIn − 60, 30)` seconds: the refresh runs this long after a token arrives. */
@@ -389,7 +407,7 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
       return { ok: false, failure: 'unavailable' };
     }
     try {
-      const { status } = await sessionRequest(sessionPaths.password, { newPassword }, token, timeoutMs);
+      const { status, data } = await sessionRequest(sessionPaths.password, { newPassword }, token, timeoutMs);
 
       // 409: no change is pending any more, so the person may go on as after a success.
       if (status === 204 || status === 409) {
@@ -398,6 +416,9 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
       }
       if (status === 401) {
         reportUnauthorized(token);
+      }
+      if (status === 403 && isRecord(data) && data['error'] === codeRequiredError) {
+        return { ok: false, failure: 'codeRequired' };
       }
       return { ok: false, failure: status === 422 ? 'weak' : status === 429 ? 'rateLimited' : 'unavailable' };
     } catch {
@@ -455,6 +476,60 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
     }
   }
 
+  async function confirmSecondFactor(factorId: string, code: string): Promise<SecondFactorResult> {
+    const before = currentSession();
+    let token: string | null;
+
+    try {
+      token = await getAccessToken();
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+    if (before === null || token === null) {
+      return { ok: false, failure: 'unavailable' };
+    }
+
+    const startGeneration = generation;
+
+    try {
+      const { status, data } = await sessionRequest(sessionPaths.secondFactor, { factorId, code }, token, timeoutMs);
+
+      if (generation !== startGeneration) {
+        // Signed out, or signed in again, meanwhile: this answer no longer belongs to the session.
+        return { ok: false, failure: 'unavailable' };
+      }
+      if (status === 200) {
+        return adoptConfirmed(parseSessionBody(data));
+      }
+      if (status === 401) {
+        reportUnauthorized(token);
+      }
+      // A malformed code (400) is as wrong as a wrong one: the form checks the six digits first.
+      const failure = status === 422 || status === 400 ? 'codeInvalid' : status === 429 ? 'rateLimited' : 'unavailable';
+      return { ok: false, failure };
+    } catch {
+      return { ok: false, failure: 'unavailable' };
+    }
+  }
+
+  /** The `aal2` session of a confirmed code, for the same account only. */
+  function adoptConfirmed(body: SessionBody | null): SecondFactorResult {
+    const session = current;
+
+    if (body === null || session === null) {
+      return { ok: false, failure: 'unavailable' };
+    }
+    if (body.user.id !== session.user.id) {
+      endSession('accountSwitched');
+      return { ok: false, failure: 'unavailable' };
+    }
+    adopt(body);
+    if (!sameUser(session.user, body.user)) {
+      emit({ type: 'userChanged', user: body.user });
+    }
+    return { ok: true };
+  }
+
   function markPasswordChanged(): void {
     if (current === null || !current.user.mustChangePassword) {
       return;
@@ -470,6 +545,7 @@ export function createSessionClient(timeoutMs: number = requestTimeoutMs): AuthC
     changePassword,
     requestPasswordRecovery,
     verifyEmailLink,
+    confirmSecondFactor,
     getAccessToken,
     reportUnauthorized,
     reportPasswordChangeRequired,
