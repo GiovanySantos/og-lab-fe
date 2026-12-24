@@ -3,13 +3,12 @@ import type { ReactNode } from 'react';
 import { IconButton } from '../../components/IconButton';
 import { DiaryIcon } from '../diarios/diaryIcons';
 import { imageAccept } from './api/mediaContract';
+import { photoPausedNote } from './photoNotes';
 import type { ChosenPhoto, ChosenPhotoState } from './useChosenPhoto';
 
 /** The note beside a chosen photo; on a phone its second sentence takes the row's whole width. */
 const photoLimitNote = 'Até 1 foto por mensagem.';
 const photoPrivacyNote = 'O OG Lab apaga da foto os dados escondidos, como local e aparelho.';
-/** While uploads are paused (media v1, reading 8); text still sends. */
-export const photoPausedNote = 'Envio de fotos pausado enquanto a equipe revisa o espaço.';
 
 /** The hidden file input behind «Anexar foto» (JPEG, PNG, WebP, HEIC, HEIF). */
 export function PhotoFileInput({ chosen: { inputRef, choose } }: { readonly chosen: ChosenPhotoState }) {

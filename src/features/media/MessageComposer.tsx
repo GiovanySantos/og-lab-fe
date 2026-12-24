@@ -41,7 +41,7 @@ interface MessageComposerProps<T> {
  * its left, attaches one photo (docs/decisions/2026-12-23-diary-images.md and
  * 2026-12-23-discussion-images.md): reduced here to 2048 px and 5 MiB, shown in a row above the
  * box with «Remover foto», then sent with `use=message` and posted with the text, which becomes
- * an optional caption. The line under it takes no room until it has something to say: the count
+ * an optional caption. An image pasted into the box (Ctrl+V, ⌘V) is attached the same way. The line under it takes no room until it has something to say: the count
  * near the limit («3.600 de 4.000 caracteres») or why a message was not sent. While uploads are
  * paused (media v1, reading 8), «Anexar foto» is unavailable and a pill above the box says so;
  * text still sends, and a photo chosen before the pause gets the pause's own message when its
@@ -162,6 +162,12 @@ export function MessageComposer<T>({ label, placeholder, submitLabel, send, onSe
               setText(event.currentTarget.value);
               if (error !== undefined) {
                 setError(undefined);
+              }
+            }}
+            onPaste={(event) => {
+              // While a message is posted its photo stays as it is.
+              if (!post.isPending) {
+                chosen.paste(event);
               }
             }}
             onKeyDown={(event) => {

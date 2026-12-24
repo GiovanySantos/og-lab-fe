@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { type ClipboardEvent, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
 import { fieldTitle, showErrorToast } from '../../components/errorToast';
@@ -122,6 +122,12 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
   });
 
   const available = forum?.topics.length ?? 0;
+  /** An image pasted into the title or the message becomes the photo, unless the discussion is being published. */
+  const pastePhoto = (event: ClipboardEvent<HTMLElement>) => {
+    if (!create.isPending) {
+      chosen.paste(event);
+    }
+  };
 
   return (
     <FormDialog
@@ -198,6 +204,7 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         label="Título"
         name="title"
         autoComplete="off"
+        onPaste={pastePhoto}
         hint="De 3 a 120 caracteres. Diga o assunto numa linha."
         error={errors.title}
         errorMessages={discussionTitleMessages}
@@ -242,6 +249,7 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
         error={errors.text}
         errorMessages={messageTextMessages}
         sizeClassName="min-h-32"
+        onPaste={pastePhoto}
       />
       <PhotoFileInput chosen={chosen} />
       <PhotoRow
