@@ -454,3 +454,119 @@ describe('photos elsewhere', () => {
     expect(screen.getByRole('dialog', { name: 'Foto de @cobalo' })).toBeInTheDocument();
   });
 });
+
+/** Pastes into `target` what the clipboard holds: its files and the types it lists. */
+function paste(target: HTMLElement, files: readonly File[], types: readonly string[] = ['Files']): boolean {
+  return fireEvent.paste(target, { clipboardData: { files, types } });
+}
+
+describe('pasting a photo into the composer', () => {
+  const screenshot = () => new File(['bytes'], 'image.png', { type: 'image/png' });
+
+  it('attaches an image pasted into the box, as if picked', async () => {
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+    const image = screenshot();
+
+    // A paste the composer takes is not also pasted as text.
+    expect(paste(box, [new File(['notes'], 'notas.txt', { type: 'text/plain' }), image])).toBe(false);
+    expect(await within(tile).findByText('Foto anexada')).toBeInTheDocument();
+    expect(reduceImage).toHaveBeenCalledWith(image, 2048, 5_242_880);
+    expect(box).toHaveAttribute('placeholder', 'Legenda (opcional)');
+  });
+
+  it('leaves a paste with text, or with no image, as text', async () => {
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+
+    // Cells or rich text copied with a picture of themselves.
+    expect(paste(box, [screenshot()], ['text/plain', 'text/html', 'Files'])).toBe(true);
+    expect(paste(box, [], ['text/plain'])).toBe(true);
+    expect(reduceImage).not.toHaveBeenCalled();
+    expect(within(tile).queryByText('Foto anexada')).not.toBeInTheDocument();
+  });
+
+  it('says so when the pasted image cannot be read', async () => {
+    vi.mocked(reduceImage).mockRejectedValue(new UnreadableImageError('x'));
+    const { tile } = await openNorthern();
+
+    paste(within(tile).getByRole('textbox', { name: 'Mensagem' }), [screenshot()]);
+    const message = 'Não foi possível abrir esta imagem. Use JPEG, PNG, WebP ou HEIC.';
+    expect(
+      await within(tile).findByText(message, {
+        selector: '[data-composer-line]',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('takes one image at a time: a paste while the first is prepared is dropped', async () => {
+    let finish: (blob: Blob) => void = () => undefined;
+    vi.mocked(reduceImage).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+
+    paste(box, [screenshot()]);
+    expect(
+      await within(tile).findByText('Preparando foto…', {
+        selector: 'p:not([role])',
+      }),
+    ).toBeInTheDocument();
+    expect(paste(box, [screenshot()])).toBe(false);
+    act(() => {
+      finish(reduced());
+    });
+    expect(await within(tile).findByText('Foto anexada')).toBeInTheDocument();
+    expect(reduceImage).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the photo being sent when an image is pasted meanwhile', async () => {
+    const user = userEvent.setup();
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(diaryPaths.messages(northern), async () => {
+        await held;
+        return undefined;
+      }),
+    );
+    const { tile, feed } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+
+    paste(box, [screenshot()]);
+    await within(tile).findByText('Foto anexada');
+    await user.type(box, 'Colada{Enter}');
+    expect(
+      await within(tile).findByText('Enviando foto…', {
+        selector: 'p:not([role])',
+      }),
+    ).toBeInTheDocument();
+    paste(box, [screenshot()]);
+    release();
+
+    expect(await within(feed).findByText('Colada')).toHaveAttribute('data-photo-caption');
+    expect(reduceImage).toHaveBeenCalledTimes(1);
+    expect(within(tile).queryByText('Foto anexada')).not.toBeInTheDocument();
+  });
+
+  it('says the pause instead of taking a pasted image while uploads are paused', async () => {
+    resetMockMedia('paused');
+    const { tile } = await openNorthern();
+    const box = within(tile).getByRole('textbox', { name: 'Mensagem' });
+    await within(tile).findByText('Envio de fotos pausado enquanto a equipe revisa o espaço.');
+
+    expect(paste(box, [screenshot()])).toBe(false);
+    expect(
+      await within(tile).findByText('Envio de fotos pausado enquanto a equipe revisa o espaço.', { selector: '[data-composer-line]' }),
+    ).toBeInTheDocument();
+    expect(reduceImage).not.toHaveBeenCalled();
+    expect(errorToastText()).toContain('Envio de fotos pausado');
+  });
+});

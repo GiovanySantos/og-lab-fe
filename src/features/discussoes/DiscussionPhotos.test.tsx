@@ -446,6 +446,58 @@ describe('«Nova discussão» with a photo', () => {
     expect(within(dialog).queryByText('Foto anexada') !== null).toBe(kept);
   });
 
+  it('attaches an image pasted into the title or the message', async () => {
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    const { dialog } = await openDialog();
+    const screenshot = new File(['bytes'], 'image.png', { type: 'image/png' });
+
+    expect(
+      fireEvent.paste(within(dialog).getByRole('textbox', { name: 'Título' }), {
+        clipboardData: { files: [screenshot], types: ['Files'] },
+      }),
+    ).toBe(false);
+    expect(await within(dialog).findByText('Foto anexada')).toBeInTheDocument();
+    expect(reduceImage).toHaveBeenCalledWith(screenshot, 2048, 5_242_880);
+
+    fireEvent.paste(within(dialog).getByRole('textbox', { name: 'Mensagem' }), {
+      clipboardData: { files: [screenshot], types: ['Files'] },
+    });
+    await waitFor(() => {
+      expect(reduceImage).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  it('keeps the photo being published when an image is pasted meanwhile', async () => {
+    vi.mocked(reduceImage).mockResolvedValue(reduced());
+    let release: () => void = () => undefined;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    server.use(
+      http.post(discussionPaths.list, async () => {
+        await held;
+        return undefined;
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    const title = within(dialog).getByRole('textbox', { name: 'Título' });
+    const clipboardData = {
+      files: [new File(['bytes'], 'image.png', { type: 'image/png' })],
+      types: ['Files'],
+    };
+
+    fireEvent.paste(title, { clipboardData });
+    await within(dialog).findByText('Foto anexada');
+    await user.type(title, 'Ácaro rajado?');
+    await user.click(within(dialog).getByRole('button', { name: 'Publicar' }));
+    expect(await within(dialog).findByText('Enviando foto…')).toBeInTheDocument();
+    fireEvent.paste(title, { clipboardData });
+    release();
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Ácaro rajado?' })).toBeInTheDocument();
+    expect(reduceImage).toHaveBeenCalledTimes(1);
+  });
+
   it('says the pause in the row while uploads are paused', async () => {
     resetMockMedia('paused');
     const { dialog } = await openDialog();

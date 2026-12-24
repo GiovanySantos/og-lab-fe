@@ -1,8 +1,9 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { type ChangeEvent, type RefObject, useEffect, useRef, useState } from 'react';
+import { type ChangeEvent, type ClipboardEvent, type RefObject, useEffect, useRef, useState } from 'react';
 
 import { mediaKeys, uploadImage, useUploadsStatus } from './api/mediaApi';
 import { imageUnreadableMessage, isMediaRefusal, mediaFailureMessage, mediaFailureMessages, mediaLimits } from './api/mediaContract';
+import { photoPausedNote } from './photoNotes';
 import { ImageTooLargeError, reduceImage } from './reduceImage';
 
 /** A photo chosen and reduced, waiting to be posted, with the address of its thumbnail. */
@@ -35,6 +36,12 @@ export interface ChosenPhotoState {
   readonly inputRef: RefObject<HTMLInputElement | null>;
   /** The file input's change: reduces the file chosen and keeps it. */
   readonly choose: (event: ChangeEvent<HTMLInputElement>) => Promise<void>;
+  /**
+   * A paste into the composer: an image copied to the clipboard (a screenshot, «Copiar imagem»)
+   * is taken as the chosen photo, as if picked. A paste with plain text in it stays text, so cells
+   * or rich text copied with a picture of themselves paste as words.
+   */
+  readonly paste: (event: ClipboardEvent<HTMLElement>) => void;
   /** Opens the file picker, unless uploads are paused. */
   readonly pick: () => void;
   /** Drops the photo. */
@@ -53,7 +60,7 @@ export interface ChosenPhotoState {
 
 /**
  * One photo for a message (docs/decisions/2026-12-23-diary-images.md): chosen with the hidden
- * file input, reduced here to 2048 px and 5 MiB, then sent with `use=message` when the message
+ * file input or pasted from the clipboard, reduced here to 2048 px and 5 MiB, then sent with `use=message` when the message
  * is posted. `onStart` runs as a file is chosen (to clear an earlier error), `onFail` with the
  * pt-BR text when it cannot be used. Diários' and Discussões' composers and «Nova discussão» share it.
  */
@@ -82,6 +89,20 @@ export function useChosenPhoto({
     [photo],
   );
 
+  const take = async (file: File) => {
+    onStart();
+    setPreparing(true);
+    try {
+      const blob = await reduceImage(file, mediaLimits.reduceTo.message, mediaLimits.maxBytes.message);
+      uploaded.current = null;
+      setPhoto({ blob, url: URL.createObjectURL(blob) });
+    } catch (failure) {
+      onFail(failure instanceof ImageTooLargeError ? mediaFailureMessages[0] : imageUnreadableMessage);
+    } finally {
+      setPreparing(false);
+    }
+  };
+
   const remove = () => {
     setPhoto(null);
     uploaded.current = null;
@@ -95,19 +116,21 @@ export function useChosenPhoto({
     choose: async (event) => {
       const file = event.currentTarget.files?.[0];
       event.currentTarget.value = '';
-      if (file === undefined) {
+      if (file !== undefined) {
+        await take(file);
+      }
+    },
+    paste: (event) => {
+      const { clipboardData } = event;
+      const image = Array.from(clipboardData.files).find((file) => file.type.startsWith('image/'));
+      if (image === undefined || clipboardData.types.includes('text/plain')) {
         return;
       }
-      onStart();
-      setPreparing(true);
-      try {
-        const blob = await reduceImage(file, mediaLimits.reduceTo.message, mediaLimits.maxBytes.message);
-        uploaded.current = null;
-        setPhoto({ blob, url: URL.createObjectURL(blob) });
-      } catch (failure) {
-        onFail(failure instanceof ImageTooLargeError ? mediaFailureMessages[0] : imageUnreadableMessage);
-      } finally {
-        setPreparing(false);
+      event.preventDefault();
+      if (paused) {
+        onFail(photoPausedNote);
+      } else if (!preparing) {
+        void take(image);
       }
     },
     pick: () => {
