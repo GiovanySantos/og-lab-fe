@@ -201,7 +201,7 @@ O CI roda em todo pull request, inclusive os de forks, e em todo push na `dev` e
 | `ci.yml` | CI passed | Passa só se todos os outros passaram (ou foram pulados): é o check obrigatório no ruleset da `dev` |
 | `codeql.yml` | CodeQL | Análise estática de segurança do TypeScript e dos workflows, também toda semana |
 | `deploy-main.yml` | Deploy main | Disparado à mão, a partir da `dev`: leva o `main` até o último commit da `dev`, se ele passou no CI (veja [Fluxo de branches](#fluxo-de-branches)) |
-| `deploy-cloudflare.yml` | Deploy to beta / production | Num push na `dev` ou no `main`, espera o «CI passed» do commit, faz o build sem nenhum segredo e publica: a `dev` no beta, o `main` na produção (veja [Deploy](#deploy)) |
+| `deploy-cloudflare.yml` | Deploy to beta / production | Num push na `dev` ou no `main`, espera o «CI passed» do commit (se um push mais novo cancelou o CI dele, termina verde sem publicar e deixa o deploy para o commit novo), faz o build sem nenhum segredo e publica: a `dev` no beta, o `main` na produção (veja [Deploy](#deploy)) |
 
 Juntos, os jobs do `ci.yml` cobrem tudo o que o `check` roda. As actions são fixadas por hash, e o Dependabot (`.github/dependabot.yml`) propõe toda semana as atualizações delas e dos pacotes do app e da sala, só de versões com pelo menos 7 dias de publicadas. O SDK do Zoom fica fora: ele é atualizado de propósito, depois de testado numa reunião de verdade.
 
