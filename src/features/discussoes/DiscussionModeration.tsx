@@ -244,6 +244,8 @@ export function ReasonDialog({
   onCancel,
   onFailed,
   returnFocusRef,
+  failureMessage = discussionFailureMessage,
+  errorMessages = failureMessages,
 }: {
   readonly title: string;
   readonly message: string;
@@ -253,6 +255,9 @@ export function ReasonDialog({
   readonly onCancel: () => void;
   readonly onFailed?: ((error: Error) => void) | undefined;
   readonly returnFocusRef?: RefObject<HTMLElement | null> | undefined;
+  /** The pt-BR text of a failed removal, and every text it can be: Discussões' by default, Comunidade's there. */
+  readonly failureMessage?: (error: unknown) => string;
+  readonly errorMessages?: readonly string[];
 }) {
   const noteId = useId();
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -274,8 +279,8 @@ export function ReasonDialog({
       submitLabel={submitLabel}
       pendingLabel="Removendo…"
       pending={removal.isPending}
-      error={removal.isError ? discussionFailureMessage(removal.error) : undefined}
-      errorMessages={failureMessages}
+      error={removal.isError ? failureMessage(removal.error) : undefined}
+      errorMessages={errorMessages}
       fieldAlert={fieldAlert.text}
       initialFocusRef={reasonRef}
       returnFocusRef={returnFocusRef}

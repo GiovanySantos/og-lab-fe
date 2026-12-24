@@ -57,13 +57,22 @@ let created = 0;
 const ok = <T>(value: T): AccessOutcome<T> => ({ ok: true, value });
 const refuse = <T>(refusal: AccessRefusal): AccessOutcome<T> => ({ ok: false, refusal });
 
+/** The rules in the order of reading 10: by target in catalogue order, then by action. */
+function sortRules(catalog: Catalog, rules: readonly RuleEntry[]): RuleEntry[] {
+  const order = (entry: RuleEntry) =>
+    [...catalog.areas, ...catalog.pages].findIndex((target) => target.id === entry.targetId) * 10 + accessActions.indexOf(entry.action);
+
+  return [...rules].sort((left, right) => order(left) - order(right));
+}
+
 function seed(): State {
   const ana = parseAccountAccess(accountAccessDefault.body);
   const { accountId, ...anaAccess } = ana;
+  const catalog = parseCatalog(catalogDefault.body);
 
   return {
-    catalog: parseCatalog(catalogDefault.body),
-    rules: [...parseRules(rulesDefault.body)],
+    catalog,
+    rules: sortRules(catalog, parseRules(rulesDefault.body)),
     accounts: new Map([[accountId, { ...anaAccess, standing: { ...anaAccess.standing }, overrides: [...anaAccess.overrides] }]]),
   };
 }
@@ -197,13 +206,9 @@ export function setRule(targetId: string, action: string, rule: AccessRule | nul
     return refuse('stale');
   }
 
-  const order = (entry: RuleEntry) =>
-    [...state.catalog.areas, ...state.catalog.pages].findIndex((target) => target.id === entry.targetId) * 10 +
-    accessActions.indexOf(entry.action);
-
   state.rules = state.rules.filter((entry) => !(entry.targetId === targetId && entry.action === action));
   if (rule !== null) {
-    state.rules = [...state.rules, { targetId, action, rule }].sort((left, right) => order(left) - order(right));
+    state.rules = sortRules(state.catalog, [...state.rules, { targetId, action, rule }]);
   }
   return ok({ targetId, action, rule });
 }

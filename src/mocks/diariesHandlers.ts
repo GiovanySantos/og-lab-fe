@@ -21,6 +21,7 @@ import type { Diary, DiaryMessage, DiaryVisibility, MessageImage } from '../feat
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { type MockAccount, anaId, isMockAdmin, mockAccounts } from './mockDirectory';
+import { type MockCommunityReport, mockCommunityReportQueue, mockResolveCommunityReport } from './communityHandlers';
 import { type MockDiscussionReport, mockDiscussionReportQueue, mockResolveDiscussionReport } from './discussionsHandlers';
 import { type MockPartnerReport, mockPartnerReportQueue, mockResolvePartnerReport } from './partnersHandlers';
 import { mockAttachMessageImage } from './mediaHandlers';
@@ -385,6 +386,9 @@ function removeMessage(messageId: string): void {
 /** The fixture's author account, for `@cobalo`, who has no account in the mock directory. */
 const fixtureAuthor = diaryReport?.author;
 
+/** The community entry's author account, for `@stoned`, who has none either (readings chosen 20). */
+const communityAuthor = parseReports(reportsDefault.body).flatMap((entry) => (entry.source === 'community' ? [entry.author] : []))[0];
+
 /** The account behind a nickname: a directory account that holds it, else a stable fictitious id. */
 function authorAccount(nickname: string): { readonly accountId: string; readonly isAdmin: boolean } {
   const account = mockAccounts().find((candidate) => mockNicknameOf(candidate) === nickname);
@@ -394,6 +398,9 @@ function authorAccount(nickname: string): { readonly accountId: string; readonly
   }
   if (fixtureAuthor !== undefined && nickname === fixtureAuthor.nickname) {
     return { accountId: fixtureAuthor.accountId, isAdmin: false };
+  }
+  if (communityAuthor !== undefined && nickname === communityAuthor.nickname) {
+    return { accountId: communityAuthor.accountId, isAdmin: false };
   }
   const sum = Array.from(nickname).reduce((total, character) => total * 31 + (character.codePointAt(0) ?? 0), 7) % 0xffffff;
   return { accountId: uuid(0xa000_0000 + sum), isAdmin: false };
@@ -435,6 +442,7 @@ function reportQueue() {
     .concat(mockDiscussionReportQueue(state.seededQueue).map(discussionEntry))
     .concat(mockPartnerReportQueue(state.seededQueue).map(partnerEntry))
     .concat(mockRoomReportQueue(state.seededQueue).map(roomEntry))
+    .concat(mockCommunityReportQueue(state.seededQueue).map(communityEntry))
     .sort((a, b) => b.lastReportedAt.localeCompare(a.lastReportedAt) || reportId(a).localeCompare(reportId(b)));
 }
 
@@ -449,6 +457,24 @@ function roomEntry(report: MockRoomReportEntry): MessageReportEntry {
     author: { ...authorAccount(report.author), nickname: report.author },
     text: report.text,
     image: null,
+    sentAt: report.sentAt,
+    firstReportedAt: times[0] ?? report.sentAt,
+    lastReportedAt: times.at(-1) ?? report.sentAt,
+    reporters: [...new Set(report.reports.map((item) => item.reporter))],
+  };
+}
+
+/** A community message's reports, as a queue entry (`contracts/diaries/v1/`, readings chosen 20). */
+function communityEntry(report: MockCommunityReport): MessageReportEntry {
+  const times = report.reports.map((item) => item.at).sort();
+
+  return {
+    messageId: report.messageId,
+    source: 'community',
+    tab: report.tab,
+    author: { ...authorAccount(report.author), nickname: report.author },
+    text: report.text,
+    image: report.image,
     sentAt: report.sentAt,
     firstReportedAt: times[0] ?? report.sentAt,
     lastReportedAt: times.at(-1) ?? report.sentAt,
@@ -811,6 +837,10 @@ export function diariesHandlers(scenarios: {
 
           if (entry.source === 'room') {
             mockResolveRoomReport(messageId, remove ? 'delete' : 'ignore');
+            return noContentResponse(noContent);
+          }
+          if (entry.source === 'community') {
+            mockResolveCommunityReport(messageId, remove ? 'remove' : 'ignore', reader.account.id, suspension?.reason ?? 'Removida em «Denúncias».');
             return noContentResponse(noContent);
           }
           if (entry.source === 'discussion') {

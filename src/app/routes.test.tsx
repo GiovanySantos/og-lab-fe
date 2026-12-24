@@ -58,7 +58,7 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Discussões», «Diários» and «Parceiros», and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade» and «Parceiros», and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
@@ -67,16 +67,19 @@ describe('the published app, signed in', () => {
 
     const discussions = within(navigation).getByRole('link', { name: 'Discussões' });
     const diaries = within(navigation).getByRole('link', { name: 'Diários' });
+    const community = within(navigation).getByRole('link', { name: 'Comunidade' });
     const partners = within(navigation).getByRole('link', { name: 'Parceiros' });
-    const linked = ['Início', 'Discussões', 'Diários', 'Parceiros'];
+    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros'];
 
     expect(items.map((item) => item.textContent)).toEqual(
       menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 4);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, partners]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 5);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners]);
     expect(discussions).toHaveAttribute('href', '/discussoes');
     expect(diaries).toHaveAttribute('href', '/diarios');
+    expect(community).toHaveAttribute('href', '/comunidade');
+    expect(community).not.toHaveAttribute('aria-current');
     expect(partners).toHaveAttribute('href', '/parceiros');
     expect(partners).not.toHaveAttribute('aria-current');
     expect(diaries).not.toHaveAttribute('aria-current');

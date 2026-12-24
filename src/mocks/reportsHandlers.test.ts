@@ -18,6 +18,7 @@ import {
   readReportsScenario,
   resetMockDiaries,
 } from './diariesHandlers';
+import { mockCommunityRemovals, mockCommunityReportQueue, resetMockCommunity } from './communityHandlers';
 import { mockDiscussionRemovals, mockDiscussionReportQueue, resetMockDiscussions } from './discussionsHandlers';
 import { mockPartnerAudit, mockPartnerReportQueue, partnersHandlers, resetMockPartners } from './partnersHandlers';
 import { brunoId, findMockAccount } from './mockDirectory';
@@ -30,6 +31,8 @@ const diaryEntry = fixture.flatMap((entry) => (entry.source === 'diary' ? [entry
 const discussionEntry = fixture.flatMap((entry) => (entry.source === 'discussion' ? [entry] : []))[0];
 const partnerEntry = fixture.flatMap((entry) => (entry.source === 'partner' ? [entry] : []))[0];
 const roomEntry = fixture.flatMap((entry) => (entry.source === 'room' ? [entry] : []))[0];
+const communityEntry = fixture.flatMap((entry) => (entry.source === 'community' ? [entry] : []))[0];
+const communityMessage = communityEntry?.messageId ?? '';
 const roomMessage = roomEntry?.messageId ?? '';
 const tabacaria = partnerEntry?.partner.id ?? '';
 const cobaloMessage = diaryEntry?.messageId ?? '';
@@ -71,6 +74,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     const entries = parseReports(queue.body);
     expect(entries.map((entry) => (entry.source === 'partner' ? entry.partner.name : entry.author.nickname))).toEqual([
       'cobalo',
+      'stoned',
       'cobalo',
       'stoned',
       'cobalo',
@@ -80,6 +84,7 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     expect(entries.flatMap((entry) => (entry.source !== 'partner' && entry.author.nickname === 'bruno' ? [entry.author.isAdmin] : []))).toEqual([true]);
     expect(entries.at(-1)).toEqual(partnerEntry);
     expect(entries[0]).toEqual(roomEntry);
+    expect(entries[1]).toEqual(communityEntry);
     expect(await send('GET', reportPaths.list, issueMockSession())).toMatchObject({ status: 403, body: forbidden.body });
     expect(await send('GET', reportPaths.list, adminToken(), undefined, 'error')).toMatchObject({ status: 503, body: unavailable.body });
     resetMockDiaries('default', 'default', 'default', 'empty');
@@ -130,12 +135,38 @@ describe('the report queue mock against contracts/diaries/v1', () => {
     expect(mockSuspensionOf(discussionEntry?.author.accountId ?? '')).toEqual(suspension);
   });
 
+  it('resolves a community message’s reports in the community’s store, removing it as the moderation does', async () => {
+    const token = adminToken();
+    expect((await send('POST', reportPaths.ignore(communityMessage), token)).status).toBe(204);
+    expect(mockCommunityReportQueue()).toEqual([]);
+    expect(mockCommunityRemovals()).toEqual([]);
+
+    resetMockCommunity();
+    expect((await send('POST', reportPaths.deleteMessage(communityMessage), token)).status).toBe(204);
+    expect(mockCommunityRemovals()).toEqual([{ messageId: communityMessage, by: brunoId, reason: 'Removida em «Denúncias».' }]);
+    expect(mockCommunityReportQueue()).toEqual([]);
+
+    resetMockCommunity();
+    resetMockDiaries();
+    const suspension = { duration: '7d', reason: 'Venda de clones.', deleteMessage: true };
+    expect((await send('POST', reportPaths.suspend(communityMessage), token, suspension)).status).toBe(204);
+    expect(mockCommunityRemovals()).toEqual([{ messageId: communityMessage, by: brunoId, reason: 'Venda de clones.' }]);
+    expect(mockSuspensionOf(communityEntry?.author.accountId ?? '')).toEqual(suspension);
+
+    resetMockCommunity();
+    resetMockDiaries();
+    expect((await send('POST', reportPaths.suspend(communityMessage), token, { ...suspension, deleteMessage: false })).status).toBe(204);
+    expect(mockCommunityRemovals()).toEqual([]);
+    expect(await send('POST', reportPaths.pause(communityMessage), token, { reason: 'Spam.' })).toMatchObject({ status: 404, body: notFound.body });
+  });
+
   it('leaves out the seeded discussion and partner reports in the empty queue', async () => {
     resetMockDiaries('default', 'default', 'default', 'empty');
     expect(parseReports((await send('GET', reportPaths.list, adminToken())).body)).toEqual([]);
     expect(mockDiscussionReportQueue(false)).toEqual([]);
     expect(mockPartnerReportQueue(false)).toEqual([]);
     expect(mockRoomReportQueue(false)).toEqual([]);
+    expect(mockCommunityReportQueue(false)).toEqual([]);
   });
 
   it('ignores, deletes and suspends a room message in the rooms’ store', async () => {

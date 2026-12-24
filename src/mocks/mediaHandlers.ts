@@ -21,6 +21,7 @@ import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { isMockAdmin } from './mockDirectory';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
 import discussionMessagesDefault from '../../contracts/discussions/v1/messages.default.json';
+import communityMessagesDefault from '../../contracts/community/v1/messages.default.json';
 import { mockPhotoLandscape, mockPhotoPortraitA, mockPhotoPortraitB } from './mockPhotos';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
@@ -76,10 +77,14 @@ interface KeptImage {
   readonly type: string;
 }
 
-/** The images of the fixtures' messages, the diaries' and the discussions' (readings chosen 19 and 15). */
+/**
+ * The images of the fixtures' messages, the diaries', the discussions' and Comunidade's (diaries
+ * v1, readings chosen 19; discussions v1, 15; community v1, 8).
+ */
 const fixtureImages: readonly ({ readonly id: string; readonly width: number; readonly height: number } | null)[] = [
   ...messagesDefault.body.messages.map((message) => message.image),
   ...discussionMessagesDefault.body.messages.map((message) => message.image),
+  ...communityMessagesDefault.body.messages.map((message) => message.image),
 ];
 
 /** The fixtures' message images answer a drawing of their shape, portrait or landscape. */
@@ -112,7 +117,7 @@ export function isMockAvatar(id: string): boolean {
 
 /**
  * Attaches a pending `message` image to a message (diaries v1, readings chosen 19; discussions
- * v1, readings chosen 15): its size, or
+ * v1, readings chosen 15; community v1, readings chosen 8): its size, or
  * `null` for any id the mock did not hand out for a message or that a message already holds.
  */
 export function mockAttachMessageImage(id: string): { readonly id: string; readonly width: number; readonly height: number } | null {

@@ -189,7 +189,7 @@ const academiaAreaRoutes: RouteObject[] = [
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/partners`, `/access` or `/telemetry`, which the dev proxy and the hosting Worker send to og-lab-be
+ * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/community`, `/partners`, `/access` or `/telemetry`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
@@ -227,6 +227,11 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
           // Its own chunk: only a member who opens Diários loads it.
           lazy: async () => ({ Component: (await import('../features/diarios/DiariesPage')).DiariesPage }),
         },
+        {
+          path: 'comunidade/:tabId?',
+          // Its own chunk: only a member who opens Comunidade loads it.
+          lazy: async () => ({ Component: (await import('../features/comunidade/CommunityPage')).CommunityPage }),
+        },
         ...areaRoutes,
         discussoesRoute,
         parceirosRoute,
@@ -239,10 +244,10 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 }
 
 /**
- * The app as published (decisions, 2026-12-08, 2026-12-10, 2026-12-14 and 2026-12-18): sign-in,
- * the home page, «Perfil», Discussões, Diários, Parceiros, «Gestão» and «Dados» for admins, and in
- * the menu «Início», «Discussões», «Diários» and «Parceiros» as links and every other area "Em
- * breve". No
+ * The app as published (decisions, 2026-12-08, 2026-12-10, 2026-12-14 and 2026-12-18, and
+ * docs/decisions/2026-12-23-community.md): sign-in, the home page, «Perfil», Discussões, Diários,
+ * Comunidade, Parceiros, «Gestão» and «Dados» for admins, and in the menu «Início», «Discussões»,
+ * «Diários», «Comunidade» and «Parceiros» as links and every other area "Em breve". No
  * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);

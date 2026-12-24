@@ -50,6 +50,11 @@ const screens: readonly string[] = [
   '/diarios?session=remember&diaries=many&messages=many',
   '/diarios?session=remember&messages=empty',
   '/diarios?session=remember&messages=error',
+  '/comunidade?session=remember',
+  '/comunidade/encontros?session=remember',
+  '/comunidade/encontros?session=admin',
+  '/comunidade?session=remember&community=empty',
+  '/comunidade?session=remember&community=error',
   '/gestao?session=admin',
   '/gestao?session=admin&reports=empty',
   '/gestao?session=admin&admin=error',
@@ -320,8 +325,9 @@ const gestaoDialogs: readonly { readonly name: string; readonly clicks: readonly
   { name: 'Cargo', clicks: ['^Turma 2026'] },
   { name: 'Cargo recusado', clicks: ['^Turma 2026', '^Excluir cargo$'] },
   { name: 'Acesso às aulas ao vivo', clicks: ['^Editar acesso'] },
-  { name: 'Mensagem denunciada', clicks: ['^Vendo sementes'] },
-  { name: 'Suspender', clicks: ['^Vendo sementes', '^Suspender @'] },
+  // The tile shows the two newest reports: a Comunidade one, in «Boteco», is the second.
+  { name: 'Mensagem denunciada', clicks: ['^Vendo clone'] },
+  { name: 'Suspender', clicks: ['^Vendo clone', '^Suspender @'] },
   { name: 'Espaço de imagens e vídeos', clicks: ['^Revisar'] },
 ];
 
