@@ -11,8 +11,13 @@ import refreshNoSession from '../../../contracts/session/v1/refresh.no-session.j
 import unavailable from '../../../contracts/session/v1/unavailable.json';
 import { getJson } from '../../lib/http';
 import { connectSession } from '../../lib/session';
-import { fixtureResponse, mockCookie, resetMockSessions, sessionHandlers } from '../../mocks/sessionHandlers';
-import { answerRefreshes, bearerOf, failRoute, issueShortLivedTokens, recordRequests } from '../../test/authMocks';
+import codeInvalid from '../../../contracts/second-factor/v1/code-invalid.json';
+import codeRequired from '../../../contracts/second-factor/v1/code-required.json';
+import verifyDefault from '../../../contracts/second-factor/v1/verify.default.json';
+import { brunoId } from '../../mocks/mockDirectory';
+import { mockGoodCode, resetMockSecondFactor } from '../../mocks/secondFactorStore';
+import { fixtureResponse, mockCookie, mockSessionCodeAt, resetMockSessions, sessionHandlers } from '../../mocks/sessionHandlers';
+import { answerRefreshes, bearerOf, failRoute, gate, issueShortLivedTokens, recordRequests } from '../../test/authMocks';
 import { server } from '../../test/server';
 import { createTestAuthClient } from '../../test/testAuthClient';
 import { type AuthChange, captchaFailedError, refreshDelaySeconds, sessionPaths } from './authClient';
@@ -375,6 +380,8 @@ describe('createSessionClient: the forced password change', () => {
     ['a rate limit', () => fixtureResponse(rateLimited), 'rateLimited'],
     ['a 503', () => fixtureResponse(unavailable), 'unavailable'],
     ['no response', () => HttpResponse.error(), 'unavailable'],
+    ['a code required (second factor v1)', () => fixtureResponse(codeRequired), 'codeRequired'],
+    ['another 403', () => fixtureResponse(forbidden), 'unavailable'],
   ] as const)('answers %s with the %s failure', async (_case, answer, failure) => {
     server.use(http.post(sessionPaths.password, answer));
     const { client, changes } = await signedInAsBruno();
@@ -427,5 +434,114 @@ describe('createSessionClient: password recovery', () => {
       ok: false,
       failure: 'unavailable',
     });
+  });
+});
+
+describe('createSessionClient: the second factor', () => {
+  const celularId = '7a3e9c15-2b4d-4f6a-8c1e-5d9b0a7f3e24';
+
+  async function signedInAsBruno() {
+    resetMockSecondFactor('on');
+    const client = createTestAuthClient();
+    const changes = listen(client);
+    await client.signIn({ ...credentials, email: 'bruno.lima@example.com' });
+    return { client, changes, token: (await client.getAccessToken()) ?? '' };
+  }
+
+  it('adopts the aal2 session of a confirmed code, for the same account', async () => {
+    const requests = recordRequests(sessionPaths.secondFactor);
+    const { client, changes, token } = await signedInAsBruno();
+
+    await expect(client.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: true });
+
+    const raised = await client.getAccessToken();
+    expect(requests.map(bearerOf)).toEqual([token]);
+    await expect(requests[0]?.json()).resolves.toEqual({ factorId: celularId, code: mockGoodCode });
+    expect(raised).not.toBe(token);
+    expect(mockSessionCodeAt(raised)).toEqual(expect.any(Number));
+    expect(changes).toEqual([]);
+  });
+
+  it('tells the person when the confirmed session changes their user', async () => {
+    const { client, changes } = await signedInAsBruno();
+    server.use(
+      http.post(sessionPaths.secondFactor, () =>
+        HttpResponse.json(
+          { session: { ...verifyDefault.body.session, user: { ...verifyDefault.body.session.user, mustChangePassword: false } } },
+          { headers: { 'Cache-Control': 'no-store' } },
+        ),
+      ),
+    );
+
+    await expect(client.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: true });
+    expect(changes).toMatchObject([{ type: 'userChanged', user: { id: brunoId, mustChangePassword: false } }]);
+  });
+
+  it.each([
+    ['a wrong code', () => fixtureResponse(codeInvalid), 'codeInvalid'],
+    ['a malformed request', () => HttpResponse.json({ error: 'Invalid session request.' }, { status: 400 }), 'codeInvalid'],
+    ['a rate limit', () => fixtureResponse(rateLimited), 'rateLimited'],
+    ['a 503', () => fixtureResponse(unavailable), 'unavailable'],
+    ['no response', () => HttpResponse.error(), 'unavailable'],
+    ['a 200 off the contract', () => HttpResponse.json({ session: {} }), 'unavailable'],
+  ] as const)('answers %s with the %s failure', async (_case, answer, failure) => {
+    const { client, changes } = await signedInAsBruno();
+    server.use(http.post(sessionPaths.secondFactor, answer));
+
+    await expect(client.confirmSecondFactor(celularId, '000000')).resolves.toEqual({ ok: false, failure });
+    expect(changes).toEqual([]);
+  });
+
+  it('ends the session on a 401', async () => {
+    const { client, changes } = await signedInAsBruno();
+    server.use(http.post(sessionPaths.secondFactor, () => fixtureResponse(unauthorized)), http.post(sessionPaths.refresh, () => fixtureResponse(refreshNoSession)));
+
+    await expect(client.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: false, failure: 'unavailable' });
+    await vi.waitFor(() => {
+      expect(changes).toContainEqual(expect.objectContaining({ type: 'sessionEnded' }));
+    });
+  });
+
+  it('ends the session when the answer is another account’s', async () => {
+    const { client, changes } = await signedInAsBruno();
+    server.use(
+      http.post(sessionPaths.secondFactor, () =>
+        HttpResponse.json({ session: { ...verifyDefault.body.session, user: ana } }, { headers: { 'Cache-Control': 'no-store' } }),
+      ),
+    );
+
+    await expect(client.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: false, failure: 'unavailable' });
+    expect(changes).toEqual([{ type: 'accountSwitched' }]);
+    await expect(client.getAccessToken()).resolves.toBeNull();
+  });
+
+  it('answers unavailable with no session, and drops an answer that lands after «Sair»', async () => {
+    const signedOut = createTestAuthClient();
+    await expect(signedOut.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: false, failure: 'unavailable' });
+
+    const { client } = await signedInAsBruno();
+    const held = gate();
+    server.use(
+      http.post(sessionPaths.secondFactor, async () => {
+        await held.opened;
+        return HttpResponse.json(verifyDefault.body, { headers: { 'Cache-Control': 'no-store' } });
+      }),
+    );
+    const pending = client.confirmSecondFactor(celularId, mockGoodCode);
+    await client.signOut();
+    held.open();
+
+    await expect(pending).resolves.toEqual({ ok: false, failure: 'unavailable' });
+    await expect(client.getAccessToken()).resolves.toBeNull();
+  });
+
+  it('answers unavailable when the session cannot be refreshed first', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] });
+    issueShortLivedTokens(90);
+    const { client } = await signedInAsBruno();
+    failRoute(sessionPaths.refresh);
+    await vi.advanceTimersByTimeAsync(91_000);
+
+    await expect(client.confirmSecondFactor(celularId, mockGoodCode)).resolves.toEqual({ ok: false, failure: 'unavailable' });
   });
 });

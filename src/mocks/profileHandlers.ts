@@ -14,6 +14,7 @@ import photoUnusable from '../../contracts/profile/v1/photo.unusable.json';
 import legalOutdated from '../../contracts/profile/v1/legal.outdated.json';
 import profileDefault from '../../contracts/profile/v1/profile.default.json';
 import unavailable from '../../contracts/profile/v1/unavailable.json';
+import codeRequired from '../../contracts/second-factor/v1/code-required.json';
 import { newPasswordError } from '../features/auth/passwordRule';
 import { adminRoleId } from '../features/gestao/api/adminContract';
 import { profilePaths } from '../features/perfil/api/profileApi';
@@ -30,6 +31,7 @@ import {
   endMockSessionsOf,
   fixtureResponse,
   mockAccountOf,
+  mockCodeRequired,
   noContentResponse,
 } from './sessionHandlers';
 
@@ -284,6 +286,10 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
 
         if (typeof current !== 'string' || typeof next !== 'string' || current === '' || next === '') {
           return fixtureResponse(invalidInput);
+        }
+        // Supabase refuses a new password from an `aal1` session of an account with a device.
+        if (mockCodeRequired(bearerToken(request), account.id)) {
+          return fixtureResponse(codeRequired);
         }
         // The current password first, so the rule is never revealed to someone who lacks it.
         if (current === mockWrongCurrentPassword) {

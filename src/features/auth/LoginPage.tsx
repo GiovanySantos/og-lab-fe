@@ -1,10 +1,11 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { Navigate, useSearchParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { TextLink } from '../../components/TextLink';
 import { AuthLayout, RestoreFailedPanel, RestoringStatus } from './AuthLayout';
 import { privacyNoticePath, termsOfUsePath } from '../legal/legalPaths';
+import { SignInSecondFactor } from '../secondFactor/SignInSecondFactor';
 import { forgotPasswordPath } from './authPaths';
 import { LoginForm } from './LoginForm';
 import { safeRedirect } from './safeRedirect';
@@ -39,9 +40,21 @@ export function LoginPage() {
   const { state } = useSession();
   const [searchParams] = useSearchParams();
   const noticeId = useId();
+  // A sign-in made here: an admin's then passes through the second factor's step.
+  const [arrivedSignedOut] = useState(state.status !== 'signedIn');
 
   if (state.status === 'signedIn') {
-    return <Navigate to={safeRedirect(searchParams.get('voltar'))} replace />;
+    const target = safeRedirect(searchParams.get('voltar'));
+
+    if (arrivedSignedOut && state.user.isAdmin) {
+      return (
+        <AuthLayout>
+          <title>Confirme que é você · OGLAB</title>
+          <SignInSecondFactor target={target} />
+        </AuthLayout>
+      );
+    }
+    return <Navigate to={target} replace />;
   }
 
   const notice = state.status === 'signedOut' ? notices[state.reason] : null;

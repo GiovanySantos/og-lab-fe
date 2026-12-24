@@ -6,6 +6,7 @@ import type {
   EmailLinkType,
   PasswordChangeResult,
   PasswordRecoveryResult,
+  SecondFactorResult,
   SignInResult,
 } from './authClient';
 import type { SessionState } from './sessionState';
@@ -23,6 +24,8 @@ export interface SessionContextValue {
   readonly requestPasswordRecovery: (email: string, captchaToken: string) => Promise<PasswordRecoveryResult>;
   /** On success the person is signed in, with the password still to set. */
   readonly verifyEmailLink: (tokenHash: string, type: EmailLinkType) => Promise<EmailLinkResult>;
+  /** An admin's code (second factor v1); on success every query reads again at the new level. */
+  readonly confirmSecondFactor: (factorId: string, code: string) => Promise<SecondFactorResult>;
 }
 
 export const SessionContext = createContext<SessionContextValue | null>(null);

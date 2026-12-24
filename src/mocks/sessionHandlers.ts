@@ -20,11 +20,16 @@ import refreshDefault from '../../contracts/session/v1/refresh.default.json';
 import refreshNoSession from '../../contracts/session/v1/refresh.no-session.json';
 import refreshRemember from '../../contracts/session/v1/refresh.remember.json';
 import unavailable from '../../contracts/session/v1/unavailable.json';
+import codeInvalid from '../../contracts/second-factor/v1/code-invalid.json';
+import codeRequired from '../../contracts/second-factor/v1/code-required.json';
+import verifyDefault from '../../contracts/second-factor/v1/verify.default.json';
+import verifyRemember from '../../contracts/second-factor/v1/verify.remember.json';
 import { sessionPaths } from '../features/auth/authClient';
 import { newPasswordError } from '../features/auth/passwordRule';
 import { hasExactKeys } from '../lib/json';
 import { type MockAccount, anaId, brunoId, findMockAccount, findMockAccountByEmail, isMockAdmin } from './mockDirectory';
 import { type MockLinkType, consumeMockLink, sendMockLink } from './mockMailbox';
+import { confirmMockCode, mockDevicesOf } from './secondFactorStore';
 
 /**
  * `default`: no cookie at start. `expired`: every refresh and API call answers 401. `remember`
@@ -103,6 +108,8 @@ interface MockSession {
   readonly remember: boolean;
   readonly accessToken: string;
   readonly refreshToken: string;
+  /** When this session confirmed a code (`aal2`), or `null` (`aal1`); a refresh keeps it. */
+  readonly aal2At: number | null;
 }
 
 /** The cookie as the browser would hold it. The mock never touches `document.cookie`. */
@@ -113,7 +120,7 @@ let issued = 0;
 const byAccessToken = new Map<string, MockSession>();
 const byRefreshToken = new Map<string, MockSession>();
 
-function open(personId: string, remember: boolean): MockSession {
+function open(personId: string, remember: boolean, aal2At: number | null = null): MockSession {
   issued += 1;
   // Not JWT-shaped, like the fixtures', so the build scan needs no exception.
   const session: MockSession = {
@@ -121,6 +128,7 @@ function open(personId: string, remember: boolean): MockSession {
     remember,
     accessToken: `mock-access-${String(issued)}`,
     refreshToken: `mockRefresh${String(issued)}`,
+    aal2At,
   };
 
   byAccessToken.set(session.accessToken, session);
@@ -156,8 +164,8 @@ export function resetMockSessions(scenario: SessionScenario = 'default'): void {
 }
 
 /** A live session's access token, for tests that start signed in. */
-export function issueMockSession(personId: string = anaId): string {
-  return open(personId, false).accessToken;
+export function issueMockSession(personId: string = anaId, codeAt: number | null = null): string {
+  return open(personId, false, codeAt).accessToken;
 }
 
 /** Ends the session of an access token, as a logout or a deactivation does. */
@@ -179,6 +187,16 @@ export function endMockSessionsOf(personId: string, keepAccessToken: string | nu
       end(session);
     }
   }
+}
+
+/** When the session of `token` confirmed a code, `null` at `aal1`, `undefined` for no session. */
+export function mockSessionCodeAt(token: string | null): number | null | undefined {
+  return token === null ? undefined : byAccessToken.get(token)?.aal2At;
+}
+
+/** An account with a device whose session has not confirmed a code (second factor v1). */
+export function mockCodeRequired(token: string | null, personId: string): boolean {
+  return mockDevicesOf(personId).length > 0 && mockSessionCodeAt(token) === null;
 }
 
 /** The cookie the mock's browser holds now, for tests (never a real cookie). */
@@ -328,7 +346,7 @@ export function sessionHandlers(
       }
 
       end(session);
-      const rotated = open(session.personId, session.remember);
+      const rotated = open(session.personId, session.remember, session.aal2At);
       jar = rotated.refreshToken;
       return sessionAnswer(session.remember ? refreshRemember : refreshDefault, rotated, account, expiresIn);
     }),
@@ -360,6 +378,9 @@ export function sessionHandlers(
       if (!account.mustChangePassword) {
         return fixtureResponse(passwordNotRequired);
       }
+      if (mockCodeRequired(token, account.id)) {
+        return fixtureResponse(codeRequired);
+      }
       if (newPasswordError(body['newPassword']) !== undefined || /oglab|og lab/i.test(body['newPassword'])) {
         return fixtureResponse(passwordWeak);
       }
@@ -367,6 +388,35 @@ export function sessionHandlers(
       account.passwordSet = true;
       endMockSessionsOf(account.id, token);
       return fixtureResponse(passwordDefault);
+    }),
+    http.post(sessionPaths.secondFactor, async ({ request }) => {
+      const token = bearerToken(request);
+      const session = token === null ? undefined : byAccessToken.get(token);
+      const account = session === undefined ? undefined : findMockAccount(session.personId);
+
+      if (session === undefined || account?.status !== 'active' || currentScenario === 'expired') {
+        return HttpResponse.json(unauthorized.body, { status: unauthorized.status, headers: { 'Cache-Control': 'no-store' } });
+      }
+
+      const body = await readBody(request);
+
+      if (
+        !hasExactKeys(body, ['factorId', 'code']) ||
+        typeof body['factorId'] !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(body['factorId']) ||
+        typeof body['code'] !== 'string' ||
+        !/^[0-9]{6}$/.test(body['code'])
+      ) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!confirmMockCode(account.id, body['factorId'], body['code'])) {
+        return fixtureResponse(codeInvalid);
+      }
+
+      end(session);
+      const raised = open(account.id, session.remember, Date.now());
+      jar = raised.refreshToken;
+      return sessionAnswer(session.remember ? verifyRemember : verifyDefault, raised, account, expiresIn);
     }),
     http.post(sessionPaths.passwordRecovery, async ({ request }) => {
       const body = await readBody(request);

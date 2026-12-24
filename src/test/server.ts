@@ -16,6 +16,7 @@ import { partnersHandlers } from '../mocks/partnersHandlers';
 import { profileHandlers } from '../mocks/profileHandlers';
 import { publicDiariesHandlers } from '../mocks/publicDiariesHandlers';
 import { roomHandlers } from '../mocks/roomHandlers';
+import { secondFactorHandlers } from '../mocks/secondFactorHandlers';
 import { sessionHandlers } from '../mocks/sessionHandlers';
 
 export const server = setupServer(
@@ -23,6 +24,8 @@ export const server = setupServer(
   ...captchaHandlers(),
   ...legalConfigHandlers(),
   ...dataHandlers({ data: 'default' }),
+  // Before the staff routes, as in development.
+  ...secondFactorHandlers(),
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),

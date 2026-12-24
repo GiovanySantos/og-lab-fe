@@ -21,6 +21,7 @@ import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHand
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
 import { mediaHandlers } from './mediaHandlers';
 import { profileHandlers, readProfileScenario } from './profileHandlers';
+import { secondFactorHandlers } from './secondFactorHandlers';
 import {
   readEmailLinkScenario,
   readLoginScenario,
@@ -37,7 +38,7 @@ export type DevApiMode = 'mock' | 'be';
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners` and `partnerWrites` parameters then have
+ * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners` and `partnerWrites` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -64,6 +65,8 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
       recovery: readRecoveryScenario(params.get('recovery')),
       emailLink: readEmailLinkScenario(params.get('emailLink')),
     }),
+    // The second factor's own `/admin` routes (its scenario is read in `browser.ts`).
+    ...secondFactorHandlers(),
     // Before the staff routes, so `/admin/data` is never taken for another `/admin` route.
     ...dataHandlers({ data: readDataScenario(params.get('data')), session }),
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
