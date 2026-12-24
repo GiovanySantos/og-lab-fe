@@ -2,13 +2,16 @@ import { getResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
 import forbidden from '../../contracts/creator-rooms/v1/forbidden.json';
+import imageUnusable from '../../contracts/creator-rooms/v1/image-unusable.json';
 import invalidInput from '../../contracts/creator-rooms/v1/invalid-input.json';
 import notFound from '../../contracts/creator-rooms/v1/not-found.json';
 import rateLimited from '../../contracts/creator-rooms/v1/rate-limited.json';
 import unavailable from '../../contracts/creator-rooms/v1/unavailable.json';
+import uploadDefault from '../../contracts/media/v1/upload.default.json';
 import { roomPaths } from '../features/parceiros/room/roomApi';
 import { parseRoomChanges, parseRoomMessageBody, parseRoomMessagePage } from '../features/parceiros/room/roomContract';
 import { addOverride } from './accessStore';
+import { resetMockMedia } from './mediaHandlers';
 import { anaId, brunoId } from './mockDirectory';
 import { type PartnerWriteScenario, type PartnersScenario, mockPauseSpace, resetMockPartners } from './partnersHandlers';
 import { roomHandlers } from './roomHandlers';
@@ -91,6 +94,24 @@ describe('the creator rooms mock against contracts/creator-rooms/v1', () => {
     expect((await send('POST', roomPaths.reports(canalRoomId, cobaloMessage))).status).toBe(204);
     expect((await send('POST', roomPaths.reports(canalRoomId, cobaloMessage))).status).toBe(204);
     expect(mockRoomReports()[0]?.reports.map((report) => report.reporter)).toEqual(['zion', 'aninha']);
+  });
+
+  it('posts a message with a pending message image once, its text then optional, and keeps the image on edits', async () => {
+    resetMockMedia();
+    const imageId = uploadDefault.body.image.id;
+    const created = await send('POST', roomPaths.messages(canalRoomId), { text: '  ', imageId });
+    expect(created.status).toBe(201);
+    const message = parseRoomMessageBody(created.body);
+    expect(message).toMatchObject({ text: '', image: { id: imageId } });
+
+    expect(await send('POST', roomPaths.messages(canalRoomId), { text: 'De novo', imageId })).toEqual(refusedWith(imageUnusable));
+    expect(await send('POST', roomPaths.messages(canalRoomId), { text: 'x', imageId: imageId.toUpperCase() })).toEqual(refusedWith(invalidInput));
+    expect(await send('POST', roomPaths.messages(canalRoomId), { text: 'x', imageId: 3 })).toEqual(refusedWith(invalidInput));
+    expect(await send('POST', roomPaths.messages(canalRoomId), { text: 'a'.repeat(4001), imageId })).toEqual(refusedWith(invalidInput));
+
+    const edited = await send('PUT', roomPaths.message(canalRoomId, message.id), { text: 'Legenda' });
+    expect(parseRoomMessageBody(edited.body)).toMatchObject({ text: 'Legenda', image: { id: imageId } });
+    expect(parseRoomMessageBody((await send('PUT', roomPaths.message(canalRoomId, message.id), { text: '' })).body).text).toBe('');
   });
 
   it('refuses malformed input before anything else', async () => {

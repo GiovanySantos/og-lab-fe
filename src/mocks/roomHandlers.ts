@@ -1,6 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
 import forbidden from '../../contracts/creator-rooms/v1/forbidden.json';
+import imageUnusable from '../../contracts/creator-rooms/v1/image-unusable.json';
 import invalidInput from '../../contracts/creator-rooms/v1/invalid-input.json';
 import nicknameRequired from '../../contracts/creator-rooms/v1/nickname-required.json';
 import noContent from '../../contracts/creator-rooms/v1/no-content.json';
@@ -8,9 +9,11 @@ import notFound from '../../contracts/creator-rooms/v1/not-found.json';
 import rateLimited from '../../contracts/creator-rooms/v1/rate-limited.json';
 import unavailable from '../../contracts/creator-rooms/v1/unavailable.json';
 import { partnerPaths } from '../features/parceiros/api/partnerPaths';
+import type { MessageImage } from '../features/media/api/messageImage';
 import type { RoomMessage } from '../features/parceiros/room/roomContract';
-import { isRecord } from '../lib/json';
+import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
+import { mockAttachMessageImage } from './mediaHandlers';
 import { decide } from './accessStore';
 import type { MockAccount } from './mockDirectory';
 import { type MockRoomSpace, type PartnerWriteScenario, type PartnersScenario, mockRoomSpace } from './partnersHandlers';
@@ -41,6 +44,7 @@ type Route = (request: Request, reader: Reader, room: MockRoomSpace, params: Par
 const rooms = `${partnerPaths.list}/:id/messages`;
 const noStore = { 'Cache-Control': 'no-store' };
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const lowerUuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const maxBody = 16 * 1024;
 const maxText = 4000;
 
@@ -49,29 +53,57 @@ function param(params: Params, name: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** `text` (contract, «Requests»): NFC, 1 to 4000 characters after trimming, line breaks allowed. */
-async function readText(request: Request): Promise<string | null> {
+/** The body as JSON, or `null` when it is over 16 kB or not JSON. */
+async function readBody(request: Request): Promise<unknown> {
   const raw = await request.text();
 
   if (new TextEncoder().encode(raw).length > maxBody) {
     return null;
   }
-
-  let data: unknown;
-
   try {
-    data = JSON.parse(raw);
+    const data: unknown = JSON.parse(raw);
+    return data;
   } catch {
     return null;
   }
-  if (!isRecord(data) || Object.keys(data).length !== 1 || typeof data['text'] !== 'string') {
+}
+
+/**
+ * `text` (contract, «Requests»): NFC, 1 to 4000 characters after trimming, line breaks allowed;
+ * from 0 when `empty` (beside an image, readings chosen 9).
+ */
+function cleanText(value: unknown, empty: boolean): string | null {
+  if (typeof value !== 'string') {
     return null;
   }
 
-  const text = data['text'].normalize('NFC').trim();
+  const text = value.normalize('NFC').trim();
   const length = Array.from(text).length;
 
-  return length < 1 || length > maxText || /[\p{Cf}]|(?!\n)\p{Cc}/u.test(text) ? null : text;
+  return length < (empty ? 0 : 1) || length > maxText || /[\p{Cf}]|(?!\n)\p{Cc}/u.test(text) ? null : text;
+}
+
+/** An edit's `{ "text" }`, maybe empty: the route refuses an empty one on a message with no image. */
+async function readEdit(request: Request): Promise<string | null> {
+  const data = await readBody(request);
+
+  return hasExactKeys(data, ['text']) ? cleanText(data['text'], true) : null;
+}
+
+/** `{ "text" }` or `{ "text", "imageId" }` (readings chosen 9); `null` for any other body. */
+async function readPost(request: Request): Promise<{ readonly text: string; readonly imageId: string | null } | null> {
+  const data = await readBody(request);
+
+  if (hasExactKeys(data, ['text', 'imageId'])) {
+    const text = cleanText(data['text'], true);
+    const imageId = data['imageId'];
+
+    return text === null || typeof imageId !== 'string' || !lowerUuidPattern.test(imageId) ? null : { text, imageId };
+  }
+
+  const text = hasExactKeys(data, ['text']) ? cleanText(data['text'], false) : null;
+
+  return text === null ? null : { text, imageId: null };
 }
 
 /** The one query key a read takes, or `undefined` when the query is off-contract. */
@@ -98,6 +130,7 @@ function messageBody(message: StoredRoomMessage, room: MockRoomSpace, reader: Re
     author: { nickname: message.author },
     isCreator: message.author === room.owner,
     text: message.text,
+    image: message.image,
     createdAt: message.createdAt,
     editedAt: message.editedAt,
     canEdit: mine,
@@ -201,24 +234,31 @@ export function roomHandlers(scenarios: {
     http.post(
       rooms,
       guard(async (request, reader, room) => {
-        const text = await readText(request);
+        const post = await readPost(request);
 
-        if (text === null) {
+        if (post === null) {
           return fixtureResponse(invalidInput);
         }
         if (reader.nickname === null) {
           return fixtureResponse(nicknameRequired);
         }
-        return messageAnswer(mockPostRoomMessage(room.id, reader.nickname, text), room, reader, 201);
+
+        // A refused post attaches nothing: the image is attached only once every other check passed.
+        const image: MessageImage | null = post.imageId === null ? null : mockAttachMessageImage(post.imageId);
+
+        if (image === null && post.imageId !== null) {
+          return fixtureResponse(imageUnusable);
+        }
+        return messageAnswer(mockPostRoomMessage(room.id, reader.nickname, post.text, image), room, reader, 201);
       }),
     ),
     http.put(
       `${rooms}/:messageId`,
       guard(async (request, reader, room, params) => {
-        const text = await readText(request);
+        const text = await readEdit(request);
         const message = messageOf(room, params);
 
-        if (text === null) {
+        if (text === null || (text === '' && message?.image === null)) {
           return fixtureResponse(invalidInput);
         }
         if (message === undefined) {
@@ -273,6 +313,7 @@ export interface MockRoomReportEntry {
   readonly room: { readonly id: string; readonly name: string };
   readonly author: string;
   readonly text: string;
+  readonly image: MessageImage | null;
   readonly sentAt: string;
   readonly reports: readonly { readonly reporter: string; readonly at: string }[];
 }
@@ -284,7 +325,7 @@ export function mockRoomReportQueue(seeded = true): readonly MockRoomReportEntry
 
     return room === undefined
       ? []
-      : [{ messageId: message.id, room: { id: room.id, name: room.name }, author: message.author, text: message.text, sentAt: message.createdAt, reports }];
+      : [{ messageId: message.id, room: { id: room.id, name: room.name }, author: message.author, text: message.text, image: message.image, sentAt: message.createdAt, reports }];
   });
 }
 

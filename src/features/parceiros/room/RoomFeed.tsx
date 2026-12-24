@@ -10,6 +10,7 @@ import { BodyState, Chip, DayDivider, FeedArrivals, NicknameAvatar } from '../..
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { useFeedFreshness } from '../../diarios/useFeedFreshness';
 import { useFeedScroll } from '../../diarios/useFeedScroll';
+import { PhotoMark, PhotoMessageBody } from '../../media/MessagePhoto';
 import { partnerKeys } from '../api/partnersApi';
 import { roomApi, roomKeys, roomMessages, useRoomMessages } from './roomApi';
 import { type RoomMessage, isRoomRefusal } from './roomContract';
@@ -133,7 +134,11 @@ export function RoomFeed({ roomId }: { readonly roomId: string }) {
 
 /**
  * One message: the avatar and the bubble in its author's tone, «Criador» and a gold ring on the
- * creator's, and the actions the reader may use beside it, shown on hover and on focus.
+ * creator's, and the actions the reader may use beside it, shown on hover and on focus. A message
+ * with a photo is the photo itself, frameless, with only the app's rounded corners and the time
+ * over its bottom right corner, its text as a caption bubble under it (`PhotoMessageBody`, as in
+ * Diários, Discussões and Comunidade; owner, 2026-12-23); the creator's carries «Criador» over its
+ * top left corner instead of a header.
  */
 function RoomMessageRow({
   message,
@@ -143,27 +148,16 @@ function RoomMessageRow({
   readonly onAction: (action: MessageAction) => void;
 }) {
   const hasActions = message.canEdit || message.canDelete || message.canReport;
+  const { image } = message;
 
   return (
     <div tabIndex={-1} className="group relative flex items-start gap-2.5 rounded-[1.375rem] -outline-offset-2 max-md:pr-1">
       <NicknameAvatar nickname={message.author.nickname} />
-      <div
-        className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border px-4 py-2.5 ${authorTone(message.author.nickname)} ${message.isCreator ? 'border-2 border-og-gold' : 'border-transparent'}`}
-      >
-        <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
-          <span title={`@${message.author.nickname}`} className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold">
-            @{message.author.nickname}
-          </span>
-          <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
-            {formatDiaryTime(message.createdAt)}
-          </time>
-          {message.isCreator && <Chip size="sm">Criador</Chip>}
-        </p>
-        <p className="whitespace-pre-wrap wrap-anywhere">
-          {message.text}
-          {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
-        </p>
-      </div>
+      {image === null ? (
+        <MessageBubble message={message} />
+      ) : (
+        <PhotoMessageBody message={{ ...message, image }} marks={message.isCreator ? <PhotoMark>Criador</PhotoMark> : undefined} />
+      )}
       {hasActions && (
         <div className="flex flex-none gap-1 rounded-[1.125rem] opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 max-md:absolute max-md:top-0.5 max-md:right-1 max-md:bg-forest-green [@media(hover:none)]:pointer-events-none [@media(hover:none)]:group-focus-within:pointer-events-auto forced-colors:opacity-100">
           {message.canEdit && (
@@ -201,6 +195,29 @@ function RoomMessageRow({
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+/** A message with no photo: its bubble, in its author's tone, with a gold ring when the creator wrote it. */
+function MessageBubble({ message }: { readonly message: RoomMessage }) {
+  return (
+    <div
+      className={`min-w-0 max-w-[min(40rem,100%)] rounded-[1.375rem] border px-4 py-2.5 ${authorTone(message.author.nickname)} ${message.isCreator ? 'border-2 border-og-gold' : 'border-transparent'}`}
+    >
+      <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+        <span title={`@${message.author.nickname}`} className="max-w-full min-w-0 truncate text-[0.9375rem] font-semibold">
+          @{message.author.nickname}
+        </span>
+        <time dateTime={message.createdAt} className="text-[0.8125rem] text-green-gray">
+          {formatDiaryTime(message.createdAt)}
+        </time>
+        {message.isCreator && <Chip size="sm">Criador</Chip>}
+      </p>
+      <p className="whitespace-pre-wrap wrap-anywhere">
+        {message.text}
+        {message.editedAt !== null && <span className="text-[0.8125rem] text-green-gray"> (editada)</span>}
+      </p>
     </div>
   );
 }

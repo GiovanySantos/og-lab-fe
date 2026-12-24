@@ -456,7 +456,7 @@ function roomEntry(report: MockRoomReportEntry): MessageReportEntry {
     room: report.room,
     author: { ...authorAccount(report.author), nickname: report.author },
     text: report.text,
-    image: null,
+    image: report.image,
     sentAt: report.sentAt,
     firstReportedAt: times[0] ?? report.sentAt,
     lastReportedAt: times.at(-1) ?? report.sentAt,
