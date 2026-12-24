@@ -37,8 +37,13 @@ export const roomApi = {
     requestJson('GET', withQuery(roomPaths.messages(id), { before }), { parse: parseRoomMessagePage, signal }),
   changes: (id: string, since: string | null, signal: AbortSignal): Promise<FeedChanges<RoomMessage>> =>
     requestJson('GET', withQuery(roomPaths.changes(id), { since }), { parse: parseRoomChanges, signal }),
-  send: (id: string, text: string): Promise<RoomMessage> =>
-    requestJson('POST', roomPaths.messages(id), { body: { text }, parse: parseRoomMessageBody, signal: writeSignal() }),
+  /** `{ text }`, or `{ text, imageId }` with a photo already sent (readings chosen 9). */
+  send: (id: string, text: string, imageId: string | null = null): Promise<RoomMessage> =>
+    requestJson('POST', roomPaths.messages(id), {
+      body: imageId === null ? { text } : { text, imageId },
+      parse: parseRoomMessageBody,
+      signal: writeSignal(),
+    }),
   edit: (id: string, messageId: string, text: string): Promise<RoomMessage> =>
     requestJson('PUT', roomPaths.message(id, messageId), { body: { text }, parse: parseRoomMessageBody, signal: writeSignal() }),
   remove: (id: string, messageId: string): Promise<null> =>

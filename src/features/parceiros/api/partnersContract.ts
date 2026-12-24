@@ -359,7 +359,8 @@ function parseLastMessage(value: unknown): LastMessage | null {
   if (value === null) {
     return null;
   }
-  if (!hasExactKeys(value, ['text', 'createdAt']) || !isText(value['text']) || !isInstant(value['createdAt'])) {
+  // `""` when the room's newest message is only a photo (creator rooms v1, readings chosen 9).
+  if (!hasExactKeys(value, ['text', 'createdAt']) || typeof value['text'] !== 'string' || !isInstant(value['createdAt'])) {
     throw new PartnersContractError('A last message without exactly a «text» and a «createdAt»');
   }
   return { text: value['text'], createdAt: value['createdAt'] };

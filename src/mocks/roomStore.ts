@@ -2,6 +2,7 @@ import messagesDefault from '../../contracts/creator-rooms/v1/messages.default.j
 import overviewDefault from '../../contracts/partners/v1/overview.default.json';
 import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import { parseReports } from '../features/gestao/reports/reportsContract';
+import type { MessageImage } from '../features/media/api/messageImage';
 import { parseOverviewBody } from '../features/parceiros/api/partnersContract';
 
 /**
@@ -16,6 +17,8 @@ export interface StoredRoomMessage {
   /** The author's nickname. */
   readonly author: string;
   text: string;
+  /** The message's one image, which never changes (contract, readings chosen 9). */
+  readonly image: MessageImage | null;
   readonly createdAt: string;
   editedAt: string | null;
 }
@@ -53,11 +56,12 @@ function seed(empty: boolean): RoomState {
     return state;
   }
 
-  const fixture = messagesDefault.body.messages.map(({ id, author, text, createdAt, editedAt }) => ({
+  const fixture = messagesDefault.body.messages.map(({ id, author, text, image, createdAt, editedAt }) => ({
     id,
     roomId: canalRoomId,
     author: author.nickname,
     text,
+    image,
     createdAt,
     editedAt,
   }));
@@ -69,6 +73,7 @@ function seed(empty: boolean): RoomState {
       roomId: lauraSummary.id,
       author: lauraNickname,
       text: lauraSummary.lastMessage.text,
+      image: null,
       createdAt: lauraSummary.lastMessage.createdAt,
       editedAt: null,
     });
@@ -187,11 +192,11 @@ function mockId(): string {
 }
 
 /** A new message, a millisecond after the room's newest so the order holds within one clock tick. */
-export function mockPostRoomMessage(roomId: string, author: string, text: string): StoredRoomMessage {
+export function mockPostRoomMessage(roomId: string, author: string, text: string, image: MessageImage | null = null): StoredRoomMessage {
   const newest = mockRoomMessages(roomId).at(-1);
   const now = Date.now();
   const createdAt = new Date(newest === undefined ? now : Math.max(now, Date.parse(newest.createdAt) + 1)).toISOString();
-  const message: StoredRoomMessage = { id: mockId(), roomId, author, text, createdAt, editedAt: null };
+  const message: StoredRoomMessage = { id: mockId(), roomId, author, text, image, createdAt, editedAt: null };
 
   state.messages.push(message);
   touch(state, message);
@@ -253,7 +258,7 @@ export function mockRoomReports(seeded = true): readonly MockRoomReport[] {
   });
 }
 
-/** Tests: a message another member posts, behind the page's back. */
-export function mockRoomPostAs(roomId: string, author: string, text: string): string {
-  return mockPostRoomMessage(roomId, author, text).id;
+/** Tests: a message another member posts, behind the page's back, maybe with an image. */
+export function mockRoomPostAs(roomId: string, author: string, text: string, image: MessageImage | null = null): string {
+  return mockPostRoomMessage(roomId, author, text, image).id;
 }

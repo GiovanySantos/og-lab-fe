@@ -1,6 +1,8 @@
 import { HttpError, isContractError } from '../../../lib/httpErrors';
 import { hasExactKeys } from '../../../lib/json';
+import { imageUnusableMessage } from '../../diarios/api/diariesContract';
 import { type FeedChanges, isCursor, isInstant, parseFeedChanges } from '../../diarios/api/diaryFields';
+import { type MessageImage, readMessageImage } from '../../media/api/messageImage';
 
 /*
  * The runtime validator of `contracts/creator-rooms/v1/`: the room of a creator's space in
@@ -18,7 +20,10 @@ export interface RoomMessage {
   readonly author: { readonly nickname: string };
   /** The space's owner wrote it. */
   readonly isCreator: boolean;
+  /** `""` for a message that is only an image. */
   readonly text: string;
+  /** The message's one image, or `null` (readings chosen 9). */
+  readonly image: MessageImage | null;
   readonly createdAt: string;
   readonly editedAt: string | null;
   readonly canEdit: boolean;
@@ -32,18 +37,22 @@ export interface RoomMessagePage {
   readonly nextBefore: string | null;
 }
 
-const messageKeys = ['id', 'author', 'isCreator', 'text', 'createdAt', 'editedAt', 'canEdit', 'canDelete', 'canReport'] as const;
+const messageKeys = ['id', 'author', 'isCreator', 'text', 'image', 'createdAt', 'editedAt', 'canEdit', 'canDelete', 'canReport'] as const;
 const flagKeys = ['isCreator', 'canEdit', 'canDelete', 'canReport'] as const;
 
 export function parseRoomMessage(value: unknown): RoomMessage {
   if (!hasExactKeys(value, messageKeys)) {
-    throw new RoomContractError('A room message without exactly its nine keys');
+    throw new RoomContractError('A room message without exactly its ten keys');
   }
 
   const { id, author, text, createdAt, editedAt } = value;
+  const image = readMessageImage(value['image']);
 
-  if (typeof id !== 'string' || id === '' || typeof text !== 'string' || text === '') {
+  if (typeof id !== 'string' || id === '' || typeof text !== 'string') {
     throw new RoomContractError('A room message whose id or text is off-contract');
+  }
+  if (image === undefined || (text === '' && image === null)) {
+    throw new RoomContractError('A room message whose image is off-contract, or with neither text nor image');
   }
   if (!hasExactKeys(author, ['nickname']) || typeof author['nickname'] !== 'string' || author['nickname'] === '') {
     throw new RoomContractError('A room message without exactly a «nickname» for its author');
@@ -59,6 +68,7 @@ export function parseRoomMessage(value: unknown): RoomMessage {
     author: { nickname: author['nickname'] },
     isCreator: value['isCreator'] === true,
     text,
+    image,
     createdAt,
     editedAt,
     canEdit: value['canEdit'] === true,
@@ -86,7 +96,7 @@ export function parseRoomChanges(data: unknown): FeedChanges<RoomMessage> {
   return parseFeedChanges(data, parseRoomMessage);
 }
 
-/** `message.created.json`, `message.default.json`: `{ "message": … }`. */
+/** `message.created.json`, `message.created-image.json`, `message.default.json`: `{ "message": … }`. */
 export function parseRoomMessageBody(data: unknown): RoomMessage {
   if (!hasExactKeys(data, ['message'])) {
     throw new RoomContractError('A room message body without exactly the key «message»');
@@ -110,6 +120,7 @@ export const roomRefusals = {
   notFound: { status: 404, error: 'Room or message not found.' },
   forbidden: { status: 403, error: 'This account cannot do that in this room.' },
   nicknameRequired: { status: 409, error: 'This account needs a nickname first.' },
+  imageUnusable: { status: 422, error: 'The image cannot be attached.' },
 } as const;
 
 export type RoomRefusal = keyof typeof roomRefusals;
@@ -125,6 +136,7 @@ export const roomFailureTexts = {
   nicknameRequired: 'Escolha seu @apelido no Início antes de escrever na sala.',
   forbidden: 'Sua conta não pode fazer isso nesta sala.',
   invalid: 'A mensagem não foi aceita. Confira o texto.',
+  imageUnusable: imageUnusableMessage,
   rateLimited: 'Muitas ações seguidas. Aguarde um minuto e tente de novo.',
   unavailable: 'Não foi possível concluir agora. Tente de novo em instantes.',
 } as const;
@@ -142,6 +154,9 @@ export function roomFailureMessage(error: unknown): string {
   if (isRoomRefusal(error, 'forbidden')) {
     return roomFailureTexts.forbidden;
   }
+  if (isRoomRefusal(error, 'imageUnusable')) {
+    return roomFailureTexts.imageUnusable;
+  }
   if (error instanceof HttpError && error.status === 400) {
     return roomFailureTexts.invalid;
   }
@@ -157,6 +172,7 @@ export const roomSendFailures = {
   nicknameRequired: 'Escolha seu @apelido no Início.',
   forbidden: 'Sua conta não pode escrever aqui.',
   invalid: 'A mensagem não foi aceita. Confira o texto.',
+  imageUnusable: imageUnusableMessage,
   rateLimited: 'Muitas mensagens seguidas. Aguarde um minuto.',
   unavailable: 'Não foi possível enviar. Tente de novo.',
 } as const;
@@ -170,6 +186,9 @@ export function roomSendFailure(error: unknown): string {
   }
   if (isRoomRefusal(error, 'forbidden')) {
     return roomSendFailures.forbidden;
+  }
+  if (isRoomRefusal(error, 'imageUnusable')) {
+    return roomSendFailures.imageUnusable;
   }
   if (error instanceof HttpError && error.status === 400) {
     return roomSendFailures.invalid;

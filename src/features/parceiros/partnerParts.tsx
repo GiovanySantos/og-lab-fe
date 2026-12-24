@@ -92,7 +92,15 @@ export function PartnerRow({ partner }: { readonly partner: PartnerSummary }) {
       <PartnerImage name={partner.name} imageUrl={partner.imageUrl} size="sm" />
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="text-[0.9375rem] font-semibold wrap-break-word">{partner.name}</span>
-        <span className="truncate text-[0.8125rem] text-off-white/80">{last === null ? partner.headline : last.text}</span>
+        {last?.text === '' ? (
+          // The room's newest message is only a photo: its text is empty (creator rooms v1, readings chosen 9).
+          <span className="inline-flex items-center gap-1 text-[0.8125rem] text-off-white/80">
+            <DiaryIcon name="image" size={16} />
+            Foto
+          </span>
+        ) : (
+          <span className="truncate text-[0.8125rem] text-off-white/80">{last === null ? partner.headline : last.text}</span>
+        )}
       </span>
       {last !== null && (
         <span className="shrink-0 text-xs text-off-white/70">

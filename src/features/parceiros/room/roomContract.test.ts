@@ -4,8 +4,10 @@ import changesDefault from '../../../../contracts/creator-rooms/v1/changes.defau
 import changesNone from '../../../../contracts/creator-rooms/v1/changes.none.json';
 import changesReset from '../../../../contracts/creator-rooms/v1/changes.reset.json';
 import forbidden from '../../../../contracts/creator-rooms/v1/forbidden.json';
+import imageUnusable from '../../../../contracts/creator-rooms/v1/image-unusable.json';
 import invalidInput from '../../../../contracts/creator-rooms/v1/invalid-input.json';
 import messageCreated from '../../../../contracts/creator-rooms/v1/message.created.json';
+import messageCreatedImage from '../../../../contracts/creator-rooms/v1/message.created-image.json';
 import messageDefault from '../../../../contracts/creator-rooms/v1/message.default.json';
 import messagesDefault from '../../../../contracts/creator-rooms/v1/messages.default.json';
 import messagesEmpty from '../../../../contracts/creator-rooms/v1/messages.empty.json';
@@ -62,6 +64,8 @@ describe('the creator rooms contract v1', () => {
     expect(parseRoomChanges(changesReset.body).reset).toBe(true);
     expect(parseRoomMessageBody(messageCreated.body)).toMatchObject({ author: { nickname: 'aninha' }, canEdit: true });
     expect(parseRoomMessageBody(messageDefault.body).editedAt).not.toBeNull();
+    expect(page.messages.map((item) => item.image)).toEqual([null, null, null, { id: 'd4f6a8c0-5e7b-4c9d-8f1a-3b5d7f9e2c6b', width: 2048, height: 1536 }]);
+    expect(parseRoomMessageBody(messageCreatedImage.body)).toMatchObject({ text: '', image: { width: 1536, height: 2048 } });
     expect(parseRoomNoContent(null)).toBeNull();
     expect(noContent.status).toBe(204);
   });
@@ -69,7 +73,11 @@ describe('the creator rooms contract v1', () => {
   it.each([
     ['an extra key', { ...message, likes: 0 }],
     ['an empty id', { ...message, id: '' }],
-    ['an empty text', { ...message, text: '' }],
+    ['an empty text and no image', { ...message, text: '' }],
+    ['a text that is not a string', { ...message, text: null }],
+    ['an image with an upper-case id', { ...message, image: { id: 'D4F6A8C0-5E7B-4C9D-8F1A-3B5D7F9E2C6B', width: 2, height: 2 } }],
+    ['an image too large', { ...message, image: { id: 'd4f6a8c0-5e7b-4c9d-8f1a-3b5d7f9e2c6b', width: 4097, height: 2 } }],
+    ['no image key', { ...message, image: undefined }],
     ['an author with more than a nickname', { ...message, author: { nickname: 'x', accountId: 'y' } }],
     ['an empty nickname', { ...message, author: { nickname: '' } }],
     ['a date that is not an instant', { ...message, createdAt: 'ontem' }],
@@ -91,12 +99,14 @@ describe('the creator rooms contract v1', () => {
     expect(roomRefusals.notFound.error).toBe(notFound.body.error);
     expect(roomRefusals.forbidden.error).toBe(forbidden.body.error);
     expect(roomRefusals.nicknameRequired.error).toBe(nicknameRequired.body.error);
+    expect(roomRefusals.imageUnusable.error).toBe(imageUnusable.body.error);
+    expect(imageUnusable.status).toBe(roomRefusals.imageUnusable.status);
     expect(isRoomRefusal(refusal(notFound), 'notFound')).toBe(true);
     expect(isRoomRefusal(refusal(forbidden), 'notFound')).toBe(false);
   });
 
   it('words every failure in pt-BR, each with room kept for it', () => {
-    const fixtures = [notFound, nicknameRequired, forbidden, invalidInput, rateLimited, unavailable];
+    const fixtures = [notFound, nicknameRequired, forbidden, invalidInput, imageUnusable, rateLimited, unavailable];
 
     expect(fixtures.map((fixture) => roomFailureMessage(refusal(fixture)))).toEqual([...roomFailureMessages]);
     expect(roomFailureMessage(new Error('offline'))).toBe(roomFailureTexts.unavailable);

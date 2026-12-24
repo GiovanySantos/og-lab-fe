@@ -48,7 +48,8 @@ export function EditRoomMessageDialog({ roomId, message, onClose }: RoomMessageD
       onSubmit={(form) => {
         const value = form.get('text');
         const text = typeof value === 'string' ? value : '';
-        const refused = messageTextError(text);
+        // Beside a photo the text may be left empty (contract, readings chosen 9).
+        const refused = messageTextError(text, message.image !== null);
 
         save.reset();
         flushSync(() => {

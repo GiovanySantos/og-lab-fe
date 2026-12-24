@@ -6,7 +6,7 @@ interface MessageReportBase {
   readonly messageId: string;
   readonly author: { readonly accountId: string; readonly nickname: string; readonly isAdmin: boolean };
   readonly text: string;
-  /** The reported message's image, or `null`; always `null` for a room's (readings chosen 19). */
+  /** The reported message's image, or `null` (readings chosen 19). */
   readonly image: MessageImage | null;
   readonly sentAt: string;
   readonly firstReportedAt: string;
