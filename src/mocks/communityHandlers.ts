@@ -1,9 +1,12 @@
 import { HttpResponse, http } from 'msw';
 
 import forbidden from '../../contracts/community/v1/forbidden.json';
+import groupTaken from '../../contracts/community/v1/group-taken.json';
 import imageUnusable from '../../contracts/community/v1/image-unusable.json';
 import invalidInput from '../../contracts/community/v1/invalid-input.json';
+import managedTabDeleted from '../../contracts/community/v1/managed-tab.deleted.json';
 import messagesDefault from '../../contracts/community/v1/messages.default.json';
+import nameTaken from '../../contracts/community/v1/name-taken.json';
 import nicknameRequired from '../../contracts/community/v1/nickname-required.json';
 import noContent from '../../contracts/community/v1/no-content.json';
 import notFound from '../../contracts/community/v1/not-found.json';
@@ -16,7 +19,7 @@ import unavailable from '../../contracts/community/v1/unavailable.json';
 import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
 import type { AccessAction } from '../features/access/accessContract';
 import { communityPaths } from '../features/comunidade/api/communityPaths';
-import type { CommunityMessage, CommunityTab } from '../features/comunidade/api/communityContract';
+import { type CommunityMessage, type CommunityTab, type ManagedTab, slugOf } from '../features/comunidade/api/communityContract';
 import { parseReports } from '../features/gestao/reports/reportsContract';
 import type { MessageImage } from '../features/media/api/messageImage';
 import { hasExactKeys } from '../lib/json';
@@ -24,8 +27,9 @@ import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
 import { mockPinnedDiscussionCount } from './discussionsHandlers';
 import { mockAttachMessageImage } from './mediaHandlers';
-import { type MockAccount, anaId } from './mockDirectory';
+import { type MockAccount, anaId, isMockAdmin } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
+import { refuseBySecondFactor } from './secondFactorGate';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf, noContentResponse } from './sessionHandlers';
 
 /**
@@ -72,6 +76,11 @@ interface StoredMessage {
 interface State {
   /** `empty`: the tabs exist, but none is open to the reader's view. */
   hidden: boolean;
+  /** The groups and tabs in their order: the seeded ones, then the admins' (readings chosen 12). */
+  groups: { readonly id: string; readonly name: string }[];
+  tabs: StoredTab[];
+  /** The archived tabs' ids (readings chosen 13). */
+  archived: Set<string>;
   messages: StoredMessage[];
   /** When each account last read each tab, as `${accountId}:${tabId}`. */
   reads: Map<string, string>;
@@ -88,7 +97,7 @@ interface State {
 }
 
 /** The twelve tabs and three groups og-lab-be's migration seeds, in order (readings chosen 2). */
-const tabs: readonly StoredTab[] = tabsDefault.body.tabs.map(({ id, name, description, group }) => ({ id, name, description, group }));
+const seededTabs: readonly StoredTab[] = tabsDefault.body.tabs.map(({ id, name, description, group }) => ({ id, name, description, group }));
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 
@@ -121,6 +130,9 @@ function lastMessagesOfFixture(): StoredMessage[] {
 function seed(scenario: CommunityScenario): State {
   const state: State = {
     hidden: scenario === 'empty',
+    groups: seededTabs.flatMap((tab, index) => (seededTabs.findIndex((item) => item.group.id === tab.group.id) === index ? [tab.group] : [])),
+    tabs: [...seededTabs],
+    archived: new Set(),
     messages: [],
     reads: new Map(),
     pins: new Map(),
@@ -210,7 +222,10 @@ interface Reader {
   readonly nickname: string | null;
 }
 
-const can = (reader: Reader, tabId: string, action: AccessAction) => !state.hidden && decide(reader.account.id, `comunidade.${tabId}`, action).allowed;
+/** An archived tab: `view` for admins alone, nothing else for anyone (readings chosen 13). */
+const can = (reader: Reader, tabId: string, action: AccessAction) =>
+  !state.hidden &&
+  (state.archived.has(tabId) ? action === 'view' && isMockAdmin(reader.account) : decide(reader.account.id, `comunidade.${tabId}`, action).allowed);
 
 const weekMs = 7 * 24 * 60 * 60 * 1000;
 
@@ -356,6 +371,71 @@ function removeMessage(message: StoredMessage, by: string, reason: string): void
   closeReports(message.id);
 }
 
+function managedBody(tab: StoredTab): ManagedTab {
+  const inTab = state.messages.filter((item) => item.tabId === tab.id);
+
+  return {
+    id: tab.id,
+    name: tab.name,
+    description: tab.description,
+    group: tab.group,
+    archived: state.archived.has(tab.id),
+    messageCount: inTab.length,
+    imageCount: inTab.filter((item) => item.image !== null).length,
+  };
+}
+
+/** A new tab's input (readings chosen 12): its name, description and place, or `null` when off-contract. */
+async function readNewTab(
+  request: Request,
+): Promise<{ readonly name: string; readonly description: string; readonly groupId: string | null; readonly groupName: string | null } | null> {
+  const data: unknown = await request.json().catch(() => null);
+  const byId = hasExactKeys(data, ['name', 'description', 'groupId']);
+
+  if (!byId && !hasExactKeys(data, ['name', 'description', 'groupName'])) {
+    return null;
+  }
+
+  const name = cleanOne(data['name'], 1, 40, false);
+  const description = typeof data['description'] === 'string' && data['description'].trim() === '' ? '' : cleanOne(data['description'], 1, 300, false);
+  const groupId = byId && typeof data['groupId'] === 'string' && slugPattern.test(data['groupId']) ? data['groupId'] : null;
+  const groupName = byId ? null : cleanOne(data['groupName'], 1, 60, false);
+
+  if (name === null || slugOf(name) === '' || description === null || (byId ? groupId === null : groupName === null || slugOf(groupName) === '')) {
+    return null;
+  }
+  return { name, description, groupId, groupName };
+}
+
+/** Deletes a tab and every trace of it: messages, reads, pins, reports, versions, an emptied group (readings chosen 12). */
+function deleteTab(tabId: string): void {
+  const gone = new Set(state.messages.filter((item) => item.tabId === tabId).map((item) => item.id));
+  const tab = state.tabs.find((item) => item.id === tabId);
+
+  state.messages = state.messages.filter((item) => item.tabId !== tabId);
+  for (const messageId of gone) {
+    closeReports(messageId);
+    state.messageVersions.delete(messageId);
+  }
+  for (const key of [...state.reads.keys()].filter((item) => item.endsWith(`:${tabId}`))) {
+    state.reads.delete(key);
+  }
+  for (const [account, pinned] of state.pins) {
+    state.pins.set(
+      account,
+      pinned.filter((id) => id !== tabId),
+    );
+  }
+  state.feedVersions.delete(tabId);
+  state.deletions = state.deletions.filter((item) => item.tabId !== tabId);
+  state.removals = state.removals.filter((item) => !gone.has(item.messageId));
+  state.archived.delete(tabId);
+  state.tabs = state.tabs.filter((item) => item.id !== tabId);
+  if (tab !== undefined && !state.tabs.some((item) => item.group.id === tab.group.id)) {
+    state.groups = state.groups.filter((group) => group.id !== tab.group.id);
+  }
+}
+
 /**
  * The routes of `contracts/community/v1/` over an in-memory store, for development and tests.
  * Access is decided by the access mock (`accessStore.ts`) on each tab's page, as og-lab-be does.
@@ -408,7 +488,7 @@ export function communityHandlers(scenarios: {
       return fixtureResponse(invalidInput);
     }
 
-    const tab = tabs.find((item) => item.id === id);
+    const tab = state.tabs.find((item) => item.id === id);
 
     return tab === undefined || !can(reader, tab.id, 'view') ? fixtureResponse(notFound) : tab;
   };
@@ -440,11 +520,129 @@ export function communityHandlers(scenarios: {
   const tabPath = `${communityPaths.tabs}/:tabId`;
   const messagePath = `${tabPath}/messages/:messageId`;
 
+  /** The admins' routes: the member's checks, then the admin role and the second factor (readings chosen 12). */
+  const adminGuard =
+    (route: (request: Request, params: Params) => Response | Promise<Response>) =>
+    async ({ request, params }: { readonly request: Request; readonly params: Params }) => {
+      if (scenarios.community === 'error') {
+        return fixtureResponse(unavailable);
+      }
+
+      const refused = await refuseRequest(request, scenarios.session === 'expired', mockAccessCheck);
+
+      if (refused !== null) {
+        return refused;
+      }
+      if (request.method !== 'GET' && request.headers.get('Sec-Fetch-Site') === 'cross-site') {
+        return fixtureResponse(forbidden);
+      }
+
+      const account = mockAccountOf(bearerToken(request));
+
+      if (account === null || !isMockAdmin(account) || (request.method !== 'GET' && writes === 'forbidden')) {
+        return fixtureResponse(forbidden);
+      }
+
+      const secondFactor = refuseBySecondFactor(bearerToken(request), account.id);
+
+      if (secondFactor !== null) {
+        return secondFactor;
+      }
+      if (request.method !== 'GET' && writes === 'rate-limited') {
+        return fixtureResponse(rateLimited);
+      }
+      if (request.method !== 'GET' && writes === 'error') {
+        return fixtureResponse(unavailable);
+      }
+      return route(request, params);
+    };
+
+  /** The tab of an admin's path, archived ones included, or the answer that refuses it. */
+  const managedTab = (params: Params): StoredTab | Response => {
+    const id = param(params, 'tabId');
+
+    if (!slugPattern.test(id)) {
+      return fixtureResponse(invalidInput);
+    }
+    return state.tabs.find((item) => item.id === id) ?? fixtureResponse(notFound);
+  };
+
+  const managedAnswer = (tab: StoredTab, status = 200) => HttpResponse.json({ tab: managedBody(tab) }, { status, headers: noStore });
+
   return [
+    http.get(
+      communityPaths.managed,
+      adminGuard(() => HttpResponse.json({ groups: state.groups, tabs: state.tabs.map(managedBody) }, { headers: noStore })),
+    ),
+    http.post(
+      communityPaths.managed,
+      adminGuard(async (request) => {
+        const input = await readNewTab(request);
+
+        if (input === null) {
+          return fixtureResponse(invalidInput);
+        }
+
+        const id = slugOf(input.name);
+        const group =
+          input.groupId === null ? { id: slugOf(input.groupName ?? ''), name: input.groupName ?? '' } : state.groups.find((item) => item.id === input.groupId);
+
+        if (group === undefined) {
+          return fixtureResponse(notFound);
+        }
+        if (state.tabs.some((item) => item.id === id)) {
+          return fixtureResponse(nameTaken);
+        }
+        if (input.groupId === null && state.groups.some((item) => item.id === group.id)) {
+          return fixtureResponse(groupTaken);
+        }
+
+        const tab: StoredTab = { id, name: input.name, description: input.description, group };
+        const last = state.tabs.findLastIndex((item) => item.group.id === group.id);
+
+        if (input.groupId === null) {
+          state.groups.push(group);
+        }
+        state.tabs.splice(last === -1 ? state.tabs.length : last + 1, 0, tab);
+        return managedAnswer(tab, 201);
+      }),
+    ),
+    http.put(
+      `${communityPaths.managed}/:tabId/archived`,
+      adminGuard(async (request, params) => {
+        const archived = (await readJson(request, ['archived']))?.['archived'];
+        const tab = managedTab(params);
+
+        if (tab instanceof Response) {
+          return tab;
+        }
+        if (typeof archived !== 'boolean') {
+          return fixtureResponse(invalidInput);
+        }
+        if (archived) {
+          state.archived.add(tab.id);
+        } else {
+          state.archived.delete(tab.id);
+        }
+        return managedAnswer(tab);
+      }),
+    ),
+    http.delete(
+      `${communityPaths.managed}/:tabId`,
+      adminGuard((_request, params) => {
+        const tab = managedTab(params);
+
+        if (tab instanceof Response) {
+          return tab;
+        }
+        deleteTab(tab.id);
+        return noContentResponse(managedTabDeleted);
+      }),
+    ),
     http.get(
       communityPaths.tabs,
       guard((_request, reader) =>
-        HttpResponse.json({ tabs: tabs.filter((tab) => can(reader, tab.id, 'view')).map((tab) => tabBody(tab, reader)) }, { headers: noStore }),
+        HttpResponse.json({ tabs: state.tabs.filter((tab) => can(reader, tab.id, 'view')).map((tab) => tabBody(tab, reader)) }, { headers: noStore }),
       ),
     ),
     http.get(
@@ -452,7 +650,7 @@ export function communityHandlers(scenarios: {
       guard((_request, reader) => {
         const pinned = [...(state.pins.get(reader.account.id) ?? [])]
           .reverse()
-          .map((id) => tabs.find((tab) => tab.id === id))
+          .map((id) => state.tabs.find((tab) => tab.id === id))
           .filter((tab): tab is StoredTab => tab !== undefined && can(reader, tab.id, 'view'));
 
         return HttpResponse.json({ tabs: pinned.map((tab) => tabBody(tab, reader)) }, { headers: noStore });
@@ -632,7 +830,7 @@ export function communityHandlers(scenarios: {
         if (text === null) {
           return fixtureResponse(invalidInput);
         }
-        if (message.author !== reader.nickname || message.removal !== null) {
+        if (message.author !== reader.nickname || message.removal !== null || state.archived.has(message.tabId)) {
           return fixtureResponse(forbidden);
         }
         if (message.text !== text) {
@@ -654,7 +852,7 @@ export function communityHandlers(scenarios: {
 
         const [tab, message] = found;
 
-        if (message.author !== reader.nickname || message.removal !== null) {
+        if (message.author !== reader.nickname || message.removal !== null || state.archived.has(tab.id)) {
           return fixtureResponse(forbidden);
         }
         const version = (state.feedVersions.get(tab.id) ?? 0) + 1;
@@ -763,7 +961,7 @@ export function mockCommunityReportQueue(seeded = true): readonly MockCommunityR
   }
   return [...byMessage.entries()].flatMap(([messageId, reports]) => {
     const message = state.messages.find((item) => item.id === messageId);
-    const tab = tabs.find((item) => item.id === message?.tabId);
+    const tab = state.tabs.find((item) => item.id === message?.tabId);
 
     return message === undefined || tab === undefined || message.removal !== null
       ? []

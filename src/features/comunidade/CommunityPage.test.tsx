@@ -369,7 +369,7 @@ describe('Comunidade, side by side', () => {
     renderRoute(tabPath('nada'));
     const tile = await screen.findByRole('region', { name: 'Aba' });
 
-    expect(await within(tile).findByText('Esta aba não existe ou não está aberta para a sua conta.')).toBeInTheDocument();
+    expect(await within(tile).findByText('Essa aba não está mais disponível.')).toBeInTheDocument();
     expect(document.title).toBe('Comunidade · OGLAB');
   });
 
@@ -434,7 +434,7 @@ describe('Comunidade on a phone', () => {
     expect(within(loading).getByRole('link', { name: 'Comunidade' })).toHaveAttribute('href', comunidadePath);
     const gone = await screen.findByRole('region', { name: 'Aba' });
     expect(within(gone).getByRole('link', { name: 'Comunidade' })).toHaveAttribute('href', comunidadePath);
-    expect(within(gone).getByText('Escolha outra aba na lista.')).toBeInTheDocument();
+    expect(within(gone).getByRole('link', { name: 'Voltar para a lista' })).toBeInTheDocument();
   });
 });
 
@@ -480,7 +480,7 @@ describe('a community feed over time', () => {
     act(() => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
-    expect(await screen.findByText('Esta aba não existe ou não está aberta para a sua conta.')).toBeInTheDocument();
+    expect(await screen.findByText('Essa aba não está mais disponível.')).toBeInTheDocument();
     expect(within(tile).queryByRole('region', { name: 'Mensagens' })).not.toBeInTheDocument();
   });
 

@@ -246,6 +246,77 @@ export function parseCommunityChanges(data: unknown): CommunityFeedChanges {
   };
 }
 
+/** A tab as the admins manage it (readings chosen 12 and 13): archived ones included. */
+export interface ManagedTab {
+  readonly id: string;
+  readonly name: string;
+  readonly description: string;
+  readonly group: TabGroup;
+  readonly archived: boolean;
+  /** Its messages, removed ones included. */
+  readonly messageCount: number;
+  /** The images its messages still carry. */
+  readonly imageCount: number;
+}
+
+/** `managed.default.json`: every group and every tab, in their order. */
+export interface ManagedTabs {
+  readonly groups: readonly TabGroup[];
+  readonly tabs: readonly ManagedTab[];
+}
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+
+const managedKeys = ['id', 'name', 'description', 'group', 'archived', 'messageCount', 'imageCount'] as const;
+
+export function parseManagedTab(value: unknown): ManagedTab {
+  if (!hasExactKeys(value, managedKeys)) {
+    throw new CommunityContractError('A managed tab without exactly its seven keys');
+  }
+
+  const { id, name, description, archived, messageCount, imageCount } = value;
+
+  if (!isTabId(id) || !isText(name) || typeof description !== 'string') {
+    throw new CommunityContractError('A managed tab whose id or names are off-contract');
+  }
+  if (typeof archived !== 'boolean' || !isCount(messageCount) || !isCount(imageCount)) {
+    throw new CommunityContractError('A managed tab whose flag or counts are off-contract');
+  }
+  return { id, name, description, group: parseGroup(value['group']), archived, messageCount, imageCount };
+}
+
+/** `managed.default.json`: `{ "groups": [...], "tabs": [...] }`. */
+export function parseManagedTabs(data: unknown): ManagedTabs {
+  if (!hasExactKeys(data, ['groups', 'tabs'])) {
+    throw new CommunityContractError('A managed tabs body without exactly «groups» and «tabs»');
+  }
+  return { groups: parseList(data['groups'], parseGroup, 'Groups'), tabs: parseList(data['tabs'], parseManagedTab, 'Managed tabs') };
+}
+
+/** `managed-tab.created.json`, `managed-tab.default.json`: `{ "tab": … }`. */
+export function parseManagedTabBody(data: unknown): ManagedTab {
+  if (!hasExactKeys(data, ['tab'])) {
+    throw new CommunityContractError('A managed tab body without exactly the key «tab»');
+  }
+  return parseManagedTab(data['tab']);
+}
+
+/**
+ * A tab's or a group's id as og-lab-be makes it from its name (readings chosen 12), so the
+ * dialog shows it beforehand: NFD, the marks dropped, lower case, each run of anything but `a`
+ * to `z` one `-`, the `-` at both ends dropped, cut at 40 and the `-` at the end dropped again.
+ */
+export function slugOf(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
+}
+
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {
   if (data !== null) {
@@ -264,6 +335,8 @@ export const communityRefusals = {
   nicknameRequired: { status: 409, error: 'A nickname is required to post.' },
   pinsFull: { status: 409, error: 'Too many pinned feeds.' },
   imageUnusable: { status: 422, error: 'The image cannot be attached.' },
+  nameTaken: { status: 409, error: 'A community tab with this name already exists.' },
+  groupTaken: { status: 409, error: 'A community group with this name already exists.' },
 } as const;
 
 export type CommunityRefusal = keyof typeof communityRefusals;
@@ -280,12 +353,14 @@ export const communityFailureTexts = {
   nicknameRequired: 'Escolha seu @apelido no Início antes de escrever na Comunidade.',
   pinsFull: 'Você já tem 10 feeds fixados no Início. Desafixe um antes.',
   imageUnusable: imageUnusableMessage,
+  nameTaken: 'Já existe uma aba com esse nome. Escolha outro.',
+  groupTaken: 'Já existe um grupo com esse nome. Escolha outro.',
   invalidInput: invalidInputMessage,
   rateLimited: 'Muitas ações seguidas. Aguarde um minuto e tente de novo.',
   unavailable: 'Não foi possível concluir agora. Tente de novo em instantes.',
 } as const;
 
-const refusalOrder: readonly CommunityRefusal[] = ['notFound', 'forbidden', 'nicknameRequired', 'pinsFull', 'imageUnusable'];
+const refusalOrder: readonly CommunityRefusal[] = ['notFound', 'forbidden', 'nicknameRequired', 'pinsFull', 'imageUnusable', 'nameTaken', 'groupTaken'];
 
 /** The pt-BR text for a failed community request. */
 export function communityFailureMessage(error: unknown): string {

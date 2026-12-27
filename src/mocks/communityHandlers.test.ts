@@ -3,9 +3,12 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import forbidden from '../../contracts/community/v1/forbidden.json';
+import groupTaken from '../../contracts/community/v1/group-taken.json';
 import imageUnusable from '../../contracts/community/v1/image-unusable.json';
 import invalidInput from '../../contracts/community/v1/invalid-input.json';
+import managedDefault from '../../contracts/community/v1/managed.default.json';
 import messagesDefault from '../../contracts/community/v1/messages.default.json';
+import nameTaken from '../../contracts/community/v1/name-taken.json';
 import nicknameRequired from '../../contracts/community/v1/nickname-required.json';
 import notFound from '../../contracts/community/v1/not-found.json';
 import pinnedDefault from '../../contracts/community/v1/pinned.default.json';
@@ -15,11 +18,14 @@ import tabDefault from '../../contracts/community/v1/tab.default.json';
 import tabsDefault from '../../contracts/community/v1/tabs.default.json';
 import unavailable from '../../contracts/community/v1/unavailable.json';
 import reportsDefault from '../../contracts/diaries/v1/reports.default.json';
+import codeRequired from '../../contracts/second-factor/v1/code-required.json';
 import { communityPaths } from '../features/comunidade/api/communityPaths';
 import {
   parseCommunityChanges,
   parseCommunityMessageBody,
   parseCommunityMessagePage,
+  parseManagedTabBody,
+  parseManagedTabs,
   parsePinnedTabs,
   parseTabBody,
   parseTabsBody,
@@ -43,6 +49,7 @@ import { discussionsHandlers } from './discussionsHandlers';
 import { mediaHandlers } from './mediaHandlers';
 import { anaId, brunoId, findMockAccount } from './mockDirectory';
 import { resetMockProfiles } from './profileHandlers';
+import { resetMockSecondFactor } from './secondFactorStore';
 import { issueMockSession } from './sessionHandlers';
 
 const feedTab = tabDefault.body.tab.id;
@@ -355,5 +362,123 @@ describe('the community mock against contracts/community/v1', () => {
     expect(mockCommunityRemovals()).toEqual([{ messageId: reportedId, by: brunoId, reason: 'Removida em «Denúncias».' }]);
     expect(mockCommunityReportQueue()).toEqual([]);
     expect(mockResolveCommunityReport(reportedId, 'ignore', brunoId, '')).toBe(false);
+  });
+});
+
+describe('the admins\' tab routes of the community mock (readings chosen 12 and 13)', () => {
+  const managed = async (token: string) => parseManagedTabs((await send(request('GET', communityPaths.managed, token))).body);
+
+  it('lists the groups and tabs as managed.default.json does, archived «Memes» included', async () => {
+    const token = adminToken();
+
+    expect((await send(request('PUT', communityPaths.archived('memes'), token, { archived: true }))).status).toBe(200);
+    const listed = await managed(token);
+    const fixture = parseManagedTabs(managedDefault.body);
+
+    expect(listed.groups).toEqual(fixture.groups);
+    expect(listed.tabs.map(({ id, name, group, archived }) => ({ id, name, group, archived }))).toEqual(
+      fixture.tabs.map(({ id, name, group, archived }) => ({ id, name, group, archived })),
+    );
+  });
+
+  it('answers only an admin whose session passes the second factor, and refuses writes by scenario', async () => {
+    expect((await send(request('GET', communityPaths.managed, issueMockSession()))).body).toEqual(forbidden.body);
+    expect((await send(request('GET', communityPaths.managed, null))).body).toEqual(unauthorized.body);
+    expect((await send(request('GET', communityPaths.managed, adminToken()), { community: 'error' })).body).toEqual(unavailable.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('memes'), adminToken(), undefined, true))).body).toEqual(forbidden.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('memes'), adminToken()), { writes: 'forbidden' })).body).toEqual(forbidden.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('memes'), adminToken()), { writes: 'rate-limited' })).body).toEqual(rateLimited.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('memes'), adminToken()), { writes: 'error' })).body).toEqual(unavailable.body);
+
+    resetMockSecondFactor('on');
+    expect((await send(request('GET', communityPaths.managed, adminToken()))).body).toEqual(codeRequired.body);
+  });
+
+  it('creates tabs, last in their group or in a new group, and refuses a taken name or group', async () => {
+    const token = adminToken();
+    const create = (body: unknown) => send(request('POST', communityPaths.managed, token, body));
+
+    const created = await create({ name: ' Plantas raras ', description: '', groupName: 'Cultivo' });
+    expect(created.status).toBe(201);
+    expect(parseManagedTabBody(created.body)).toEqual({
+      id: 'plantas-raras',
+      name: 'Plantas raras',
+      description: '',
+      group: { id: 'cultivo', name: 'Cultivo' },
+      archived: false,
+      messageCount: 0,
+      imageCount: 0,
+    });
+    expect(parseManagedTabBody((await create({ name: 'Receitas', description: 'Pratos.', groupId: 'boteco' })).body).group.id).toBe('boteco');
+
+    const listed = await managed(token);
+    expect(listed.groups.at(-1)).toEqual({ id: 'cultivo', name: 'Cultivo' });
+    expect(listed.tabs.filter((tab) => tab.group.id === 'boteco').at(-1)?.id).toBe('receitas');
+    expect((await tabs(token)).map((tab) => tab.id)).toContain('plantas-raras');
+
+    expect((await create({ name: 'Mêmes', description: '', groupId: 'boteco' })).body).toEqual(nameTaken.body);
+    expect((await create({ name: 'Fotos', description: '', groupName: 'Boteco' })).body).toEqual(groupTaken.body);
+    expect((await create({ name: 'Fotos', description: '', groupId: 'nada' })).body).toEqual(notFound.body);
+    for (const body of [
+      { name: '2026', description: '', groupId: 'boteco' },
+      { name: 'Fotos', description: 'a\nb', groupId: 'boteco' },
+      { name: 'Fotos', description: '', groupId: 'Boteco' },
+      { name: 'Fotos', description: '', groupName: '!!' },
+      { name: 'Fotos', description: '' },
+      null,
+    ]) {
+      expect((await create(body)).body).toEqual(invalidInput.body);
+    }
+  });
+
+  it('archives a tab: hidden from members and their pins, read-only for admins, and back again', async () => {
+    const admin = adminToken();
+    const ana = issueMockSession();
+    const memeId = mockPostAs('memes', 'zion', 'Kkkk');
+
+    expect(parseManagedTabBody((await send(request('PUT', communityPaths.archived('memes'), admin, { archived: true }))).body).archived).toBe(true);
+    expect((await tabs(ana)).map((tab) => tab.id)).not.toContain('memes');
+    expect((await send(request('GET', communityPaths.tab('memes'), ana))).body).toEqual(notFound.body);
+
+    const seen = parseTabBody((await send(request('GET', communityPaths.tab('memes'), admin))).body);
+    expect(seen.canPost).toBe(false);
+    expect((await send(request('POST', communityPaths.messages('memes'), admin, { text: 'Oi' }))).body).toEqual(forbidden.body);
+    expect((await send(request('POST', communityPaths.removal('memes', memeId), admin, { reason: 'Não.' }))).body).toEqual(forbidden.body);
+
+    expect((await send(request('PUT', communityPaths.archived('memes'), admin, { archived: 'sim' }))).body).toEqual(invalidInput.body);
+    expect((await send(request('PUT', communityPaths.archived('Memes'), admin, { archived: true }))).body).toEqual(invalidInput.body);
+    expect((await send(request('PUT', communityPaths.archived('nada'), admin, { archived: true }))).body).toEqual(notFound.body);
+    expect(parseManagedTabBody((await send(request('PUT', communityPaths.archived('memes'), admin, { archived: false }))).body).archived).toBe(false);
+    expect((await tabs(ana)).map((tab) => tab.id)).toContain('memes');
+  });
+
+  it('refuses the author\'s edit and delete on an archived tab', async () => {
+    const admin = adminToken();
+    const ana = issueMockSession();
+
+    await send(request('PUT', communityPaths.archived(feedTab), admin, { archived: true }));
+    expect((await send(request('PUT', communityPaths.message(feedTab, anaMessageId), admin, { text: 'Outra' }))).body).toEqual(forbidden.body);
+    expect((await send(request('DELETE', communityPaths.message(feedTab, anaMessageId), admin))).body).toEqual(forbidden.body);
+    expect((await send(request('GET', communityPaths.tab(feedTab), ana))).body).toEqual(notFound.body);
+  });
+
+  it('deletes a tab with every trace, and its group once empty', async () => {
+    const admin = adminToken();
+    const ana = issueMockSession();
+
+    await send(request('PUT', communityPaths.pin('ti'), ana, { pinned: true }));
+    expect((await send(request('DELETE', communityPaths.managedTab('ti'), admin))).status).toBe(204);
+    expect((await managed(admin)).groups.map((group) => group.id)).not.toContain('ti');
+    expect(parsePinnedTabs((await send(request('GET', communityPaths.pinned, ana))).body).map((tab) => tab.id)).not.toContain('ti');
+    expect((await send(request('GET', communityPaths.tab('ti'), admin))).body).toEqual(notFound.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('ti'), admin))).body).toEqual(notFound.body);
+    expect((await send(request('DELETE', communityPaths.managedTab('TI'), admin))).body).toEqual(invalidInput.body);
+
+    expect((await send(request('DELETE', communityPaths.managedTab(feedTab), admin))).status).toBe(204);
+    expect(await feed(admin, 'apresente-se')).not.toHaveLength(0);
+    expect((await managed(admin)).tabs.map((tab) => tab.id)).not.toContain(feedTab);
+    expect(mockCommunityReportQueue().map((entry) => entry.messageId)).toEqual([reportedId]);
+    expect((await send(request('DELETE', communityPaths.managedTab('boteco'), admin))).status).toBe(204);
+    expect(mockCommunityReportQueue()).toEqual([]);
   });
 });

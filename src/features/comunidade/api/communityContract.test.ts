@@ -4,13 +4,19 @@ import changesDefault from '../../../../contracts/community/v1/changes.default.j
 import changesNone from '../../../../contracts/community/v1/changes.none.json';
 import changesReset from '../../../../contracts/community/v1/changes.reset.json';
 import forbidden from '../../../../contracts/community/v1/forbidden.json';
+import groupTaken from '../../../../contracts/community/v1/group-taken.json';
 import imageUnusable from '../../../../contracts/community/v1/image-unusable.json';
 import invalidInput from '../../../../contracts/community/v1/invalid-input.json';
+import managedTabCreated from '../../../../contracts/community/v1/managed-tab.created.json';
+import managedTabDefault from '../../../../contracts/community/v1/managed-tab.default.json';
+import managedTabDeleted from '../../../../contracts/community/v1/managed-tab.deleted.json';
+import managedDefault from '../../../../contracts/community/v1/managed.default.json';
 import messageCreatedImage from '../../../../contracts/community/v1/message.created-image.json';
 import messageCreated from '../../../../contracts/community/v1/message.created.json';
 import messageDefault from '../../../../contracts/community/v1/message.default.json';
 import messagesDefault from '../../../../contracts/community/v1/messages.default.json';
 import messagesEmpty from '../../../../contracts/community/v1/messages.empty.json';
+import nameTaken from '../../../../contracts/community/v1/name-taken.json';
 import nicknameRequired from '../../../../contracts/community/v1/nickname-required.json';
 import noContent from '../../../../contracts/community/v1/no-content.json';
 import notFound from '../../../../contracts/community/v1/not-found.json';
@@ -36,11 +42,15 @@ import {
   parseCommunityMessage,
   parseCommunityMessageBody,
   parseCommunityMessagePage,
+  parseManagedTab,
+  parseManagedTabBody,
+  parseManagedTabs,
   parseNoContent,
   parsePinnedTabs,
   parseTab,
   parseTabBody,
   parseTabsBody,
+  slugOf,
 } from './communityContract';
 
 const httpError = (fixture: { status: number; body: { error: string } }) => new HttpError(fixture.status, fixture.body.error);
@@ -169,6 +179,44 @@ describe('the community contract validator', () => {
     expect(read).toThrow(CommunityContractError);
   });
 
+  it('reads the admins\' tabs and a managed tab (readings chosen 12 and 13)', () => {
+    const managed = parseManagedTabs(managedDefault.body);
+
+    expect(managed.groups.map((group) => group.id)).toEqual(['comunidade-og', 'boteco', 'ti']);
+    expect(managed.tabs).toHaveLength(12);
+    expect(managed.tabs.filter((item) => item.archived).map((item) => item.id)).toEqual(['memes']);
+    expect(parseManagedTabBody(managedTabCreated.body)).toEqual(managedTabCreated.body.tab);
+    expect(parseManagedTabBody(managedTabDefault.body).archived).toBe(true);
+    expect(parseNoContent(null)).toBeNull();
+    expect(managedTabDeleted.status).toBe(204);
+
+    const valid = managedTabCreated.body.tab;
+    for (const off of [
+      { ...valid, extra: 1 },
+      { ...valid, id: 'Plantas' },
+      { ...valid, name: '' },
+      { ...valid, description: null },
+      { ...valid, archived: 'no' },
+      { ...valid, messageCount: -1 },
+      { ...valid, imageCount: 1.5 },
+      { ...valid, group: { id: 'x' } },
+    ]) {
+      expect(() => parseManagedTab(off)).toThrow(CommunityContractError);
+    }
+    expect(() => parseManagedTabs({ tabs: [] })).toThrow(CommunityContractError);
+    expect(() => parseManagedTabs({ groups: {}, tabs: [] })).toThrow(CommunityContractError);
+    expect(() => parseManagedTabBody({ tab: valid, more: true })).toThrow(CommunityContractError);
+  });
+
+  it('makes a tab\'s id from its name as og-lab-be does', () => {
+    expect(slugOf('Plantas raras')).toBe('plantas-raras');
+    expect(slugOf('  Filmes & Séries!  ')).toBe('filmes-series');
+    expect(slugOf('Grupo da T.I.')).toBe('grupo-da-t-i');
+    expect(slugOf('2026 !!')).toBe('');
+    expect(slugOf(`${'a'.repeat(39)} b`)).toBe('a'.repeat(39));
+    expect(slugOf('Ação')).toBe('acao');
+  });
+
   it('tells the refusals apart by the fixtures’ exact strings', () => {
     const pairs = [
       [communityRefusals.notFound, notFound],
@@ -176,6 +224,8 @@ describe('the community contract validator', () => {
       [communityRefusals.nicknameRequired, nicknameRequired],
       [communityRefusals.pinsFull, pinsFull],
       [communityRefusals.imageUnusable, imageUnusable],
+      [communityRefusals.nameTaken, nameTaken],
+      [communityRefusals.groupTaken, groupTaken],
     ] as const;
 
     for (const [refusal, fixture] of pairs) {
@@ -190,6 +240,8 @@ describe('the community contract validator', () => {
     expect(communityFailureMessage(httpError(forbidden))).toBe(communityFailureTexts.forbidden);
     expect(communityFailureMessage(httpError(nicknameRequired))).toBe(communityFailureTexts.nicknameRequired);
     expect(communityFailureMessage(httpError(pinsFull))).toBe(communityFailureTexts.pinsFull);
+    expect(communityFailureMessage(httpError(nameTaken))).toBe('Já existe uma aba com esse nome. Escolha outro.');
+    expect(communityFailureMessage(httpError(groupTaken))).toBe('Já existe um grupo com esse nome. Escolha outro.');
     expect(communityFailureMessage(httpError(imageUnusable))).toBe('Não foi possível anexar esta foto. Escolha de novo.');
     expect(communityFailureMessage(httpError(invalidInput))).toBe(communityFailureTexts.invalidInput);
     expect(communityFailureMessage(httpError(rateLimited))).toBe(communityFailureTexts.rateLimited);
@@ -227,6 +279,9 @@ describe('the community texts and paths', () => {
     expect(communityPaths.removal('boteco', 'm1')).toBe('/community/tabs/boteco/messages/m1/removal');
     expect(communityPaths.reports('boteco', 'm1')).toBe('/community/tabs/boteco/messages/m1/reports');
     expect(communityPaths.read('boteco')).toBe('/community/tabs/boteco/read');
+    expect(communityPaths.managed).toBe('/admin/community/tabs');
+    expect(communityPaths.managedTab('memes')).toBe('/admin/community/tabs/memes');
+    expect(communityPaths.archived('memes')).toBe('/admin/community/tabs/memes/archived');
     expect(tabPath('filmes-e-series')).toBe('/comunidade/filmes-e-series');
   });
 });
