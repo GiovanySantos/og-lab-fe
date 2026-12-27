@@ -15,7 +15,7 @@ export interface NavigationArea {
 /** The home page, the shell's index route; «Início» in the menu. */
 export const homePath = '/';
 
-/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09, 2026-12-14, 2026-12-18 and 2026-12-23). */
+/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09, 2026-12-14, 2026-12-18 and 2026-12-23, and docs/decisions/2026-12-27-politics-in-community.md). */
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
@@ -24,7 +24,6 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Comunidade', to: comunidadePath, icon: 'community' },
   { label: 'Parceiros', to: parceirosPaths.home, icon: 'partners' },
   { label: 'Canais', to: null, icon: 'channels' },
-  { label: 'Política', to: null, icon: 'politics' },
   { label: 'Biblioteca', to: null, icon: 'library' },
 ];
 

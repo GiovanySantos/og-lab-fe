@@ -10,3 +10,5 @@ Decided by: the owner (approved the «Plano da Comunidade», its twelve tabs and
 - **Published with the area.** «Comunidade» becomes a link in the menu, `/community` joins og-lab-be's prefixes in the dev proxy and the hosting Worker, Início's «Feeds fixados» lists the pinned tabs after the pinned discussions (at most 10 pinned feeds in all), and the reported community messages join «Gestão» › «Denúncias», where removing one is the moderation's removal (`contracts/diaries/v1/`, readings chosen 20). The menu link may reach production only together with og-lab-be's `/community` routes, before the next «Deploy main».
 
 Later: see [2026-12-27-community-tab-management.md](2026-12-27-community-tab-management.md).
+
+Later: see [2026-12-27-politics-in-community.md](2026-12-27-politics-in-community.md) (one more tab, «Política», created from the app).
