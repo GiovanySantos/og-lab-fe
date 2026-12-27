@@ -8,9 +8,13 @@ import {
   type CommunityMessage,
   type CommunityMessagePage,
   type CommunityTab,
+  type ManagedTab,
+  type ManagedTabs,
   parseCommunityChanges,
   parseCommunityMessageBody,
   parseCommunityMessagePage,
+  parseManagedTabBody,
+  parseManagedTabs,
   parseNoContent,
   parsePinnedTabs,
   parseTabBody,
@@ -24,7 +28,17 @@ export const communityKeys = {
   tab: (tabId: string) => ['community', 'tab', tabId] as const,
   messages: (tabId: string) => ['community', 'messages', tabId] as const,
   feedVersion: (tabId: string) => ['community', 'feed-version', tabId] as const,
+  managed: ['community', 'managed'] as const,
 };
+
+/** A new tab's place: an existing group, or a new one by its name (readings chosen 12). */
+export type NewTabPlace = { readonly groupId: string } | { readonly groupName: string };
+
+export interface NewTab {
+  readonly name: string;
+  readonly description: string;
+  readonly place: NewTabPlace;
+}
 
 /** The first page of a feed: no cursor. */
 const firstPage: string | null = null;
@@ -66,7 +80,38 @@ export const communityApi = {
     requestJson('POST', communityPaths.removal(tabId, messageId), { body: { reason }, parse: parseNoContent, signal: writeSignal() }),
   report: (tabId: string, messageId: string): Promise<null> =>
     requestJson('POST', communityPaths.reports(tabId, messageId), { parse: parseNoContent, signal: writeSignal() }),
+  managed: (signal: AbortSignal): Promise<ManagedTabs> =>
+    requestJson('GET', communityPaths.managed, { parse: parseManagedTabs, signal }),
+  createTab: ({ name, description, place }: NewTab): Promise<ManagedTab> =>
+    requestJson('POST', communityPaths.managed, {
+      body: 'groupId' in place ? { name, description, groupId: place.groupId } : { name, description, groupName: place.groupName },
+      parse: parseManagedTabBody,
+      signal: writeSignal(),
+    }),
+  setArchived: (tabId: string, archived: boolean): Promise<ManagedTab> =>
+    requestJson('PUT', communityPaths.archived(tabId), { body: { archived }, parse: parseManagedTabBody, signal: writeSignal() }),
+  deleteTab: (tabId: string): Promise<null> =>
+    requestJson('DELETE', communityPaths.managedTab(tabId), { parse: parseNoContent, signal: writeSignal() }),
 };
+
+/**
+ * The admins' list of tabs, asked only for an admin. It only serves the UI: a failure (a session
+ * that must confirm its code, an API before these routes) hides the management, and og-lab-be
+ * checks the admin on every request.
+ */
+export function useManagedTabs(enabled: boolean) {
+  return useQuery({
+    queryKey: communityKeys.managed,
+    enabled,
+    retry: false,
+    queryFn: ({ signal }) => communityApi.managed(signal),
+  });
+}
+
+/** After a tab is created, archived, brought back or deleted: every list reads again. */
+export function refreshManaged(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: communityKeys.all });
+}
 
 /** The tabs the reader may view, grouped in the catalogue's order. */
 export function useCommunityTabs() {

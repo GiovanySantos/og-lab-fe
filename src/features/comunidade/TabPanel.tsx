@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useEffect, useId } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { ButtonLink } from '../../components/ButtonLink';
 import { IconButton } from '../../components/IconButton';
 import { Tile } from '../../components/Tile';
 import { useToast } from '../../components/toastContext';
@@ -10,10 +11,12 @@ import { HttpError } from '../../lib/http';
 import { BodyState, DiaryHeader } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
 import { communityApi, communityKeys, storeTab, useCommunityTab } from './api/communityApi';
-import { type CommunityTab, communityFailureMessage, isCommunityRefusal } from './api/communityContract';
+import { type CommunityTab, communityFailureMessage, isCommunityRefusal, type ManagedTab } from './api/communityContract';
 import { CommunityComposer } from './CommunityComposer';
 import { CommunityFeed } from './CommunityFeed';
 import { comunidadePath } from './comunidadePaths';
+import { ArchiveTabDialog, DeleteTabDialog, TabMenu } from './TabManagement';
+import { useTabManagement, useUnarchive } from './useTabManagement';
 
 interface TabPanelProps {
   /** The tab open; none from `md` while the list has none to open. */
@@ -60,9 +63,13 @@ export function TabPanel({ tabId, standalone, className = '' }: TabPanelProps) {
             <BodyState
               role="alert"
               icon={<DiaryIcon name="alert" />}
-              title="Esta aba não existe ou não está aberta para a sua conta."
-              hint="Escolha outra aba na lista."
-            />
+              title="Essa aba não está mais disponível."
+              hint="A equipe pode ter tirado a aba da Comunidade, ou ela não está aberta para a sua conta. As outras abas continuam na lista."
+            >
+              <ButtonLink variant="secondary" to={comunidadePath}>
+                Voltar para a lista
+              </ButtonLink>
+            </BodyState>
           ) : (
             <BodyState
               role="alert"
@@ -97,6 +104,7 @@ interface LoadedTabProps {
 function LoadedTab({ tab, header, narrow }: LoadedTabProps) {
   const queryClient = useQueryClient();
   const showToast = useToast();
+  const managed = useTabManagement()?.tabs.find((item) => item.id === tab.id);
 
   // Opening a tab reads it: its gold dot goes, here, in the list and in «Feeds fixados».
   const markRead = useMutation({
@@ -124,7 +132,7 @@ function LoadedTab({ tab, header, narrow }: LoadedTabProps) {
     },
   });
 
-  const actions = (
+  const pinButton = (
     <IconButton
       label="Fixar no início"
       icon={<DiaryIcon name="pin" />}
@@ -136,6 +144,15 @@ function LoadedTab({ tab, header, narrow }: LoadedTabProps) {
       }}
     />
   );
+  const actions =
+    managed === undefined ? (
+      pinButton
+    ) : (
+      <>
+        {pinButton}
+        <ManageTab tab={managed} />
+      </>
+    );
 
   return (
     <>
@@ -148,11 +165,68 @@ function LoadedTab({ tab, header, narrow }: LoadedTabProps) {
           read();
         }}
       />
-      {tab.canPost ? (
+      {managed?.archived === true ? (
+        <ArchivedBanner tab={managed} />
+      ) : tab.canPost ? (
         <CommunityComposer tab={tab} narrow={narrow} />
       ) : (
         <p className="flex-none rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">Sua conta pode ler esta aba, mas ainda não escrever nela.</p>
       )}
     </>
+  );
+}
+
+/** The admins' «⋯» on an open tab, and the dialogs it opens (readings chosen 12 and 13). */
+function ManageTab({ tab }: { readonly tab: ManagedTab }) {
+  const [dialog, setDialog] = useState<'archive' | 'delete' | null>(null);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  const unarchive = useUnarchive(tab);
+  const close = () => {
+    setDialog(null);
+  };
+
+  return (
+    <>
+      <TabMenu
+        tab={tab}
+        buttonRef={buttonRef}
+        onArchive={() => {
+          setDialog('archive');
+        }}
+        onUnarchive={() => {
+          if (!unarchive.isPending) {
+            unarchive.mutate();
+          }
+        }}
+        onDelete={() => {
+          setDialog('delete');
+        }}
+      />
+      {dialog === 'archive' && <ArchiveTabDialog tab={tab} onClose={close} returnFocusRef={buttonRef} />}
+      {dialog === 'delete' && <DeleteTabDialog tab={tab} onClose={close} returnFocusRef={buttonRef} />}
+    </>
+  );
+}
+
+/** In place of the text box, on an archived tab: only admins see it and nobody writes (readings chosen 13). */
+function ArchivedBanner({ tab }: { readonly tab: ManagedTab }) {
+  const unarchive = useUnarchive(tab);
+
+  return (
+    <div className="flex flex-none flex-wrap items-center gap-3 rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">
+      <p className="min-w-0 flex-1">
+        <strong>Aba arquivada.</strong> Só admins veem, e ninguém escreve aqui.
+      </p>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          if (!unarchive.isPending) {
+            unarchive.mutate();
+          }
+        }}
+      >
+        Desarquivar
+      </Button>
+    </div>
   );
 }

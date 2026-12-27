@@ -1,0 +1,9 @@
+# 2026-12-27: Admins create, archive and delete Comunidade's tabs
+
+Decided by: the owner (2026-12-27: «Quero desenhar um fluxo de criação e deleção de abas da comunidade e implementar»; «Vamos dar opção de arquivar, que retira ele do público geral, fica visível só pra admin, e opção de deletar completamente, apagando todos os arquivos e rastros daquele chat»; the canvas «Comunidade: criar e apagar abas» approved the same day). It changes the fixed tabs of [2026-12-23-community.md](2026-12-23-community.md): the twelve tabs stay as seeded, and admins may now add, archive and delete tabs from the app.
+
+- **Creating.** «Nova aba» in Comunidade's list: a name (its address shown as it is typed), an optional description and a group, existing or new. The tab enters last in its group, a new group last in the list, open to whoever already sees Comunidade; «Gestão» › «Acesso» closes it to someone.
+- **Archiving.** «Arquivar aba» takes the tab from the members, their pins included, and keeps it whole for admins, last in their list under «Arquivadas · só admins veem», with no new messages from anyone. «Desarquivar» brings it back as it was. Nothing is deleted.
+- **Deleting, with no trace.** «Apagar de vez» erases the tab, its messages and photos, its reads, pins, reports, access rules and every audit row about it; no record of the deletion is kept. The admin types the tab's name to confirm.
+- **Only admins, only from the app.** The controls show only once og-lab-be answers the admins' list, so a session that must confirm its second factor, or an API before these routes, shows the members' Comunidade alone. The members' bodies of community v1 do not change, so the app already deployed keeps working against the new API.
+- The contract is `contracts/community/v1/`, readings chosen 12 to 14; og-lab-be's side is its `docs/decisions/2026-12-27-community-tab-management.md`.

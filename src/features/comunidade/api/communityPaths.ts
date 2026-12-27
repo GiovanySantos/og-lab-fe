@@ -13,4 +13,8 @@ export const communityPaths = {
   message,
   removal: (tabId: string, messageId: string) => `${message(tabId, messageId)}/removal`,
   reports: (tabId: string, messageId: string) => `${message(tabId, messageId)}/reports`,
+  /** The admins' routes (readings chosen 12 and 13). */
+  managed: '/admin/community/tabs',
+  managedTab: (tabId: string) => `/admin/community/tabs/${encodeURIComponent(tabId)}`,
+  archived: (tabId: string) => `/admin/community/tabs/${encodeURIComponent(tabId)}/archived`,
 } as const;
