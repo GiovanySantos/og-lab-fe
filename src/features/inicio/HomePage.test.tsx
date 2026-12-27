@@ -21,6 +21,11 @@ import { server } from '../../test/server';
 import { homePaths } from './api/homeApi';
 
 afterEach(() => {
+  // Since 31.1, jsdom schedules animation frames with the global setTimeout. A frame asked for
+  // under fake timers must run before they are dropped, or no frame ever runs again in this file.
+  if (vi.isFakeTimers()) {
+    vi.advanceTimersByTime(100);
+  }
   vi.useRealTimers();
 });
 

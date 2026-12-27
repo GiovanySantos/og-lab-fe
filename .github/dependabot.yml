@@ -29,6 +29,12 @@ updates:
       # docs/decisions.md, "TypeScript stays on 6".
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # jsdom 31.3 changed its Blob internals, and Vitest 5.1 can no longer
+      # read a Blob's bytes («Vitest cannot read the bytes of a jsdom Blob»):
+      # 16 tests failed. It stays on 31.2 until a stable Vitest reads them; see
+      # docs/decisions/2026-12-27-jsdom-held-at-31-2.md.
+      - dependency-name: jsdom
+        versions: ['>=31.3.0']
     commit-message:
       prefix: deps
 
@@ -71,6 +77,12 @@ updates:
       # docs/decisions.md, "TypeScript stays on 6".
       - dependency-name: typescript
         update-types: [version-update:semver-major]
+      # jsdom 31.3 changed its Blob internals, and Vitest 5.1 can no longer
+      # read a Blob's bytes («Vitest cannot read the bytes of a jsdom Blob»):
+      # 16 tests failed. It stays on 31.2 until a stable Vitest reads them; see
+      # docs/decisions/2026-12-27-jsdom-held-at-31-2.md.
+      - dependency-name: jsdom
+        versions: ['>=31.3.0']
     commit-message:
       prefix: deps(room)
 

@@ -440,6 +440,8 @@ Decided by: owner.
 - The build writes the hosting headers to `dist/_headers` from `config/securityHeaders.ts`, the source of `vite preview`, and adds `Strict-Transport-Security: max-age=31536000`, without `includeSubDomains` or `preload`. A build with no `VITE_LIVE_ROOM_ORIGIN` sends `frame-src 'none'` instead of the room's dev server. `npm run test:dist` fails a build whose `_headers` loses the robots directive or the CSP.
 - wrangler stays out of the app's install: `deploy/package.json` pins `wrangler` 4.169.1 exactly, with its own lockfile, audited by CI and updated by Dependabot. wrangler 4.169.1 pulls `ws` 8.22.2 or older, under GHSA-37g9-w4hg-h9qr (high), so `deploy/package.json` overrides `ws` to `^8.23.1`, after which `npm audit` reports nothing. Remove the override once a wrangler release depends on a fixed `ws` by itself.
 
+Later: see docs/decisions/2026-12-27-wrangler-without-ws-override.md.
+
 ## 2026-12-08: Sign-in returns, through a Worker proxy to og-lab-be
 
 Decided by: owner.
