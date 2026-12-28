@@ -30,7 +30,7 @@ export function AppShell({ areas, sessionSlot, accountSlot, overlay }: AppShellP
     // shares the row's height between its parts, and what grows scrolls inside its own card.
     // `main` scrolls only as a last resort, so a page not yet built for this is never cut off;
     // `npm run test:layout` fails any page that needs it.
-    <div className="flex min-h-dvh flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] max-md:phone-full:pb-0 md:grid md:h-dvh md:min-h-0 md:grid-cols-[3.25rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-y-6 md:pb-6 short:gap-y-3 short:pb-3">
+    <div className="flex min-h-[calc(100dvh-var(--beta-h,0px))] flex-col pb-[calc(4.25rem+env(safe-area-inset-bottom))] max-md:phone-full:pb-0 md:grid md:h-[calc(100dvh-var(--beta-h,0px))] md:min-h-0 md:grid-cols-[3.25rem_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)] md:gap-y-6 md:pb-6 short:gap-y-3 short:pb-3">
       <a
         href="#conteudo"
         className="sr-only focus:not-sr-only focus:fixed focus:top-4 focus:left-4 focus:z-30 focus:rounded-lg focus:bg-off-white focus:px-4 focus:py-2 focus:font-semibold focus:text-plant-black"
