@@ -119,6 +119,9 @@ function Problems() {
           Novo problema
         </Button>
       </div>
+      {/* On a phone an open item is a screen of its own: the views and filters stay with the list. */}
+      {showList && (
+        <>
       <CountPills
         label="Situação dos problemas"
         options={groups.map((option) => ({
@@ -153,6 +156,8 @@ function Problems() {
           ]}
         />
       </CountPills>
+        </>
+      )}
       <div className="mt-4 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] short:mt-2">
         {showList && (
           <ProblemList

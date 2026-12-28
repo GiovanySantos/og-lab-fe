@@ -102,8 +102,11 @@ function BugReports() {
             focusPath={wide ? gestaoPaths.bugs : (reportId ?? gestaoPaths.bugs)}
           />
         </div>
-        <BugsTabs />
+        {showList && <BugsTabs />}
       </div>
+      {/* On a phone an open item is a screen of its own: the views and filters stay with the list. */}
+      {showList && (
+        <>
       <CountPills
         label="Situação dos relatos"
         options={triageViews.map((option) => ({
@@ -145,6 +148,8 @@ function BugReports() {
           }}
         />
       </CountPills>
+        </>
+      )}
       <div className="mt-4 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] short:mt-2">
         {showList && (
           <BugReportList view={view} list={list} reports={reports} filtered={filtered} hrefOf={hrefOf} selectedId={wide ? reportId : undefined} titleRef={listTitleRef} className="md:col-span-5 md:min-h-0 lg:col-span-4" />
