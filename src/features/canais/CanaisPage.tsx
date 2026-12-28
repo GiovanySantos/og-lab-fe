@@ -68,7 +68,7 @@ export function CanaisPage() {
             room={room}
             standalone={!wide}
             knownName={channelId === undefined ? undefined : names.get(channelId)}
-            className="max-md:min-h-[calc(100dvh-12rem)] md:col-span-8 md:min-h-0"
+            className="max-md:min-h-[calc(100dvh-var(--beta-h,0px)-12rem)] md:col-span-8 md:min-h-0"
           />
         )}
       </div>

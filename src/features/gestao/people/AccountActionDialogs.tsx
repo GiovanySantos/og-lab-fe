@@ -1,6 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import { ConfirmDialog } from '../../../components/ConfirmDialog';
+import { TextField } from '../../../components/TextField';
 import { adminApi } from '../api/adminApi';
 import type { AdminAccount } from '../api/adminContract';
 import { adminFailureMessage } from '../api/adminErrors';
@@ -130,3 +132,70 @@ export function ResetPasswordDialog({ account, onSent, onCancel }: ResetPassword
     />
   );
 }
+
+const eraseMismatch = 'Digite o e-mail da conta exatamente como aparece acima.';
+
+/**
+ * «Apagar conta», the superadmin's alone (staff v1, readings chosen 14): the account and
+ * everything of it go at once, for good. The person types the account's e-mail to confirm, so a
+ * slip of the finger never erases anyone; «Desativar» stays the way that can be undone.
+ */
+export function EraseAccountDialog({ account, onDone, onCancel }: StatusDialogProps) {
+  const updateCache = useAccountCache();
+  const [typed, setTyped] = useState('');
+  const [mismatch, setMismatch] = useState(false);
+  const mutation = useMutation({
+    mutationFn: () => adminApi.eraseAccount(account.id),
+    onSuccess: () => {
+      updateCache(null);
+      onDone(`Conta de ${personName(account)} apagada.`);
+    },
+    onError: () => {
+      updateCache(null);
+    },
+    gcTime: 0,
+  });
+
+  return (
+    <ConfirmDialog
+      title={`Apagar de vez a conta de ${personName(account)}?`}
+      message="A conta some na hora, com tudo o que é dela: perfil, diários, mensagens, discussões, fotos e cargos. Não dá para desfazer. Para só tirar o acesso, use «Desativar»."
+      confirmLabel="Apagar de vez"
+      tone="danger"
+      pendingLabel="Apagando…"
+      pending={mutation.isPending}
+      error={
+        mutation.isError
+          ? adminFailureMessage(mutation.error, {
+              self: 'Você não pode apagar a sua própria conta por aqui.',
+              targetIsAdmin: 'A conta do superadmin não pode ser apagada.',
+              forbidden: 'Só o superadmin pode apagar contas.',
+              notFound: 'Esta conta já não existe.',
+            })
+          : undefined
+      }
+      onConfirm={() => {
+        if (typed.trim().toLowerCase() !== account.email) {
+          setMismatch(true);
+          return;
+        }
+        mutation.mutate();
+      }}
+      onCancel={onCancel}
+    >
+      <TextField
+        label={`Para confirmar, digite ${account.email}`}
+        name="confirmEmail"
+        autoComplete="off"
+        value={typed}
+        onChange={(event) => {
+          setTyped(event.currentTarget.value);
+          setMismatch(false);
+        }}
+        error={mismatch ? eraseMismatch : undefined}
+        errorMessages={[eraseMismatch]}
+      />
+    </ConfirmDialog>
+  );
+}
+

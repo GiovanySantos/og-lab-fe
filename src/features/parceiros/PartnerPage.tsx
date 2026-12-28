@@ -253,7 +253,7 @@ function CreatorRoom({ partner }: { readonly partner: Partner }) {
       <Tile
         tone="dark"
         labelledBy={roomTitleId}
-        className="overflow-hidden [--room-chrome:12rem] max-md:order-2 max-md:h-[calc(100dvh-var(--room-chrome))] md:col-span-8 md:min-h-0"
+        className="overflow-hidden [--room-chrome:12rem] max-md:order-2 max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--room-chrome))] md:col-span-8 md:min-h-0"
       >
         <div className="flex flex-col gap-1">
           <Link to={parceirosPaths.home} className="inline-flex min-h-11 w-fit items-center text-sm font-semibold text-success-green underline-offset-4 hover:underline">

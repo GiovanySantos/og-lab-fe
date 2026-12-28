@@ -13,6 +13,7 @@ import worker, {
   isPublicDiariesPath,
 } from './index.ts';
 import { legalConfigPath } from '../src/lib/legalConfig.ts';
+import { betaConfigPath } from '../src/lib/betaConfig.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
 const origin = 'https://beta.oglab.app.br';
@@ -503,6 +504,35 @@ describe('the hosting Worker', () => {
   it('refuses anything but GET and HEAD for the operator', async () => {
     const response = await handleRequest(
       new Request(`${origin}${legalConfigPath}`, { method: 'POST', body: '{}' }),
+      betaEnv(recordingBinding().binding),
+    );
+
+    expect(response.status).toBe(405);
+  });
+
+  it('says the closed beta is on unless CLOSED_BETA reads off, never cached, and never asks og-lab-be', async () => {
+    const api = recordingBinding();
+    const read = async (value: string | undefined) => {
+      const response = await handleRequest(
+        new Request(`${origin}${betaConfigPath}`),
+        betaEnv(api.binding, value === undefined ? {} : { CLOSED_BETA: value }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get('Cache-Control')).toBe('no-store');
+      expectSecurityHeaders(response);
+      const data: unknown = await response.json();
+      return data;
+    };
+
+    await expect(read(undefined)).resolves.toEqual({ closedBeta: true });
+    await expect(read('on')).resolves.toEqual({ closedBeta: true });
+    await expect(read(' OFF ')).resolves.toEqual({ closedBeta: false });
+    expect(api.received).toHaveLength(0);
+  });
+
+  it('refuses anything but GET and HEAD for the closed beta', async () => {
+    const response = await handleRequest(
+      new Request(`${origin}${betaConfigPath}`, { method: 'POST', body: '{}' }),
       betaEnv(recordingBinding().binding),
     );
 

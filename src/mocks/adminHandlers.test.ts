@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import accountCreate from '../../contracts/admin/v1/account-create.default.json';
 import accountsDefault from '../../contracts/admin/v1/accounts.default.json';
 import accountsEmpty from '../../contracts/admin/v1/accounts.empty.json';
+import accountDelete from '../../contracts/admin/v1/account-delete.default.json';
 import emailTaken from '../../contracts/admin/v1/email-taken.json';
 import forbidden from '../../contracts/admin/v1/forbidden.json';
 import inactive from '../../contracts/admin/v1/inactive.json';
@@ -11,7 +12,10 @@ import invalidInput from '../../contracts/admin/v1/invalid-input.json';
 import lastAdmin from '../../contracts/admin/v1/last-admin.json';
 import liveClassDefault from '../../contracts/admin/v1/live-class.default.json';
 import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.json';
+import meDefault from '../../contracts/admin/v1/me.default.json';
+import meSuperadmin from '../../contracts/admin/v1/me.superadmin.json';
 import nameTaken from '../../contracts/admin/v1/name-taken.json';
+import notFound from '../../contracts/admin/v1/not-found.json';
 import passwordReset from '../../contracts/admin/v1/password-reset.default.json';
 import roleGuardsLive from '../../contracts/admin/v1/role-guards-live.json';
 import rolesDefault from '../../contracts/admin/v1/roles.default.json';
@@ -23,9 +27,9 @@ import unavailable from '../../contracts/admin/v1/unavailable.json';
 import passwordChangeRequired from '../../contracts/auth/v1/password-change-required.json';
 import unauthorized from '../../contracts/auth/v1/unauthorized.json';
 import { accountsUrl, adminPaths } from '../features/gestao/api/adminApi';
-import { adminRoleId, parseAccountBody } from '../features/gestao/api/adminContract';
+import { adminRoleId, parseAccountBody, superadminRoleId } from '../features/gestao/api/adminContract';
 import { type AdminScenario, adminHandlers } from './adminHandlers';
-import { anaId, brunoId, findMockAccount } from './mockDirectory';
+import { anaId, brunoId, eduardaId, findMockAccount, seedSuperadminDemo } from './mockDirectory';
 import { mockMails } from './mockMailbox';
 import { isLiveMockAccessToken, issueMockSession } from './sessionHandlers';
 
@@ -62,8 +66,12 @@ async function answer(sent: Request, admin: AdminScenario = 'default') {
   return response;
 }
 
-async function expectFixture(sent: Request, fixture: { readonly status: number; readonly body: unknown }) {
-  const response = await answer(sent);
+async function expectFixture(
+  sent: Request,
+  fixture: { readonly status: number; readonly body: unknown },
+  admin: AdminScenario = 'default',
+) {
+  const response = await answer(sent, admin);
 
   expect(response.status).toBe(fixture.status);
   expect(response.headers.get('Cache-Control')).toBe('no-store');
@@ -164,7 +172,8 @@ describe('the staff mock against contracts/admin/v1', () => {
     expect(ana.mustChangePassword).toBe(false);
     expect([...ana.roleIds].sort()).toEqual([...anaRoles].sort());
 
-    // Adding a role to another admin, keeping `admin`, and reactivating one stay allowed.
+    // Adding a role to another admin, keeping `admin`, stays allowed; renaming or reactivating one does
+    // not, as og-lab-be refuses both since the security review of 2026-12-09 (L-1).
     const kept = await answer(
       request('PUT', adminPaths.accountRoles(anaId), token, {
         roleIds: [...anaRoles, mentoriaId],
@@ -172,7 +181,8 @@ describe('the staff mock against contracts/admin/v1', () => {
       }),
     );
     expect(kept.status).toBe(200);
-    expect((await answer(request('POST', `${adminPaths.account(anaId)}/reactivate`, token, {}))).status).toBe(200);
+    await expectFixture(request('POST', `${adminPaths.account(anaId)}/reactivate`, token, {}), targetIsAdmin);
+    await expectFixture(request('PATCH', adminPaths.account(anaId), token, { displayName: 'Ana Admin' }), targetIsAdmin);
   });
 
   it('lets an admin drop their own admin role while another admin remains', async () => {
@@ -239,5 +249,94 @@ describe('the staff mock against contracts/admin/v1', () => {
       request('PUT', adminPaths.liveClassRoles('lvc_8n2w5t'), token, { roleIds: [], expectedRoleIds: [] }),
       stale,
     );
+  });
+
+  it('answers me.default.json to an admin who is not the superadmin, and refuses an erasure', async () => {
+    const token = adminToken();
+
+    await expectFixture(request('GET', adminPaths.me, token), meDefault);
+    await expectFixture(request('DELETE', adminPaths.account(anaId), token), forbidden);
+    expect(findMockAccount(anaId)).toBeDefined();
+  });
+
+  describe('the superadmin scenario (readings chosen 13 and 14)', () => {
+    it('seeds Bruno as the superadmin and Eduarda as another admin, once', () => {
+      seedSuperadminDemo();
+      seedSuperadminDemo();
+
+      expect(findMockAccount(brunoId)?.roleIds).toEqual([adminRoleId, superadminRoleId]);
+      expect(findMockAccount(eduardaId)?.roleIds).toEqual([adminRoleId]);
+    });
+
+    it('answers me.superadmin.json', async () => {
+      await expectFixture(request('GET', adminPaths.me, adminToken()), meSuperadmin, 'superadmin');
+    });
+
+    it('lets the superadmin rename, deactivate, reactivate, reset and take admin from another admin', async () => {
+      const token = adminToken();
+      const path = adminPaths.account(eduardaId);
+
+      expect((await answer(request('PATCH', path, token, { displayName: 'Eduarda R.' }), 'superadmin')).status).toBe(200);
+      expect((await answer(request('POST', `${path}/deactivate`, token, {}), 'superadmin')).status).toBe(200);
+      expect((await answer(request('POST', `${path}/reactivate`, token, {}), 'superadmin')).status).toBe(200);
+      await expectFixture(request('POST', `${path}/password-reset`, token, {}), passwordReset, 'superadmin');
+      const demoted = await answer(
+        request('PUT', adminPaths.accountRoles(eduardaId), token, { roleIds: [], expectedRoleIds: [adminRoleId] }),
+        'superadmin',
+      );
+      expect(parseAccountBody(await demoted.json()).roleIds).toEqual([]);
+    });
+
+    it('never gives or takes superadmin, nor lets the superadmin drop admin', async () => {
+      const token = adminToken();
+      const own = [adminRoleId, superadminRoleId];
+
+      await expectFixture(
+        request('PUT', adminPaths.accountRoles(anaId), token, { roleIds: [turmaId, superadminRoleId], expectedRoleIds: [turmaId] }),
+        systemRole,
+        'superadmin',
+      );
+      await expectFixture(
+        request('PUT', adminPaths.accountRoles(brunoId), token, { roleIds: [superadminRoleId], expectedRoleIds: own }),
+        systemRole,
+        'superadmin',
+      );
+      await expectFixture(
+        request('POST', adminPaths.accounts, token, {
+          email: 'nova.pessoa@example.com',
+          displayName: 'Nova Pessoa',
+          roleIds: [superadminRoleId],
+        }),
+        systemRole,
+        'superadmin',
+      );
+    });
+
+    it('refuses every action on the superadmin by another admin', async () => {
+      seedSuperadminDemo();
+      const eduarda = issueMockSession(eduardaId);
+      const path = adminPaths.account(brunoId);
+
+      await expectFixture(request('PATCH', path, eduarda, { displayName: 'Bruno' }), targetIsAdmin, 'superadmin');
+      await expectFixture(request('POST', `${path}/deactivate`, eduarda, {}), targetIsAdmin, 'superadmin');
+      await expectFixture(request('POST', `${path}/password-reset`, eduarda, {}), targetIsAdmin, 'superadmin');
+      await expectFixture(
+        request('PUT', adminPaths.accountRoles(brunoId), eduarda, {
+          roleIds: [adminRoleId, superadminRoleId, turmaId],
+          expectedRoleIds: [adminRoleId, superadminRoleId],
+        }),
+        targetIsAdmin,
+        'superadmin',
+      );
+    });
+
+    it('erases another admin, never itself, and answers not-found on a repeat', async () => {
+      const token = adminToken();
+
+      await expectFixture(request('DELETE', adminPaths.account(brunoId), token), self, 'superadmin');
+      await expectFixture(request('DELETE', adminPaths.account(eduardaId), token), accountDelete, 'superadmin');
+      expect(findMockAccount(eduardaId)).toBeUndefined();
+      await expectFixture(request('DELETE', adminPaths.account(eduardaId), token), notFound, 'superadmin');
+    });
   });
 });

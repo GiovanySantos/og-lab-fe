@@ -43,7 +43,7 @@ export function LegalDocumentPage({ kind }: { readonly kind: LegalKind }) {
   const otherLabel = kind === 'privacy' ? 'Termos de uso' : 'Aviso de privacidade';
 
   return (
-    <main className="flex min-h-dvh justify-center px-4 py-10 md:h-dvh md:min-h-0 md:py-6 short:py-4">
+    <main className="flex min-h-[calc(100dvh-var(--beta-h,0px))] justify-center px-4 py-10 md:h-[calc(100dvh-var(--beta-h,0px))] md:min-h-0 md:py-6 short:py-4">
       <title>{`${document.title} · OGLAB`}</title>
       <Panel className="w-full max-w-3xl md:max-h-full md:scroll-inside">
         <BrandMark />
