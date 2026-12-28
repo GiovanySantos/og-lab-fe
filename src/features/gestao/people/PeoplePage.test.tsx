@@ -570,6 +570,8 @@ describe('/gestao/pessoas: actions', () => {
 
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
+      // The menu's count of beta reports waiting for triage, on «Gestão».
+      'GET /admin/beta/summary',
       'GET /admin/live-classes',
       'GET /admin/me',
       'GET /admin/roles',

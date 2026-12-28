@@ -4,6 +4,8 @@ import { createPortal } from 'react-dom';
 import { useSession } from '../../features/auth/useSession';
 import { signOutFailureMessage, useSignOut } from '../../features/auth/useSignOut';
 import { dadosPaths } from '../../features/dados/dadosPaths';
+import { untriagedLabel } from '../../features/gestao/bugs/bugFormat';
+import { useUntriagedBugCount } from '../../features/gestao/bugs/bugsApi';
 import { gestaoPath } from '../../features/gestao/gestaoPaths';
 import { MenuAlertSlotContext } from './menuAlertSlot';
 import { MenuIcon } from './MenuIcon';
@@ -13,7 +15,7 @@ import { MenuItemLabel, MenuLink, menuActionClasses } from './SideMenuItem';
  * The side menu's last group, after a rule: «Gestão» and «Dados» for an admin, then «Sair», whose note is
  * the signed-in e-mail, read as the button's description («Conectado como …»), so its name stays
  * «Sair». A long e-mail wraps, never truncates. The link only serves the UI: `/admin` decides on
- * every request.
+ * every request. «Gestão» carries how many beta reports wait for triage (`useUntriagedBugCount`).
  */
 export function SessionUser() {
   const { state } = useSession();
@@ -21,6 +23,7 @@ export function SessionUser() {
   const nameId = useId();
   const emailId = useId();
   const alertSlot = useContext(MenuAlertSlotContext);
+  const untriaged = useUntriagedBugCount();
 
   if (state.status !== 'signedIn') {
     return null;
@@ -36,7 +39,12 @@ export function SessionUser() {
         {state.user.isAdmin && (
           <>
             <li>
-              <MenuLink to={gestaoPath} label="Gestão" icon="settings" />
+              <MenuLink
+                to={gestaoPath}
+                label="Gestão"
+                icon="settings"
+                badge={untriaged === null ? undefined : { count: untriaged, note: untriagedLabel(untriaged) }}
+              />
             </li>
             <li>
               <MenuLink to={dadosPaths.health} label="Dados" icon="dice" />

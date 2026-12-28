@@ -1,6 +1,7 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { NavLink } from 'react-router';
 
+import { CountBadge, CountNote } from './CountBadge';
 import { MenuIcon, type MenuIconName } from './MenuIcon';
 
 /**
@@ -65,18 +66,38 @@ interface MenuLinkProps {
   readonly to: string;
   readonly label: string;
   readonly icon: MenuIconName;
+  /** A count on the icon's corner, with what it means; nothing at 0. */
+  readonly badge?: { readonly count: number; readonly note: string } | undefined;
 }
 
 /**
  * A built area: the router sets `aria-current="page"` for its path or any path under it. The home
  * page's link (`/`) matches its own path only (`end`), or it would be current on every page.
  */
-export function MenuLink({ to, label, icon }: MenuLinkProps) {
+export function MenuLink({ to, label, icon, badge }: MenuLinkProps) {
+  const noteId = useId();
+  const counted = badge !== undefined && badge.count > 0;
+
   return (
-    <NavLink to={to} end={to === '/'} className={({ isActive }) => (isActive ? currentClasses : menuActionClasses)}>
-      <MenuIcon name={icon} />
-      <MenuItemLabel name={label} />
-    </NavLink>
+    <>
+      <NavLink
+        to={to}
+        end={to === '/'}
+        aria-describedby={counted ? noteId : undefined}
+        className={({ isActive }) => (isActive ? currentClasses : menuActionClasses)}
+      >
+        {counted ? (
+          <span className="relative flex flex-none">
+            <MenuIcon name={icon} />
+            <CountBadge count={badge.count} />
+          </span>
+        ) : (
+          <MenuIcon name={icon} />
+        )}
+        <MenuItemLabel name={label} />
+      </NavLink>
+      {counted && <CountNote id={noteId}>{badge.note}</CountNote>}
+    </>
   );
 }
 
