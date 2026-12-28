@@ -125,6 +125,8 @@ describe('the access mocks', () => {
       'comunidade.view',
       'comunidade.participate',
       'comunidade.moderate',
+      'biblioteca.create-content',
+      'biblioteca.moderate',
       'parceiros.view',
       'parceiros.moderate',
       'parceiros.oficiais.create-space',
@@ -168,7 +170,7 @@ describe('the access mocks', () => {
     const sent = { rule: null, expectedRule: null };
 
     await expectFixture(request('PUT', `${accessPaths.rules}/entrar/view`, token, sent), notFound);
-    await expectFixture(request('PUT', `${accessPaths.rules}/biblioteca/moderate`, token, sent), notFound);
+    await expectFixture(request('PUT', `${accessPaths.rules}/inicio/moderate`, token, sent), notFound);
   });
 
   it('decides by the readings’ order: area rule, page rule, override, then no rule', async () => {
