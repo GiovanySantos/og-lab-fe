@@ -98,7 +98,7 @@ describe('/gestao: the panel', () => {
     });
   });
 
-  it('reads the four lists and the image space, and nothing else of /admin', async () => {
+  it('reads the four lists, the signed-in admin and the image space, and nothing else of /admin', async () => {
     const seen: string[] = [];
     server.use(
       http.all('/admin/*', ({ request }) => {
@@ -110,6 +110,7 @@ describe('/gestao: the panel', () => {
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
       'GET /admin/live-classes',
+      'GET /admin/me',
       'GET /admin/media/space',
       'GET /admin/reports',
       'GET /admin/roles',

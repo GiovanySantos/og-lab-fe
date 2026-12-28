@@ -1,10 +1,13 @@
 import type { Ref } from 'react';
 
 import { CheckboxField } from '../../components/CheckboxField';
-import { type AdminRole, adminRoleId } from './api/adminContract';
+import { type AdminRole, adminRoleId, superadminRoleId } from './api/adminContract';
 
 /** The `admin` box's hint in a person's roles: what the role gives. */
 export const adminHint = 'Dá acesso à Gestão.';
+
+/** The `superadmin` box's hint: only the operator gives or takes it (staff v1, readings chosen 13). */
+export const superadminHint = 'Só o operador do sistema dá este cargo.';
 
 /** The same hint on the signed-in admin's own roles. */
 export const ownAdminHint = 'Sem este cargo, você perde o acesso à Gestão.';
@@ -28,7 +31,8 @@ interface RoleCheckboxesProps {
 
 /**
  * One `CheckboxField` per role in a `fieldset` named by its legend. Every box is enabled for an
- * admin (Q3 (b)): admins may give any role, theirs included.
+ * admin (Q3 (b)): admins may give any role, theirs included, but `superadmin`, which only the
+ * operator gives and which is never taken away (staff v1, readings chosen 13).
  */
 export function RoleCheckboxes({
   legend,
@@ -49,7 +53,8 @@ export function RoleCheckboxes({
           key={role.id}
           ref={index === 0 ? firstRef : undefined}
           label={role.name}
-          hint={role.id === adminRoleId ? hint : undefined}
+          hint={role.id === adminRoleId ? hint : role.id === superadminRoleId ? superadminHint : undefined}
+          disabled={role.id === superadminRoleId}
           checked={selected.has(role.id)}
           onChange={(event) => {
             onChange(role.id, event.currentTarget.checked);

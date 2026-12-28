@@ -1,11 +1,13 @@
-import { adminRoleId } from '../features/gestao/api/adminContract';
+import { adminRoleId, superadminRoleId } from '../features/gestao/api/adminContract';
 import { emailError, normalizeEmail, normalizeName, roleNameError, displayNameError } from '../features/gestao/inputRules';
 import { sendMockLink } from './mockMailbox';
 import {
   type MockAccount,
   type MockRole,
+  eraseMockAccount,
   findMockAccount,
   isMockAdmin,
+  isMockSuperadmin,
   mockAccounts,
   mockLiveClasses,
   mockRoles,
@@ -120,6 +122,20 @@ function allRolesExist(ids: readonly string[]): boolean {
   return ids.every((id) => mockRoles().some((role) => role.id === id));
 }
 
+/**
+ * Whether the actor may act on another account (readings chosen 12 and 13): one that holds no
+ * `admin`, or an admin who is not the superadmin when the actor is the superadmin; never the
+ * superadmin.
+ */
+function mayActOn(actorId: string, target: MockAccount): boolean {
+  const actor = findMockAccount(actorId);
+
+  if (isMockSuperadmin(target)) {
+    return false;
+  }
+  return !isMockAdmin(target) || (actor !== undefined && isMockSuperadmin(actor));
+}
+
 function isLastActiveAdmin(account: MockAccount): boolean {
   const activeAdmins = mockAccounts().filter((other) => other.status === 'active' && other.roleIds.includes(adminRoleId));
   return activeAdmins.length === 1 && activeAdmins[0] === account;
@@ -128,6 +144,9 @@ function isLastActiveAdmin(account: MockAccount): boolean {
 export function createAccount(email: string, displayName: string, roleIds: readonly string[]) {
   if (emailError(email) !== undefined || displayNameError(displayName) !== undefined || !allRolesExist(roleIds)) {
     return refuse<never>('invalidInput');
+  }
+  if (roleIds.includes(superadminRoleId)) {
+    return refuse<never>('systemRole');
   }
   if (mockAccounts().some((account) => account.email === normalizeEmail(email))) {
     return refuse<never>('emailTaken');
@@ -149,11 +168,14 @@ export function createAccount(email: string, displayName: string, roleIds: reado
   return ok({ account: accountView(account) });
 }
 
-export function renameAccount(id: string, displayName: string) {
+export function renameAccount(actorId: string, id: string, displayName: string) {
   const account = findMockAccount(id);
 
   if (account === undefined) {
     return refuse<never>('notFound');
+  }
+  if (id !== actorId && !mayActOn(actorId, account)) {
+    return refuse<never>('targetIsAdmin');
   }
   if (displayNameError(displayName) !== undefined) {
     return refuse<never>('invalidInput');
@@ -171,8 +193,8 @@ export function setActive(actorId: string, id: string, active: boolean) {
   if (!active && id === actorId) {
     return refuse<never>('self');
   }
-  // No admin deactivates another admin (readings chosen 12), so last-admin no longer applies here.
-  if (!active && isMockAdmin(account)) {
+  // No admin acts on another admin but the superadmin (readings chosen 12 and 13).
+  if (id !== actorId && !mayActOn(actorId, account)) {
     return refuse<never>('targetIsAdmin');
   }
   account.status = active ? 'active' : 'inactive';
@@ -192,7 +214,7 @@ export function resetPassword(actorId: string, id: string) {
   if (id === actorId) {
     return refuse<never>('self');
   }
-  if (isMockAdmin(account)) {
+  if (!mayActOn(actorId, account)) {
     return refuse<never>('targetIsAdmin');
   }
   if (account.status === 'inactive') {
@@ -215,11 +237,20 @@ export function setAccountRoles(
     return refuse<never>('notFound');
   }
   // Taking `admin` from another admin is refused even with a stale set, as og-lab-be reads the target first.
-  if (id !== actorId && isMockAdmin(account) && !roleIds.includes(adminRoleId)) {
+  if (id !== actorId && !roleIds.includes(adminRoleId) && !mayActOn(actorId, account)) {
     return refuse<never>('targetIsAdmin');
   }
   if (!sameSet(account.roleIds, expectedRoleIds)) {
     return refuse<never>('stale');
+  }
+  if (id !== actorId && isMockSuperadmin(account)) {
+    return refuse<never>('targetIsAdmin');
+  }
+  if (
+    isMockSuperadmin(account) !== roleIds.includes(superadminRoleId) ||
+    (isMockSuperadmin(account) && !roleIds.includes(adminRoleId))
+  ) {
+    return refuse<never>('systemRole');
   }
   if (!allRolesExist(roleIds)) {
     return refuse<never>('invalidInput');
@@ -229,6 +260,29 @@ export function setAccountRoles(
   }
   account.roleIds = sortedIds(roleIds);
   return ok({ account: accountView(account) });
+}
+
+/** The superadmin's erasure (readings chosen 14); the route refuses any other admin first. */
+export function eraseAccount(actorId: string, id: string) {
+  const account = findMockAccount(id);
+
+  if (account === undefined) {
+    return refuse<never>('notFound');
+  }
+  if (id === actorId) {
+    return refuse<never>('self');
+  }
+  if (isMockSuperadmin(account)) {
+    return refuse<never>('targetIsAdmin');
+  }
+  eraseMockAccount(id);
+  return ok(null);
+}
+
+/** Whether the account holds `superadmin`: `GET /admin/me`. */
+export function me(actorId: string) {
+  const actor = findMockAccount(actorId);
+  return { me: { isSuperadmin: actor !== undefined && isMockSuperadmin(actor) } };
 }
 
 function nameTaken(name: string, exceptId: string | null): boolean {

@@ -5,6 +5,12 @@ import { hasExactKeys } from '../../../lib/json';
 /** The system role «admin», with its fixed id; it is never renamed or deleted. */
 export const adminRoleId = '00000000-0000-4000-8000-000000000001';
 
+/**
+ * The system role «superadmin», on top of `admin` (readings chosen 13): one account at most,
+ * given only by the operator, which acts on the other admins and erases accounts.
+ */
+export const superadminRoleId = '00000000-0000-4000-8000-000000000002';
+
 export type AccountStatus = 'active' | 'inactive';
 
 export interface AdminAccount {
@@ -43,6 +49,11 @@ export interface AdminLiveClass {
   readonly startsAt: string;
   readonly status: AdminLiveClassStatus;
   readonly roleIds: readonly string[];
+}
+
+/** `GET /admin/me`: the signed-in admin's own standing in «Gestão». */
+export interface AdminMe {
+  readonly isSuperadmin: boolean;
 }
 
 export class AdminContractError extends Error {
@@ -87,6 +98,12 @@ export function parseLiveClasses(data: unknown): readonly AdminLiveClass[] {
 
 export function parseLiveClassBody(data: unknown): AdminLiveClass {
   return parseLiveClass(exact(data, ['liveClass'], 'body')['liveClass'], 'liveClass');
+}
+
+export function parseMe(data: unknown): AdminMe {
+  const me = exact(exact(data, ['me'], 'body')['me'], ['isSuperadmin'], 'me');
+
+  return { isSuperadmin: bool(me['isSuperadmin'], 'me.isSuperadmin') };
 }
 
 /** A 202 or a 204: nothing to read. */
