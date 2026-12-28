@@ -23,12 +23,12 @@ The reporter has its own React root (`#beta`, after `#root`) and draws the strip
 |---|---|
 | `page` | The route template (`/diarios/:id`), checked every 500 ms (React Router fires no event) |
 | `tap` | The accessible name of a button, link, tab, menu item, option or summary; never a field |
-| `request` | `METHOD /template → STATUS em N ms (x-request-id)` or `→ sem resposta (ErrorName)`; another origin by its host; never `/beta/` |
+| `request` | `METHOD /template → STATUS em N ms (x-request-id)` or `→ sem resposta (ErrorName)`; another origin by its host; never `/beta/`, nor a request the app aborts (`AbortError`) or a reload cancels (from `beforeunload`, for a second if the page stays) |
 | `error` | An uncaught error's or rejection's class and message |
 | `notice` | The text of a `role="alert"` and the title of an open dialog, once each |
 | `network`, `visibility` | Going off-line and back; leaving the app and coming back |
 
-It never keeps a typed value, a request or response body, a query string, a cookie, a header but `x-request-id`, a token or a password.
+Every step's text has its e-mail addresses replaced by «[e-mail]» (a member's row in «Gestão» names one; found in R-0002). It never keeps a typed value, a request or response body, a query string, a cookie, a header but `x-request-id`, a token or a password.
 
 ## Outbox
 
