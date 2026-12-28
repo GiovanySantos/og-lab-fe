@@ -1,11 +1,22 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 
+import { BetaReporter } from './features/beta/BetaReporter';
+import { startJournal } from './features/beta/journal';
+import { outboxStorage } from './features/beta/outbox';
 import { isPublicPagePath } from './features/diarios/public/publicPaths';
 import type { MeetingClientFactory } from './features/live/meetingClient';
 import { startErrorReporting } from './lib/clientErrors';
 import { applyReadingFont, readReadingFont } from './lib/readingFont';
 import './styles/index.css';
+
+const membersApp = !isPublicPagePath(window.location.pathname);
+
+// The closed beta's «caixa-preta» (docs/specs/beta.md) starts before anything else of the members'
+// app, so it records the app's own start and keeps recording when the app fails.
+if (membersApp) {
+  startJournal(window);
+}
 
 // The reading font chosen on this device, applied now and awaited before the first render, so
 // the page is never laid out in Roboto and then again in OpenDyslexic.
@@ -28,6 +39,18 @@ if (import.meta.env.DEV) {
 
 await readingFontReady;
 
+// The closed beta's strip, tab and report, in their own root outside the app's: when the app's
+// tree breaks, the report still opens and sends. Not on the public pages, read by visitors.
+const betaElement = document.getElementById('beta');
+const betaBanner = document.getElementById('beta-banner');
+if (membersApp && betaElement !== null && betaBanner !== null) {
+  createRoot(betaElement).render(
+    <StrictMode>
+      <BetaReporter bannerHost={betaBanner} storage={outboxStorage()} />
+    </StrictMode>,
+  );
+}
+
 const rootElement = document.getElementById('root');
 
 if (rootElement === null) {
@@ -36,7 +59,7 @@ if (rootElement === null) {
 
 // The public pages (`/public/…`) load their own app, in its own chunk, without the session or the
 // members' area; anything else loads the members' app (decisions, 2026-12-11).
-if (isPublicPagePath(window.location.pathname)) {
+if (!membersApp) {
   const { PublicApp } = await import('./app/PublicApp');
 
   createRoot(rootElement).render(

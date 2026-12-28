@@ -18,7 +18,7 @@ interface AuthLayoutProps {
  */
 export function AuthLayout({ children }: AuthLayoutProps) {
   return (
-    <main className="flex min-h-dvh items-center justify-center px-4 py-10 md:h-dvh md:min-h-0 md:py-6 short:py-4">
+    <main className="flex min-h-[calc(100dvh-var(--beta-h,0px))] items-center justify-center px-4 py-10 md:h-[calc(100dvh-var(--beta-h,0px))] md:min-h-0 md:py-6 short:py-4">
       <Panel className="w-full max-w-md md:max-h-full md:scroll-inside">
         <BrandMark />
         {children}

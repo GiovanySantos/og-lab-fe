@@ -155,7 +155,7 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
       <Tile
         tone="dark"
         labelledBy={titleId}
-        className="overflow-hidden [--discussion-chrome:12rem] max-md:h-[calc(100dvh-var(--discussion-chrome))] md:col-span-8 md:min-h-0"
+        className="overflow-hidden [--discussion-chrome:12rem] max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--discussion-chrome))] md:col-span-8 md:min-h-0"
       >
         <div className="flex flex-col gap-1">
           <Link

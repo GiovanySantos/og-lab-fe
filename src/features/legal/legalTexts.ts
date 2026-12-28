@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-29' } as const;
+export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-30' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -88,6 +88,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
             'Canais de voz: quando você liga o microfone numa sala, sua voz vai ao vivo para a Cloudflare, que a repassa só a quem está na sala. Nada é gravado nem guardado, e quem está na sala vê o seu @apelido enquanto você estiver nela.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',
+            'Relatos de problemas: quando você envia um relato, guardamos o que você escreveu, a imagem que anexou e um registro automático para entender o problema: a página, o navegador, o sistema, a tela, a conexão e os seus últimos passos no app (telas abertas, botões tocados, respostas do servidor e erros). Nunca guardamos o que você digitou em outros campos, suas senhas ou suas mensagens. Antes de enviar, você vê tudo o que vai junto, e só a equipe lê.',
           ),
         ],
       },
@@ -148,6 +149,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Inscrição numa aula ao vivo: 120 dias depois da aula.',
             'Sessões: 6 meses depois do fim.',
             'Denúncias: 1 ano depois de resolvidas.',
+            'Relatos de problemas: 180 dias depois de enviados.',
             'Registro de auditoria da equipe: 5 anos, sem ligação com você depois que sua conta for apagada.',
             'Fotos enviadas e não usadas: 24 horas.',
           ),
