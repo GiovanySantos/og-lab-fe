@@ -2,6 +2,7 @@ import { type ReactNode, useEffect, useId } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
+import { ConversationBar } from '../../components/ConversationBar';
 import { Tile } from '../../components/Tile';
 import { useToast } from '../../components/toastContext';
 import { BodyState, NicknameAvatar } from '../diarios/diaryParts';
@@ -54,7 +55,7 @@ export function RoomPanel({ channelId, channel, loading, room, standalone, known
     const deleted = room.channelId === channelId && room.snapshot?.closeReason === 'deleted';
 
     return (
-      <Tile tone="dark" label="Sala" className={className}>
+      <Tile tone="dark" label="Sala" className={`${standalone ? phoneRoomClasses : ''} ${className}`}>
         {standalone && <BackLink />}
         {loading ? (
           <BodyState role="status" icon={<VoiceIcon name="headset" />} title="Carregando a sala…" />
@@ -70,20 +71,31 @@ export function RoomPanel({ channelId, channel, loading, room, standalone, known
   }
 
   const failure = room.failure?.channelId === channel.id ? room.failure.message : null;
+  const count =
+    inside === null || lobby ? `${String(channel.people)} de ${String(channel.capacity)}` : `${String(inside.people.length)} de ${String(channel.capacity)}`;
+  const moderating = inside?.moderator === true && !lobby;
 
   return (
-    <Tile tone="dark" labelledBy={titleId} className={className}>
-      {standalone && <BackLink />}
-      <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={titleId} tabIndex={-1} className="text-card-title font-bold wrap-break-word">
-          {channel.name}
-        </h2>
-        <span className="text-sm text-green-gray">
-          {inside === null || lobby ? `${String(channel.people)} de ${String(channel.capacity)}` : `${String(inside.people.length)} de ${String(channel.capacity)}`}
-        </span>
-        {inside?.moderator === true && !lobby && <span className="text-sm font-semibold text-og-gold">Você modera esta sala</span>}
-      </div>
-      <p className="text-sm text-green-gray">{channel.description}</p>
+    <Tile tone="dark" labelledBy={titleId} className={`${standalone ? phoneRoomClasses : ''} ${className}`}>
+      {standalone ? (
+        <>
+          <div className="-mx-3">
+            <ConversationBar titleId={titleId} title={channel.name} back={backToList} subtitle={[count, channel.description].join(' · ')} />
+          </div>
+          {moderating && <p className="text-sm font-semibold text-og-gold">Você modera esta sala</p>}
+        </>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 id={titleId} tabIndex={-1} className="text-card-title font-bold wrap-break-word">
+              {channel.name}
+            </h2>
+            <span className="text-sm text-green-gray">{count}</span>
+            {moderating && <span className="text-sm font-semibold text-og-gold">Você modera esta sala</span>}
+          </div>
+          <p className="text-sm text-green-gray">{channel.description}</p>
+        </>
+      )}
       {lobby ? (
         <>
           <OutsidePeople channel={channel} listeners={listeners.data} />
@@ -95,6 +107,16 @@ export function RoomPanel({ channelId, channel, loading, room, standalone, known
     </Tile>
   );
 }
+
+/** Below `md`, the way back to the channels. */
+const backToList = { to: canaisPath, label: 'Canais' } as const;
+
+/**
+ * Below `md` the open room holds the whole window (owner, 2026-12-28), its bar on top and its
+ * controls at the foot, above the home indicator; what does not fit scrolls.
+ */
+const phoneRoomClasses =
+  'max-md:fixed max-md:inset-0 max-md:z-10 max-md:rounded-none max-md:border-0 max-md:px-3 max-md:pt-0 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))]';
 
 function BackLink() {
   return (
@@ -268,7 +290,7 @@ function PeopleArea({ count, children }: { readonly count: number; readonly chil
   const headingId = useId();
 
   return (
-    <section aria-labelledby={headingId} className="flex min-h-48 flex-col gap-2 md:min-h-0 md:flex-1">
+    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-green-gray">
         <h3 id={headingId} className="text-sm font-semibold text-off-white">
           Na sala · {count}
@@ -286,7 +308,7 @@ function PeopleArea({ count, children }: { readonly count: number; readonly chil
           mudo
         </span>
       </div>
-      <div className="flex flex-1 flex-col items-center justify-center-safe p-1.5 md:min-h-0 md:scroll-inside">
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center-safe p-1.5 scroll-inside">
         {count === 0 ? <p className="text-green-gray">Ninguém na sala agora.</p> : children}
       </div>
     </section>

@@ -5,22 +5,40 @@ import { betaConfigPath, parseBetaConfig } from '../../lib/betaConfig';
 import { BetaBanner } from './BetaBanner';
 import { ReportDialog } from './ReportDialog';
 import { type ReportServices, browserReportServices } from './reportServices';
-import { isModal, tabHostOf } from './tabHost';
+import { BetaPill } from './BetaPill';
+import { betaSlotsOf, isModal, tabHostOf } from './tabHost';
 import { ReportTab } from './ReportTab';
 import { type OutboxStorage, flushOutbox, keepInOutbox, outboxRetryMs, readOutbox } from './outbox';
 
-function useTabHost(modal: (dialog: Element) => boolean): Element {
-  const [host, setHost] = useState<Element>(() => tabHostOf(document, modal));
+interface Hosts {
+  /** Where the side tab goes: the topmost modal dialog, or the body. */
+  readonly tab: Element;
+  /** The app's places for the phone's «BETA» button. */
+  readonly slots: readonly Element[];
+}
+
+function hostsOf(modal: (dialog: Element) => boolean): Hosts {
+  const tab = tabHostOf(document, modal);
+  return { tab, slots: betaSlotsOf(document, tab) };
+}
+
+function sameHosts(a: Hosts, b: Hosts): boolean {
+  return a.tab === b.tab && a.slots.length === b.slots.length && a.slots.every((slot, index) => slot === b.slots[index]);
+}
+
+function useHosts(modal: (dialog: Element) => boolean): Hosts {
+  const [hosts, setHosts] = useState<Hosts>(() => hostsOf(modal));
   useEffect(() => {
     const observer = new MutationObserver(() => {
-      setHost(tabHostOf(document, modal));
+      const next = hostsOf(modal);
+      setHosts((previous) => (sameHosts(previous, next) ? previous : next));
     });
     observer.observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
     return () => {
       observer.disconnect();
     };
   }, [modal]);
-  return host;
+  return hosts;
 }
 
 interface BetaReporterProps {
@@ -35,13 +53,15 @@ interface BetaReporterProps {
 /**
  * The closed beta's own React root, outside the app's (`#beta`), with no router, no query client
  * and no session context: when the app's tree fails, the strip, the tab and the report still work
- * (docs/specs/beta.md). It shows until `/app-config/beta` says the beta is over.
+ * (docs/specs/beta.md). It shows until `/app-config/beta` says the beta is over. On a phone the
+ * strip and the side tab give way to the «BETA» button that the app's bars hold (owner,
+ * 2026-12-28), wherever the app has one.
  */
 export function BetaReporter({ bannerHost, storage, services = browserReportServices, modal = isModal }: BetaReporterProps) {
   const [on, setOn] = useState(true);
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(() => readOutbox(storage).length);
-  const host = useTabHost(modal);
+  const { tab: host, slots } = useHosts(modal);
 
   const flush = useCallback(() => {
     void flushOutbox(storage, (body, token) => services.deliver(body, token), services.token).then(setPending);
@@ -91,7 +111,9 @@ export function BetaReporter({ bannerHost, storage, services = browserReportServ
   return (
     <>
       {createPortal(<BetaBanner onReport={show} />, bannerHost)}
-      {!open && createPortal(<ReportTab onOpen={show} pending={pending} />, host)}
+      {/* On a phone the «BETA» buttons in the app's bars stand in for the tab (owner, 2026-12-28). */}
+      {!open && createPortal(<ReportTab onOpen={show} pending={pending} phoneHidden={slots.length > 0} />, host)}
+      {!open && slots.map((slot, index) => createPortal(<BetaPill onOpen={show} pending={pending} />, slot, String(index)))}
       {open && (
         <ReportDialog
           services={{ ...services, keep: (body) => keepInOutbox(storage, body) }}

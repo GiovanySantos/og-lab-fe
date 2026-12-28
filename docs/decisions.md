@@ -569,6 +569,8 @@ This amends «The main navigation follows the new area map» (2026-12-06) and «
 
 Later: see [docs/decisions/2026-12-27-politics-in-community.md](decisions/2026-12-27-politics-in-community.md) (Política leaves the menu and becomes one Comunidade tab; what this entry says of Política is deprecated).
 
+Later: see [docs/decisions/2026-12-28-phone-layout.md](decisions/2026-12-28-phone-layout.md) (below `md` the bar that scrolled sideways becomes a tab bar on the bottom edge with four tabs and «Mais»).
+
 ## 2026-12-09: The final screens plan and the mosaic look
 
 Decided by: owner.

@@ -36,11 +36,6 @@ function expectOpen(menu: HTMLElement, open: boolean) {
   }
 }
 
-/** The phone's layout: `matchMedia` says the pill's query does not match. */
-function emulatePhoneLayout() {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query !== '(min-width: 48rem)' }));
-}
-
 /** Gives the menu's scroll fixed metrics, as jsdom lays nothing out. */
 function setScrollMetrics(scroller: HTMLElement, metrics: Partial<Record<'scrollLeft' | 'scrollWidth' | 'clientWidth' | 'offsetWidth', number>>) {
   for (const [key, value] of Object.entries(metrics)) {
@@ -58,7 +53,7 @@ async function tap(user: ReturnType<typeof userEvent.setup>, target: Element) {
 }
 
 describe('SideMenu', () => {
-  it('is a bar at the bottom on phones and, from md, a pill in the content row of the shell grid, collapsed at first', () => {
+  it('keeps its old phone classes and, from md, is a pill in the content row of the shell grid, collapsed at first', () => {
     const { menu } = renderMenu();
 
     expect(menu).toHaveClass('glass-menu', 'fixed', 'inset-x-3', 'bottom-[calc(1rem+env(safe-area-inset-bottom))]');
@@ -209,24 +204,6 @@ describe('SideMenu', () => {
     });
   });
 
-  it('never expands on phones: neither a hover, nor focus, nor a tap', async () => {
-    emulatePhoneLayout();
-    const { menu, user } = renderMenu();
-
-    await user.hover(menu);
-    expectOpen(menu, false);
-    await user.unhover(menu);
-
-    screen.getByRole('heading', { level: 1 }).blur();
-    await user.tab();
-    await user.tab();
-    expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
-    expectOpen(menu, false);
-
-    await tap(user, within(menu).getByText('Biblioteca'));
-    expectOpen(menu, false);
-  });
-
   it('shows every name on phones and keeps «Em breve» in each unbuilt item for screen readers', () => {
     const { menu } = renderMenu();
     const biblioteca = within(menu).getByText('Biblioteca');
@@ -268,25 +245,6 @@ describe('SideMenu', () => {
     setScrollMetrics(scroller, { offsetWidth: 44, clientWidth: 36 });
     fireEvent(window, new Event('resize'));
     expect(menu.style.getPropertyValue('--menu-scrollbar')).toBe('8px');
-  });
-
-  it('centres the current item on the phone\'s bar by scrolling its own list, never the page', () => {
-    emulatePhoneLayout();
-    // jsdom lays nothing out: the list is 300 px wide and the current item sits past its right edge.
-    const rects = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-      const item = this.getAttribute('aria-current') === 'page';
-      return DOMRect.fromRect(item ? { x: 340, y: 10, width: 62, height: 56 } : { x: 0, y: 0, width: 300, height: 70 });
-    });
-    try {
-      const { menu } = renderMenu();
-      const scroller = menu.querySelector('.menu-scroller');
-
-      // The item's centre (371) moves to the list's (150).
-      expect(scroller?.scrollLeft).toBe(221);
-      expect(scroller?.scrollTop).toBe(0);
-    } finally {
-      rects.mockRestore();
-    }
   });
 
   it('brings the current item just into the pill\'s view, vertically', () => {

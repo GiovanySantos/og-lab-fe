@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
+import { usePhoneFullScreen } from '../../lib/phoneFullScreen';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useCommunityTab, useCommunityTabs } from './api/communityApi';
 import { comunidadePath, tabPath } from './comunidadePaths';
@@ -38,6 +39,7 @@ export function CommunityPage() {
   const title = tabId !== undefined && open.data !== undefined ? `${open.data.name} · Comunidade · OGLAB` : 'Comunidade · OGLAB';
   const showList = wide || tabId === undefined;
   const showTab = wide || tabId !== undefined;
+  usePhoneFullScreen(!wide && tabId !== undefined);
 
   return (
     <ToastProvider>
@@ -48,7 +50,7 @@ export function CommunityPage() {
       {/* Below `md` the tab alone fills the window down to the menu bar: it takes back the room
           `main` keeps under a page that scrolls. */}
       <div
-        className={`mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] ${showList ? '' : 'max-md:-mb-16'}`}
+        className="mt-1 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]"
       >
         {showList && (
           <TabList search={search} onSearch={setSearch} selectedId={wide ? tabId : undefined} className="md:col-span-5 md:min-h-0" />
@@ -57,7 +59,7 @@ export function CommunityPage() {
           <TabPanel
             tabId={tabId}
             standalone={!wide}
-            className="[--diary-chrome:12rem] max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--diary-chrome))] sm:[--diary-chrome:12.5rem] md:col-span-7 md:min-h-0"
+            className="md:col-span-7 md:min-h-0"
           />
         )}
       </div>

@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
+import { usePhoneFullScreen } from '../../lib/phoneFullScreen';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { useSession } from '../auth/useSession';
 import { useChannelManagement, useVoiceChannels } from './api/voiceApi';
@@ -51,6 +52,7 @@ export function CanaisPage() {
   const title = open === undefined ? 'Canais · OGLAB' : `${open.name} · Canais · OGLAB`;
   const showList = wide || channelId === undefined;
   const showRoom = wide || channelId !== undefined;
+  usePhoneFullScreen(!wide && channelId !== undefined);
 
   return (
     <ToastProvider>
@@ -58,7 +60,7 @@ export function CanaisPage() {
       <PageTitle className="sr-only" focusPath={wide ? canaisPath : (channelId ?? canaisPath)}>
         Canais
       </PageTitle>
-      <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
+      <div className="mt-1 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
         {showList && <ChannelList selectedId={wide ? channelId : undefined} joinedId={room.channelId} management={management} className="md:col-span-4 md:min-h-0" />}
         {showRoom && (
           <RoomPanel
@@ -68,7 +70,7 @@ export function CanaisPage() {
             room={room}
             standalone={!wide}
             knownName={channelId === undefined ? undefined : names.get(channelId)}
-            className="max-md:min-h-[calc(100dvh-var(--beta-h,0px)-12rem)] md:col-span-8 md:min-h-0"
+            className="md:col-span-8 md:min-h-0"
           />
         )}
       </div>

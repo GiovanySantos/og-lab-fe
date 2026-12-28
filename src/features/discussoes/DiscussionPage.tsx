@@ -4,12 +4,16 @@ import { Link, useNavigate, useParams } from 'react-router';
 
 import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { ConversationBar } from '../../components/ConversationBar';
+import { phoneComposerClasses, phoneFeedClasses, phoneScreenClasses } from '../../components/conversationScreen';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { IconButton } from '../../components/IconButton';
 import { PageTitle } from '../../components/PageTitle';
 import { Tile } from '../../components/Tile';
 import { useToast } from '../../components/toastContext';
 import { HttpError } from '../../lib/http';
+import { usePhoneFullScreen } from '../../lib/phoneFullScreen';
+import { useMediaQuery } from '../../lib/useMediaQuery';
 import { formatDiaryDay } from '../diarios/api/diaryDates';
 import { BodyState, Chip } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
@@ -94,6 +98,10 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
   const aboutId = useId();
   const [deleting, setDeleting] = useState(false);
   const firstTopic = discussion.topics[0];
+  // Below `md` the discussion holds the whole window (owner, 2026-12-28), and «Sobre» opens
+  // from its bar.
+  const wide = useMediaQuery('(min-width: 48rem)', true);
+  usePhoneFullScreen(!wide);
 
   // Opening a discussion reads it: its gold dot goes, here and in the lists.
   const markRead = useMutation({
@@ -143,121 +151,129 @@ function LoadedDiscussion({ discussion }: { readonly discussion: Discussion }) {
     firstTopic === undefined
       ? {
           to: forumPath(discussion.forum.id),
-          label: `‹ ${discussion.forum.name}`,
+          label: discussion.forum.name,
         }
       : {
           to: topicPath(discussion.forum.id, firstTopic.id),
-          label: `‹ ${discussion.forum.name} › ${firstTopic.name}`,
+          label: `${discussion.forum.name} › ${firstTopic.name}`,
         };
+
+  const aside = (
+    <div className="flex flex-col gap-2.5 md:col-span-4 md:min-h-0">
+      <Tile tone="deep-green" labelledBy={aboutId} className="gap-1.5 md:min-h-0 md:flex-1 md:scroll-inside">
+        <div className="flex items-center justify-between gap-2">
+          <h2 id={aboutId} className="text-card-title font-bold">
+            Sobre
+          </h2>
+          <IconButton
+            label="Fixar no Início"
+            icon={<DiaryIcon name="pin" />}
+            pressed={discussion.pinned}
+            onClick={() => {
+              if (!pin.isPending) {
+                pin.mutate(!discussion.pinned);
+              }
+            }}
+          />
+        </div>
+        <dl className="flex flex-col gap-1.5">
+          <AboutRow label="Fórum" value={discussion.forum.name} />
+          <AboutRow label="Aberta por" value={`@${discussion.author.nickname}`} />
+          <AboutRow
+            label="Respostas"
+            value={`${replyCount(discussion.replyCount)} · aberta em ${formatDiaryDay(discussion.createdAt)}`}
+          />
+          {discussion.status === 'resolved' && <AboutRow label="Situação" value="Resolvida" />}
+        </dl>
+        {discussion.topics.length > 0 && (
+          <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
+            {discussion.topics.map((topic) => (
+              <li key={topic.id}>
+                <Chip>{topic.name}</Chip>
+              </li>
+            ))}
+          </ul>
+        )}
+        <div className="mt-2 flex flex-wrap gap-2">
+          {discussion.can.resolve && (
+            <Button
+              variant={discussion.status === 'resolved' ? 'secondary' : 'primary'}
+              className="gap-2"
+              onClick={() => {
+                if (!status.isPending) {
+                  status.mutate({
+                    resolved: discussion.status !== 'resolved',
+                    answer: null,
+                  });
+                }
+              }}
+            >
+              <DiaryIcon name="check" />
+              {discussion.status === 'resolved' ? 'Reabrir' : 'Marcar resolvida'}
+            </Button>
+          )}
+          {discussion.can.delete && (
+            <Button
+              variant="danger"
+              className="gap-2"
+              onClick={() => {
+                setDeleting(true);
+              }}
+            >
+              <DiaryIcon name="trash" />
+              Apagar discussão
+            </Button>
+          )}
+        </div>
+      </Tile>
+      {discussion.can.moderate && (
+        <ModerationTile
+          discussion={discussion}
+          onRemoved={() => {
+            void navigate(back.to, { replace: true });
+          }}
+        />
+      )}
+    </div>
+  );
 
   return (
     <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
-      <Tile
-        tone="dark"
-        labelledBy={titleId}
-        className="overflow-hidden [--discussion-chrome:12rem] max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--discussion-chrome))] md:col-span-8 md:min-h-0"
-      >
-        <div className="flex flex-col gap-1">
-          <Link
-            to={back.to}
-            className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-success-green underline-offset-4 hover:underline"
-          >
-            {back.label}
-          </Link>
-          <h2 id={titleId} tabIndex={-1} className="text-card-title font-bold wrap-anywhere max-md:text-lg">
-            {discussion.title}
-          </h2>
-        </div>
-        <DiscussionFeed discussion={discussion} onAnswer={answer} onArrived={read} />
-        {discussion.locked ? (
-          <p className="flex flex-none items-center gap-2 rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">
-            <DiaryIcon name="lock" size={18} />
-            {discussionFailureTexts.locked}
-          </p>
-        ) : discussion.can.reply ? (
-          <DiscussionComposer discussionId={discussion.id} author={discussion.author.nickname} />
-        ) : (
-          <p className="flex-none rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">
-            Sua conta pode ler esta discussão, mas ainda não responder.
-          </p>
-        )}
-      </Tile>
-      <div className="flex flex-col gap-2.5 md:col-span-4 md:min-h-0">
-        <Tile tone="deep-green" labelledBy={aboutId} className="gap-1.5 md:min-h-0 md:flex-1 md:scroll-inside">
-          <div className="flex items-center justify-between gap-2">
-            <h2 id={aboutId} className="text-card-title font-bold">
-              Sobre
+      <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden md:col-span-8 md:min-h-0 ${wide ? '' : phoneScreenClasses}`}>
+        {wide ? (
+          <div className="flex flex-col gap-1">
+            <Link
+              to={back.to}
+              className="inline-flex min-h-11 items-center self-start text-sm font-semibold text-success-green underline-offset-4 hover:underline"
+            >
+              ‹ {back.label}
+            </Link>
+            <h2 id={titleId} tabIndex={-1} className="text-card-title font-bold wrap-anywhere">
+              {discussion.title}
             </h2>
-            <IconButton
-              label="Fixar no Início"
-              icon={<DiaryIcon name="pin" />}
-              pressed={discussion.pinned}
-              onClick={() => {
-                if (!pin.isPending) {
-                  pin.mutate(!discussion.pinned);
-                }
-              }}
-            />
           </div>
-          <dl className="flex flex-col gap-1.5">
-            <AboutRow label="Fórum" value={discussion.forum.name} />
-            <AboutRow label="Aberta por" value={`@${discussion.author.nickname}`} />
-            <AboutRow
-              label="Respostas"
-              value={`${replyCount(discussion.replyCount)} · aberta em ${formatDiaryDay(discussion.createdAt)}`}
-            />
-            {discussion.status === 'resolved' && <AboutRow label="Situação" value="Resolvida" />}
-          </dl>
-          {discussion.topics.length > 0 && (
-            <ul aria-label="Temas" className="flex flex-wrap gap-1.5">
-              {discussion.topics.map((topic) => (
-                <li key={topic.id}>
-                  <Chip>{topic.name}</Chip>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-2 flex flex-wrap gap-2">
-            {discussion.can.resolve && (
-              <Button
-                variant={discussion.status === 'resolved' ? 'secondary' : 'primary'}
-                className="gap-2"
-                onClick={() => {
-                  if (!status.isPending) {
-                    status.mutate({
-                      resolved: discussion.status !== 'resolved',
-                      answer: null,
-                    });
-                  }
-                }}
-              >
-                <DiaryIcon name="check" />
-                {discussion.status === 'resolved' ? 'Reabrir' : 'Marcar resolvida'}
-              </Button>
-            )}
-            {discussion.can.delete && (
-              <Button
-                variant="danger"
-                className="gap-2"
-                onClick={() => {
-                  setDeleting(true);
-                }}
-              >
-                <DiaryIcon name="trash" />
-                Apagar discussão
-              </Button>
-            )}
-          </div>
-        </Tile>
-        {discussion.can.moderate && (
-          <ModerationTile
-            discussion={discussion}
-            onRemoved={() => {
-              void navigate(back.to, { replace: true });
-            }}
-          />
+        ) : (
+          <ConversationBar titleId={titleId} title={discussion.title} back={back} subtitle={`${back.label} · Sobre`} details={aside} />
         )}
-      </div>
+        <div className={wide ? 'contents' : phoneFeedClasses}>
+          <DiscussionFeed discussion={discussion} onAnswer={answer} onArrived={read} />
+        </div>
+        <div className={wide ? 'contents' : phoneComposerClasses}>
+          {discussion.locked ? (
+            <p className="flex flex-none items-center gap-2 rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">
+              <DiaryIcon name="lock" size={18} />
+              {discussionFailureTexts.locked}
+            </p>
+          ) : discussion.can.reply ? (
+            <DiscussionComposer discussionId={discussion.id} author={discussion.author.nickname} />
+          ) : (
+            <p className="flex-none rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">
+              Sua conta pode ler esta discussão, mas ainda não responder.
+            </p>
+          )}
+        </div>
+      </Tile>
+      {wide && aside}
       {deleting && (
         <DeleteDiscussionDialog
           discussion={discussion}
