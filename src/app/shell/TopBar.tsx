@@ -24,7 +24,7 @@ interface TopBarProps {
  *   the first, the side menu in the content's row, as tall as the cards (decisions, 2026-12-11).
  *   It lets the pointer through to the content it lies over.
  * - Below `md` (owner, 2026-12-28) a 56 px bar stuck to the window's top: the name of the area
- *   (the logo on the home page) and the avatar; the navigation is the tab bar on the bottom edge.
+ *   (the logo on the home page), the closed beta's «BETA» button and the avatar; the navigation is the tab bar on the bottom edge.
  *   A conversation that holds the full screen hides both (`phone-full`).
  */
 export function TopBar({ areas, sessionSlot, accountSlot }: TopBarProps) {
@@ -36,7 +36,7 @@ export function TopBar({ areas, sessionSlot, accountSlot }: TopBarProps) {
     <header className="relative max-md:sticky max-md:top-0 max-md:z-20 max-md:bg-plant-black max-md:phone-full:hidden md:pointer-events-none md:col-span-2 md:col-start-1 md:row-span-2 md:row-start-1 md:grid md:grid-cols-subgrid md:grid-rows-subgrid md:pt-6 short:pt-3">
       <div className="md:col-start-2 md:row-start-1">
         <ShellContainer>
-          <div className="shell-inset flex max-md:pr-16">
+          <div className="shell-inset flex items-center gap-2 max-md:pr-16 sm:max-md:pr-22">
             {phoneTitle === null ? (
               <BrandMark />
             ) : (
@@ -45,6 +45,8 @@ export function TopBar({ areas, sessionSlot, accountSlot }: TopBarProps) {
                 {phoneTitle}
               </p>
             )}
+            {/* The closed beta's «BETA» button, drawn here by its own root (src/features/beta). */}
+            <div data-beta-slot="" className="ml-auto flex md:hidden" />
           </div>
         </ShellContainer>
       </div>

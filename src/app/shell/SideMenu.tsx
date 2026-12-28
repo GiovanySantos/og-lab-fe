@@ -54,8 +54,9 @@ interface Overflow {
  *   enters it, and closes when the mouse leaves, when focus leaves and on Escape (focus stays
  *   put). On touch a tap on the pill toggles it, a tap on a link closes it as the page changes,
  *   and a tap outside closes it. Taller than the window, it scrolls.
- * - Below `md`, an always visible glass bar at the bottom, each tab's icon above its name; it
- *   never expands, and it scrolls sideways when its items do not fit.
+ * - Below `md` the shell renders `PhoneTabBar` instead (owner, 2026-12-28); the bar layout below
+ *   stays for a window that narrows while the menu is mounted: an always visible glass bar at the
+ *   bottom that never expands and scrolls sideways when its items do not fit.
  *
  * Every name is in the accessibility tree in both layouts and both states, so the width is
  * presentation only. Where items lie beyond an edge of the scroll, a soft fade on that edge says

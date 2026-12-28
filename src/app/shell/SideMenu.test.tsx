@@ -36,11 +36,6 @@ function expectOpen(menu: HTMLElement, open: boolean) {
   }
 }
 
-/** The phone's layout: `matchMedia` says the pill's query does not match. */
-function emulatePhoneLayout() {
-  vi.stubGlobal('matchMedia', (query: string) => ({ matches: query !== '(min-width: 48rem)' }));
-}
-
 /** Gives the menu's scroll fixed metrics, as jsdom lays nothing out. */
 function setScrollMetrics(scroller: HTMLElement, metrics: Partial<Record<'scrollLeft' | 'scrollWidth' | 'clientWidth' | 'offsetWidth', number>>) {
   for (const [key, value] of Object.entries(metrics)) {
@@ -58,7 +53,7 @@ async function tap(user: ReturnType<typeof userEvent.setup>, target: Element) {
 }
 
 describe('SideMenu', () => {
-  it('is a bar at the bottom on phones and, from md, a pill in the content row of the shell grid, collapsed at first', () => {
+  it('keeps its old phone classes and, from md, is a pill in the content row of the shell grid, collapsed at first', () => {
     const { menu } = renderMenu();
 
     expect(menu).toHaveClass('glass-menu', 'fixed', 'inset-x-3', 'bottom-[calc(1rem+env(safe-area-inset-bottom))]');

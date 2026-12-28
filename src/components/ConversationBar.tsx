@@ -17,7 +17,8 @@ interface ConversationBarProps {
 
 /**
  * The bar of a conversation that holds the phone's full screen (owner, 2026-12-28): «Voltar» as
- * a 44 px icon, the title on one line with its subtitle under it, and the actions; the subtitle is
+ * a 44 px icon, the title on one line with its subtitle under it, the closed beta's «BETA» button
+ * and the actions; the subtitle is
  * a disclosure button that shows the details under the bar. Only used below `md`.
  */
 export function ConversationBar({ titleId, title, back, subtitle, details, actions }: ConversationBarProps) {
@@ -61,6 +62,8 @@ export function ConversationBar({ titleId, title, back, subtitle, details, actio
               <p className="truncate text-[0.8125rem] text-green-gray">{subtitle}</p>
             ))}
         </div>
+        {/* The closed beta's «BETA» button, drawn here by its own root (src/features/beta). */}
+        <div data-beta-slot="" className="flex flex-none" />
         {actions !== undefined && <div className="flex flex-none items-center gap-1">{actions}</div>}
       </div>
       {hasDetails && (

@@ -2,6 +2,8 @@ interface ReportTabProps {
   readonly onOpen: () => void;
   /** Reports waiting in this device's outbox. */
   readonly pending: number;
+  /** Below `md`, hidden: the app's bars hold the «BETA» button instead. */
+  readonly phoneHidden?: boolean;
 }
 
 /**
@@ -9,14 +11,14 @@ interface ReportTabProps {
  * phone only its icon shows, 32 × 44 px, so it covers as little as it can; from `md` it reads
  * «Relatar problema» down the edge.
  */
-export function ReportTab({ onOpen, pending }: ReportTabProps) {
+export function ReportTab({ onOpen, pending, phoneHidden = false }: ReportTabProps) {
   return (
     <button
       type="button"
       data-beta-reporter=""
       onClick={onOpen}
       aria-label={pending > 0 ? `Relatar problema (${String(pending)} aguardando envio)` : 'Relatar problema'}
-      className="fixed top-[58%] right-0 z-40 flex h-11 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-lg bg-og-gold text-plant-black shadow-[0_8px_24px_rgb(16_21_16/55%)] hover:bg-off-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-off-white md:top-1/2 md:h-auto md:w-11 md:flex-col md:gap-2 md:rounded-l-xl md:py-3"
+      className={`${phoneHidden ? 'max-md:hidden ' : ''}fixed top-[58%] right-0 z-40 flex h-11 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-lg bg-og-gold text-plant-black shadow-[0_8px_24px_rgb(16_21_16/55%)] hover:bg-off-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-off-white md:top-1/2 md:h-auto md:w-11 md:flex-col md:gap-2 md:rounded-l-xl md:py-3`}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M8 2l1.88 1.88M14.12 3.88L16 2M9 7.13v-1a3 3 0 1 1 6 0v1" />
