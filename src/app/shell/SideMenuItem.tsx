@@ -67,7 +67,7 @@ interface MenuLinkProps {
   readonly label: string;
   readonly icon: MenuIconName;
   /** A count on the icon's corner, with what it means; nothing at 0. */
-  readonly badge?: { readonly count: number; readonly note: string };
+  readonly badge?: { readonly count: number; readonly note: string } | undefined;
 }
 
 /**
