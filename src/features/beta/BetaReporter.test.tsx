@@ -10,7 +10,7 @@ import { parseReportBody } from './betaContract';
 import { BetaReporter } from './BetaReporter';
 import { flushOutbox, keepInOutbox, outboxRetryMs, readOutbox } from './outbox';
 import { browserReportServices } from './reportServices';
-import { isModal, tabHostOf } from './tabHost';
+import { betaSlotsOf, isModal, tabHostOf } from './tabHost';
 
 const report = parseReportBody(request.body);
 if (report === null) {
@@ -59,7 +59,7 @@ describe('the closed beta’s reporter', () => {
     const user = userEvent.setup();
     const { bannerHost } = mount();
     expect(bannerHost).toHaveTextContent('Beta fechado');
-    expect(bannerHost).toHaveTextContent('Em teste com convidados');
+    expect(bannerHost).toHaveTextContent('O OG Lab está em teste com um grupo convidado.');
 
     await user.click(tab());
     expect(screen.getByRole('heading', { name: 'Relatar um problema' })).toBeInTheDocument();
@@ -69,6 +69,38 @@ describe('the closed beta’s reporter', () => {
     const link = [...bannerHost.querySelectorAll('button')].find((button) => button.textContent === 'Relatar problema');
     await user.click(link ?? bannerHost);
     expect(screen.getByRole('heading', { name: 'Relatar um problema' })).toBeInTheDocument();
+  });
+
+  it('puts a «BETA» button in each of the app\'s phone bars, which opens the report, and hides the tab on phones', async () => {
+    const user = userEvent.setup();
+    const slot = document.createElement('div');
+    slot.setAttribute('data-beta-slot', '');
+    document.body.append(slot);
+    try {
+      mount();
+      const pill = await screen.findByRole('button', { name: 'Beta fechado: relatar problema' });
+      expect(slot).toContainElement(pill);
+      expect(tab()).toHaveClass('max-md:hidden');
+
+      await user.click(pill);
+      expect(screen.getByRole('heading', { name: 'Relatar um problema' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Beta fechado: relatar problema' })).not.toBeInTheDocument();
+    } finally {
+      slot.remove();
+    }
+  });
+
+  it('keeps the slots empty while a modal dialog holds the tab', () => {
+    const slot = document.createElement('div');
+    slot.setAttribute('data-beta-slot', '');
+    document.body.append(slot);
+    const dialog = document.createElement('dialog');
+    try {
+      expect(betaSlotsOf(document, document.body)).toEqual([slot]);
+      expect(betaSlotsOf(document, dialog)).toEqual([]);
+    } finally {
+      slot.remove();
+    }
   });
 
   it('hides everything once the Worker says the beta is over', async () => {

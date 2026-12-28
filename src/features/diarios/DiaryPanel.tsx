@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { ConversationBar } from '../../components/ConversationBar';
+import { phoneComposerClasses, phoneFeedClasses, phoneScreenClasses } from '../../components/conversationScreen';
 import { IconButton } from '../../components/IconButton';
 import { Tile } from '../../components/Tile';
 import { useToast } from '../../components/toastContext';
@@ -36,7 +38,7 @@ export function DiaryPanel({ id, standalone, onDeleted, className = '' }: DiaryP
   const diary = useDiary(id);
 
   return (
-    <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden ${className}`}>
+    <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden ${standalone ? phoneScreenClasses : ''} ${className}`}>
       {id === undefined ? (
         <>
           <h2 id={titleId} className="sr-only">
@@ -96,13 +98,21 @@ function PanelHeader({
   title,
   standalone,
   actions,
+  subtitle,
+  details,
 }: {
   readonly titleId: string;
   readonly title: string;
   readonly standalone: boolean;
   readonly actions?: ReactNode;
+  readonly subtitle?: string | undefined;
+  readonly details?: ReactNode;
 }) {
-  return <DiaryHeader titleId={titleId} title={title} back={standalone ? backToList : undefined} actions={actions} />;
+  return standalone ? (
+    <ConversationBar titleId={titleId} title={title} back={backToList} subtitle={subtitle} details={details} actions={actions} />
+  ) : (
+    <DiaryHeader titleId={titleId} title={title} actions={actions} />
+  );
 }
 
 interface LoadedDiaryProps {
@@ -190,19 +200,36 @@ function LoadedDiary({ diary, titleId, standalone, onDeleted }: LoadedDiaryProps
 
   return (
     <>
-      <PanelHeader titleId={titleId} title={diary.title} standalone={standalone} actions={actions} />
-      <div className="-mx-5 -mt-1 flex items-center gap-1.5 overflow-x-auto px-5 [scrollbar-width:none] max-md:flex-nowrap md:flex-wrap short:-mx-4 short:px-4">
-        <span className="flex-none text-sm whitespace-nowrap text-green-gray">por @{diary.owner.nickname}</span>
-        <DiaryChips strains={diary.strains} />
-      </div>
-      <MessageFeed
-        diary={diary}
-        onArrived={() => {
-          // Messages read as they arrive keep the diary read, so its gold dot stays off.
-          read();
-        }}
+      <PanelHeader
+        titleId={titleId}
+        title={diary.title}
+        standalone={standalone}
+        actions={actions}
+        subtitle={[`por @${diary.owner.nickname}`, ...diary.strains].join(' · ')}
+        details={
+          <div className="flex flex-wrap items-center gap-1.5">
+            <DiaryChips strains={diary.strains} />
+          </div>
+        }
       />
-      <Composer diaryId={diary.id} />
+      {!standalone && (
+        <div className="-mx-5 -mt-1 flex flex-wrap items-center gap-1.5 px-5 short:-mx-4 short:px-4">
+          <span className="flex-none text-sm whitespace-nowrap text-green-gray">por @{diary.owner.nickname}</span>
+          <DiaryChips strains={diary.strains} />
+        </div>
+      )}
+      <div className={standalone ? phoneFeedClasses : 'contents'}>
+        <MessageFeed
+          diary={diary}
+          onArrived={() => {
+            // Messages read as they arrive keep the diary read, so its gold dot stays off.
+            read();
+          }}
+        />
+      </div>
+      <div className={standalone ? phoneComposerClasses : 'contents'}>
+        <Composer diaryId={diary.id} />
+      </div>
       {dialog === 'settings' && (
         <SettingsDialog
           diary={diary}

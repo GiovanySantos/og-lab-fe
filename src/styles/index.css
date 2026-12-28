@@ -70,6 +70,12 @@
 @custom-variant short (@media (width >= 48rem) and (height < 56rem));
 
 /*
+ * While a conversation holds the phone's full screen (`usePhoneFullScreen`, owner, 2026-12-28):
+ * used with `max-md:` to hide the shell's top bar and tab bar there.
+ */
+@custom-variant phone-full (&:where(html[data-phone-full] *));
+
+/*
  * A card or region whose content may grow past its share of the screen (the notice board, a
  * list, a long form on a short window) scrolls inside itself, never the page; the scroll never
  * hands over to the page, and its scrollbar is thin and faint, as the side menu's.
@@ -106,7 +112,7 @@
 
 /* Horizontal inset shared by the logo and the page content (§8 common container). */
 @utility shell-inset {
-  padding-inline: --spacing(5);
+  padding-inline: --spacing(3);
 
   @variant sm {
     padding-inline: --spacing(9);
@@ -331,11 +337,10 @@
 
 /*
  * The closed beta's strip (src/features/beta/BetaBanner.tsx) sits above the app's root while it
- * shows: 28 px on a phone, 40 px from `md`. Every page that fills the window takes it off.
+ * shows, from `md` (40 px); a phone has the «BETA» button in its top bar instead (owner,
+ * 2026-12-28). Every page that fills the window takes it off.
  */
 :root:has(#beta-banner > *) {
-  --beta-h: 1.75rem;
-
   @media (width >= 48rem) {
     --beta-h: 2.5rem;
   }

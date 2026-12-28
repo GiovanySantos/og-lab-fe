@@ -254,6 +254,8 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
               Sair do foco
             </Link>
           </div>
+          {/* The closed beta's «BETA» button on phones, drawn here by its own root (src/features/beta). */}
+          <div data-beta-slot="" className="flex flex-none md:hidden" />
         </div>
         <div id={panelId}>
           {panel === 'sumario' && (

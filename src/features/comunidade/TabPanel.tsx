@@ -3,6 +3,8 @@ import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 
 import { failedTitle, showErrorToast } from '../../components/errorToast';
 import { Button } from '../../components/Button';
+import { ConversationBar } from '../../components/ConversationBar';
+import { phoneComposerClasses, phoneFeedClasses, phoneScreenClasses } from '../../components/conversationScreen';
 import { ButtonLink } from '../../components/ButtonLink';
 import { IconButton } from '../../components/IconButton';
 import { Tile } from '../../components/Tile';
@@ -33,17 +35,22 @@ const backToList = { to: comunidadePath, label: 'Comunidade' } as const;
  * The open tab (docs/specs/community.md, «Screens»; version C, approved by the owner on
  * 2026-12-23): its name with no «#», «Fixar no início» beside it, its description, the feed, which
  * scrolls inside the tile, and the text box, always in view under it. From `md` it takes the seven
- * right columns; below `md` it is a screen of its own, with «‹ Comunidade» above the name.
+ * right columns; below `md` it holds the whole window (owner, 2026-12-28), «Voltar» beside the
+ * name in its bar.
  */
 export function TabPanel({ tabId, standalone, className = '' }: TabPanelProps) {
   const titleId = useId();
   const tab = useCommunityTab(tabId);
-  const header = (title: string, actions?: ReactNode) => (
-    <DiaryHeader titleId={titleId} title={title} back={standalone ? backToList : undefined} actions={actions} />
-  );
+  // Below `md` the open tab holds the whole window, its description under its name in the bar.
+  const header = (title: string, actions?: ReactNode, subtitle?: string) =>
+    standalone ? (
+      <ConversationBar titleId={titleId} title={title} back={backToList} subtitle={subtitle} actions={actions} />
+    ) : (
+      <DiaryHeader titleId={titleId} title={title} actions={actions} />
+    );
 
   return (
-    <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden ${className}`}>
+    <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden ${standalone ? phoneScreenClasses : ''} ${className}`}>
       {tabId === undefined ? (
         <>
           <h2 id={titleId} className="sr-only">
@@ -97,7 +104,7 @@ export function TabPanel({ tabId, standalone, className = '' }: TabPanelProps) {
 
 interface LoadedTabProps {
   readonly tab: CommunityTab;
-  readonly header: (title: string, actions?: ReactNode) => ReactNode;
+  readonly header: (title: string, actions?: ReactNode, subtitle?: string) => ReactNode;
   readonly narrow: boolean;
 }
 
@@ -156,22 +163,26 @@ function LoadedTab({ tab, header, narrow }: LoadedTabProps) {
 
   return (
     <>
-      {header(tab.name, actions)}
-      {tab.description !== '' && <p className="-mt-1 text-sm wrap-anywhere text-green-gray">{tab.description}</p>}
-      <CommunityFeed
-        tab={tab}
-        onArrived={() => {
-          // Messages read as they arrive keep the tab read, so its gold dot stays off.
-          read();
-        }}
-      />
-      {managed?.archived === true ? (
-        <ArchivedBanner tab={managed} />
-      ) : tab.canPost ? (
-        <CommunityComposer tab={tab} narrow={narrow} />
-      ) : (
-        <p className="flex-none rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">Sua conta pode ler esta aba, mas ainda não escrever nela.</p>
-      )}
+      {header(tab.name, actions, tab.description === '' ? undefined : tab.description)}
+      {!narrow && tab.description !== '' && <p className="-mt-1 text-sm wrap-anywhere text-green-gray">{tab.description}</p>}
+      <div className={narrow ? phoneFeedClasses : 'contents'}>
+        <CommunityFeed
+          tab={tab}
+          onArrived={() => {
+            // Messages read as they arrive keep the tab read, so its gold dot stays off.
+            read();
+          }}
+        />
+      </div>
+      <div className={narrow ? phoneComposerClasses : 'contents'}>
+        {managed?.archived === true ? (
+          <ArchivedBanner tab={managed} />
+        ) : tab.canPost ? (
+          <CommunityComposer tab={tab} narrow={narrow} />
+        ) : (
+          <p className="flex-none rounded-[1.375rem] bg-plant-black/40 px-4.5 py-3 text-sm">Sua conta pode ler esta aba, mas ainda não escrever nela.</p>
+        )}
+      </div>
     </>
   );
 }

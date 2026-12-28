@@ -374,7 +374,7 @@ describe('the diaries page’s states', () => {
 });
 
 describe('the diaries page on a phone', () => {
-  it('shows the list alone, and a diary alone with «Diários» to go back', async () => {
+  it('shows the list alone, and a diary alone over the whole window with «Voltar a Diários»', async () => {
     const user = userEvent.setup();
     usePhone();
     const { router } = renderRoute('/diarios');
@@ -388,8 +388,18 @@ describe('the diaries page on a phone', () => {
     await user.click(within(listTile()).getByRole('link', { name: /Northern Lights no armário/ }));
     const tile = await diaryTile('Northern Lights no armário');
     expect(screen.queryByRole('region', { name: 'Diários' })).not.toBeInTheDocument();
-    await user.click(within(tile).getByRole('link', { name: 'Diários' }));
+    // The diary holds the window: the shell's bars hide while it is open.
+    expect(document.documentElement).toHaveAttribute('data-phone-full');
+    expect(tile).toHaveClass('max-md:fixed', 'max-md:inset-0');
+    // The strains sum up under the name, and a tap shows their chips.
+    const summary = within(tile).getByRole('button', { name: /por @aninha/ });
+    expect(summary).toHaveAttribute('aria-expanded', 'false');
+    await user.click(summary);
+    expect(summary).toHaveAttribute('aria-expanded', 'true');
+    expect(within(tile).getByText('Só membros')).toBeVisible();
+    await user.click(within(tile).getByRole('link', { name: 'Voltar a Diários' }));
     expect(router.state.location.pathname).toBe('/diarios');
+    expect(document.documentElement).not.toHaveAttribute('data-phone-full');
   });
 
   it('keeps the back link while a diary loads or is gone', async () => {
@@ -397,7 +407,7 @@ describe('the diaries page on a phone', () => {
     renderRoute(diaryPath('00000000-0000-4000-8000-00000000ffff'));
 
     const panel = await screen.findByRole('region', { name: 'Carregando diário…' });
-    expect(within(panel).getByRole('link', { name: 'Diários' })).toBeInTheDocument();
+    expect(within(panel).getByRole('link', { name: 'Voltar a Diários' })).toBeInTheDocument();
     expect(await screen.findByText('Este diário não existe mais ou você não tem acesso a ele.')).toBeInTheDocument();
   });
 });

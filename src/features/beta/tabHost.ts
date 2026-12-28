@@ -17,3 +17,12 @@ export function tabHostOf(doc: Document, modal: (dialog: Element) => boolean = i
   );
   return modals.at(-1) ?? doc.body;
 }
+
+/**
+ * The places the app keeps for the phone's «BETA» button (`data-beta-slot`): the top bar, and the
+ * bar of an open conversation. None on the sign-in, on an error page or while a modal dialog is
+ * open, where the side tab stays the way in.
+ */
+export function betaSlotsOf(doc: Document, host: Element): readonly Element[] {
+  return host === doc.body ? [...doc.querySelectorAll('[data-beta-slot]')] : [];
+}

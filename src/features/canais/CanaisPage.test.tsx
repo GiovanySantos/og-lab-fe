@@ -261,7 +261,8 @@ describe('/canais', () => {
     expect(router.state.location.pathname).toBe('/canais');
     await act(() => router.navigate(`/canais/${firstChannel.id}`));
     const room = await screen.findByRole('region', { name: firstChannel.name });
-    expect(within(room).getByRole('link', { name: 'Canais' })).toHaveAttribute('href', '/canais');
+    expect(within(room).getByRole('link', { name: 'Voltar a Canais' })).toHaveAttribute('href', '/canais');
+    expect(document.documentElement).toHaveAttribute('data-phone-full');
   });
 
   it('says so when the channels cannot be loaded', async () => {

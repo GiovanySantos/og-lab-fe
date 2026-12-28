@@ -385,12 +385,18 @@ describe('Discussões, a discussion', () => {
     expect(await screen.findByText('Não foi possível carregar a discussão.')).toBeInTheDocument();
   });
 
-  it('works on a phone', async () => {
+  it('works on a phone, over the whole window, with «Sobre» under its bar', async () => {
+    const user = userEvent.setup();
     usePhone();
     renderRoute(discussionPath(tripes));
 
     expect(await screen.findByRole('heading', { level: 2, name: 'Tripes no fundo das folhas, e agora?' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: '‹ Dúvidas › Pragas' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Voltar a Dúvidas › Pragas' })).toBeInTheDocument();
+    expect(document.documentElement).toHaveAttribute('data-phone-full');
+    const about = screen.getByRole('button', { name: 'Dúvidas › Pragas · Sobre' });
+    expect(screen.queryByRole('region', { name: 'Sobre' })).not.toBeInTheDocument();
+    await user.click(about);
+    expect(screen.getByRole('region', { name: 'Sobre' })).toBeVisible();
   });
 });
 
