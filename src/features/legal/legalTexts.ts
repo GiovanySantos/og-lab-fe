@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-22', privacyVersion: '2026-12-22' } as const;
+export const legalVersions = { termsVersion: '2026-12-22', privacyVersion: '2026-12-28' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -86,6 +86,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Atividade: os dias em que você abriu o app e o que viu em cada dia, só a data, sem hora nem aparelho. Serve para medir se a comunidade está ativa. Você pode desligar isso no Perfil.',
             'Moderação e auditoria: denúncias, decisões da equipe e o registro de quem da equipe fez o quê. Servem para manter a comunidade segura.',
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
+            'Canais de voz: quando você liga o microfone numa sala, sua voz vai ao vivo para a Cloudflare, que a repassa só a quem está na sala. Nada é gravado nem guardado, e quem está na sala vê o seu @apelido enquanto você estiver nela.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',
           ),
         ],
@@ -123,7 +124,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
           paragraph('Só com empresas que processam dados por nossa conta (operadores), e só o necessário:'),
           list(
             'Supabase: banco de dados e login, em São Paulo.',
-            'Cloudflare: hospedagem, proteção contra ataques e armazenamento das fotos. A Cloudflare também roda no site um script de segurança que detecta robôs pelo navegador (JS Detections) e pode gravar um cookie técnico para isso.',
+            'Cloudflare: hospedagem, proteção contra ataques, armazenamento das fotos e transmissão da voz nos canais, sem gravar. A Cloudflare também roda no site um script de segurança que detecta robôs pelo navegador (JS Detections) e pode gravar um cookie técnico para isso.',
             'Zoom: aulas ao vivo, com seu @apelido e um e-mail que não é o seu.',
             'Resend: envio de e-mails da conta, como a recuperação de senha.',
           ),
