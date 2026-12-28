@@ -48,3 +48,31 @@ export const viewLabels: Readonly<Record<BugView, string>> = { untriaged: 'Sem p
 export function blockedSentence(blocked: boolean | null): string | null {
   return blocked === null ? null : blocked ? 'não conseguiu continuar' : 'conseguiu continuar';
 }
+
+/** The app's areas, by the first segment of a page's path, for «Bugs»' area filter. */
+const areaBySegment: Readonly<Record<string, string>> = {
+  '': 'Início',
+  diarios: 'Diários',
+  d: 'Diários',
+  discussoes: 'Discussões',
+  comunidade: 'Comunidade',
+  parceiros: 'Parceiros',
+  canais: 'Canais',
+  biblioteca: 'Biblioteca',
+  academia: 'Academia',
+  perfil: 'Perfil',
+  gestao: 'Gestão',
+  dados: 'Dados',
+  entrar: 'Entrar',
+  'esqueci-senha': 'Entrar',
+  'definir-senha': 'Entrar',
+  'trocar-senha': 'Entrar',
+  termos: 'Textos legais',
+  privacidade: 'Textos legais',
+};
+
+/** The area a report came from, read from its page: «/diarios/…» is «Diários»; anything else «Outras». */
+export function areaOfPage(page: string): string {
+  const segment = page.split(/[/?#]/)[1] ?? '';
+  return areaBySegment[segment] ?? 'Outras';
+}

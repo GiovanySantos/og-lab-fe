@@ -17,9 +17,10 @@ export interface PillOption {
  * above the list and the open item, as the canvas «Aba Bugs na Gestão» draws them. The current
  * one is the off-white pill with `aria-current="page"`.
  */
-export function CountPills({ label, options }: { readonly label: string; readonly options: readonly PillOption[] }) {
+export function CountPills({ label, options, children }: { readonly label: string; readonly options: readonly PillOption[]; readonly children?: ReactNode }) {
   return (
-    <nav aria-label={label} className="mt-4 short:mt-2">
+    <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 short:mt-2">
+    <nav aria-label={label}>
       <ul className="flex flex-wrap gap-2">
         {options.map((option) => (
           <li key={option.key}>
@@ -35,6 +36,8 @@ export function CountPills({ label, options }: { readonly label: string; readonl
         ))}
       </ul>
     </nav>
+    {children}
+    </div>
   );
 }
 
@@ -116,5 +119,63 @@ export function StepsBox({ title, steps }: { readonly title: string; readonly st
         </ol>
       )}
     </section>
+  );
+}
+
+export interface FilterChoice {
+  readonly name: string;
+  /** «Tipo», «Área»: the select's name, and its first option «Tipo: todos». */
+  readonly label: string;
+  readonly value: string;
+  readonly options: readonly { readonly value: string; readonly label: string }[];
+  readonly onChange: (value: string | null) => void;
+}
+
+interface FilterBarProps {
+  readonly label: string;
+  readonly choices: readonly FilterChoice[];
+  /** «Só quem travou», a toggle button with `aria-pressed`. */
+  readonly toggle?: { readonly label: string; readonly pressed: boolean; readonly onToggle: () => void } | undefined;
+}
+
+const filterPill = 'min-h-11 rounded-full border border-transparent px-4 font-medium';
+
+/**
+ * The canvas's filters beside the views, after a hairline from `md`: a pill select per filter
+ * («Tipo», «Área», «Camada») and the toggle «Só quem travou». They narrow the list on this page
+ * only; the views' counts stay the backend's.
+ */
+export function FilterBar({ label, choices, toggle }: FilterBarProps) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-wrap items-center gap-2 md:border-l md:border-off-white/14 md:pl-3">
+      {choices.map((choice) => (
+        <select
+          key={choice.name}
+          aria-label={choice.label}
+          value={choice.value}
+          onChange={(event) => {
+            choice.onChange(event.currentTarget.value === '' ? null : event.currentTarget.value);
+          }}
+          className={`${filterPill} ${choice.value === '' ? 'bg-tile-deep-green text-off-white' : 'bg-off-white text-plant-black'}`}
+        >
+          <option value="">{choice.label}: todos</option>
+          {choice.options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      ))}
+      {toggle !== undefined && (
+        <button
+          type="button"
+          aria-pressed={toggle.pressed}
+          onClick={toggle.onToggle}
+          className={`${filterPill} ${toggle.pressed ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[Highlight]' : 'bg-tile-deep-green hover:bg-tile-green'}`}
+        >
+          {toggle.label}
+        </button>
+      )}
+    </div>
   );
 }

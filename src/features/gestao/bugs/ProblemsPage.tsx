@@ -16,7 +16,8 @@ import { BodyState, DiaryHeader } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { noStaffAccessMessage } from '../api/adminErrors';
 import { bugReportPath, gestaoPaths, problemPath } from '../gestaoPaths';
-import { CountPills, ItemCard, StepsBox } from './bugParts';
+import { CountPills, FilterBar, ItemCard, StepsBox } from './bugParts';
+import { distinctSorted, filterProblems, readProblemFilters, withParams } from './bugFilters';
 import { formatBugInstant, reportsLabel, untriagedLabel } from './bugFormat';
 import { bugKeys, bugsApi, useOpenedReport, useProblem, useProblems, useTriageList } from './bugsApi';
 import {
@@ -27,6 +28,7 @@ import {
   isBugRefusal,
   layerLabels,
   problemGroup,
+  problemLayers,
   problemLimits,
   statusLabels,
 } from './bugsContract';
@@ -43,11 +45,6 @@ const groupParams: Readonly<Record<ProblemGroup, string | null>> = { open: null,
 
 function readGroup(value: string | null): ProblemGroup {
   return value === 'corrigidos' ? 'fixed' : value === 'nao-vamos-corrigir' ? 'wont-fix' : 'open';
-}
-
-function groupHref(group: ProblemGroup): string {
-  const param = groupParams[group];
-  return param === null ? gestaoPaths.problems : `${gestaoPaths.problems}?grupo=${param}`;
 }
 
 /** «7 relatos · 3 travaram». */
@@ -83,8 +80,12 @@ function Problems() {
   const wide = useMediaQuery(wideQuery, true);
   const problems = useProblems();
   const [creating, setCreating] = useState(false);
+  const filters = readProblemFilters(params);
   const all = problems.data ?? [];
-  const shown = all.filter((problem) => problemGroup(problem.status) === group);
+  const shown = filterProblems(all, filters).filter((problem) => problemGroup(problem.status) === group);
+  const setFilter = (changes: Readonly<Record<string, string | null>>) => {
+    void navigate(`${gestaoPaths.problems}${withParams(search, changes)}`, { replace: true });
+  };
   const first = shown[0];
 
   useEffect(() => {
@@ -123,11 +124,35 @@ function Problems() {
         options={groups.map((option) => ({
           key: option,
           label: groupLabels[option],
-          to: groupHref(option),
+          to: `${gestaoPaths.problems}${withParams(search, { grupo: groupParams[option] })}`,
           count: problems.data === undefined ? undefined : all.filter((problem) => problemGroup(problem.status) === option).length,
           current: option === group,
         }))}
-      />
+      >
+        <FilterBar
+          label="Filtros dos problemas"
+          choices={[
+            {
+              name: 'camada',
+              label: 'Camada',
+              value: filters.layer ?? '',
+              options: problemLayers.map((layer) => ({ value: layer, label: layerLabels[layer] })),
+              onChange: (value) => {
+                setFilter({ camada: value });
+              },
+            },
+            {
+              name: 'area',
+              label: 'Área',
+              value: filters.area ?? '',
+              options: distinctSorted([...all.map((problem) => problem.area), ...(filters.area === null ? [] : [filters.area])]).map((area) => ({ value: area, label: area })),
+              onChange: (value) => {
+                setFilter({ area: value });
+              },
+            },
+          ]}
+        />
+      </CountPills>
       <div className="mt-4 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] short:mt-2">
         {showList && (
           <ProblemList
@@ -135,6 +160,7 @@ function Problems() {
             shown={shown}
             group={group}
             search={search}
+            filtered={filters.layer !== null || filters.area !== null}
             selectedId={wide ? problemId : undefined}
             className="md:col-span-5 md:min-h-0 lg:col-span-4"
           />
@@ -175,11 +201,12 @@ interface ProblemListProps {
   readonly group: ProblemGroup;
   /** The address' query, which a problem's link keeps. */
   readonly search: string;
+  readonly filtered: boolean;
   readonly selectedId: string | undefined;
   readonly className?: string;
 }
 
-function ProblemList({ problems, shown, group, search, selectedId, className = '' }: ProblemListProps) {
+function ProblemList({ problems, shown, group, search, filtered, selectedId, className = '' }: ProblemListProps) {
   const titleId = useId();
 
   return (
@@ -205,6 +232,8 @@ function ProblemList({ problems, shown, group, search, selectedId, className = '
               </Button>
             </BodyState>
           )
+        ) : shown.length === 0 && filtered ? (
+          <BodyState role="status" icon={<DiaryIcon name="flag" />} title="Nenhum problema com esses filtros." hint="Mude ou limpe os filtros acima." />
         ) : shown.length === 0 ? (
           <BodyState role="status" icon={<DiaryIcon name="flag" />} title={`Nenhum problema em «${groupLabels[group]}».`} hint="Crie um problema a partir de um relato, ou com «Novo problema»." />
         ) : (

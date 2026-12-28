@@ -4,7 +4,7 @@ import { Button } from '../../../components/Button';
 import { BodyState } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { noStaffAccessMessage } from '../api/adminErrors';
-import { type BugView, bugReportPath } from '../gestaoPaths';
+import type { BugView } from '../gestaoPaths';
 import { ItemCard } from './bugParts';
 import { formatBugInstant, reportByline, similarLabel, viewLabels } from './bugFormat';
 import type { useTriageList } from './bugsApi';
@@ -13,6 +13,12 @@ import { type TriagedReport, blockedLabel, isBugRefusal, kindLabel } from './bug
 interface BugReportListProps {
   readonly view: BugView;
   readonly list: ReturnType<typeof useTriageList>;
+  /** The view's reports the filters keep. */
+  readonly reports: readonly TriagedReport[];
+  /** Whether any filter is on: an empty list then says so. */
+  readonly filtered: boolean;
+  /** A report's address, the view and the filters kept. */
+  readonly hrefOf: (reportId: string) => string;
   /** The report open beside the list, from `md`. */
   readonly selectedId: string | undefined;
   readonly titleRef: RefObject<HTMLHeadingElement | null>;
@@ -31,9 +37,8 @@ const emptyStates: Readonly<Record<BugView, { readonly title: string; readonly h
  * at two lines, then who sent it from which page, when, and its problem or its look-alikes. The
  * h2 «Relatos» is for screen readers; from `md` the list scrolls inside its column.
  */
-export function BugReportList({ view, list, selectedId, titleRef, className = '' }: BugReportListProps) {
+export function BugReportList({ view, list, reports, filtered, hrefOf, selectedId, titleRef, className = '' }: BugReportListProps) {
   const titleId = useId();
-  const reports = list.data?.reports ?? [];
 
   return (
     <section aria-labelledby={titleId} className={`flex min-w-0 flex-col ${className}`}>
@@ -58,13 +63,15 @@ export function BugReportList({ view, list, selectedId, titleRef, className = ''
               </Button>
             </BodyState>
           )
+        ) : reports.length === 0 && filtered ? (
+          <BodyState role="status" icon={<DiaryIcon name="flag" />} title="Nenhum relato com esses filtros." hint="Mude ou limpe os filtros acima." />
         ) : reports.length === 0 ? (
           <BodyState role="status" icon={<DiaryIcon name="flag" />} title={emptyStates[view].title} hint={emptyStates[view].hint} />
         ) : (
           <ul aria-label={`Relatos: ${viewLabels[view]}`} className="flex flex-col gap-2 md:pr-1">
             {reports.map((report) => (
               <li key={report.id}>
-                <BugReportCard report={report} view={view} selected={report.id === selectedId} />
+                <BugReportCard report={report} to={hrefOf(report.id)} selected={report.id === selectedId} />
               </li>
             ))}
           </ul>
@@ -74,12 +81,12 @@ export function BugReportList({ view, list, selectedId, titleRef, className = ''
   );
 }
 
-function BugReportCard({ report, view, selected }: { readonly report: TriagedReport; readonly view: BugView; readonly selected: boolean }) {
+function BugReportCard({ report, to, selected }: { readonly report: TriagedReport; readonly to: string; readonly selected: boolean }) {
   const note = report.problem !== null ? report.problem.reference : report.similarCount > 0 ? similarLabel(report.similarCount) : null;
 
   return (
     <ItemCard
-      to={bugReportPath(report.id, view)}
+      to={to}
       selected={selected}
       meta={`${report.reference} · ${kindLabel(report.kind)}`}
       aside={blockedLabel(report.blocked) ?? undefined}

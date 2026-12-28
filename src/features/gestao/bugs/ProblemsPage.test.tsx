@@ -170,4 +170,14 @@ describe('«Gestão» › «Bugs» › «Problemas»', () => {
     expect(await editor()).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Problemas' })).toHaveAttribute('href', '/gestao/bugs/problemas');
   });
+
+  it('narrows the problems by layer and area', async () => {
+    const { user } = await openProblems();
+    const filters = screen.getByRole('group', { name: 'Filtros dos problemas' });
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Camada' }), 'front');
+    expect(await screen.findByText('Nenhum problema com esses filtros.')).toBeInTheDocument();
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Camada' }), '');
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Área' }), 'Diários');
+    expect(await screen.findByRole('list', { name: 'Problemas: Abertos' })).toHaveTextContent('P-07');
+  });
 });

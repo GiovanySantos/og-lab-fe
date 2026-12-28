@@ -219,4 +219,35 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
     await openBugs();
     expect(await screen.findByText('Não foi possível abrir o relato.')).toBeInTheDocument();
   });
+
+  it('narrows the list by type, area and «Só quem travou», keeping the filters in the address', async () => {
+    const { user, router } = await openBugs();
+    const filters = screen.getByRole('group', { name: 'Filtros dos relatos' });
+    const rows = () => within(screen.getByRole('list', { name: 'Relatos: Sem problema' })).getAllByRole('link');
+
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Área' }), 'Entrar');
+    await waitFor(() => {
+      expect(rows()).toHaveLength(1);
+    });
+    expect(rows()[0]).toHaveTextContent('R-0041');
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/gestao/bugs/relatos/${r41}`);
+    });
+    expect(router.state.location.search).toBe('?area=Entrar');
+
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Área' }), '');
+    await user.click(within(filters).getByRole('button', { name: 'Só quem travou' }));
+    expect(within(filters).getByRole('button', { name: 'Só quem travou' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => {
+      expect(rows()).toHaveLength(2);
+    });
+
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Tipo' }), 'confuso');
+    expect(await screen.findByText('Nenhum relato com esses filtros.')).toBeInTheDocument();
+    await user.click(within(filters).getByRole('button', { name: 'Só quem travou' }));
+    await user.selectOptions(within(filters).getByRole('combobox', { name: 'Tipo' }), 'quebrou');
+    await waitFor(() => {
+      expect(rows()).toHaveLength(2);
+    });
+  });
 });

@@ -8,7 +8,7 @@ import { BodyState, DiaryHeader } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { useImageUrl } from '../../media/api/mediaApi';
 import { noStaffAccessMessage } from '../api/adminErrors';
-import { type BugView, bugViewPath, problemPath } from '../gestaoPaths';
+import { problemPath } from '../gestaoPaths';
 import { TextLink } from '../../../components/TextLink';
 import { Fact, FactBox, StepsBox } from './bugParts';
 import { blockedSentence, formatBugInstant, similarLabel } from './bugFormat';
@@ -19,7 +19,8 @@ import { LinkProblemDialog, NewProblemDialog } from './triageDialogs';
 
 interface BugReportDetailProps {
   readonly reportId: string | undefined;
-  readonly view: BugView;
+  /** The list's address, view and filters kept: «‹ Relatos» below `md`. */
+  readonly backTo: string;
   /** The view's list is being read, and nothing is open yet. */
   readonly listLoading: boolean;
   /** Below `md` the report is a screen of its own, with «Relatos» to go back. */
@@ -41,10 +42,10 @@ export const reportOnlyNote = 'Relato é só relato: não abre conversa e ningu�
  * suggestion of the reports with the same fingerprint, «Ligar a outro problema», «Criar problema
  * novo» and «Descartar». Nothing here writes to the tester.
  */
-export function BugReportDetail({ reportId, view, listLoading, standalone, onTriaged, onGone, className = '' }: BugReportDetailProps) {
+export function BugReportDetail({ reportId, backTo, listLoading, standalone, onTriaged, onGone, className = '' }: BugReportDetailProps) {
   const titleId = useId();
   const opened = useOpenedReport(reportId);
-  const back = standalone ? { to: bugViewPath(view), label: 'Relatos' } : undefined;
+  const back = standalone ? { to: backTo, label: 'Relatos' } : undefined;
   const report = opened.data;
 
   return (

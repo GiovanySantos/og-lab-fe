@@ -16,7 +16,7 @@ import reportsEmpty from '../../../../contracts/beta/v1/triage-reports.empty.jso
 import summary from '../../../../contracts/beta/v1/triage-summary.default.json';
 import triageRequest from '../../../../contracts/beta/v1/triage.request.json';
 import { HttpError } from '../../../lib/httpErrors';
-import { formatStepAt, reportByline, reportHeadline, reportsLabel, similarLabel, untriagedLabel } from './bugFormat';
+import { areaOfPage, blockedSentence, formatStepAt, reportByline, reportHeadline, reportsLabel, similarLabel, untriagedLabel } from './bugFormat';
 import {
   BugsContractError,
   type ReportTriage,
@@ -31,6 +31,7 @@ import {
   parseTriageSummary,
   problemGroup,
 } from './bugsContract';
+import { withParams } from './bugFilters';
 import { blankProblem, bugWriteMessage, bugWriteMessages, readProblemForm } from './problemRules';
 
 const listEntry = reportsDefault.body.reports[0];
@@ -155,5 +156,12 @@ describe('beta v1, triage', () => {
     expect([similarLabel(1), similarLabel(6)]).toEqual(['1 relato parecido', '6 relatos parecidos']);
     expect([reportsLabel(1), reportsLabel(7)]).toEqual(['1 relato', '7 relatos']);
     expect([untriagedLabel(1), untriagedLabel(5)]).toEqual(['1 relato sem problema', '5 relatos sem problema']);
+  });
+
+  it('reads the area from the page, and keeps the address\u2019 other parameters', () => {
+    expect(['/', '/diarios/x', '/d/abc', '/entrar?voltar=/', '/canais', '/qualquer'].map(areaOfPage)).toEqual(['Início', 'Diários', 'Diários', 'Entrar', 'Canais', 'Outras']);
+    expect(withParams('?vista=ligados&area=Canais', { area: null, tipo: 'ideia' })).toBe('?vista=ligados&tipo=ideia');
+    expect(withParams('?area=Canais', { area: null })).toBe('');
+    expect([blockedSentence(true), blockedSentence(false), blockedSentence(null)]).toEqual(['não conseguiu continuar', 'conseguiu continuar', null]);
   });
 });
