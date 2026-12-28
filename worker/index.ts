@@ -1,6 +1,7 @@
 import { fixedSecurityHeaders, strictTransportSecurity } from '../config/baseHeaders.ts';
 import { immutableAssetsCacheControl, securityHeaders } from '../config/securityHeaders.ts';
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { type BetaVariables, betaConfigPath, closedBetaFrom } from '../src/lib/betaConfig.ts';
 import { legalConfigPath, legalControllerFrom, type LegalVariables } from '../src/lib/legalConfig.ts';
 import { captchaConfigPath, isTurnstileSiteKey } from '../src/lib/turnstile.ts';
 
@@ -12,7 +13,8 @@ import { captchaConfigPath, isTurnstileSiteKey } from '../src/lib/turnstile.ts';
  * naming the environment in `x-env-id` and the client's address in `X-Forwarded-For`. It also
  * runs for `/assets/*`, so a hashed file that does not exist answers 404 instead of the SPA's
  * index.html cached for a year, for `/app-config/captcha`, which hands the recovery page the
- * environment's Turnstile site key, and for `/app-config/legal`, who operates this installation.
+ * environment's Turnstile site key, for `/app-config/legal`, who operates this installation, and
+ * for `/app-config/beta`, whether the closed beta's strip and report show.
  */
 
 /** The part of a Cloudflare service binding (or of the assets binding) this script calls. */
@@ -21,7 +23,7 @@ export interface FetchBinding {
 }
 
 /** The bindings and variables of wrangler.jsonc; optional, so a missing one fails closed. */
-export interface Env extends LegalVariables {
+export interface Env extends LegalVariables, BetaVariables {
   readonly API?: FetchBinding;
   readonly ASSETS?: FetchBinding;
   readonly ENV_ID?: string;
@@ -210,6 +212,25 @@ function legalConfig(request: Request, env: Env, pathname: string): Response {
 }
 
 /**
+ * `GET /app-config/beta`: `{ "closedBeta": boolean }` from the `CLOSED_BETA` variable, on unless
+ * it reads `off` (src/lib/betaConfig.ts). Never cached, so ending the beta in the dashboard
+ * reaches the next visit.
+ */
+function betaConfig(request: Request, env: Env, pathname: string): Response {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return failure(405, pathname);
+  }
+
+  const response = withSecurityHeaders(
+    new Response(JSON.stringify({ closedBeta: closedBetaFrom(env) }), { headers: { 'Content-Type': 'application/json' } }),
+    pathname,
+  );
+
+  response.headers.set('Cache-Control', 'no-store');
+  return response;
+}
+
+/**
  * Client-supplied address headers other than `X-Forwarded-For`, which is overwritten: none may
  * reach og-lab-be, where one could pass for the client's address. `CF-Connecting-IP` stays, as
  * Cloudflare sets it and a client cannot.
@@ -256,6 +277,9 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
   if (pathname === legalConfigPath) {
     return legalConfig(request, env, pathname);
+  }
+  if (pathname === betaConfigPath) {
+    return betaConfig(request, env, pathname);
   }
   if (isAssetPath(pathname)) {
     return env.ASSETS === undefined ? failure(404, pathname) : serveAsset(request, env.ASSETS, pathname);

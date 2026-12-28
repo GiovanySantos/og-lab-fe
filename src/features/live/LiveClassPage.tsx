@@ -31,7 +31,7 @@ const hostClasses: Readonly<Record<MeetingView, string>> = {
   // stay on screen in a laptop's 625 to 660 px (UX-R N1). The 4 px left at each end keep the
   // ring outside its edge on screen. Below lg the room stacks the chat under the video and
   // needs the height.
-  component: `${panelClasses('action')} overflow-hidden h-[calc(100dvh-0.5rem)] min-h-120 scroll-mt-1 lg:min-h-80 ${focusRing} data-frame-focus-visible:outline-offset-2`,
+  component: `${panelClasses('action')} overflow-hidden h-[calc(100dvh-var(--beta-h,0px)-0.5rem)] min-h-120 scroll-mt-1 lg:min-h-80 ${focusRing} data-frame-focus-visible:outline-offset-2`,
   client: `min-h-0 flex-1 ${focusRing} data-frame-focus-visible:-outline-offset-2`,
 };
 

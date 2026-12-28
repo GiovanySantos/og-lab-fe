@@ -317,3 +317,15 @@
 @utility menu-current-fill {
   background-color: color-mix(in srgb, var(--color-og-gold) 16%, var(--color-oglab-green));
 }
+
+/*
+ * The closed beta's strip (src/features/beta/BetaBanner.tsx) sits above the app's root while it
+ * shows: 28 px on a phone, 40 px from `md`. Every page that fills the window takes it off.
+ */
+:root:has(#beta-banner > *) {
+  --beta-h: 1.75rem;
+
+  @media (width >= 48rem) {
+    --beta-h: 2.5rem;
+  }
+}

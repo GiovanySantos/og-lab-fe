@@ -79,7 +79,7 @@ export function DiariesPage() {
             onDeleted={() => {
               void navigate(diariesPath, { replace: true });
             }}
-            className="[--diary-chrome:12rem] max-md:h-[calc(100dvh-var(--diary-chrome))] sm:[--diary-chrome:12.5rem] md:col-span-7 md:min-h-0"
+            className="[--diary-chrome:12rem] max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--diary-chrome))] sm:[--diary-chrome:12.5rem] md:col-span-7 md:min-h-0"
           />
         )}
       </div>

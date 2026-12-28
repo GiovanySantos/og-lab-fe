@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 import { apiPathPattern } from '../src/lib/apiPaths.ts';
+import { betaConfigPath } from '../src/lib/betaConfig.ts';
 import { legalConfigPath } from '../src/lib/legalConfig.ts';
 import { captchaConfigPath } from '../src/lib/turnstile.ts';
 
@@ -48,11 +49,11 @@ function config(): WranglerConfig {
 }
 
 describe('wrangler.jsonc', () => {
-  it('runs the Worker first exactly for og-lab-be’s paths, the hashed files and the captcha key', () => {
+  it('runs the Worker first exactly for og-lab-be’s paths, the hashed files and the app’s settings', () => {
     const prefixes = /^\^\/\(([a-z|]+)\)/.exec(apiPathPattern)?.[1]?.split('|') ?? [];
-    const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath, legalConfigPath];
+    const expected = [...prefixes.flatMap((prefix) => [`/${prefix}`, `/${prefix}/*`]), '/assets/*', captchaConfigPath, legalConfigPath, betaConfigPath];
 
-    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'discussions', 'community', 'partners', 'access', 'telemetry', 'media', 'voice']);
+    expect(prefixes).toEqual(['session', 'admin', 'academy', 'profile', 'home', 'diaries', 'discussions', 'community', 'partners', 'access', 'telemetry', 'media', 'voice', 'beta']);
     expect([...config().assets.run_worker_first].sort()).toEqual(expected.sort());
   });
 
