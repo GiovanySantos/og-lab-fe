@@ -4,6 +4,7 @@ import { academyHandlers } from '../mocks/academyHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { betaConfigHandlers, betaReportHandlers } from '../mocks/betaHandlers';
+import { betaTriageHandlers } from '../mocks/betaTriageHandlers';
 import { captchaHandlers } from '../mocks/captchaHandlers';
 import { legalConfigHandlers } from '../mocks/legalConfigHandlers';
 import { communityHandlers } from '../mocks/communityHandlers';
@@ -31,6 +32,7 @@ export const server = setupServer(
   ...dataHandlers({ data: 'default' }),
   // Before the staff routes, as in development.
   ...secondFactorHandlers(),
+  ...betaTriageHandlers(),
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),

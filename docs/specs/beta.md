@@ -23,12 +23,12 @@ The reporter has its own React root (`#beta`, after `#root`) and draws the strip
 |---|---|
 | `page` | The route template (`/diarios/:id`), checked every 500 ms (React Router fires no event) |
 | `tap` | The accessible name of a button, link, tab, menu item, option or summary; never a field |
-| `request` | `METHOD /template → STATUS em N ms (x-request-id)` or `→ sem resposta (ErrorName)`; another origin by its host; never `/beta/` |
+| `request` | `METHOD /template → STATUS em N ms (x-request-id)` or `→ sem resposta (ErrorName)`; another origin by its host; never `/beta/`, nor a request the app aborts (`AbortError`) or a reload cancels (from `beforeunload`, for a second if the page stays) |
 | `error` | An uncaught error's or rejection's class and message |
 | `notice` | The text of a `role="alert"` and the title of an open dialog, once each |
 | `network`, `visibility` | Going off-line and back; leaving the app and coming back |
 
-It never keeps a typed value, a request or response body, a query string, a cookie, a header but `x-request-id`, a token or a password.
+Every step's text has its e-mail addresses replaced by «[e-mail]» (a member's row in «Gestão» names one; found in R-0002). It never keeps a typed value, a request or response body, a query string, a cookie, a header but `x-request-id`, a token or a password.
 
 ## Outbox
 
@@ -38,6 +38,10 @@ A report og-lab-be could not take (no answer, 429, 5xx) is kept in `localStorage
 
 The hosting Worker answers `GET /app-config/beta` with `{ "closedBeta": boolean }` from its `CLOSED_BETA` variable: on unless it reads `off` ([infra.md](../infra.md)). Until that answer arrives, or when it cannot be read, the strip and the tab show.
 
+## Triage in «Gestão» › «Bugs»
+
+The admins read the reports in «Gestão» › «Bugs» (`src/features/gestao/bugs/`, `contracts/beta/v1/` «Triage», [docs/decisions/2026-12-28-bug-triage.md](../decisions/2026-12-28-bug-triage.md)) and link each one to a problem, the cause, or dismiss it. It is never a conversation: nothing there writes to the tester. The panel's «Bugs» tile and the counter beside «Gestão» in the menu (`useUntriagedBugCount()`) are the only notice the team gets of a new report.
+
 ## Development
 
-`?beta=off` hides both; `?betaReports=down` answers 503, so a report goes to the outbox (README, mock scenarios).
+`?beta=off` hides both; `?betaReports=down` answers 503, so a report goes to the outbox; `?betaTriage=empty|error|forbidden` sets «Bugs» (README, mock scenarios).

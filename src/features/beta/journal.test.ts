@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { clip, journalEntries, journalLimit, journalStorageKey, note, requestLine, resetJournal, startJournal, templateOf } from './journal';
+import { clip, journalEntries, redact, journalLimit, journalStorageKey, note, requestLine, resetJournal, startJournal, templateOf } from './journal';
 
 function memory(initial: string | null = null) {
   const values = new Map<string, string>();
@@ -19,6 +19,7 @@ function memory(initial: string | null = null) {
 function standIn(fetcher: typeof fetch, storage = memory()) {
   const events = new EventTarget();
   const ticks: (() => void)[] = [];
+  const timeouts: (() => void)[] = [];
   const target = {
     location: { pathname: '/inicio', origin: 'https://oglab.app.br' },
     document,
@@ -30,9 +31,13 @@ function standIn(fetcher: typeof fetch, storage = memory()) {
       ticks.push(handler);
       return ticks.length;
     },
+    setTimeout: (handler: () => void) => {
+      timeouts.push(handler);
+      return timeouts.length;
+    },
     fetch: fetcher,
   };
-  return { target, events, ticks, storage };
+  return { target, events, ticks, timeouts, storage };
 }
 
 afterEach(() => {
@@ -169,5 +174,35 @@ describe('the journal', () => {
       ['GET /fail → sem resposta (TypeError)', true],
     ]);
     expect(fetcher).toHaveBeenCalledTimes(5);
+  });
+
+  it('leaves out the requests a reload cancels and the ones the app aborts', async () => {
+    const fetcher = vi.fn<typeof fetch>((input) =>
+      Promise.reject((typeof input === 'string' ? input : '').includes('abort') ? new DOMException('aborted', 'AbortError') : new TypeError('Failed to fetch')),
+    );
+    const { target, events, timeouts } = standIn(fetcher);
+    startJournal(target, () => 0);
+
+    await expect(target.fetch('/admin/abort')).rejects.toThrow('aborted');
+    events.dispatchEvent(new Event('beforeunload'));
+    await expect(target.fetch('/admin/reports')).rejects.toThrow('Failed to fetch');
+    expect(journalEntries().filter((entry) => entry.kind === 'request')).toEqual([]);
+
+    // The page stayed (another handler kept it): failures count again.
+    timeouts.forEach((timeout) => {
+      timeout();
+    });
+    await expect(target.fetch('/admin/reports')).rejects.toThrow('Failed to fetch');
+    expect(journalEntries().filter((entry) => entry.kind === 'request').map((entry) => entry.text)).toEqual([
+      'GET /admin/reports → sem resposta (TypeError)',
+    ]);
+  });
+
+  it('never keeps an e-mail address', () => {
+    resetJournal(null);
+    note('tap', 'Ana Souza ana.souza+oglab@example.com.br · admin');
+    note('notice', 'Enviamos o link para bruno@example.com.');
+    expect(journalEntries().map((entry) => entry.text)).toEqual(['Ana Souza [e-mail] · admin', 'Enviamos o link para [e-mail].']);
+    expect(redact('@aninha e 3 pessoas')).toBe('@aninha e 3 pessoas');
   });
 });
