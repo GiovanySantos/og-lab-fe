@@ -1,10 +1,11 @@
-import { type Audience, coverColors, libraryLimits, type TextDetails } from '../api/libraryContract';
+import { type Audience, coverColors, isLibraryId, libraryLimits, type TextDetails } from '../api/libraryContract';
 
 export interface DetailsErrors {
   readonly title?: string;
   readonly author?: string;
   readonly topic?: string;
   readonly description?: string;
+  readonly audience?: string;
 }
 
 const length = (value: string) => Array.from(value.normalize('NFC').trim()).length;
@@ -15,8 +16,39 @@ function field(form: FormData, name: string): string {
   return typeof value === 'string' ? value.normalize('NFC').trim() : '';
 }
 
+/** Most roles an audience names (contract, «Requests»). */
+export const audienceRoleLimit = 50;
+
+/**
+ * Who may read, as the form's «Quem pode ler» holds it, or why it cannot be sent. A form
+ * without that choice (its options did not load) keeps `fallback`.
+ */
+function readAudience(form: FormData, fallback: Audience): { readonly audience: Audience } | { readonly error: string } {
+  const choice = form.get('audience');
+
+  if (choice === null) {
+    return { audience: fallback };
+  }
+  if (choice !== 'chosen') {
+    return { audience: null };
+  }
+
+  const minLevelId = field(form, 'minLevelId');
+  const minPlanId = field(form, 'minPlanId');
+  const levelAndPlan = form.get('byLevel') === null || minLevelId === '' || minPlanId === '' ? null : { minLevelId, minPlanId };
+  const roleIds = [...new Set(form.getAll('roleIds').filter(isLibraryId))];
+
+  if (levelAndPlan === null && roleIds.length === 0) {
+    return { error: 'Escolha um nível e um plano, ou ao menos um cargo.' };
+  }
+  if (roleIds.length > audienceRoleLimit) {
+    return { error: `Escolha até ${String(audienceRoleLimit)} cargos.` };
+  }
+  return { audience: { levelAndPlan, roleIds } };
+}
+
 /** The details the form holds, or the errors that keep it from being sent (contract, «Requests»). */
-export function readDetailsForm(form: FormData, audience: Audience): { readonly details: TextDetails } | { readonly errors: DetailsErrors } {
+export function readDetailsForm(form: FormData, fallback: Audience): { readonly details: TextDetails } | { readonly errors: DetailsErrors } {
   const title = field(form, 'title');
   const author = field(form, 'author');
   const topic = field(form, 'topic');
@@ -28,6 +60,11 @@ export function readDetailsForm(form: FormData, audience: Audience): { readonly 
     ...(length(topic) > libraryLimits.topic ? { topic: `Até ${String(libraryLimits.topic)} caracteres.` } : {}),
     ...(length(description) > libraryLimits.description ? { description: `Até ${String(libraryLimits.description)} caracteres.` } : {}),
   };
+  const read = readAudience(form, fallback);
 
-  return Object.keys(errors).length > 0 ? { errors } : { details: { title, author, topic, description, cover, audience } };
+  if ('error' in read) {
+    return { errors: { ...errors, audience: read.error } };
+  }
+
+  return Object.keys(errors).length > 0 ? { errors } : { details: { title, author, topic, description, cover, audience: read.audience } };
 }

@@ -12,6 +12,7 @@ import { type CoverColor, libraryErrors } from '../api/libraryContract';
 import { bibliotecaPaths } from '../bibliotecaPaths';
 import { textOnlyNote } from '../libraryText';
 import { type DetailsErrors, readDetailsForm } from './detailsForm';
+import { AudienceFields } from './AudienceFields';
 import { TextDetailsFields } from './TextDetailsFields';
 
 /** Why a new text was not created, in pt-BR; the server's text is never shown. */
@@ -78,7 +79,8 @@ export function NewTextPage() {
         >
           <p className="rounded-xl bg-plant-black/25 p-3 text-sm">{textOnlyNote}</p>
           <TextDetailsFields errors={errors} cover={cover} onCover={setCover} previewTitle={title} onTitle={setTitle} />
-          <p className="text-sm text-green-gray">Quem pode ler: todos os membros que podem ver a Biblioteca. O texto só aparece para eles depois que você publicar.</p>
+          <AudienceFields initial={null} error={errors.audience} />
+          <p className="text-sm text-green-gray">O texto só aparece para os leitores depois que você publicar.</p>
           {failure !== null && (
             <p role="alert" className={fieldErrorClasses()}>
               {failure === 'nickname' ? (

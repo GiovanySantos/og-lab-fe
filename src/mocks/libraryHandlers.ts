@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw';
 
+import audiencesDefault from '../../contracts/library/v1/audiences.default.json';
 import chapterDefault from '../../contracts/library/v1/chapter.default.json';
 import forbidden from '../../contracts/library/v1/forbidden.json';
 import imageUnusable from '../../contracts/library/v1/image-unusable.json';
@@ -499,6 +500,14 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         .map((text) => ({ ...summaryOf(text, 'author'), status: text.status }));
 
       return HttpResponse.json({ texts: mine }, { headers: noStore });
+    }),
+    http.get(libraryPaths.audiences, async ({ request }) => {
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+      return holds(account, 'create-content') ? fixtureResponse(audiencesDefault) : fixtureResponse(forbidden);
     }),
     http.post(libraryPaths.texts, async ({ request }) => {
       const account = await member(request);

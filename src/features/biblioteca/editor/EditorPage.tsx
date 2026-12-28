@@ -19,6 +19,7 @@ import { bibliotecaPaths } from '../bibliotecaPaths';
 import { chapterStatusLabels, textStatusLabels } from '../libraryText';
 import { ChapterEditor } from './ChapterEditor';
 import { type DetailsErrors, readDetailsForm } from './detailsForm';
+import { AudienceFields } from './AudienceFields';
 import { TextDetailsFields } from './TextDetailsFields';
 
 const back = { to: bibliotecaPaths.mine, label: 'Voltar a Meus textos' };
@@ -351,11 +352,9 @@ function DetailsDialog({ text, onDone }: { readonly text: LibraryText; readonly 
       }}
     >
       <TextDetailsFields initial={text} errors={errors} cover={cover} onCover={setCover} previewTitle={title} onTitle={setTitle} />
-      <p className="mt-4 text-sm text-green-gray">
-        {text.audience === null
-          ? 'Quem pode ler: todos os membros que podem ver a Biblioteca.'
-          : 'Quem pode ler: a regra que este texto já tem, mantida.'}
-      </p>
+      <div className="mt-4">
+        <AudienceFields initial={text.audience} error={errors.audience} />
+      </div>
     </FormDialog>
   );
 }

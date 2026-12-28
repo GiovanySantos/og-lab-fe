@@ -17,8 +17,7 @@ interface TextDetailsFieldsProps {
 
 /**
  * A text's details: title, author, topic, description and the cover's colour, with a preview.
- * Who may read it stays every member who may view the Biblioteca, or the rule it already has:
- * the levels, plans and functions are not listed for Professors yet.
+ * Who may read it is `AudienceFields`, beside it.
  */
 export function TextDetailsFields({ initial, errors, cover, onCover, previewTitle, onTitle }: TextDetailsFieldsProps) {
   return (

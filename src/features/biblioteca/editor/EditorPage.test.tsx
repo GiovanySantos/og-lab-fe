@@ -98,6 +98,56 @@ describe('the Professor\'s editor', () => {
     });
   });
 
+  it('lets the author choose who reads, and refuses a choice with nobody', async () => {
+    const user = userEvent.setup();
+
+    await writeText(user);
+    await user.click(screen.getByRole('button', { name: 'Dados do texto' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Dados do texto' });
+
+    expect(await within(dialog).findByRole('radio', { name: 'Todos os membros que podem ver a Biblioteca' })).toBeChecked();
+    await user.click(within(dialog).getByRole('radio', { name: 'Só quem eu escolher' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    expect(within(dialog).getByText('Escolha um nível e um plano, ou ao menos um cargo.')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('checkbox', { name: 'A partir de um nível e um plano' }));
+    await user.selectOptions(within(dialog).getByLabelText('Nível mínimo'), 'Grower');
+    await user.selectOptions(within(dialog).getByLabelText('Plano mínimo'), 'Médio');
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Mestre' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Dados do texto' })).not.toBeInTheDocument();
+    });
+
+    await user.click(screen.getByRole('button', { name: 'Dados do texto' }));
+
+    const again = await screen.findByRole('dialog', { name: 'Dados do texto' });
+
+    expect(await within(again).findByRole('radio', { name: 'Só quem eu escolher' })).toBeChecked();
+    expect(within(again).getByLabelText('Nível mínimo')).toHaveValue('grower');
+    expect(within(again).getByLabelText('Plano mínimo')).toHaveValue('intermediate');
+    expect(within(again).getByRole('checkbox', { name: 'Mestre' })).toBeChecked();
+    await user.click(within(again).getByRole('checkbox', { name: 'A partir de um nível e um plano' }));
+    expect(within(again).getByText('Quem tiver um destes cargos:')).toBeInTheDocument();
+  });
+
+  it('keeps the rule a text has when the choices cannot load', async () => {
+    const user = userEvent.setup();
+
+    server.use(http.get(libraryPaths.audiences, () => HttpResponse.json({ error: 'down' }, { status: 503 })));
+    await writeText(user);
+    await user.click(screen.getByRole('button', { name: 'Dados do texto' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Dados do texto' });
+
+    expect(await within(dialog).findByText(/Fica valendo todos os membros que podem ver a Biblioteca\./)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog', { name: 'Dados do texto' })).not.toBeInTheDocument();
+    });
+  });
+
   it('edits the details and deletes the text', async () => {
     const user = userEvent.setup();
 
