@@ -251,7 +251,13 @@ function People({ snapshot, room }: { readonly snapshot: RoomSnapshot; readonly 
       {snapshot.moderator && (
         <p className="text-[0.8125rem] text-green-gray">Quem fica mudo pode ligar o microfone de novo. Quem sai da sala pode voltar.</p>
       )}
-      <ul className="grid grid-cols-5 gap-3 md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))] md:scroll-inside">
+      {/* Padded, so the ring of whoever speaks is never cut by the list's scrolling edge; a moderator's
+          cards are wider, so each «Moderar» sits whole under its own person. */}
+      <ul
+        className={`grid gap-3 p-1.5 md:scroll-inside ${
+          snapshot.moderator ? 'grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]' : 'grid-cols-5 md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]'
+        }`}
+      >
         {ordered.map((person) => (
           <li key={person.participantId} className="min-w-0">
             <PersonCard person={person} me={person.participantId === snapshot.me} speaking={snapshot.speaking.has(person.participantId)} moderating={snapshot.moderator} room={room} />
@@ -280,7 +286,7 @@ function PersonCard({
 
   return (
     <div className="flex flex-col items-center gap-1 text-center">
-      <span className={`relative rounded-full p-0.5 ${speaking ? 'ring-3 ring-success-green' : ''}`}>
+      <span className={`relative flex rounded-full p-0.5 ${speaking ? 'ring-3 ring-success-green' : ''}`}>
         <NicknameAvatar nickname={person.nickname} />
         <span
           aria-hidden="true"
@@ -298,7 +304,7 @@ function PersonCard({
         <MenuButton
           label="Moderar"
           targetIds={nameId}
-          className="w-56"
+          className="w-full"
           items={[
             {
               id: 'mute',
