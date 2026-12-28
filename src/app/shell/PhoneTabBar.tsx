@@ -1,11 +1,14 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useLocation } from 'react-router';
 
 import { useSession } from '../../features/auth/useSession';
 import { signOutFailureMessage, useSignOut } from '../../features/auth/useSignOut';
 import { dadosPaths } from '../../features/dados/dadosPaths';
+import { untriagedLabel } from '../../features/gestao/bugs/bugFormat';
+import { useUntriagedBugCount } from '../../features/gestao/bugs/bugsApi';
 import { gestaoPath } from '../../features/gestao/gestaoPaths';
 import { profilePath } from '../../features/perfil/profilePath';
+import { CountBadge, CountNote } from './CountBadge';
 import { MenuIcon, type MenuIconName } from './MenuIcon';
 import { type NavigationArea, phoneTabLabels } from './navigation';
 
@@ -13,12 +16,13 @@ const tabClasses =
   'flex min-h-14 min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[0.6875rem] leading-[1.1] font-medium text-off-white focus-visible:-outline-offset-2';
 
 /** The icon's pill, tinted gold under the current tab. */
-function TabIcon({ name, current }: { readonly name: MenuIconName; readonly current: boolean }) {
+function TabIcon({ name, current, children }: { readonly name: MenuIconName; readonly current: boolean; readonly children?: ReactNode }) {
   return (
     <span
-      className={`flex h-7.5 w-14 items-center justify-center rounded-full ${current ? 'menu-current-fill inset-ring inset-ring-og-gold/45 forced-colors:outline-2 forced-colors:outline-solid' : ''}`}
+      className={`relative flex h-7.5 w-14 items-center justify-center rounded-full ${current ? 'menu-current-fill inset-ring inset-ring-og-gold/45 forced-colors:outline-2 forced-colors:outline-solid' : ''}`}
     >
       <MenuIcon name={name} />
+      {children}
     </span>
   );
 }
@@ -36,12 +40,15 @@ interface PhoneTabBarProps {
  * The main navigation below `md` (owner, 2026-12-28, replacing the bar that scrolled sideways):
  * a bar on the window's bottom edge with four tabs, Início, Diários, Discussões and Comunidade,
  * and «Mais», which opens a sheet with the other areas, «Perfil», «Gestão» and «Dados» for an
- * admin, and «Sair». It is hidden while a conversation holds the full screen (`phone-full`).
+ * admin, and «Sair». The beta reports that wait for triage are counted on «Mais» and on «Gestão»
+ * inside it, for an admin (`useUntriagedBugCount`). It is hidden while a conversation holds the full screen (`phone-full`).
  */
 export function PhoneTabBar({ areas }: PhoneTabBarProps) {
   const { pathname } = useLocation();
   const [open, setOpen] = useState(false);
   const moreRef = useRef<HTMLButtonElement>(null);
+  const untriagedNoteId = useId();
+  const untriaged = useUntriagedBugCount() ?? 0;
   const tabs = phoneTabLabels.flatMap((label) => areas.filter((area) => area.label === label));
   const others = areas.filter((area) => !phoneTabLabels.includes(area.label));
   const inMore =
@@ -81,19 +88,24 @@ export function PhoneTabBar({ areas }: PhoneTabBarProps) {
             aria-haspopup="dialog"
             aria-expanded={open}
             aria-current={inMore ? 'page' : undefined}
+            aria-describedby={untriaged > 0 ? untriagedNoteId : undefined}
             className={`${tabClasses} ${inMore ? 'font-semibold text-og-gold' : ''}`}
             onClick={() => {
               setOpen(true);
             }}
           >
-            <TabIcon name="more" current={inMore} />
+            <TabIcon name="more" current={inMore}>
+              {untriaged > 0 && <CountBadge count={untriaged} />}
+            </TabIcon>
             Mais
           </button>
+          {untriaged > 0 && <CountNote id={untriagedNoteId}>{`Gestão: ${untriagedLabel(untriaged)}`}</CountNote>}
         </li>
       </ul>
       {open && (
         <MoreSheet
           areas={others}
+          untriaged={untriaged}
           onClose={() => {
             setOpen(false);
             moreRef.current?.focus();
@@ -112,8 +124,17 @@ const sheetItemClasses =
  * inert), with the areas that have no tab in a grid of three, then «Perfil» and «Sair». Escape,
  * a tap on the backdrop and «Fechar» close it, and following a link closes it as the page changes.
  */
-function MoreSheet({ areas, onClose }: { readonly areas: readonly NavigationArea[]; readonly onClose: () => void }) {
+function MoreSheet({
+  areas,
+  untriaged,
+  onClose,
+}: {
+  readonly areas: readonly NavigationArea[];
+  readonly untriaged: number;
+  readonly onClose: () => void;
+}) {
   const ref = useRef<HTMLDialogElement>(null);
+  const untriagedNoteId = useId();
   const titleId = useId();
   const emailId = useId();
   const signOutId = useId();
@@ -137,11 +158,11 @@ function MoreSheet({ areas, onClose }: { readonly areas: readonly NavigationArea
   }, [pathname, openedAt, onClose]);
 
   const admin = state.status === 'signedIn' && state.user.isAdmin;
-  const gridItems: readonly { readonly label: string; readonly to: string | null; readonly icon: MenuIconName }[] = [
+  const gridItems: readonly { readonly label: string; readonly to: string | null; readonly icon: MenuIconName; readonly count?: number }[] = [
     ...areas,
     ...(admin
       ? [
-          { label: 'Gestão', to: gestaoPath, icon: 'settings' as const },
+          { label: 'Gestão', to: gestaoPath, icon: 'settings' as const, count: untriaged },
           { label: 'Dados', to: dadosPaths.health, icon: 'dice' as const },
         ]
       : []),
@@ -187,14 +208,19 @@ function MoreSheet({ areas, onClose }: { readonly areas: readonly NavigationArea
             ) : (
               <NavLink
                 to={item.to}
+                aria-describedby={item.count !== undefined && item.count > 0 ? untriagedNoteId : undefined}
                 className={({ isActive }) =>
                   `flex h-23 flex-col items-center justify-center gap-1.5 rounded-2xl text-center text-sm font-semibold focus-visible:-outline-offset-2 ${isActive ? 'menu-current-fill text-og-gold inset-ring inset-ring-og-gold/45' : 'bg-forest-green text-off-white hover:bg-off-white/10'}`
                 }
               >
-                <MenuIcon name={item.icon} />
+                <span className="relative flex">
+                  <MenuIcon name={item.icon} />
+                  {item.count !== undefined && item.count > 0 && <CountBadge count={item.count} />}
+                </span>
                 {item.label}
               </NavLink>
             )}
+            {item.count !== undefined && item.count > 0 && <CountNote id={untriagedNoteId}>{untriagedLabel(item.count)}</CountNote>}
           </li>
         ))}
       </ul>
