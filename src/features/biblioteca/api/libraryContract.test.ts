@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import audiencesDefault from '../../../../contracts/library/v1/audiences.default.json';
 import chapterCreated from '../../../../contracts/library/v1/chapter.created.json';
 import chapterDefault from '../../../../contracts/library/v1/chapter.default.json';
 import forbidden from '../../../../contracts/library/v1/forbidden.json';
@@ -22,6 +23,7 @@ import {
   libraryErrors,
   newTextBody,
   parseAudience,
+  parseAudiencesBody,
   parseChapterBody,
   parseMineBody,
   parseNoContent,
@@ -46,6 +48,19 @@ describe('the library v1 validator', () => {
     expect(parseChapterBody(chapterCreated.body).blocks).toEqual([]);
     expect(noContent).not.toHaveProperty('body');
     expect(parseNoContent(null)).toBeNull();
+  });
+
+  it('reads what an audience may name, and refuses anything else', () => {
+    const options = parseAudiencesBody(audiencesDefault.body);
+
+    expect(options.levels.map((level) => level.id)).toEqual(['novato', 'aluno', 'grower', 'crosser', 'polen-chucker', 'breeder']);
+    expect(options.plans.map((plan) => plan.name)).toEqual(['Básico', 'Médio', 'Avançado']);
+    expect(options.roles.map((role) => role.name)).toContain('Professor');
+    expect(options.roles.map((role) => role.name)).not.toContain('admin');
+    expect(() => parseAudiencesBody({ levels: [], plans: [] })).toThrow(LibraryContractError);
+    expect(() => parseAudiencesBody({ levels: [{ id: 'novato' }], plans: [], roles: [] })).toThrow(LibraryContractError);
+    expect(() => parseAudiencesBody({ levels: [], plans: [{ id: '', name: 'Básico' }], roles: [] })).toThrow(LibraryContractError);
+    expect(() => parseAudiencesBody({ levels: [], plans: [], roles: [{ id: 'mestre', name: 'Mestre' }] })).toThrow(LibraryContractError);
   });
 
   it('keeps the fields a screen reads', () => {

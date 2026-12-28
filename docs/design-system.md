@@ -440,6 +440,8 @@ Covers are drawn, never uploaded: a fill of six (`verde`, `terra`, `ambar`, `azu
 
 The Foco reader (`/biblioteca/:textId/ler`) is a page of its own, outside the shell: a bar (the way back, «Sumário», «Aa», «Sair do foco») and one column. «Aa» opens its settings: theme «Escuro» (the app's colours), «Papel» or «Sépia»; font Roboto, Literata (`@fontsource-variable/literata`, OFL-1.1, self-hosted, loaded only when chosen) or OpenDyslexic; text from 16 to 24 px; three line spacings; three column widths. They are kept on the device; with none chosen the font follows the account menu's reading font. The chapter title takes focus when a chapter opens. See `docs/decisions/2026-12-28-library-screens.md`.
 
+«Quem pode ler», in «Escrever texto» and «Dados do texto», is two radios («Todos os membros que podem ver a Biblioteca», «Só quem eu escolher»); the second opens a checkbox for a minimum level and plan, with its two selects, and a checkbox per role, two columns from `sm`. See `docs/decisions/2026-12-28-library-audience-choice.md`.
+
 ## Mosaic
 
 The look of Início, Diários (the public pages included), «Gestão» (the panel and Denúncias) and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. Older screens (Academia OG) move to it when they are next reworked; «Gestão» moved with its panel (2026-12-11).

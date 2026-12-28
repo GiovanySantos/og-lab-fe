@@ -81,6 +81,31 @@ describe('the details form', () => {
     return data;
   }
 
+  it('reads who may read, or keeps the rule when the choice is not in the form', () => {
+    const kept = { levelAndPlan: null, roleIds: ['c51f7a93-2d4b-4c8e-9f1a-6b7c8d9e0f15'] };
+    const role = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+    const chosen = form({ title: 'Solo', audience: 'chosen', byLevel: 'on', minLevelId: 'grower', minPlanId: 'basic' });
+
+    chosen.append('roleIds', role(301));
+    chosen.append('roleIds', role(301));
+    chosen.append('roleIds', 'mestre');
+    expect(readDetailsForm(form({ title: 'Solo' }), kept)).toMatchObject({ details: { audience: kept } });
+    expect(readDetailsForm(form({ title: 'Solo', audience: 'all' }), kept)).toMatchObject({ details: { audience: null } });
+    expect(readDetailsForm(chosen, null)).toMatchObject({
+      details: { audience: { levelAndPlan: { minLevelId: 'grower', minPlanId: 'basic' }, roleIds: [role(301)] } },
+    });
+
+    const many = form({ title: 'Solo', audience: 'chosen' });
+
+    for (let index = 0; index < 51; index += 1) {
+      many.append('roleIds', role(index));
+    }
+    expect(readDetailsForm(many, null)).toEqual({ errors: { audience: 'Escolha até 50 cargos.' } });
+    expect(readDetailsForm(form({ title: '', audience: 'chosen', minLevelId: 'grower', minPlanId: 'basic' }), null)).toEqual({
+      errors: { title: 'Dê um título ao texto.', audience: 'Escolha um nível e um plano, ou ao menos um cargo.' },
+    });
+  });
+
   it('reads the details, and refuses what is too long', () => {
     expect(readDetailsForm(form({ title: ' Solo ', cover: 'azul' }), null)).toEqual({
       details: { title: 'Solo', author: '', topic: '', description: '', cover: 'azul', audience: null },

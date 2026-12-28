@@ -53,6 +53,19 @@ export type Audience = {
   readonly roleIds: readonly string[];
 } | null;
 
+/** One choice of `GET /library/audiences`: a level, a plan or a role, by name. */
+export interface AudienceChoice {
+  readonly id: string;
+  readonly name: string;
+}
+
+/** What an audience may name (library v1, reading 13). */
+export interface AudienceOptions {
+  readonly levels: readonly AudienceChoice[];
+  readonly plans: readonly AudienceChoice[];
+  readonly roles: readonly AudienceChoice[];
+}
+
 export interface TextSummary {
   readonly id: string;
   readonly title: string;
@@ -437,6 +450,25 @@ export const parseShelfBody = (data: unknown): readonly ShelfText[] => list(only
 export const parseMineBody = (data: unknown): readonly MyText[] => list(only(data, 'texts'), 'text list').map(parseMyText);
 export const parseTextBody = (data: unknown): LibraryText => parseText(only(data, 'text'));
 export const parseChapterBody = (data: unknown): Chapter => parseChapter(only(data, 'chapter'));
+
+function choices(value: unknown, what: string, ids: (value: unknown, what: string) => string): readonly AudienceChoice[] {
+  return list(value, `${what} list`).map((choice) => {
+    if (!hasExactKeys(choice, ['id', 'name'])) {
+      throw new LibraryContractError(`A ${what} without exactly its two keys`);
+    }
+    return { id: ids(choice['id'], `${what} id`), name: string(choice['name'], `${what} name`, true) };
+  });
+}
+
+export function parseAudiencesBody(data: unknown): AudienceOptions {
+  if (!hasExactKeys(data, ['levels', 'plans', 'roles'])) {
+    throw new LibraryContractError('A body without exactly «levels», «plans» and «roles»');
+  }
+
+  const name = (value: unknown, what: string) => string(value, what, true);
+
+  return { levels: choices(data['levels'], 'level', name), plans: choices(data['plans'], 'plan', name), roles: choices(data['roles'], 'role', id) };
+}
 
 /** A 204 sends no body; anything else is off-contract. */
 export function parseNoContent(data: unknown): null {

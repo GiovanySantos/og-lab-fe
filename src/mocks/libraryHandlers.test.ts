@@ -14,6 +14,7 @@ import unavailable from '../../contracts/library/v1/unavailable.json';
 import {
   chapterSaveBody,
   newTextBody,
+  parseAudiencesBody,
   parseChapterBody,
   parseMineBody,
   parseShelfBody,
@@ -77,6 +78,14 @@ describe('libraryHandlers', () => {
 
     resetMockLibrary('empty');
     expect(parseShelfBody(await (await respond(admin(libraryPaths.texts))).json())).toEqual([]);
+  });
+
+  it('lists what an audience may name to a creator only', async () => {
+    const answer = await respond(admin(libraryPaths.audiences));
+
+    expect(answer.status).toBe(200);
+    expect(parseAudiencesBody(await answer.json()).roles.length).toBeGreaterThan(0);
+    expect((await respond(request(libraryPaths.audiences))).status).toBe(forbidden.status);
   });
 
   it('refuses without a session, and answers 503 in the error scenario', async () => {

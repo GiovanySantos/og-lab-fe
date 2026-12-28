@@ -2,6 +2,7 @@ import { type QueryClient, useQuery } from '@tanstack/react-query';
 
 import { requestJson } from '../../../lib/http';
 import {
+  type AudienceOptions,
   type Chapter,
   type ChapterSave,
   type ChapterStatus,
@@ -10,6 +11,7 @@ import {
   type MyText,
   type NewText,
   newTextBody,
+  parseAudiencesBody,
   parseChapterBody,
   parseMineBody,
   parseNoContent,
@@ -27,6 +29,7 @@ export const libraryKeys = {
   all: ['library'] as const,
   shelf: ['library', 'shelf'] as const,
   mine: ['library', 'mine'] as const,
+  audiences: ['library', 'audiences'] as const,
   text: (textId: string) => ['library', 'text', textId] as const,
   chapter: (textId: string, chapterId: string) => ['library', 'chapter', textId, chapterId] as const,
 };
@@ -38,6 +41,8 @@ export const libraryApi = {
   shelf: (signal: AbortSignal): Promise<readonly ShelfText[]> =>
     requestJson('GET', libraryPaths.texts, { parse: parseShelfBody, signal }),
   mine: (signal: AbortSignal): Promise<readonly MyText[]> => requestJson('GET', libraryPaths.mine, { parse: parseMineBody, signal }),
+  audiences: (signal: AbortSignal): Promise<AudienceOptions> =>
+    requestJson('GET', libraryPaths.audiences, { parse: parseAudiencesBody, signal }),
   text: (textId: string, signal: AbortSignal): Promise<LibraryText> =>
     requestJson('GET', libraryPaths.text(textId), { parse: parseTextBody, signal }),
   chapter: (textId: string, chapterId: string, signal: AbortSignal): Promise<Chapter> =>
@@ -78,6 +83,11 @@ export function useShelf() {
  */
 export function useMyTexts() {
   return useQuery({ queryKey: libraryKeys.mine, retry: false, queryFn: ({ signal }) => libraryApi.mine(signal) });
+}
+
+/** What a Professor may name as a text's readers, kept while the editor is open (reading 13). */
+export function useAudienceOptions() {
+  return useQuery({ queryKey: libraryKeys.audiences, staleTime: Infinity, queryFn: ({ signal }) => libraryApi.audiences(signal) });
 }
 
 export function useLibraryText(textId: string) {

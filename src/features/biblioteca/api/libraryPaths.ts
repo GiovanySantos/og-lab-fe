@@ -2,6 +2,7 @@
 export const libraryPaths = {
   texts: '/library/texts',
   mine: '/library/mine',
+  audiences: '/library/audiences',
   text: (textId: string) => `/library/texts/${encodeURIComponent(textId)}`,
   textStatus: (textId: string) => `/library/texts/${encodeURIComponent(textId)}/status`,
   progress: (textId: string) => `/library/texts/${encodeURIComponent(textId)}/progress`,
