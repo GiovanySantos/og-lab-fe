@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router';
 import { Button } from '../../../components/Button';
 import { useLiveText } from '../../../components/useLiveText';
 import { useSession } from '../../auth/useSession';
-import { readFailed, useAccountsPage, useAdminLiveClasses, useRoles } from '../api/adminApi';
+import { readFailed, useAccountsPage, useAdminLiveClasses, useAdminMe, useRoles } from '../api/adminApi';
 import type { AccountsPage } from '../api/adminContract';
 import { GestaoHeader } from '../GestaoHeader';
 import { gestaoPaths } from '../gestaoPaths';
@@ -39,6 +39,8 @@ export function PeoplePage() {
   const accounts = useAccountsPage(search, page);
   const roles = useRoles();
   const liveClasses = useAdminLiveClasses();
+  // Until it answers, or if it fails, the screen offers only what every admin may do.
+  const me = useAdminMe();
   const [dialog, setDialog] = useState<PeopleDialog | null>(null);
   const actionStatus = useLiveText();
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -156,6 +158,7 @@ export function PeoplePage() {
           roles={roleList}
           liveClasses={liveClasses.data}
           ownId={ownId}
+          superadmin={me.data?.isSuperadmin === true}
           refetchAccount={async (id) => (await accounts.refetch()).data?.accounts.find((account) => account.id === id)}
           onDone={(status) => {
             setDialog(null);

@@ -7,7 +7,7 @@ import { ToastProvider } from '../../components/Toast';
 import { useToast } from '../../components/toastContext';
 import { useSession } from '../auth/useSession';
 import { useMediaSpace } from '../media/api/mediaApi';
-import { useAccountsPage, useAdminLiveClasses, useRoles } from './api/adminApi';
+import { useAccountsPage, useAdminLiveClasses, useAdminMe, useRoles } from './api/adminApi';
 import type { AdminRole } from './api/adminContract';
 import { LiveClassesTile } from './home/LiveClassesTile';
 import { MediaSpaceDialog } from './home/MediaSpaceDialog';
@@ -58,6 +58,8 @@ function GestaoHome() {
   const accounts = useAccountsPage(search, page);
   const roles = useRoles();
   const liveClasses = useAdminLiveClasses();
+  // Until it answers, or if it fails, «Pessoa» offers only what every admin may do.
+  const me = useAdminMe();
   const reports = useReports();
   const mediaSpace = useMediaSpace();
   const [dialog, setDialog] = useState<PanelDialog | null>(null);
@@ -138,6 +140,7 @@ function GestaoHome() {
           roles={roles.data}
           liveClasses={liveClasses.data}
           ownId={ownId}
+          superadmin={me.data?.isSuperadmin === true}
           refetchAccount={async (id) => (await accounts.refetch()).data?.accounts.find((account) => account.id === id)}
           onDone={done}
           onClose={close}

@@ -9,6 +9,7 @@ import {
   parseAccountsPage,
   parseLiveClassBody,
   parseLiveClasses,
+  parseMe,
   parseNoContent,
   parseRoleBody,
   parseRoles,
@@ -19,6 +20,7 @@ export const adminPaths = {
   accounts: '/admin/accounts',
   account: (id: string) => `/admin/accounts/${encodeURIComponent(id)}`,
   accountRoles: (id: string) => `/admin/accounts/${encodeURIComponent(id)}/roles`,
+  me: '/admin/me',
   roles: '/admin/roles',
   role: (id: string) => `/admin/roles/${encodeURIComponent(id)}`,
   liveClasses: '/admin/live-classes',
@@ -31,6 +33,7 @@ export const adminKeys = {
   accounts: () => ['admin', 'accounts'] as const,
   accountsPage: (search: string | null, page: number) => ['admin', 'accounts', { search, page }] as const,
   roles: () => ['admin', 'roles'] as const,
+  me: () => ['admin', 'me'] as const,
   liveClasses: () => ['admin', 'live-classes'] as const,
 };
 
@@ -59,6 +62,14 @@ export function useRoles() {
   return useQuery({
     queryKey: adminKeys.roles(),
     queryFn: ({ signal }) => requestJson('GET', adminPaths.roles, { parse: parseRoles, signal }),
+  });
+}
+
+/** Whether the signed-in admin is the superadmin, which decides the actions «Pessoa» offers on admins. */
+export function useAdminMe() {
+  return useQuery({
+    queryKey: adminKeys.me(),
+    queryFn: ({ signal }) => requestJson('GET', adminPaths.me, { parse: parseMe, signal }),
   });
 }
 
@@ -130,6 +141,9 @@ export const adminApi = {
       parse: parseNoContent,
       signal: writeSignal(),
     }),
+  /** The superadmin erases the account at once and for good: a 204 with no body. */
+  eraseAccount: (id: string): Promise<null> =>
+    requestJson('DELETE', adminPaths.account(id), { parse: parseNoContent, signal: writeSignal() }),
   setAccountRoles: (id: string, change: RoleSetChange): Promise<AdminAccount> =>
     requestJson('PUT', adminPaths.accountRoles(id), { body: change, parse: parseAccountBody, signal: writeSignal() }),
   createRole: (name: string): Promise<AdminRole> =>

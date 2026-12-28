@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import accountDelete from '../../../../contracts/admin/v1/account-delete.default.json';
 import accountCreate from '../../../../contracts/admin/v1/account-create.default.json';
 import accountDefault from '../../../../contracts/admin/v1/account.default.json';
 import accountsDefault from '../../../../contracts/admin/v1/accounts.default.json';
@@ -10,6 +11,8 @@ import inactive from '../../../../contracts/admin/v1/inactive.json';
 import lastAdmin from '../../../../contracts/admin/v1/last-admin.json';
 import liveClassDefault from '../../../../contracts/admin/v1/live-class.default.json';
 import liveClassesDefault from '../../../../contracts/admin/v1/live-classes.default.json';
+import meDefault from '../../../../contracts/admin/v1/me.default.json';
+import meSuperadmin from '../../../../contracts/admin/v1/me.superadmin.json';
 import nameTaken from '../../../../contracts/admin/v1/name-taken.json';
 import notFound from '../../../../contracts/admin/v1/not-found.json';
 import passwordReset from '../../../../contracts/admin/v1/password-reset.default.json';
@@ -26,9 +29,11 @@ import { HttpError } from '../../../lib/http';
 import {
   adminRoleId,
   parseAccountBody,
+  superadminRoleId,
   parseAccountsPage,
   parseLiveClassBody,
   parseLiveClasses,
+  parseMe,
   parseNoContent,
   parseRoleBody,
   parseRoles,
@@ -50,6 +55,22 @@ describe('the staff contract validator', () => {
     expect(parseLiveClasses(liveClassesDefault.body)).toEqual(liveClassesDefault.body.liveClasses);
     expect(parseLiveClassBody(liveClassDefault.body)).toEqual(liveClassDefault.body.liveClass);
     expect(parseNoContent(roleDelete.body)).toBeNull();
+    expect(parseNoContent(accountDelete.body)).toBeNull();
+    expect(parseMe(meDefault.body)).toEqual(meDefault.body.me);
+    expect(parseMe(meSuperadmin.body)).toEqual({ isSuperadmin: true });
+  });
+
+  it.each([
+    ['a missing flag', { me: {} }],
+    ['a flag that is not a boolean', { me: { isSuperadmin: 'true' } }],
+    ['an extra key', { me: { isSuperadmin: false, roleIds: [] } }],
+    ['no me', { isSuperadmin: true }],
+  ])('refuses a me with %s', (_case, body) => {
+    expect(() => parseMe(body)).toThrow();
+  });
+
+  it('names the superadmin role by its fixed id (readings chosen 13)', () => {
+    expect(superadminRoleId).toBe('00000000-0000-4000-8000-000000000002');
   });
 
   it('finds no password in a create or a reset, and refuses one that carries it', () => {

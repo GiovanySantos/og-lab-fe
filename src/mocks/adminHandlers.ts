@@ -1,5 +1,6 @@
 import { HttpResponse, http } from 'msw';
 
+import accountDelete from '../../contracts/admin/v1/account-delete.default.json';
 import emailTaken from '../../contracts/admin/v1/email-taken.json';
 import forbidden from '../../contracts/admin/v1/forbidden.json';
 import inactive from '../../contracts/admin/v1/inactive.json';
@@ -20,7 +21,7 @@ import { readPage, searchError } from '../features/gestao/inputRules';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import * as store from './adminStore';
-import { isMockAdmin } from './mockDirectory';
+import { isMockAdmin, seedSuperadminDemo } from './mockDirectory';
 import { refuseBySecondFactor } from './secondFactorGate';
 import {
   type ContractFixture,
@@ -31,10 +32,13 @@ import {
   mockAccountOf,
 } from './sessionHandlers';
 
-/** `error`: every route answers 503; `forbidden`: every route answers 403 `forbidden.json`. */
-export type AdminScenario = 'default' | 'error' | 'forbidden';
+/**
+ * `error`: every route answers 503; `forbidden`: every route answers 403 `forbidden.json`;
+ * `superadmin`: Bruno Lima also holds `superadmin`, and Eduarda Rocha is another admin.
+ */
+export type AdminScenario = 'default' | 'error' | 'forbidden' | 'superadmin';
 
-const adminScenarios: readonly AdminScenario[] = ['default', 'error', 'forbidden'];
+const adminScenarios: readonly AdminScenario[] = ['default', 'error', 'forbidden', 'superadmin'];
 
 const refusalFixtures: Readonly<Record<store.Refusal, ContractFixture>> = {
   invalidInput,
@@ -72,6 +76,9 @@ function guarded(scenarios: { readonly admin: AdminScenario; readonly session: S
   return async ({ request, params }: { readonly request: Request; readonly params: Readonly<Record<string, string | readonly string[] | undefined>> }) => {
     if (scenarios.admin === 'error') {
       return fixtureResponse(unavailable);
+    }
+    if (scenarios.admin === 'superadmin') {
+      seedSuperadminDemo();
     }
 
     const refused = await refuseRequest(request, scenarios.session === 'expired', mockAccessCheck);
@@ -128,11 +135,11 @@ export function adminHandlers(scenarios: { readonly admin: AdminScenario; readon
       }
       return answer(store.createAccount(email, displayName, roleIds), 201);
     })),
-    http.patch(`${adminPaths.accounts}/:id`, on(async (request, params) => {
+    http.patch(`${adminPaths.accounts}/:id`, on(async (request, params, { actorId }) => {
       const displayName = (await body(request, ['displayName']))?.['displayName'];
 
       return typeof displayName === 'string'
-        ? answer(store.renameAccount(param(params, 'id'), displayName))
+        ? answer(store.renameAccount(actorId, param(params, 'id'), displayName))
         : fixtureResponse(invalidInput);
     })),
     http.post(`${adminPaths.accounts}/:id/:action`, on((_request, params, { actorId }) => {
@@ -163,6 +170,21 @@ export function adminHandlers(scenarios: { readonly admin: AdminScenario; readon
         ? fixtureResponse(invalidInput)
         : answer(store.setAccountRoles(actorId, param(params, 'id'), roleIds, expected));
     })),
+    http.delete(`${adminPaths.accounts}/:id`, on((_request, params, { actorId }) => {
+      if (!store.me(actorId).me.isSuperadmin) {
+        return fixtureResponse(forbidden);
+      }
+
+      const id = param(params, 'id');
+      const erased = store.eraseAccount(actorId, id);
+
+      if (!erased.ok) {
+        return answer(erased);
+      }
+      endMockSessionsOf(id);
+      return fixtureResponse(accountDelete);
+    })),
+    http.get(adminPaths.me, on((_request, _params, { actorId }) => HttpResponse.json(store.me(actorId), { headers: noStore }))),
     http.get(adminPaths.roles, on(() => HttpResponse.json(store.listRoles(), { headers: noStore }))),
     http.post(adminPaths.roles, on(async (request) => {
       const name = (await body(request, ['name']))?.['name'];

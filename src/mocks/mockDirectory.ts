@@ -2,7 +2,7 @@ import accountsDefault from '../../contracts/admin/v1/accounts.default.json';
 import liveClassesDefault from '../../contracts/admin/v1/live-classes.default.json';
 import rolesDefault from '../../contracts/admin/v1/roles.default.json';
 import createMustChange from '../../contracts/session/v1/create.must-change-password.json';
-import { adminRoleId } from '../features/gestao/api/adminContract';
+import { adminRoleId, superadminRoleId } from '../features/gestao/api/adminContract';
 import { resetMockMailbox } from './mockMailbox';
 
 /**
@@ -96,3 +96,39 @@ export function findMockAccountByEmail(email: string): MockAccount | undefined {
 export function isMockAdmin(account: MockAccount): boolean {
   return account.roleIds.includes(adminRoleId);
 }
+
+export function isMockSuperadmin(account: MockAccount): boolean {
+  return account.roleIds.includes(superadminRoleId);
+}
+
+/** Eduarda Rocha, the second admin of the `admin=superadmin` scenario. */
+export const eduardaId = '2d4f6a8c-0e1b-4c3d-9e5f-7a9b1c3d5e7f';
+
+/**
+ * The `admin=superadmin` scenario (staff v1, readings chosen 13): Bruno Lima also holds the
+ * system role `superadmin`, and Eduarda Rocha is another active admin he may act on. Runs once
+ * per directory; `resetMockDirectory` undoes it.
+ */
+export function seedSuperadminDemo(): void {
+  if (directory.roles.some((role) => role.id === superadminRoleId)) {
+    return;
+  }
+  directory.roles.push({ id: superadminRoleId, name: 'superadmin', isSystem: true });
+  findMockAccount(brunoId)?.roleIds.push(superadminRoleId);
+  directory.accounts.push({
+    id: eduardaId,
+    email: 'eduarda.rocha@example.com',
+    displayName: 'Eduarda Rocha',
+    status: 'active',
+    mustChangePassword: false,
+    passwordSet: true,
+    roleIds: [adminRoleId],
+    createdAt: '2026-11-20T15:42:10.000Z',
+  });
+}
+
+/** Removes the account and everything that names it: the superadmin's erasure. */
+export function eraseMockAccount(id: string): void {
+  directory.accounts = directory.accounts.filter((account) => account.id !== id);
+}
+

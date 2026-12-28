@@ -571,6 +571,7 @@ describe('/gestao/pessoas: actions', () => {
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
       'GET /admin/live-classes',
+      'GET /admin/me',
       'GET /admin/roles',
       // The second factor gate (contracts/second-factor/v1/) reads the session's level first.
       'GET /admin/second-factor',
