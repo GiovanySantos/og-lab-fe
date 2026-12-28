@@ -16,7 +16,6 @@ const menuAreas = [
   'Comunidade',
   'Parceiros',
   'Canais',
-  'Política',
   'Biblioteca',
 ];
 const unbuiltAreas = menuAreas.filter((area) => !['Academia OG', 'Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros'].includes(area));

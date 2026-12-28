@@ -149,11 +149,11 @@ describe('SideMenu', () => {
 
   it('toggles on a tap on touch, and closes on a tap outside it', async () => {
     const { menu, user } = renderMenu();
-    const politics = within(menu).getByText('Política');
+    const channels = within(menu).getByText('Canais');
 
-    await tap(user, politics);
+    await tap(user, channels);
     expectOpen(menu, true);
-    await tap(user, politics);
+    await tap(user, channels);
     expectOpen(menu, false);
 
     await tap(user, menu);
@@ -175,7 +175,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Política'));
+    await tap(user, within(menu).getByText('Canais'));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);

@@ -18,7 +18,7 @@ function routePaths(children: readonly RouteObject[], parent = ''): string[] {
   });
 }
 
-const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais', 'Política', 'Biblioteca'];
+const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais', 'Biblioteca'];
 
 // The home page's h1, visually hidden: the tiles name themselves (docs/specs/home.md).
 const greeting = 'Início';

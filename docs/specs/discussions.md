@@ -63,4 +63,4 @@ Per account, set in og-lab-be's configuration, confirmed by the owner on 2026-12
 
 ## Out of v1
 
-Photos and videos, tags per forum, mentions, reactions, quoting a reply, notifications, searching every reply, XP for an accepted answer, importing Discord history, the forums of other areas (Política, Biblioteca, Curadoria, Grupo da T.I.) and the Comunidade tabs. The last two reuse this engine, each with its own plan.
+Photos and videos, tags per forum, mentions, reactions, quoting a reply, notifications, searching every reply, XP for an accepted answer, importing Discord history, the forums of other areas (Biblioteca, Curadoria, Grupo da T.I.; Política is a Comunidade tab since `docs/decisions/2026-12-27-politics-in-community.md`) and the Comunidade tabs. The last two reuse this engine, each with its own plan.

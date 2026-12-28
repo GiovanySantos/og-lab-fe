@@ -46,13 +46,6 @@ const paths = {
       <rect x="17" y="14" width="4.5" height="6.5" rx="1.5" />
     </>
   ),
-  politics: (
-    <>
-      <path d="M3 10v4h3l7 4.5v-13L6 10z" />
-      <path d="M16.5 9a4 4 0 0 1 0 6" />
-      <path d="M19 6.5a7.5 7.5 0 0 1 0 11" />
-    </>
-  ),
   library: (
     <>
       <path d="M4 4h4v16H4z" />

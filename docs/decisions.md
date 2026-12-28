@@ -547,6 +547,8 @@ Decided by: owner, as the community moves from its Discord server into the app; 
 
 This amends «The main navigation follows the new area map» (2026-12-06) as to the list of areas and the width from which the admin's bar holds one row.
 
+Later: see [docs/decisions/2026-12-27-politics-in-community.md](decisions/2026-12-27-politics-in-community.md) (Política leaves the menu and becomes one Comunidade tab; what this entry says of Política is deprecated).
+
 ## 2026-12-09: The navigation becomes a floating glass side menu
 
 Decided by: owner, on the design canvas («Versão A — pílula flutuante», then the bar at the bottom for phones and the scroll on short windows, the same day); the contrast and interaction readings below are the Tech Lead's (technical).
@@ -562,6 +564,8 @@ Decided by: owner, on the design canvas («Versão A — pílula flutuante», th
 - **Fallbacks**: without `backdrop-filter`, or under `prefers-reduced-transparency`, the fill is solid `oglab-green`; forced colours repaint the menu in system colours, drop the edge fades, and give the current item an outline in place of its ring. The pill's width transition (0.25 s) turns off under `prefers-reduced-motion`, through the global rule.
 
 This amends «The main navigation follows the new area map» (2026-12-06) and «Política and Canais join the navigation; Discord categories mapped» (2026-12-09) as to where the navigation, «Gestão» and «Sair» live: the 2026-12-06 gaps of the bar and its plan of a later bottom tab bar for phones, and the 2026-12-09 rule that the bar holds one row from `2xl`, give way to this menu, since the navigation row is gone. The list and order of the areas are unchanged.
+
+Later: see [docs/decisions/2026-12-27-politics-in-community.md](decisions/2026-12-27-politics-in-community.md) (Política leaves the menu and becomes one Comunidade tab; what this entry says of Política is deprecated).
 
 ## 2026-12-09: The final screens plan and the mosaic look
 
@@ -909,6 +913,8 @@ Decided by: owner (approved the plan and screens version B on 2026-12-13; confir
 - **One engine.** Política, Biblioteca, Curadoria and the Grupo da T.I. get their forums later on the same contract shape, each on a page of its own area.
 - **Limits.** 5 new discussions an hour and 30 messages a minute per account, with Diários's.
 
+Later: see [docs/decisions/2026-12-27-politics-in-community.md](decisions/2026-12-27-politics-in-community.md) (Política leaves the menu and becomes one Comunidade tab; what this entry says of Política is deprecated).
+
 ## 2026-12-14: Discussões, the screens against the mocks
 
 Decided by: owner (screens version B, 2026-12-13), Tech Lead (how). Plan phase 4; recorded in [specs/discussions.md](specs/discussions.md).
@@ -942,6 +948,8 @@ Decided by: owner (plan, 2026-12-13, phase 6), Tech Lead (how). og-lab-be serves
 ## 2026-12-14: Parceiros moves to the sixth place of the menu
 
 Decided by: owner. The main navigation now lists, in order: Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais, Política, Biblioteca (`src/app/shell/navigation.ts`). Parceiros is still "Em breve" until its area is built; only its place changes.
+
+Later: see [docs/decisions/2026-12-27-politics-in-community.md](decisions/2026-12-27-politics-in-community.md) (Política leaves the menu and becomes one Comunidade tab; what this entry says of Política is deprecated).
 
 ## 2026-12-17: Parceiros, a reviewed showcase of partners, coupons and products
 
