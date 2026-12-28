@@ -1,15 +1,16 @@
-import { useEffect, useId } from 'react';
+import { type ReactNode, useEffect, useId } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
-import { MenuButton } from '../../components/MenuButton';
 import { Tile } from '../../components/Tile';
 import { useToast } from '../../components/toastContext';
 import { BodyState, NicknameAvatar } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
-import type { RoomPerson, VoiceChannel } from './api/voiceContract';
+import { useRoomPeople } from './api/voiceApi';
+import type { RoomListener, RoomPerson, VoiceChannel } from './api/voiceContract';
 import { canaisPath } from './canaisPaths';
-import { closeTexts, isFull, mutedToast, peopleCount } from './channelText';
+import { closeText, deletedText, isFull, mutedToast, peopleCount } from './channelText';
+import { MoreMenu } from './MoreMenu';
 import type { CloseReason, RoomSnapshot } from './room/voiceConnection';
 import type { VoiceRoom } from './room/useVoiceRoom';
 import { VoiceIcon } from './voiceIcons';
@@ -22,17 +23,25 @@ interface RoomPanelProps {
   readonly room: VoiceRoom;
   /** Below `md`: the room is a screen of its own, with «‹ Canais». */
   readonly standalone: boolean;
+  /** The last name the list gave this channel: a deleted channel is no longer in it. */
+  readonly knownName: string | undefined;
   readonly className?: string;
 }
 
 /**
- * The room (docs/specs/voice.md, «Screens»): before entering, its name, how many are in it, its
- * description and «Entrar na sala»; inside, everyone with their microphone seal and a green ring
- * while speaking, the large mute button in the state's colour and «Sair da sala». The M key turns
- * the microphone on and off while focus is not in a text field.
+ * The room (docs/specs/voice.md, «Screens»; the canvas sections approved by the owner on
+ * 2026-12-28): its name, how many are in it and its description; then everyone in it, in cards at
+ * the centre of the panel, as the reader sees them from outside too (readings chosen 11), each
+ * with their microphone seal and, while speaking, a whole green ring and a green border; and at
+ * the foot «Entrar na sala», or inside the large mute button in the state's colour and «Sair da
+ * sala». A moderator's «⋯» on each card mutes or removes. The M key turns the microphone on and
+ * off while focus is not in a text field.
  */
-export function RoomPanel({ channelId, channel, loading, room, standalone, className = '' }: RoomPanelProps) {
+export function RoomPanel({ channelId, channel, loading, room, standalone, knownName, className = '' }: RoomPanelProps) {
   const titleId = useId();
+  const inside = channel !== undefined && room.channelId === channel.id ? room.snapshot : null;
+  const lobby = inside === null || (inside.status === 'closed' && inside.closeReason !== null);
+  const listeners = useRoomPeople(channel?.id, lobby);
 
   if (channelId === undefined) {
     return (
@@ -42,19 +51,24 @@ export function RoomPanel({ channelId, channel, loading, room, standalone, class
     );
   }
   if (channel === undefined) {
+    const deleted = room.channelId === channelId && room.snapshot?.closeReason === 'deleted';
+
     return (
       <Tile tone="dark" label="Sala" className={className}>
         {standalone && <BackLink />}
         {loading ? (
           <BodyState role="status" icon={<VoiceIcon name="headset" />} title="Carregando a sala…" />
         ) : (
-          <BodyState role="alert" icon={<DiaryIcon name="alert" />} title="Esse canal não está mais disponível." />
+          <BodyState
+            role="alert"
+            icon={<DiaryIcon name="alert" />}
+            title={deleted ? deletedText(knownName ?? channelId) : 'Esse canal não está mais disponível.'}
+          />
         )}
       </Tile>
     );
   }
 
-  const inside = room.channelId === channel.id ? room.snapshot : null;
   const failure = room.failure?.channelId === channel.id ? room.failure.message : null;
 
   return (
@@ -65,13 +79,16 @@ export function RoomPanel({ channelId, channel, loading, room, standalone, class
           {channel.name}
         </h2>
         <span className="text-sm text-green-gray">
-          {inside === null ? `${String(channel.people)} de ${String(channel.capacity)}` : `${String(inside.people.length)} de ${String(channel.capacity)}`}
+          {inside === null || lobby ? `${String(channel.people)} de ${String(channel.capacity)}` : `${String(inside.people.length)} de ${String(channel.capacity)}`}
         </span>
-        {inside?.moderator === true && <span className="text-sm font-semibold text-og-gold">Você modera esta sala</span>}
+        {inside?.moderator === true && !lobby && <span className="text-sm font-semibold text-og-gold">Você modera esta sala</span>}
       </div>
       <p className="text-sm text-green-gray">{channel.description}</p>
-      {inside === null || (inside.status === 'closed' && inside.closeReason !== null) ? (
-        <Lobby channel={channel} failure={failure} closed={inside?.closeReason ?? null} onJoin={room.join} />
+      {lobby ? (
+        <>
+          <OutsidePeople channel={channel} listeners={listeners.data} />
+          <Lobby channel={channel} failure={failure} closed={inside?.closeReason ?? null} onJoin={room.join} />
+        </>
       ) : (
         <InRoom snapshot={inside} room={room} />
       )}
@@ -88,6 +105,26 @@ function BackLink() {
   );
 }
 
+/** Who is in the room, seen from outside: the list's count until the people arrive. */
+function OutsidePeople({ channel, listeners }: { readonly channel: VoiceChannel; readonly listeners: readonly RoomListener[] | undefined }) {
+  const count = listeners?.length ?? channel.people;
+
+  return (
+    <PeopleArea count={count}>
+      {listeners === undefined ? (
+        channel.people > 0 && <p className="text-sm text-green-gray">Na sala · {peopleCount(channel.people)}</p>
+      ) : (
+        <CardList large={listeners.length <= largeUpTo}>
+          {listeners.map((listener, index) => (
+            // Nicknames are unique; the index keeps two cards apart while a list catches up.
+            <PersonCard key={`${listener.nickname}-${String(index)}`} nickname={listener.nickname} micOn={listener.micOn} speaking={listener.speaking} large={listeners.length <= largeUpTo} />
+          ))}
+        </CardList>
+      )}
+    </PeopleArea>
+  );
+}
+
 /** Before entering, or after the room closed. */
 function Lobby({
   channel,
@@ -101,11 +138,10 @@ function Lobby({
   readonly onJoin: (channelId: string) => void;
 }) {
   const full = isFull(channel);
-  const notice = closed === null || closed === 'left' ? failure : closeTexts[closed];
+  const notice = closed === null || closed === 'left' ? failure : closeText(closed, channel.name);
 
   return (
-    <div className="mt-auto flex flex-col gap-2.5">
-      <p className="text-sm">{channel.people === 0 ? 'Ninguém na sala agora.' : `Na sala · ${peopleCount(channel.people)}`}</p>
+    <div className="flex flex-col gap-2.5">
       {notice !== null && (
         <p role="alert" className="rounded-lg bg-plant-black/40 px-3 py-2 text-sm">
           {notice}
@@ -133,7 +169,6 @@ function Lobby({
     </div>
   );
 }
-
 function isTyping(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName));
 }
@@ -225,16 +260,19 @@ function orderPeople(people: readonly RoomPerson[], me: string | null, speaking:
   return [...people].sort((a, b) => rank(a) - rank(b));
 }
 
-function People({ snapshot, room }: { readonly snapshot: RoomSnapshot; readonly room: VoiceRoom }) {
+/** Up to this many people, the cards are large; past it, compact. */
+const largeUpTo = 6;
+
+/** «Na sala · N» with the legend, then the people at the centre of what is left of the panel. */
+function PeopleArea({ count, children }: { readonly count: number; readonly children: ReactNode }) {
   const headingId = useId();
-  const ordered = orderPeople(snapshot.people, snapshot.me, snapshot.speaking);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2 md:min-h-0 md:flex-1">
-      <h3 id={headingId} className="text-sm font-semibold">
-        Na sala · {snapshot.people.length}
-      </h3>
-      <p className="flex flex-wrap gap-x-4 gap-y-1 text-[0.8125rem] text-green-gray">
+    <section aria-labelledby={headingId} className="flex min-h-48 flex-col gap-2 md:min-h-0 md:flex-1">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem] text-green-gray">
+        <h3 id={headingId} className="text-sm font-semibold text-off-white">
+          Na sala · {count}
+        </h3>
         <span>
           <span aria-hidden="true" className="mr-1 inline-block size-2.5 rounded-full ring-2 ring-success-green" />
           falando agora
@@ -247,83 +285,116 @@ function People({ snapshot, room }: { readonly snapshot: RoomSnapshot; readonly 
           <span aria-hidden="true" className="mr-1 inline-block size-2.5 rounded-full bg-alert-red" />
           mudo
         </span>
-      </p>
-      {snapshot.moderator && (
-        <p className="text-[0.8125rem] text-green-gray">Quem fica mudo pode ligar o microfone de novo. Quem sai da sala pode voltar.</p>
-      )}
-      {/* Padded, so the ring of whoever speaks is never cut by the list's scrolling edge; a moderator's
-          cards are wider, so each «Moderar» sits whole under its own person. */}
-      <ul
-        className={`grid gap-3 p-1.5 md:scroll-inside ${
-          snapshot.moderator ? 'grid-cols-2 md:grid-cols-[repeat(auto-fill,minmax(10rem,1fr))]' : 'grid-cols-5 md:grid-cols-[repeat(auto-fill,minmax(6.5rem,1fr))]'
-        }`}
-      >
-        {ordered.map((person) => (
-          <li key={person.participantId} className="min-w-0">
-            <PersonCard person={person} me={person.participantId === snapshot.me} speaking={snapshot.speaking.has(person.participantId)} moderating={snapshot.moderator} room={room} />
-          </li>
-        ))}
-      </ul>
+      </div>
+      <div className="flex flex-1 flex-col items-center justify-center-safe p-1.5 md:min-h-0 md:scroll-inside">
+        {count === 0 ? <p className="text-green-gray">Ninguém na sala agora.</p> : children}
+      </div>
     </section>
   );
 }
 
-function PersonCard({
-  person,
-  me,
-  speaking,
-  moderating,
-  room,
-}: {
-  readonly person: RoomPerson;
-  readonly me: boolean;
-  readonly speaking: boolean;
-  readonly moderating: boolean;
-  readonly room: VoiceRoom;
-}) {
-  const nameId = useId();
-  const state = speaking ? 'falando agora' : person.micOn ? 'microfone ligado' : 'mudo';
+function CardList({ large, children }: { readonly large: boolean; readonly children: ReactNode }) {
+  return <ul className={`flex flex-wrap justify-center ${large ? 'gap-4' : 'gap-2.5'}`}>{children}</ul>;
+}
+
+function People({ snapshot, room }: { readonly snapshot: RoomSnapshot; readonly room: VoiceRoom }) {
+  const ordered = orderPeople(snapshot.people, snapshot.me, snapshot.speaking);
+  const large = ordered.length <= largeUpTo;
 
   return (
-    <div className="flex flex-col items-center gap-1 text-center">
-      <span className={`relative flex rounded-full p-0.5 ${speaking ? 'ring-3 ring-success-green' : ''}`}>
-        <NicknameAvatar nickname={person.nickname} />
+    <PeopleArea count={snapshot.people.length}>
+      <CardList large={large}>
+        {ordered.map((person) => {
+          const me = person.participantId === snapshot.me;
+
+          return (
+            <PersonCard
+              key={person.participantId}
+              nickname={person.nickname}
+              me={me}
+              micOn={person.micOn}
+              speaking={snapshot.speaking.has(person.participantId)}
+              large={large}
+              menu={snapshot.moderator && !me ? <ModerateMenu person={person} room={room} /> : null}
+            />
+          );
+        })}
+      </CardList>
+    </PeopleArea>
+  );
+}
+
+/** A moderator's «⋯» on a person's card: «Deixar mudo» and «Tirar da sala». */
+function ModerateMenu({ person, room }: { readonly person: RoomPerson; readonly room: VoiceRoom }) {
+  return (
+    <MoreMenu
+      label={`Moderar @${person.nickname}`}
+      title={`@${person.nickname}`}
+      size="sm"
+      items={[
+        {
+          id: 'mute',
+          label: `Deixar @${person.nickname} mudo`,
+          run: () => {
+            room.connection?.mute(person.participantId);
+          },
+        },
+        {
+          id: 'remove',
+          label: `Tirar @${person.nickname} da sala`,
+          danger: true,
+          run: () => {
+            room.connection?.remove(person.participantId);
+          },
+        },
+      ]}
+      note="Quem fica mudo pode ligar o microfone de novo. Quem sai da sala pode voltar."
+    />
+  );
+}
+
+/**
+ * A person's card: the avatar with its microphone seal, the @nickname and, while speaking, a whole
+ * green ring with room around the avatar and a green border on the card.
+ */
+function PersonCard({
+  nickname,
+  me = false,
+  micOn,
+  speaking,
+  large,
+  menu = null,
+}: {
+  readonly nickname: string;
+  readonly me?: boolean;
+  readonly micOn: boolean;
+  readonly speaking: boolean;
+  readonly large: boolean;
+  readonly menu?: ReactNode;
+}) {
+  const state = speaking ? 'falando agora' : micOn ? 'microfone ligado' : 'mudo';
+
+  return (
+    <li
+      className={`relative flex flex-col items-center justify-center rounded-[1.125rem] border-2 bg-plant-black/30 px-2 text-center ${
+        large ? 'h-40 w-44 gap-3.5' : 'h-26 w-28 gap-2'
+      } ${speaking ? 'border-success-green' : 'border-transparent'}`}
+    >
+      <span className={`relative flex rounded-full ${speaking ? 'outline-3 outline-offset-3 outline-success-green' : ''}`}>
+        <NicknameAvatar nickname={nickname} size={large ? 'xl' : 'lg'} />
         <span
           aria-hidden="true"
-          className={`absolute -right-1 -bottom-1 flex size-5 items-center justify-center rounded-full ${person.micOn ? 'bg-success-green text-plant-black' : 'bg-alert-red text-plant-black'}`}
+          className={`absolute -right-1 -bottom-1 flex size-5.5 items-center justify-center rounded-full ring-2 ring-forest-green ${micOn ? 'bg-success-green' : 'bg-alert-red'} text-plant-black`}
         >
-          <VoiceIcon name={person.micOn ? 'mic' : 'mic-off'} size={12} />
+          <VoiceIcon name={micOn ? 'mic' : 'mic-off'} size={12} />
         </span>
       </span>
-      <span id={nameId} className="w-full truncate text-[0.8125rem] font-semibold">
-        @{person.nickname}
+      <span className={`w-full truncate font-semibold ${large ? 'text-[0.9375rem]' : 'text-[0.8125rem]'}`}>
+        @{nickname}
         {me && ' (você)'}
         <span className="sr-only">, {state}</span>
       </span>
-      {moderating && !me && (
-        <MenuButton
-          label="Moderar"
-          targetIds={nameId}
-          className="w-full"
-          items={[
-            {
-              id: 'mute',
-              label: `Deixar @${person.nickname} mudo`,
-              onSelect: () => {
-                room.connection?.mute(person.participantId);
-              },
-            },
-            {
-              id: 'remove',
-              label: `Tirar @${person.nickname} da sala`,
-              variant: 'danger',
-              onSelect: () => {
-                room.connection?.remove(person.participantId);
-              },
-            },
-          ]}
-        />
-      )}
-    </div>
+      {menu !== null && <div className={`absolute ${large ? 'top-1.5 right-1.5' : 'top-0.5 right-0.5'}`}>{menu}</div>}
+    </li>
   );
 }

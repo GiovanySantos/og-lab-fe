@@ -1,19 +1,25 @@
 import { HttpResponse, http, ws } from 'msw';
 
+import channelTaken from '../../contracts/voice/v1/channel-taken.json';
 import channelsDefault from '../../contracts/voice/v1/channels.default.json';
 import forbidden from '../../contracts/voice/v1/forbidden.json';
 import invalidInput from '../../contracts/voice/v1/invalid-input.json';
+import groupTaken from '../../contracts/voice/v1/group-taken.json';
 import nicknameRequired from '../../contracts/voice/v1/nickname-required.json';
 import notFound from '../../contracts/voice/v1/not-found.json';
 import roomFull from '../../contracts/voice/v1/room-full.json';
 import stateFixture from '../../contracts/voice/v1/socket.state.json';
 import unavailable from '../../contracts/voice/v1/unavailable.json';
 import {
+  capacityRange,
+  type ChannelGroup,
+  channelSlugOf,
   type ClientMessage,
   closeCodes,
   isChannelId,
   isParticipantId,
   maxAudible,
+  type RoomListener,
   type RoomPerson,
   type ServerMessage,
   type VoiceChannel,
@@ -43,8 +49,88 @@ const noStore = { 'Cache-Control': 'no-store' };
 /** The tickets the mock issued, each for one channel and one account, spent by the socket. */
 const tickets = new Map<string, { readonly channelId: string; readonly account: MockAccount }>();
 
+/** A channel as the mock keeps it: the fixture's, without the reader's flags. */
+type StoredChannel = Omit<VoiceChannel, 'canJoin' | 'canModerate'>;
+
+const seeded: readonly StoredChannel[] = channelsDefault.body.channels.map(({ id, name, description, group, capacity, people, micsOn }) => ({
+  id,
+  name,
+  description,
+  group,
+  capacity,
+  people,
+  micsOn,
+}));
+const seededIds = new Set(seeded.map((channel) => channel.id));
+
+/** The channels and groups, in order; moderators create and delete them (readings chosen 10). */
+let channels: StoredChannel[] = [...seeded];
+let groups: ChannelGroup[] = groupsOf(seeded);
+
+/** The open stand-in rooms, by channel, so deleting a channel closes its room with `4004`. */
+const openRooms = new Map<string, Set<{ close: (code?: number) => void }>>();
+
+function groupsOf(list: readonly StoredChannel[]): ChannelGroup[] {
+  return list.reduce<ChannelGroup[]>((found, channel) => (found.some((group) => group.id === channel.group.id) ? found : [...found, channel.group]), []);
+}
+
 export function resetMockVoice(): void {
   tickets.clear();
+  channels = [...seeded];
+  groups = groupsOf(seeded);
+  openRooms.clear();
+}
+
+/** A seeded channel has a catalogue page of its own; a created one follows the area `canais`. */
+function decideChannel(accountId: string, channelId: string, action: 'view' | 'participate' | 'moderate') {
+  return decide(accountId, seededIds.has(channelId) ? `canais.${channelId}` : 'canais', action);
+}
+
+/**
+ * Who is in a room, seen from outside: the socket fixture's people first, then made-up members
+ * up to the channel's count, the first `micsOn` with the microphone on and the first speaking.
+ */
+function listenersOf(channel: StoredChannel): RoomListener[] {
+  const named = stateFixture.message.people.filter((person) => person.participantId !== 'p-7f3a9c2e').map((person) => person.nickname);
+
+  return Array.from({ length: channel.people }, (_, index) => ({
+    nickname: named[index] ?? `membro${String(index + 1)}`,
+    micOn: index < channel.micsOn,
+    speaking: index === 0 && channel.micsOn > 0,
+  }));
+}
+
+/** The body of `POST /voice/channels`, as the contract takes it, else `null`. */
+function readNewChannel(body: unknown): { name: string; description: string; capacity: number; groupId?: string; groupName?: string } | null {
+  const inGroup = hasExactKeys(body, ['name', 'description', 'capacity', 'groupId']);
+  const inNewGroup = hasExactKeys(body, ['name', 'description', 'capacity', 'groupName']);
+
+  if (!isRecord(body) || (!inGroup && !inNewGroup)) {
+    return null;
+  }
+
+  const { name, description, capacity, groupId, groupName } = body;
+  const text = (value: unknown, max: number) => (typeof value === 'string' && value.trim() === value && value.length <= max ? value : null);
+  const fields = { name: text(name, 40), description: text(description, 300) };
+
+  if (
+    fields.name === null ||
+    fields.name === '' ||
+    fields.description === null ||
+    typeof capacity !== 'number' ||
+    !Number.isInteger(capacity) ||
+    capacity < capacityRange.min ||
+    capacity > capacityRange.max
+  ) {
+    return null;
+  }
+  if (inGroup) {
+    return isChannelId(groupId) ? { name: fields.name, description: fields.description, capacity, groupId } : null;
+  }
+
+  const newName = text(groupName, 60);
+
+  return newName === null || newName === '' ? null : { name: fields.name, description: fields.description, capacity, groupName: newName };
 }
 
 function ticketId(): string {
@@ -57,13 +143,13 @@ function channelsFor(account: MockAccount, scenario: VoiceScenario): VoiceChanne
   if (scenario === 'empty') {
     return [];
   }
-  return channelsDefault.body.channels
-    .filter((channel) => decide(account.id, `canais.${channel.id}`, 'view').allowed)
+  return channels
+    .filter((channel) => decideChannel(account.id, channel.id, 'view').allowed)
     .map((channel) => ({
       ...channel,
       people: scenario === 'full' ? channel.capacity : channel.people,
-      canJoin: decide(account.id, `canais.${channel.id}`, 'participate').allowed,
-      canModerate: decide(account.id, `canais.${channel.id}`, 'moderate').allowed,
+      canJoin: decideChannel(account.id, channel.id, 'participate').allowed,
+      canModerate: decideChannel(account.id, channel.id, 'moderate').allowed,
     }));
 }
 
@@ -89,7 +175,102 @@ export function voiceHandlers(scenarios: { readonly voice: VoiceScenario; readon
     return account ?? fixtureResponse(forbidden);
   };
 
+  /** The reader, if they may manage the channels; else the answer to send. */
+  const manager = async (request: Request): Promise<Response | MockAccount> => {
+    const reader = await member(request);
+
+    if (reader instanceof Response) {
+      return reader;
+    }
+    if (scenarios.voice === 'error') {
+      return fixtureResponse(unavailable);
+    }
+    return decide(reader.id, 'canais', 'moderate').allowed ? reader : fixtureResponse(forbidden);
+  };
+
   return [
+    http.get(voicePaths.manage, async ({ request }) => {
+      const reader = await manager(request);
+
+      return reader instanceof Response ? reader : HttpResponse.json({ groups }, { headers: noStore });
+    }),
+    http.post(voicePaths.channels, async ({ request }) => {
+      const reader = await manager(request);
+
+      if (reader instanceof Response) {
+        return reader;
+      }
+
+      const input = readNewChannel(await request.json().catch(() => null));
+      const id = input === null ? '' : channelSlugOf(input.name);
+      const newGroupId = input?.groupName === undefined ? null : channelSlugOf(input.groupName);
+
+      if (input === null || id === '' || newGroupId === '') {
+        return fixtureResponse(invalidInput);
+      }
+
+      const group = input.groupId === undefined ? null : groups.find((each) => each.id === input.groupId);
+
+      if (group === undefined) {
+        return fixtureResponse(notFound);
+      }
+      if (channels.some((channel) => channel.id === id)) {
+        return fixtureResponse(channelTaken);
+      }
+      if (newGroupId !== null && groups.some((each) => each.id === newGroupId)) {
+        return fixtureResponse(groupTaken);
+      }
+
+      const placed: ChannelGroup = group ?? { id: newGroupId ?? '', name: input.groupName ?? '' };
+      const created: StoredChannel = { id, name: input.name, description: input.description, group: placed, capacity: input.capacity, people: 0, micsOn: 0 };
+      const after = channels.findLastIndex((channel) => channel.group.id === placed.id);
+
+      channels = after === -1 ? [...channels, created] : [...channels.slice(0, after + 1), created, ...channels.slice(after + 1)];
+      groups = group === null ? [...groups, placed] : groups;
+      return HttpResponse.json({ channel: { id, name: input.name } }, { status: 201, headers: noStore });
+    }),
+    http.delete('/voice/channels/:channelId', async ({ request, params }) => {
+      const reader = await manager(request);
+      const { channelId } = params;
+
+      if (reader instanceof Response) {
+        return reader;
+      }
+      if (!isChannelId(channelId)) {
+        return fixtureResponse(invalidInput);
+      }
+
+      const gone = channels.find((channel) => channel.id === channelId);
+
+      if (gone === undefined) {
+        return fixtureResponse(notFound);
+      }
+      channels = channels.filter((channel) => channel.id !== channelId);
+      groups = groups.filter((group) => channels.some((channel) => channel.group.id === group.id));
+      for (const client of openRooms.get(channelId) ?? []) {
+        client.close(closeCodes.deleted);
+      }
+      openRooms.delete(channelId);
+      return new HttpResponse(null, { status: 204, headers: noStore });
+    }),
+    http.get('/voice/channels/:channelId/people', async ({ request, params }) => {
+      const reader = await member(request);
+      const { channelId } = params;
+
+      if (reader instanceof Response) {
+        return reader;
+      }
+      if (scenarios.voice === 'error') {
+        return fixtureResponse(unavailable);
+      }
+      if (!isChannelId(channelId)) {
+        return fixtureResponse(invalidInput);
+      }
+
+      const channel = channelsFor(reader, scenarios.voice).find((each) => each.id === channelId);
+
+      return channel === undefined ? fixtureResponse(notFound) : HttpResponse.json({ people: listenersOf(channel) }, { headers: noStore });
+    }),
     http.get(voicePaths.channels, async ({ request }) => {
       const reader = await member(request);
 
@@ -157,9 +338,10 @@ export function voiceSocketHandlers() {
         return;
       }
       tickets.delete(url.searchParams.get('ticket') ?? '');
+      openRooms.set(channelId, (openRooms.get(channelId) ?? new Set()).add(client));
 
       const me = 'p-0a0b0c0d';
-      const moderator = decide(ticket.account.id, `canais.${channelId}`, 'moderate').allowed;
+      const moderator = decideChannel(ticket.account.id, channelId, 'moderate').allowed;
       let people: RoomPerson[] = [
         ...stateFixture.message.people.filter((person) => person.participantId !== me && person.participantId !== 'p-7f3a9c2e'),
         { participantId: me, nickname: mockNicknameOf(ticket.account) ?? 'voce', micOn: false, moderator },

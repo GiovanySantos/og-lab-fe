@@ -39,12 +39,22 @@ export function peopleCount(count: number): string {
 }
 
 /** The pt-BR text of each way the room closed, but the reader's own «Sair da sala». */
-export const closeTexts: Readonly<Record<Exclude<CloseReason, 'left'>, string>> = {
+export const closeTexts: Readonly<Record<Exclude<CloseReason, 'left' | 'deleted'>, string>> = {
   elsewhere: 'Você abriu esta sala em outra aba.',
   removed: 'Um moderador tirou você da sala.',
   closed: 'Esse canal não está mais disponível.',
   failed: 'A conexão com a sala caiu. Tente entrar de novo.',
 };
+
+/** The room closed because a moderator deleted its channel (contract, readings chosen 10). */
+export function deletedText(name: string): string {
+  return `Um moderador excluiu o canal «${name}», e você saiu da sala. Escolha outro canal na lista.`;
+}
+
+/** The pt-BR text of the way the room closed, but the reader's own «Sair da sala». */
+export function closeText(reason: Exclude<CloseReason, 'left'>, name: string): string {
+  return reason === 'deleted' ? deletedText(name) : closeTexts[reason];
+}
 
 export const mutedToast = 'Um moderador deixou você mudo. Para voltar a falar, ligue o microfone.';
 

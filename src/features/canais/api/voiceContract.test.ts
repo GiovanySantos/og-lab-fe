@@ -2,7 +2,14 @@ import { describe, expect, it } from 'vitest';
 
 import channelsDefault from '../../../../contracts/voice/v1/channels.default.json';
 import channelsEmpty from '../../../../contracts/voice/v1/channels.empty.json';
+import channelCreated from '../../../../contracts/voice/v1/channel.created.json';
+import channelDeleted from '../../../../contracts/voice/v1/channel.deleted.json';
+import channelTaken from '../../../../contracts/voice/v1/channel-taken.json';
 import forbidden from '../../../../contracts/voice/v1/forbidden.json';
+import groupTaken from '../../../../contracts/voice/v1/group-taken.json';
+import manageDefault from '../../../../contracts/voice/v1/manage.default.json';
+import peopleDefault from '../../../../contracts/voice/v1/people.default.json';
+import peopleEmpty from '../../../../contracts/voice/v1/people.empty.json';
 import invalidInput from '../../../../contracts/voice/v1/invalid-input.json';
 import nicknameRequired from '../../../../contracts/voice/v1/nickname-required.json';
 import notFound from '../../../../contracts/voice/v1/not-found.json';
@@ -34,8 +41,14 @@ import {
   isChannelId,
   isParticipantId,
   isVoiceRefusal,
+  channelSlugOf,
+  newChannelBody,
   parseChannel,
   parseChannelsBody,
+  parseCreatedBody,
+  parseManageBody,
+  parseNoContent,
+  parsePeopleBody,
   parseServerMessage,
   parseTicketBody,
   voiceFailureMessage,
@@ -87,6 +100,63 @@ describe('the voice contract', () => {
     expect(isParticipantId('p-1b2c3d4e')).toBe(true);
     expect(isParticipantId('p-1B2C3D4E')).toBe(false);
     expect(isParticipantId(null)).toBe(false);
+  });
+
+  it('reads the people of a room as the fixtures have them, and refuses them off the contract', () => {
+    const [someone] = peopleDefault.body.people;
+
+    expect(parsePeopleBody(peopleDefault.body)).toEqual(peopleDefault.body.people);
+    expect(parsePeopleBody(peopleEmpty.body)).toEqual([]);
+    expect(() => parsePeopleBody({ people: {} })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [], more: 1 })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [{ ...someone, more: 1 }] })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [{ ...someone, nickname: '' }] })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [{ ...someone, micOn: 'yes' }] })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [{ ...someone, speaking: 1 }] })).toThrow(VoiceContractError);
+    expect(() => parsePeopleBody({ people: [{ nickname: 'zion', micOn: false, speaking: true }] })).toThrow(VoiceContractError);
+  });
+
+  it('reads the groups a moderator may place a channel in', () => {
+    expect(parseManageBody(manageDefault.body)).toEqual(manageDefault.body.groups);
+    expect(() => parseManageBody({ groups: {} })).toThrow(VoiceContractError);
+    expect(() => parseManageBody({ groups: [{ id: 'boteco', name: '' }] })).toThrow(VoiceContractError);
+  });
+
+  it('reads a created channel and a deletion as the fixtures have them', () => {
+    expect(channelCreated.status).toBe(201);
+    expect(parseCreatedBody(channelCreated.body)).toEqual(channelCreated.body.channel);
+    expect(() => parseCreatedBody({ channel: channelCreated.body.channel, more: 1 })).toThrow(VoiceContractError);
+    expect(() => parseCreatedBody({ channel: { ...channelCreated.body.channel, id: 'Cultivo' } })).toThrow(VoiceContractError);
+    expect(() => parseCreatedBody({ channel: { id: 'cultivo' } })).toThrow(VoiceContractError);
+    expect(channelDeleted.status).toBe(204);
+    expect(parseNoContent(null)).toBeNull();
+    expect(() => parseNoContent({})).toThrow(VoiceContractError);
+  });
+
+  it('sends a new channel in a group, or in a new one', () => {
+    expect(newChannelBody({ name: 'Rádio', description: '', capacity: 10, place: { groupId: 'boteco' } })).toEqual({
+      name: 'Rádio',
+      description: '',
+      capacity: 10,
+      groupId: 'boteco',
+    });
+    expect(newChannelBody({ name: 'Rádio', description: 'Som', capacity: 2, place: { groupName: 'Rádio OG' } })).toEqual({
+      name: 'Rádio',
+      description: 'Som',
+      capacity: 2,
+      groupName: 'Rádio OG',
+    });
+  });
+
+  it.each([
+    ['Cultivo indoor', 'cultivo-indoor'],
+    ['  Música ao vivo!! ', 'musica-ao-vivo'],
+    ['Grupo da T.I.', 'grupo-da-t-i'],
+    ['Sala 2', 'sala'],
+    ['2024', ''],
+    [`${'a'.repeat(39)} b`, 'a'.repeat(39)],
+  ])('makes the id of «%s» as og-lab-be does', (name, id) => {
+    expect(channelSlugOf(name)).toBe(id);
   });
 
   it('reads the ticket of the fixture, and refuses one off the contract', () => {
@@ -160,6 +230,8 @@ describe('the voice contract', () => {
     expect(voiceRefusals.forbidden).toEqual({ status: forbidden.status, error: forbidden.body.error });
     expect(voiceRefusals.nicknameRequired).toEqual({ status: nicknameRequired.status, error: nicknameRequired.body.error });
     expect(voiceRefusals.roomFull).toEqual({ status: roomFull.status, error: roomFull.body.error });
+    expect(voiceRefusals.channelTaken).toEqual({ status: channelTaken.status, error: channelTaken.body.error });
+    expect(voiceRefusals.groupTaken).toEqual({ status: groupTaken.status, error: groupTaken.body.error });
     expect(isVoiceRefusal(refusal(roomFull), 'roomFull')).toBe(true);
     expect(isVoiceRefusal(refusal(nicknameRequired), 'roomFull')).toBe(false);
   });
@@ -169,6 +241,8 @@ describe('the voice contract', () => {
     [refusal(forbidden), voiceFailureTexts.forbidden],
     [refusal(nicknameRequired), voiceFailureTexts.nicknameRequired],
     [refusal(roomFull), voiceFailureTexts.roomFull],
+    [refusal(channelTaken), voiceFailureTexts.channelTaken],
+    [refusal(groupTaken), voiceFailureTexts.groupTaken],
     [refusal(invalidInput), voiceFailureTexts.invalidInput],
     [refusal(rateLimited), voiceFailureTexts.rateLimited],
     [refusal(unavailable), voiceFailureTexts.unavailable],

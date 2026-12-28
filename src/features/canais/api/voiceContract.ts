@@ -40,6 +40,31 @@ export interface VoiceTicket {
   readonly expiresAt: string;
 }
 
+/** A person in a room as a reader outside it sees them (contract, readings chosen 11). */
+export interface RoomListener {
+  readonly nickname: string;
+  readonly micOn: boolean;
+  /** Speaking now; never with the microphone off. */
+  readonly speaking: boolean;
+}
+
+/** Where a new channel goes: an existing group, or a new one with its name. */
+export type NewChannelPlace = { readonly groupId: string } | { readonly groupName: string };
+
+/** A new channel as `POST /voice/channels` takes it (readings chosen 10). */
+export interface NewChannel {
+  readonly name: string;
+  readonly description: string;
+  readonly capacity: number;
+  readonly place: NewChannelPlace;
+}
+
+/** A channel just created: its id, made from its name, and its name. */
+export interface CreatedChannel {
+  readonly id: string;
+  readonly name: string;
+}
+
 /** A person in the room, as the socket names them: never an account id. */
 export interface RoomPerson {
   readonly participantId: string;
@@ -96,7 +121,11 @@ export const closeCodes = {
   removed: 4001,
   closed: 4002,
   tooManyRefusals: 4003,
+  deleted: 4004,
 } as const;
+
+/** The most people a room takes, and the least (contract, «The model»). */
+export const capacityRange = { min: 2, max: 50 } as const;
 
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
@@ -159,6 +188,73 @@ export function parseTicketBody(data: unknown): VoiceTicket {
     throw new VoiceContractError('A ticket whose fields are off-contract');
   }
   return { id: ticket['id'], channelId: ticket['channelId'], expiresAt: ticket['expiresAt'] };
+}
+
+export function parsePeopleBody(data: unknown): readonly RoomListener[] {
+  if (!hasExactKeys(data, ['people']) || !Array.isArray(data['people'])) {
+    throw new VoiceContractError('A body without exactly «people»');
+  }
+  return data['people'].map((value: unknown) => {
+    if (!hasExactKeys(value, ['nickname', 'micOn', 'speaking'])) {
+      throw new VoiceContractError('A listener without exactly their three keys');
+    }
+
+    const { nickname, micOn, speaking } = value;
+
+    if (!isText(nickname) || typeof micOn !== 'boolean' || typeof speaking !== 'boolean' || (speaking && !micOn)) {
+      throw new VoiceContractError('A listener whose fields are off-contract');
+    }
+    return { nickname, micOn, speaking };
+  });
+}
+
+export function parseManageBody(data: unknown): readonly ChannelGroup[] {
+  if (!hasExactKeys(data, ['groups']) || !Array.isArray(data['groups'])) {
+    throw new VoiceContractError('A body without exactly «groups»');
+  }
+  return data['groups'].map(parseGroup);
+}
+
+export function parseCreatedBody(data: unknown): CreatedChannel {
+  if (!hasExactKeys(data, ['channel'])) {
+    throw new VoiceContractError('A body without exactly «channel»');
+  }
+
+  const channel = data['channel'];
+
+  if (!hasExactKeys(channel, ['id', 'name']) || !isChannelId(channel['id']) || !isText(channel['name'])) {
+    throw new VoiceContractError('A created channel off-contract');
+  }
+  return { id: channel['id'], name: channel['name'] };
+}
+
+/** A 204 sends no body; anything else is off-contract. */
+export function parseNoContent(data: unknown): null {
+  if (data !== null) {
+    throw new VoiceContractError('A 204 with a body');
+  }
+  return null;
+}
+
+/** The body of `POST /voice/channels`. */
+export function newChannelBody(channel: NewChannel): Record<string, string | number> {
+  return { name: channel.name, description: channel.description, capacity: channel.capacity, ...channel.place };
+}
+
+/**
+ * A channel's or a group's id as og-lab-be makes it from its name (readings chosen 10), so the
+ * dialog shows it beforehand: NFD, the marks dropped, lower case, each run of anything but `a`
+ * to `z` one `-`, the `-` at both ends dropped, cut at 40 and the `-` at the end dropped again.
+ */
+export function channelSlugOf(name: string): string {
+  return name
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+    .replace(/-+$/, '');
 }
 
 function parsePerson(value: unknown): RoomPerson {
@@ -274,6 +370,8 @@ export const voiceRefusals = {
   forbidden: { status: 403, error: 'This voice action is not allowed.' },
   nicknameRequired: { status: 409, error: 'A nickname is required to join a voice room.' },
   roomFull: { status: 409, error: 'This voice room is full.' },
+  channelTaken: { status: 409, error: 'A voice channel with this name already exists.' },
+  groupTaken: { status: 409, error: 'A voice group with this name already exists.' },
 } as const;
 
 export type VoiceRefusal = keyof typeof voiceRefusals;
@@ -289,12 +387,14 @@ export const voiceFailureTexts = {
   forbidden: 'Sua conta pode ver esta sala, mas ainda não entrar nela.',
   nicknameRequired: 'Escolha seu @apelido no Início antes de entrar numa sala.',
   roomFull: 'A sala está cheia. Assim que alguém sair, a vaga abre.',
+  channelTaken: 'Já existe um canal com esse nome. Escolha outro.',
+  groupTaken: 'Já existe um grupo com esse nome. Escolha outro.',
   invalidInput: invalidInputMessage,
   rateLimited: 'Muitas tentativas seguidas. Aguarde um minuto e tente de novo.',
   unavailable: 'Não foi possível entrar agora. Tente de novo em instantes.',
 } as const;
 
-const refusalOrder: readonly VoiceRefusal[] = ['notFound', 'forbidden', 'nicknameRequired', 'roomFull'];
+const refusalOrder: readonly VoiceRefusal[] = ['notFound', 'forbidden', 'nicknameRequired', 'roomFull', 'channelTaken', 'groupTaken'];
 
 /** The pt-BR text for a failed voice request. */
 export function voiceFailureMessage(error: unknown): string {

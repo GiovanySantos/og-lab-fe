@@ -65,6 +65,15 @@ export function useVoiceRoom(): VoiceRoom {
     void queryClient.invalidateQueries({ queryKey: voiceKeys.channels });
   }, [connection, queryClient]);
 
+  // A deleted channel leaves the list at once, not at its next refresh.
+  const deleted = snapshot?.closeReason === 'deleted';
+
+  useEffect(() => {
+    if (deleted) {
+      void queryClient.invalidateQueries({ queryKey: voiceKeys.channels });
+    }
+  }, [deleted, queryClient]);
+
   // Leaving the page closes the room, the socket and the microphone.
   useEffect(
     () => () => {

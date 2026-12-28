@@ -310,6 +310,7 @@ describe('VoiceConnection', () => {
     [4000, 'elsewhere'],
     [4001, 'removed'],
     [4002, 'closed'],
+    [4004, 'deleted'],
   ] as const)('closes for good on code %i', async (code, reason) => {
     const { connection, devices, socket } = await welcomed();
 
