@@ -23,6 +23,7 @@ import { readProfileScenario, resetMockProfiles } from './profileHandlers';
 import { readSecondFactorScenario, resetMockSecondFactor } from './secondFactorStore';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 import { resetMockVoice, voiceSocketHandlers } from './voiceHandlers';
+import { readLibraryScenario, resetMockLibrary } from './libraryHandlers';
 
 /**
  * Development only. The scenario of each endpoint comes from the address at startup, for
@@ -50,6 +51,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockCommunity(readCommunityScenario(params.get('community')));
   resetMockPartners(readPartnersScenario(params.get('partners')));
   resetMockVoice();
+  resetMockLibrary(readLibraryScenario(params.get('library')));
 
   const worker = setupWorker(...devHandlers(params, mode), ...(mode === 'mock' ? voiceSocketHandlers() : []));
 

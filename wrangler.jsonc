@@ -57,6 +57,8 @@
       "/voice/*",
       "/beta",
       "/beta/*",
+      "/library",
+      "/library/*",
       "/assets/*",
       "/app-config/captcha",
       "/app-config/legal",

@@ -64,14 +64,14 @@ describe('the app Vite config', () => {
     expect(devApiTarget).toBe('http://127.0.0.1:3000');
   });
 
-  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1', '/diaries', '/diaries/pinned', '/diaries?scope=mine', '/discussions', '/discussions/forums', '/discussions?forum=x', '/community', '/community/tabs/boteco/messages?before=p50', '/partners', '/partners/overview', '/partners/reviews/1?x=1', '/voice/channels', '/voice/socket?channel=boteco&ticket=x'])(
+  it.each(['/session', '/session/refresh', '/session?x=1', '/admin/roles?x=1', '/admin', '/academy/live-classes', '/profile', '/profile/identity', '/home/notices', '/home/rules?x=1', '/diaries', '/diaries/pinned', '/diaries?scope=mine', '/discussions', '/discussions/forums', '/discussions?forum=x', '/community', '/community/tabs/boteco/messages?before=p50', '/partners', '/partners/overview', '/partners/reviews/1?x=1', '/voice/channels', '/voice/socket?channel=boteco&ticket=x', '/library', '/library/texts', '/library/texts/1/chapters?x=1'])(
     'proxies %s',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(true);
     },
   );
 
-  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/diarios', '/diarios/1', '/diariesx', '/discussoes', '/discussoes/1', '/discussionsx', '/comunidade', '/comunidade/boteco', '/communityx', '/parceiros', '/parceiros/meu-espaco/1', '/partnersx', '/canais', '/canais/boteco', '/voicex', '/'])(
+  it.each(['/sessions', '/gestao', '/gestao/pessoas', '/administracao', '/academia', '/entrar', '/trocar-senha', '/perfil', '/homes', '/profiles', '/diarios', '/diarios/1', '/diariesx', '/discussoes', '/discussoes/1', '/discussionsx', '/comunidade', '/comunidade/boteco', '/communityx', '/parceiros', '/parceiros/meu-espaco/1', '/partnersx', '/canais', '/canais/boteco', '/voicex', '/biblioteca', '/biblioteca/1/ler', '/libraryx', '/'])(
     'leaves %s to the app',
     (path) => {
       expect(new RegExp(apiProxyKey).test(path)).toBe(false);

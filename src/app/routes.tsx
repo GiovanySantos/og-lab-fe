@@ -187,6 +187,42 @@ const parceirosRoute: RouteObject = {
   ],
 };
 
+/**
+ * The Biblioteca (contracts/library/v1/), routed but still closed (the plan's phase 3): the menu
+ * shows it «Em breve» and og-lab-be answers only whoever an admin opens it to. Each screen is its
+ * own chunk, loaded only by whoever opens it.
+ */
+const bibliotecaRoute: RouteObject = {
+  path: 'biblioteca',
+  children: [
+    { index: true, lazy: async () => ({ Component: (await import('../features/biblioteca/BibliotecaPage')).BibliotecaPage }) },
+    { path: 'novo', lazy: async () => ({ Component: (await import('../features/biblioteca/editor/NewTextPage')).NewTextPage }) },
+    { path: ':textId', lazy: async () => ({ Component: (await import('../features/biblioteca/TextPage')).TextPage }) },
+    {
+      path: ':textId/editar/:chapterId?',
+      lazy: async () => ({ Component: (await import('../features/biblioteca/editor/EditorPage')).EditorPage }),
+    },
+  ],
+};
+
+/** The Foco reader: a page of its own outside the shell, behind the session and its gates. */
+const readerRoute: RouteObject = {
+  path: 'biblioteca/:textId/ler/:chapterId?',
+  lazy: async () => {
+    const { ReaderPage } = await import('../features/biblioteca/reader/ReaderPage');
+
+    return {
+      element: (
+        <RequireSession>
+          <ReaderPage />
+          <SignedInGates />
+        </RequireSession>
+      ),
+    };
+  },
+  errorElement: <RouteErrorPage />,
+};
+
 /** The Academia OG and its live class page, built but not routed in the app yet. */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
@@ -203,7 +239,7 @@ const academiaAreaRoutes: RouteObject[] = [
 /**
  * The sign-in, «Esqueci minha senha», «Definir senha», the forced password change and, behind the session, the shell with the home
  * page, «Perfil», the given areas, «Gestão» and «Dados». Every path is the app's own: none starts with `/session`,
- * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/community`, `/partners`, `/access` or `/telemetry`, which the dev proxy and the hosting Worker send to og-lab-be
+ * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/community`, `/partners`, `/access`, `/telemetry`, `/media`, `/voice` or `/library`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
 function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
@@ -226,6 +262,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
       ),
       errorElement: <RouteErrorPage />,
     },
+    readerRoute,
     {
       element: (
         <RequireSession>
@@ -254,6 +291,7 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         ...areaRoutes,
         discussoesRoute,
         parceirosRoute,
+        bibliotecaRoute,
         gestaoRoute,
         dadosRoute,
         { path: '*', element: <NotFoundPage /> },

@@ -23,6 +23,7 @@
     "check": "npm run lint && npm run typecheck && npm run test:coverage && npm run build && npm --prefix room ci --ignore-scripts && npm --prefix room run lint && npm --prefix room run typecheck && npm --prefix room run test:coverage && npm run build:room && npm run test:dist"
   },
   "dependencies": {
+    "@fontsource-variable/literata": "^6.0.1",
     "@fontsource-variable/roboto": "^5.3.1",
     "@fontsource/opendyslexic": "^5.3.1",
     "@tanstack/react-query": "^5.108.7",
