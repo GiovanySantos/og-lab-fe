@@ -78,10 +78,14 @@ describe('/canais', () => {
       expect(router.state.location.pathname).toBe(`/canais/${firstChannel.id}`);
     });
     await expectFocusedPageTitle('Canais');
-    expect(document.title).toBe(`${firstChannel.name} · Canais · OGLAB`);
     expect(screen.getByRole('link', { name: 'Canais' })).toHaveAttribute('aria-current', 'page');
 
     const room = await screen.findByRole('region', { name: firstChannel.name });
+
+    // React places the <title> after the room renders, which a busy runner may not have done yet.
+    await waitFor(() => {
+      expect(document.title).toBe(`${firstChannel.name} · Canais · OGLAB`);
+    });
 
     expect(within(room).getByText(firstChannel.description)).toBeInTheDocument();
     expect(within(room).getByText('Você entra mudo. Para falar, é só ligar o microfone.')).toBeInTheDocument();
