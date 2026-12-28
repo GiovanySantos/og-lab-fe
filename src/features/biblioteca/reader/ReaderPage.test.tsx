@@ -49,6 +49,7 @@ describe('the Foco reader', () => {
     });
     expect(document.title).toBe(`${chapter.title} · ${text.title} · Biblioteca · OGLAB`);
     expect(screen.queryByRole('navigation', { name: 'Áreas' })).not.toBeInTheDocument();
+    expect(document.querySelector('[data-reader-bar] [data-beta-slot]')).not.toBeNull();
     expect(screen.getByText('Cap. 2 de 4 · Montando o substrato')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'A receita base' })).toBeInTheDocument();
     expect(screen.getByText('estrutura').tagName).toBe('STRONG');
