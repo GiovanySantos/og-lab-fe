@@ -62,7 +62,7 @@ So a merge into `dev` deploys beta, and «Deploy main» deploys production once 
 
 - If the branch moved on before the deploy, the run skips it: the newer commit's own run deploys it, so an older commit never overwrites a newer one.
 - Deploys of one environment run one at a time, without cancelling each other.
-- wrangler is pinned exactly in [`deploy/package.json`](../deploy/package.json), with its own lockfile, so it never enters the app's install: `npm ci --prefix deploy --ignore-scripts`. Dependabot proposes its updates like the app's. `overrides` lifts its `ws` to `^8.23.1` (decisions, 2026-12-07).
+- wrangler is pinned exactly in [`deploy/package.json`](../deploy/package.json), with its own lockfile, so it never enters the app's install: `npm ci --prefix deploy --ignore-scripts`. Dependabot proposes its updates like the app's. It needs no `overrides`: since wrangler 4.173.1 its `miniflare` depends on a fixed `ws` by itself (`docs/decisions/2026-12-27-wrangler-without-ws-override.md`).
 - Every job's token is read-only.
 
 ### Deploy workflow security
