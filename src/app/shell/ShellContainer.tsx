@@ -16,7 +16,7 @@ interface ShellContainerProps {
  */
 export function ShellContainer({ children, fill = false }: ShellContainerProps) {
   return (
-    <div className={`px-4 sm:px-6 ${fill ? 'md:h-full' : ''}`}>
+    <div className={`sm:px-6 ${fill ? 'md:h-full' : ''}`}>
       <div className={`mx-auto w-full max-w-shell ${fill ? 'md:flex md:h-full md:flex-col' : ''}`}>{children}</div>
     </div>
   );

@@ -42,3 +42,23 @@ export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAr
   ...area,
   to: area.to !== null && publishedPaths.includes(area.to) ? area.to : null,
 }));
+
+/** The pages outside the areas that the phone's top bar names. */
+const namedPages: readonly { readonly path: string; readonly title: string }[] = [
+  { path: '/perfil', title: 'Perfil' },
+  { path: '/gestao', title: 'Gestão' },
+  { path: '/dados', title: 'Dados' },
+];
+
+/**
+ * What the phone's top bar shows on `pathname` (owner, 2026-12-28): the name of the area or page
+ * it belongs to, or `null` for the logo, on the home page and any page outside them.
+ */
+export function phoneTitleFor(pathname: string, areas: readonly NavigationArea[]): string | null {
+  const under = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const area = areas.find((candidate) => candidate.to !== null && candidate.to !== homePath && under(candidate.to));
+  return area?.label ?? namedPages.find((page) => under(page.path))?.title ?? null;
+}
+
+/** The areas that keep a tab of their own on the phone's bar, in order (owner, 2026-12-28). */
+export const phoneTabLabels: readonly string[] = ['Início', 'Diários', 'Discussões', 'Comunidade'];
