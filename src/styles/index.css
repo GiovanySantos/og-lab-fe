@@ -2,7 +2,7 @@
 @import '@fontsource-variable/roboto';
 
 /*
- * Design tokens. Colours are the 11 of requirements §8 and the mosaic's five; the default
+ * Design tokens. Colours are the 11 of requirements §8, the mosaic's five and the Biblioteca's covers and pages; the default
  * palette is removed so a utility class cannot use any other colour.
  * One family, Roboto, for text and headings (owner, 2026-12-11), self-hosted like every font.
  * OpenDyslexic replaces it when the person chooses it in the account menu: its CSS loads only
@@ -27,6 +27,17 @@
   --color-tile-gold: #c9a24a;
   /* Text on the gold tile. */
   --color-tile-dark: #16201a;
+  /* The Biblioteca's covers (docs/decisions/2026-12-28-library-screens.md): «verde» and «ambar» are the
+     mosaic's green and gold; off-white text on each other one, tile-dark on «ambar». */
+  --color-cover-terra: #7a4b2f;
+  --color-cover-azul: #2c4a6e;
+  --color-cover-vinho: #5c2b3a;
+  --color-cover-grafite: #33393a;
+  /* The Foco reader's «Sépia» page and its ink (10.69:1), and the muted ink of its «Papel» and «Sépia». */
+  --color-sepia-paper: #f2e8d5;
+  --color-sepia-ink: #3b2f22;
+  --color-sepia-muted: #6b5a45;
+  --color-paper-muted: #4a564b;
   /* The filled surface of an alert: off-white text on it, no coloured border (owner, 2026-12-11). */
   --color-alert-surface: #4b2a2a;
 

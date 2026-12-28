@@ -54,6 +54,8 @@
       "/media/*",
       "/voice",
       "/voice/*",
+      "/library",
+      "/library/*",
       "/assets/*",
       "/app-config/captcha",
       "/app-config/legal"

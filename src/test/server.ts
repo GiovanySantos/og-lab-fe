@@ -19,6 +19,7 @@ import { roomHandlers } from '../mocks/roomHandlers';
 import { secondFactorHandlers } from '../mocks/secondFactorHandlers';
 import { sessionHandlers } from '../mocks/sessionHandlers';
 import { voiceHandlers } from '../mocks/voiceHandlers';
+import { libraryHandlers } from '../mocks/libraryHandlers';
 
 export const server = setupServer(
   ...sessionHandlers(),
@@ -42,4 +43,5 @@ export const server = setupServer(
   ...roomHandlers({ partners: 'default' }),
   ...mediaHandlers(),
   ...voiceHandlers({ voice: 'default' }),
+  ...libraryHandlers({ library: 'default' }),
 );

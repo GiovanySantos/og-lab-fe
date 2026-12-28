@@ -25,6 +25,7 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Comunidade', to: comunidadePath, icon: 'community' },
   { label: 'Parceiros', to: parceirosPaths.home, icon: 'partners' },
   { label: 'Canais', to: canaisPath, icon: 'channels' },
+  // Routed at `/biblioteca` but closed until the owner opens it (docs/decisions/2026-12-28-library-screens.md).
   { label: 'Biblioteca', to: null, icon: 'library' },
 ];
 

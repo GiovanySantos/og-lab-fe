@@ -51,6 +51,10 @@ Measured contrast (WCAG 2.x ratios):
 | `forest-green` on `plant-black` (track fill alone) | 1.58, so the track needs its outline |
 | `off-white` on `oglab-green` (the live class band's status; label and outline of the `bar` button, the band's «Sair da sala»; the side menu's items where it has no blur) | 10.97 |
 | `plant-black` on `oglab-green` (hover fill of the `bar` button) | 1.53, not required to identify the control: the label («Sair», «Sair da sala») does, and the outline stays (Understanding 1.4.11, Hover states) |
+| `off-white` on the Biblioteca covers `tile-green`, `cover-terra`, `cover-azul`, `cover-vinho`, `cover-grafite` | 5.94, 6.63, 8.25, 10.24, 10.67 |
+| `tile-dark` on the «ambar» cover (`tile-gold`) | 6.97 |
+| The reader's «Papel» page: `plant-black`, `paper-muted` on `off-white` | 16.77, 7.0 |
+| The reader's «Sépia» page: `sepia-ink`, `sepia-muted` on `sepia-paper` | 10.69, 5.44 |
 
 ## Type
 
@@ -429,6 +433,12 @@ No engine matches `iframe:focus-visible`, and `:focus-within` on the host matche
 - The host draws it with the attribute variant: `data-frame-focus-visible:outline-2 data-frame-focus-visible:outline-og-gold`, plus `outline-offset-2` on a computer or `-outline-offset-2` in Client View.
 
 A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
+
+## Biblioteca
+
+Covers are drawn, never uploaded: a fill of six (`verde`, `terra`, `ambar`, `azul`, `vinho`, `grafite`; `src/features/biblioteca/Cover.tsx`) with the topic, the title and the author in Roboto. The shelf shows them in a grid with «Continuar lendo» on top, and every place that receives text says the Biblioteca keeps only text.
+
+The Foco reader (`/biblioteca/:textId/ler`) is a page of its own, outside the shell: a bar (the way back, «Sumário», «Aa», «Sair do foco») and one column. «Aa» opens its settings: theme «Escuro» (the app's colours), «Papel» or «Sépia»; font Roboto, Literata (`@fontsource-variable/literata`, OFL-1.1, self-hosted, loaded only when chosen) or OpenDyslexic; text from 16 to 24 px; three line spacings; three column widths. They are kept on the device; with none chosen the font follows the account menu's reading font. The chapter title takes focus when a chapter opens. See `docs/decisions/2026-12-28-library-screens.md`.
 
 ## Mosaic
 

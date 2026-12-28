@@ -1,0 +1,164 @@
+import { describe, expect, it } from 'vitest';
+
+import chapterCreated from '../../../../contracts/library/v1/chapter.created.json';
+import chapterDefault from '../../../../contracts/library/v1/chapter.default.json';
+import forbidden from '../../../../contracts/library/v1/forbidden.json';
+import imageUnusable from '../../../../contracts/library/v1/image-unusable.json';
+import limitReached from '../../../../contracts/library/v1/limit-reached.json';
+import mineDefault from '../../../../contracts/library/v1/mine.default.json';
+import mineEmpty from '../../../../contracts/library/v1/mine.empty.json';
+import nicknameRequired from '../../../../contracts/library/v1/nickname-required.json';
+import noContent from '../../../../contracts/library/v1/no-content.json';
+import notFound from '../../../../contracts/library/v1/not-found.json';
+import stale from '../../../../contracts/library/v1/stale.json';
+import textAuthor from '../../../../contracts/library/v1/text.author.json';
+import textCreated from '../../../../contracts/library/v1/text.created.json';
+import textDefault from '../../../../contracts/library/v1/text.default.json';
+import textsDefault from '../../../../contracts/library/v1/texts.default.json';
+import textsEmpty from '../../../../contracts/library/v1/texts.empty.json';
+import {
+  chapterSaveBody,
+  LibraryContractError,
+  libraryErrors,
+  newTextBody,
+  parseAudience,
+  parseChapterBody,
+  parseMineBody,
+  parseNoContent,
+  parseProgress,
+  parseShelfBody,
+  parseTextBody,
+  textDetailsBody,
+} from './libraryContract';
+
+const text = textAuthor.body.text;
+const chapter = chapterDefault.body.chapter;
+const blocks = chapter.blocks;
+
+describe('the library v1 validator', () => {
+  it('reads every success fixture', () => {
+    expect(parseShelfBody(textsDefault.body)).toHaveLength(3);
+    expect(parseShelfBody(textsEmpty.body)).toEqual([]);
+    expect(parseMineBody(mineDefault.body).map((each) => each.status)).toEqual(['draft', 'published', 'published']);
+    expect(parseMineBody(mineEmpty.body)).toEqual([]);
+    expect(parseTextBody(textDefault.body).canEdit).toBe(false);
+    expect(parseTextBody(textCreated.body).chapters).toEqual([]);
+    expect(parseChapterBody(chapterCreated.body).blocks).toEqual([]);
+    expect(noContent).not.toHaveProperty('body');
+    expect(parseNoContent(null)).toBeNull();
+  });
+
+  it('keeps the fields a screen reads', () => {
+    const read = parseTextBody(textAuthor.body);
+
+    expect(read).toMatchObject({
+      id: text.id,
+      cover: 'verde',
+      source: 'pdf',
+      creatorNickname: 'zion',
+      status: 'published',
+      audience: { levelAndPlan: { minLevelId: 'novato', minPlanId: 'basic' }, roleIds: [] },
+      canEdit: true,
+    });
+    expect(read.chapters[3]).toEqual({ id: text.chapters[3]?.id, title: 'Reaproveitando o solo', status: 'draft', wordCount: 820 });
+
+    const parsed = parseChapterBody(chapterDefault.body);
+
+    expect(parsed.blocks.map((block) => block.type)).toEqual(['heading', 'paragraph', 'list', 'quote', 'paragraph', 'image', 'note']);
+    expect(parsed.blocks[0]?.level).toBe(2);
+    expect(parsed.blocks[2]?.ordered).toBe(false);
+    expect(parsed.blocks[5]?.image).toEqual({ id: '5e2d1c0b-9a8f-4e7d-8c6b-5a4f3e2d1c0b', width: 1280, height: 853 });
+    expect(parsed.blocks[1]?.emphasis[0]).toEqual({ start: 64, end: 73, style: 'bold' });
+  });
+
+  it('names the refusals as their fixtures do', () => {
+    expect(libraryErrors).toEqual({
+      forbidden: forbidden.body.error,
+      notFound: notFound.body.error,
+      stale: stale.body.error,
+      limitReached: limitReached.body.error,
+      nicknameRequired: nicknameRequired.body.error,
+      imageUnusable: imageUnusable.body.error,
+    });
+  });
+
+  it.each([
+    ['an extra key', { ...text, extra: 1 }],
+    ['an upper-case id', { ...text, id: text.id.toUpperCase() }],
+    ['an empty title', { ...text, title: '' }],
+    ['an unknown colour', { ...text, cover: { color: 'rosa' } }],
+    ['a cover with another key', { ...text, cover: { color: 'verde', x: 1 } }],
+    ['a creator with an id', { ...text, createdBy: { nickname: 'zion', id: 'x' } }],
+    ['an unknown source', { ...text, source: 'odt' }],
+    ['a negative count', { ...text, chapterCount: -1 }],
+    ['a bad instant', { ...text, updatedAt: 'ontem' }],
+    ['a flag that is not a boolean', { ...text, canEdit: 'sim' }],
+    ['chapters that are not a list', { ...text, chapters: {} }],
+    ['a chapter with an unknown status', { ...text, chapters: [{ ...text.chapters[0], status: 'archived' }] }],
+    ['an unknown status', { ...text, status: 'hidden' }],
+  ])('refuses a text with %s', (_name, value) => {
+    expect(() => parseTextBody({ text: value })).toThrow(LibraryContractError);
+  });
+
+  it.each([
+    ['a percent over 100', { chapterId: chapter.id, blockId: chapter.id, percent: 101 }],
+    ['a fractional percent', { chapterId: chapter.id, blockId: chapter.id, percent: 1.5 }],
+    ['a missing key', { chapterId: chapter.id, percent: 1 }],
+  ])('refuses a place with %s', (_name, value) => {
+    expect(() => parseProgress(value)).toThrow(LibraryContractError);
+  });
+
+  it('reads an audience by roles, and refuses one off-contract', () => {
+    expect(parseAudience({ levelAndPlan: null, roleIds: [chapter.id] })).toEqual({ levelAndPlan: null, roleIds: [chapter.id] });
+    expect(() => parseAudience({ levelAndPlan: null })).toThrow(LibraryContractError);
+    expect(() => parseAudience({ levelAndPlan: { minLevelId: 'novato' }, roleIds: [] })).toThrow(LibraryContractError);
+    expect(() => parseAudience({ levelAndPlan: { minLevelId: '', minPlanId: 'basic' }, roleIds: [] })).toThrow(LibraryContractError);
+  });
+
+  it.each([
+    ['version 0', { ...chapter, version: 0 }],
+    ['a bad neighbour', { ...chapter, nextId: 'x' }],
+    ['a heading of level 4', { ...chapter, blocks: [{ ...blocks[0], level: 4 }] }],
+    ['a paragraph with a level', { ...chapter, blocks: [{ ...blocks[1], level: 2 }] }],
+    ['a list without ordered', { ...chapter, blocks: [{ ...blocks[2], ordered: null }] }],
+    ['an image without its image', { ...chapter, blocks: [{ ...blocks[5], image: null }] }],
+    ['an image of no size', { ...chapter, blocks: [{ ...blocks[5], image: { id: blocks[5]?.image?.id, width: 0, height: 1 } }] }],
+    ['an image with another key', { ...chapter, blocks: [{ ...blocks[5], image: { width: 1, height: 1 } }] }],
+    ['an empty paragraph', { ...chapter, blocks: [{ ...blocks[1], text: '', emphasis: [] }] }],
+    ['a span past its text', { ...chapter, blocks: [{ ...blocks[3], emphasis: [{ start: 0, end: 999, style: 'bold' }] }] }],
+    ['an empty span', { ...chapter, blocks: [{ ...blocks[3], emphasis: [{ start: 2, end: 2, style: 'bold' }] }] }],
+    ['a span of another style', { ...chapter, blocks: [{ ...blocks[3], emphasis: [{ start: 0, end: 1, style: 'under' }] }] }],
+    ['a span with another key', { ...chapter, blocks: [{ ...blocks[3], emphasis: [{ start: 0, end: 1 }] }] }],
+    ['a block with another key', { ...chapter, blocks: [{ ...blocks[3], extra: true }] }],
+    ['blocks that are not a list', { ...chapter, blocks: null }],
+  ])('refuses a chapter with %s', (_name, value) => {
+    expect(() => parseChapterBody({ chapter: value })).toThrow(LibraryContractError);
+  });
+
+  it('refuses a body without its one key, and a 204 with a body', () => {
+    expect(() => parseShelfBody({ texts: [], more: 1 })).toThrow(LibraryContractError);
+    expect(() => parseShelfBody({ texts: {} })).toThrow(LibraryContractError);
+    expect(() => parseMineBody({ texts: [{ ...mineDefault.body.texts[0], status: 'gone' }] })).toThrow(LibraryContractError);
+    expect(() => parseShelfBody({ texts: [{ ...textsDefault.body.texts[0], status: 'published' }] })).toThrow(LibraryContractError);
+    expect(() => parseMineBody({ texts: [textsDefault.body.texts[0]] })).toThrow(LibraryContractError);
+    expect(() => parseNoContent({})).toThrow(LibraryContractError);
+  });
+
+  it('builds the bodies the app sends with exactly the contract\'s keys', () => {
+    const details = { title: 'T', author: '', topic: 'Cultivo', description: '', cover: 'azul' as const, audience: null };
+
+    expect(textDetailsBody(details)).toEqual({ title: 'T', author: '', topic: 'Cultivo', description: '', cover: { color: 'azul' }, audience: null });
+    expect(newTextBody({ ...details, source: 'app' })).toEqual({ ...textDetailsBody(details), source: 'app' });
+    expect(
+      chapterSaveBody({
+        title: 'Um',
+        expectedVersion: 3,
+        blocks: [{ id: null, type: 'paragraph', level: null, ordered: null, text: 'Oi', imageId: null, emphasis: [{ start: 0, end: 2, style: 'bold' }] }],
+      }),
+    ).toEqual({
+      title: 'Um',
+      expectedVersion: 3,
+      blocks: [{ id: null, type: 'paragraph', level: null, ordered: null, text: 'Oi', imageId: null, emphasis: [{ start: 0, end: 2, style: 'bold' }] }],
+    });
+  });
+});

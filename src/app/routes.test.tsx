@@ -35,6 +35,14 @@ describe('the app routes and the backend', () => {
     expect(paths.filter((path) => proxied.test(path))).toEqual([]);
   });
 
+  it('routes the Biblioteca in the published app, its reader outside the shell', () => {
+    const paths = routePaths(routes);
+
+    expect(paths).toContain('/biblioteca');
+    expect(paths).toContain('/biblioteca/:textId/ler/:chapterId?');
+    expect(paths).toContain('/biblioteca/:textId/editar/:chapterId?');
+  });
+
   it('routes no Academia OG and no live class in the published app', () => {
     const paths = routePaths(routes);
 
