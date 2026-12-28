@@ -1,0 +1,34 @@
+import { Link, useLocation } from 'react-router';
+
+import { gestaoPaths } from '../gestaoPaths';
+
+/**
+ * «Relatos» and «Problemas», each a page of its own, in the segmented pill of «Dados»' tabs: the
+ * current one a lighter fill with `aria-current="page"`. An opened report keeps «Relatos» current.
+ */
+export function BugsTabs() {
+  const { pathname } = useLocation();
+  const problems = pathname.startsWith(gestaoPaths.problems);
+  const tabs = [
+    { to: gestaoPaths.bugs, label: 'Relatos', current: !problems },
+    { to: gestaoPaths.problems, label: 'Problemas', current: problems },
+  ];
+
+  return (
+    <nav aria-label="Bugs" className="flex-none">
+      <ul className="inline-flex gap-0.5 rounded-full bg-tile-deep-green p-1">
+        {tabs.map(({ to, label, current }) => (
+          <li key={to}>
+            <Link
+              to={to}
+              aria-current={current ? 'page' : undefined}
+              className={`grid h-11 items-center rounded-full border border-transparent px-5 font-medium whitespace-nowrap ${current ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[Highlight]' : 'hover:bg-off-white/10'}`}
+            >
+              {label}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  );
+}
