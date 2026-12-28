@@ -20,8 +20,8 @@ describe('the legal texts', () => {
   it('carry the versions og-lab-be pins (contracts/profile/v1, reading 14)', () => {
     expect(legalVersions.termsVersion).toBe(legalDefault.body.legal.termsVersion);
     expect(legalVersions.privacyVersion).toBe(legalDefault.body.legal.privacyVersion);
-    expect(privacyNotice(unset).versionLabel).toBe('28/12/2026');
-    expect(termsOfUse(unset).versionLabel).toBe('22/12/2026');
+    expect(privacyNotice(unset).versionLabel).toBe('29/12/2026');
+    expect(termsOfUse(unset).versionLabel).toBe('29/12/2026');
   });
 
   it('read «a informar» for every field the operator has not set', () => {
@@ -48,6 +48,17 @@ describe('the legal texts', () => {
     expect(text).toContain('JS Detections');
     expect(text).toContain('leste da América do Norte');
     expect(text).toContain('maiores de 18 anos');
+  });
+
+  it('tell that the administration may erase an account at once, and that a member may ask for it', () => {
+    const privacy = allText(privacyNotice(exampleLegalController));
+    const terms = allText(termsOfUse(exampleLegalController));
+
+    expect(privacy).toContain('A administração do OG Lab também pode apagar uma conta na hora, sem esperar os 7 dias.');
+    expect(privacy).toContain('sem nenhum dado da conta apagada');
+    expect(privacy).toContain('peça pelo e-mail privacidade@example.com que apagamos na hora');
+    expect(terms).toContain('Em casos graves, a administração pode apagar uma conta na hora e de vez, sem o prazo de 7 dias.');
+    expect(terms).toContain('peça pelo e-mail de contato que a administração apaga a conta na hora');
   });
 
   it('never validate or encourage any use, and remind everyone the same way', () => {
