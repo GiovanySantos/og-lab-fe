@@ -3,6 +3,7 @@ import { setupServer } from 'msw/node';
 import { academyHandlers } from '../mocks/academyHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
+import { betaConfigHandlers, betaReportHandlers } from '../mocks/betaHandlers';
 import { captchaHandlers } from '../mocks/captchaHandlers';
 import { legalConfigHandlers } from '../mocks/legalConfigHandlers';
 import { communityHandlers } from '../mocks/communityHandlers';
@@ -25,6 +26,8 @@ export const server = setupServer(
   ...sessionHandlers(),
   ...captchaHandlers(),
   ...legalConfigHandlers(),
+  ...betaConfigHandlers(),
+  ...betaReportHandlers(),
   ...dataHandlers({ data: 'default' }),
   // Before the staff routes, as in development.
   ...secondFactorHandlers(),

@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-22', privacyVersion: '2026-12-28' } as const;
+export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-30' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -17,7 +17,7 @@ export interface LegalSection {
 
 export interface LegalDocument {
   readonly title: string;
-  /** The version's date, as the page shows it: «22/12/2026». */
+  /** The version's date, as the page shows it: «29/12/2026». */
   readonly versionLabel: string;
   readonly intro: string;
   readonly sections: readonly LegalSection[];
@@ -88,6 +88,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
             'Canais de voz: quando você liga o microfone numa sala, sua voz vai ao vivo para a Cloudflare, que a repassa só a quem está na sala. Nada é gravado nem guardado, e quem está na sala vê o seu @apelido enquanto você estiver nela.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',
+            'Relatos de problemas: quando você envia um relato, guardamos o que você escreveu, a imagem que anexou e um registro automático para entender o problema: a página, o navegador, o sistema, a tela, a conexão e os seus últimos passos no app (telas abertas, botões tocados, respostas do servidor e erros). Nunca guardamos o que você digitou em outros campos, suas senhas ou suas mensagens. Antes de enviar, você vê tudo o que vai junto, e só a equipe lê.',
           ),
         ],
       },
@@ -148,11 +149,12 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Inscrição numa aula ao vivo: 120 dias depois da aula.',
             'Sessões: 6 meses depois do fim.',
             'Denúncias: 1 ano depois de resolvidas.',
+            'Relatos de problemas: 180 dias depois de enviados.',
             'Registro de auditoria da equipe: 5 anos, sem ligação com você depois que sua conta for apagada.',
             'Fotos enviadas e não usadas: 24 horas.',
           ),
           paragraph(
-            'Quando você exclui sua conta, ou quando ela é banida e o banimento não é revisto, tudo é apagado em 7 dias, fotos incluídas. Entrar de novo antes disso cancela a exclusão que você pediu.',
+            'Quando você exclui sua conta, ou quando ela é banida e o banimento não é revisto, tudo é apagado em 7 dias, fotos incluídas. Entrar de novo antes disso cancela a exclusão que você pediu. A administração do OG Lab também pode apagar uma conta na hora, sem esperar os 7 dias. Nesse caso a conta e tudo o que ela tem são apagados de vez, e as fotos saem do armazenamento em até 1 hora. Fica só um registro de que uma conta foi apagada e por quem da equipe, sem nenhum dado da conta apagada.',
           ),
         ],
       },
@@ -164,7 +166,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Baixar todos os seus dados no Perfil, em «Baixar meus dados».',
             'Deixar de contar sua atividade nas métricas, no Perfil.',
             'Corrigir seu nome, @apelido e pronome no Perfil.',
-            'Excluir sua conta e tudo o que ela tem, no Perfil, em «Excluir minha conta».',
+            `Excluir sua conta e tudo o que ela tem, no Perfil, em «Excluir minha conta». Se preferir não esperar os 7 dias, peça pelo e-mail ${email} que apagamos na hora.`,
             `Pedir qualquer outra coisa sobre seus dados pelo e-mail ${email}. Respondemos em até 15 dias.`,
           ),
           paragraph('Se achar que não foi atendido, você pode reclamar à ANPD, em gov.br/anpd.'),
@@ -263,7 +265,7 @@ export function termsOfUse(controller: LegalController): LegalDocument {
         heading: 'Moderação',
         blocks: [
           paragraph(
-            'Membros podem denunciar conteúdos. A equipe analisa e pode remover conteúdo, suspender ou banir uma conta. Uma conta banida é excluída em 7 dias se o banimento não for revisto.',
+            'Membros podem denunciar conteúdos. A equipe analisa e pode remover conteúdo, suspender ou banir uma conta. Uma conta banida é excluída em 7 dias se o banimento não for revisto. Em casos graves, a administração pode apagar uma conta na hora e de vez, sem o prazo de 7 dias.',
           ),
         ],
       },
@@ -271,7 +273,7 @@ export function termsOfUse(controller: LegalController): LegalDocument {
         heading: 'Sair do OG Lab',
         blocks: [
           paragraph(
-            'Você pode excluir sua conta quando quiser, no Perfil. Ela e tudo o que ela tem são apagados em 7 dias; entrar de novo antes disso cancela o pedido. Antes, se quiser, baixe seus dados.',
+            'Você pode excluir sua conta quando quiser, no Perfil. Ela e tudo o que ela tem são apagados em 7 dias; entrar de novo antes disso cancela o pedido. Antes, se quiser, baixe seus dados. Se preferir, peça pelo e-mail de contato que a administração apaga a conta na hora.',
           ),
         ],
       },

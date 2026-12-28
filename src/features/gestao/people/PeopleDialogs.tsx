@@ -14,6 +14,8 @@ interface PeopleDialogsProps {
   readonly liveClasses: readonly AdminLiveClass[] | undefined;
   /** The signed-in admin's own account. */
   readonly ownId: string;
+  /** The signed-in admin is the superadmin (`GET /admin/me`). */
+  readonly superadmin: boolean;
   readonly refetchAccount: (id: string) => Promise<AdminAccount | undefined>;
   /** Closes the dialog after a confirmed write, with the screen's status text. */
   readonly onDone: (status: string) => void;
@@ -24,7 +26,16 @@ interface PeopleDialogsProps {
  * Renders the open dialog. No password ever passes through the panel: a new account gets an
  * invite and a reset a recovery e-mail, and the screen's status says where it went.
  */
-export function PeopleDialogs({ dialog, roles, liveClasses, ownId, refetchAccount, onDone, onClose }: PeopleDialogsProps) {
+export function PeopleDialogs({
+  dialog,
+  roles,
+  liveClasses,
+  ownId,
+  superadmin,
+  refetchAccount,
+  onDone,
+  onClose,
+}: PeopleDialogsProps) {
   if (dialog.kind === 'create') {
     return (
       <CreateAccountDialog
@@ -42,6 +53,7 @@ export function PeopleDialogs({ dialog, roles, liveClasses, ownId, refetchAccoun
       roles={roles}
       liveClasses={liveClasses}
       own={dialog.account.id === ownId}
+      superadmin={superadmin}
       refetchAccount={() => refetchAccount(dialog.account.id)}
       onDone={onDone}
       onCancel={onClose}

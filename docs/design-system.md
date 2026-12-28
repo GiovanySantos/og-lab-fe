@@ -501,6 +501,14 @@ The members' screens of [specs/partners.md](specs/partners.md), as the owner app
 - **A creator's room** (2026-12-20). From `md` a 12-column grid of one row that fills the window: the room on dark (eight columns: «‹ Parceiros», «Sala de nome», the feed scrolling inside, the composer at the bottom) and the profile on gold (four columns, scrolling inside: image, section, name, headline, description, themes, links, the actions). On a phone the profile comes first and the room takes the screen's height under it. The feed is Diários' (bubbles in the author's tone, day dividers, «Role para cima para ver mensagens mais antigas», the arrivals pill); the creator's bubbles carry a 2 px `og-gold` border and the «Criador» chip. A creator's row in a list shows its newest message and its time, `text-xs`, in place of the headline.
 - **The showcase carousel.** Every product, 160 px wide, in a row that scrolls sideways with scroll snapping, a focusable list «Produtos da vitrine» (the arrow keys scroll it). «Produtos anteriores» and «Próximos produtos», 44 px round, control it (`aria-controls`) and move it by 90 % of its width; at an end the button stays focusable with `aria-disabled` and a faded look, so focus never drops. No price and no «Ver todos».
 
+## Closed beta
+
+The «Beta fechado» strip and the «Relatar problema» tab of [specs/beta.md](specs/beta.md); `src/features/beta/`.
+
+- **The strip.** `oglab-green`, above every page of the members' app, never closing: from `md` 40 px with the gold «Beta fechado» pill (`og-gold`, `plant-black` text, upper case), one sentence and the link «Relatar problema» (`og-gold`, underlined); on a phone 28 px, the pill and «Em teste com convidados» in `text-xs`, no link. `--beta-h` holds its height, and every page that fills the window takes it off (`calc(100dvh - var(--beta-h, 0px))`).
+- **The tab.** `og-gold` on the right edge, `z-40`, with the bug icon: from `md` 44 px wide with «Relatar problema» down the edge (rotated text) at mid-height; on a phone 32 × 44 px, icon only, at 58 % of the height, clear of the menu bar. A red count (`alert-red`) says how many reports wait. While the app shows a modal dialog, the tab is inside it, the only way it stays usable.
+- **The dialog.** The kit's `Dialog` at `md`: the guide on `plant-black` at 40 %, the choices as 44 px chips (`success-green` when chosen), the kit's `TextAreaField`, «Vai junto automaticamente» on `plant-black` at 40 % with the steps in mono, failures in `og-gold`.
+
 ## Layout stability
 
 Decided on 2026-12-10 ([decisions.md](decisions.md), «Layout stability»), after the owner saw «Pronome salvo.» make the profile's pronoun tile taller on a wide desktop. Nothing on a page changes size or jumps while it is used: saving, failing, typing, a reading that arrives, is empty or fails, a dialog that opens. Desktop and phone alike.

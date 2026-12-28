@@ -7,13 +7,13 @@ import { FormDialog } from '../../../components/FormDialog';
 import { TextField } from '../../../components/TextField';
 import { reportFirstInvalid, useFieldAlert } from '../../../components/useFieldAlert';
 import { type RoleSetChange, adminApi } from '../api/adminApi';
-import { type AdminAccount, type AdminLiveClass, type AdminRole, adminRoleId } from '../api/adminContract';
+import { type AdminAccount, type AdminLiveClass, type AdminRole, adminRoleId, superadminRoleId } from '../api/adminContract';
 import { adminFailureMessage, adminRefusal, staleMessage } from '../api/adminErrors';
 import { displayNameError, normalizeName, readText } from '../inputRules';
 import { formatReportInstant } from '../reports/reportFormat';
 import { RoleCheckboxes, adminHint, ownAdminHint } from '../RoleCheckboxes';
 import { byStart, classesSeenWith, roleSetKey, toRoleIds, toggled } from '../roleSets';
-import { DeactivateDialog, ReactivateDialog, ResetPasswordDialog } from './AccountActionDialogs';
+import { DeactivateDialog, EraseAccountDialog, ReactivateDialog, ResetPasswordDialog } from './AccountActionDialogs';
 import { AccountStatusChip } from './AccountList';
 import { personName, useAccountCache } from './useAccountCache';
 import { AccountSecondFactor } from '../../secondFactor/AccountSecondFactor';
@@ -26,6 +26,8 @@ interface PersonDialogProps {
   readonly liveClasses: readonly AdminLiveClass[] | undefined;
   /** The signed-in admin's own account: no «Redefinir senha» or «Desativar», and a warning on `admin`. */
   readonly own: boolean;
+  /** The signed-in admin is the superadmin (`GET /admin/me`): it acts on other admins and erases accounts. */
+  readonly superadmin: boolean;
   /** Reads the list again and returns this account as it is now, or `undefined` when it left the page. */
   readonly refetchAccount: () => Promise<AdminAccount | undefined>;
   /** After a confirmed write, with the screen's status text; the dialog closes. */
@@ -39,7 +41,7 @@ interface PersonChange {
   readonly roles: RoleSetChange | null;
 }
 
-type AccountAction = 'deactivate' | 'reactivate' | 'reset';
+type AccountAction = 'deactivate' | 'reactivate' | 'reset' | 'erase';
 
 /**
  * «Pessoa» (M3): a person's record, opened from their row. The name and the roles in one form,
@@ -49,9 +51,20 @@ type AccountAction = 'deactivate' | 'reactivate' | 'reset';
  * você editava…». Beside them, the live classes the person sees and the account's actions,
  * «Redefinir senha» and «Desativar» (or «Reativar»), each confirmed in its own dialog over this
  * one. On the admin's own account and on another admin's, those two are not offered: the
- * server refuses both (`self`, `target-is-admin`).
+ * server refuses both (`self`, `target-is-admin`). The superadmin (staff v1, readings chosen 13
+ * and 14) gets them on the other admins too, plus «Apagar conta» on every account but its own;
+ * nobody gets any of them on the superadmin's account, whose roles stay as they are.
  */
-export function PersonDialog({ account, roles, liveClasses, own, refetchAccount, onDone, onCancel }: PersonDialogProps) {
+export function PersonDialog({
+  account,
+  roles,
+  liveClasses,
+  own,
+  superadmin,
+  refetchAccount,
+  onDone,
+  onCancel,
+}: PersonDialogProps) {
   const nameRef = useRef<HTMLInputElement>(null);
   const noteId = useId();
   const classesTitleId = useId();
@@ -126,12 +139,24 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
     });
   };
 
+  const targetSuperadmin = account.roleIds.includes(superadminRoleId);
+  const targetAdmin = account.roleIds.includes(adminRoleId);
   const failure =
     mutation.isError && adminRefusal(mutation.error) !== 'stale'
-      ? adminFailureMessage(mutation.error, { targetIsAdmin: 'Não é possível tirar o cargo admin de outra conta de admin.' })
+      ? adminFailureMessage(mutation.error, {
+          targetIsAdmin: targetSuperadmin
+            ? 'Não é possível mudar a conta do superadmin.'
+            : 'Não é possível tirar o cargo admin de outra conta de admin.',
+          systemRole: 'O cargo superadmin só muda pelo operador do sistema, e quem o tem continua admin.',
+        })
       : undefined;
   const active = account.status === 'active';
-  const protectedAccount = own || account.roleIds.includes(adminRoleId);
+  const protectedAccount = own || targetSuperadmin || (targetAdmin && !superadmin);
+  const protectedNote = own
+    ? 'Sua conta: «Redefinir senha» e «Desativar» não se aplicam a ela.'
+    : targetSuperadmin
+      ? 'Conta do superadmin: ninguém muda, desativa ou apaga esta conta pela Gestão.'
+      : 'Conta de admin: «Redefinir senha» e «Desativar» não se aplicam a ela.';
   const close = () => {
     setAction(null);
   };
@@ -190,11 +215,7 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
                 Conta
               </h3>
               {protectedAccount ? (
-                <p className="text-sm text-green-gray">
-                  {own
-                    ? 'Sua conta: «Redefinir senha» e «Desativar» não se aplicam a ela.'
-                    : 'Conta de admin: «Redefinir senha» e «Desativar» não se aplicam a ela.'}
-                </p>
+                <p className="text-sm text-green-gray">{protectedNote}</p>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-2.5">
@@ -225,6 +246,16 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
                         Reativar
                       </Button>
                     )}
+                    {superadmin && (
+                      <Button
+                        variant="danger"
+                        onClick={() => {
+                          setAction('erase');
+                        }}
+                      >
+                        Apagar conta
+                      </Button>
+                    )}
                   </div>
                   <p className="text-sm text-green-gray">
                     {active
@@ -234,7 +265,7 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
                 </>
               )}
             </section>
-            {!own && account.roleIds.includes(adminRoleId) && (
+            {!own && targetAdmin && !targetSuperadmin && (
               <AccountSecondFactor accountId={account.id} name={personName(account)} onDone={onDone} />
             )}
           </div>
@@ -242,6 +273,7 @@ export function PersonDialog({ account, roles, liveClasses, own, refetchAccount,
       </FormDialog>
       {action === 'deactivate' && <DeactivateDialog account={account} onDone={onDone} onCancel={close} />}
       {action === 'reactivate' && <ReactivateDialog account={account} onDone={onDone} onCancel={close} />}
+      {action === 'erase' && <EraseAccountDialog account={account} onDone={onDone} onCancel={close} />}
       {action === 'reset' && (
         <ResetPasswordDialog
           account={account}
