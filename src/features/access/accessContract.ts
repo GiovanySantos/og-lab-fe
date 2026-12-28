@@ -24,7 +24,7 @@ export type StandingState = 'ok' | 'suspended' | 'banned';
 export type OverrideEffect = 'allow' | 'deny';
 export type LevelSource = 'progression' | 'admin';
 
-/** The six functions seeded with fixed ids (README, «The model»). */
+/** The seven functions seeded with fixed ids (README, «The model»); Professor since 2026-12-28. */
 export const seededFunctionIds = {
   mestre: '00000000-0000-4000-8000-000000000301',
   moderador: '00000000-0000-4000-8000-000000000302',
@@ -32,6 +32,7 @@ export const seededFunctionIds = {
   parceiroOgLab: '00000000-0000-4000-8000-000000000304',
   empreendedor: '00000000-0000-4000-8000-000000000305',
   criadorDeConteudo: '00000000-0000-4000-8000-000000000306',
+  professor: '00000000-0000-4000-8000-000000000307',
 } as const;
 
 export interface PageAccess {
