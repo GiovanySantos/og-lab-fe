@@ -1,10 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
 import { useMediaQuery } from '../../lib/useMediaQuery';
-import { useVoiceChannels } from './api/voiceApi';
+import { useSession } from '../auth/useSession';
+import { useChannelManagement, useVoiceChannels } from './api/voiceApi';
 import { canaisPath, channelPath } from './canaisPaths';
 import { ChannelList } from './ChannelList';
 import { RoomPanel } from './RoomPanel';
@@ -27,6 +28,19 @@ export function CanaisPage() {
   const room = useVoiceRoom();
   const first = channels.data?.[0];
   const open = channels.data?.find((channel) => channel.id === channelId);
+  const { state } = useSession();
+  // Only an admin, or whoever moderates a channel, asks whether they may manage them (readings chosen 10).
+  const management = useChannelManagement(
+    (state.status === 'signedIn' && state.user.isAdmin) || channels.data?.some((channel) => channel.canModerate) === true,
+  );
+  // The names the list gave, so a channel deleted under the reader is still named in the notice.
+  const [names, setNames] = useState<ReadonlyMap<string, string>>(new Map());
+  const [namedList, setNamedList] = useState(channels.data);
+
+  if (channels.data !== namedList) {
+    setNamedList(channels.data);
+    setNames(new Map([...names, ...(channels.data ?? []).map((channel): [string, string] => [channel.id, channel.name])]));
+  }
 
   useEffect(() => {
     if (wide && channelId === undefined && first !== undefined) {
@@ -45,7 +59,7 @@ export function CanaisPage() {
         Canais
       </PageTitle>
       <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
-        {showList && <ChannelList selectedId={wide ? channelId : undefined} joinedId={room.channelId} className="md:col-span-4 md:min-h-0" />}
+        {showList && <ChannelList selectedId={wide ? channelId : undefined} joinedId={room.channelId} management={management} className="md:col-span-4 md:min-h-0" />}
         {showRoom && (
           <RoomPanel
             channelId={channelId}
@@ -53,6 +67,7 @@ export function CanaisPage() {
             loading={channels.isPending}
             room={room}
             standalone={!wide}
+            knownName={channelId === undefined ? undefined : names.get(channelId)}
             className="max-md:min-h-[calc(100dvh-12rem)] md:col-span-8 md:min-h-0"
           />
         )}

@@ -3,7 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import channelCreated from '../../../contracts/voice/v1/channel.created.json';
+import channelTaken from '../../../contracts/voice/v1/channel-taken.json';
 import channelsDefault from '../../../contracts/voice/v1/channels.default.json';
+import manageDefault from '../../../contracts/voice/v1/manage.default.json';
+import peopleDefault from '../../../contracts/voice/v1/people.default.json';
+import peopleEmpty from '../../../contracts/voice/v1/people.empty.json';
 import roomFull from '../../../contracts/voice/v1/room-full.json';
 import socketState from '../../../contracts/voice/v1/socket.state.json';
 import socketWelcome from '../../../contracts/voice/v1/socket.welcome.json';
@@ -13,7 +18,8 @@ import { expectFocusedPageTitle } from '../../test/pageTitle';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { voicePaths } from './api/voicePaths';
-import { mutedToast } from './channelText';
+import { deletedText, mutedToast } from './channelText';
+import { manageFailureTexts } from './manageText';
 
 function listed(index: number) {
   const channel = channelsDefault.body.channels[index];
@@ -263,5 +269,158 @@ describe('/canais', () => {
     renderRoute('/canais');
 
     expect(await screen.findByRole('alert')).toBeInTheDocument();
+  });
+  it('shows who is in a room before the reader enters it, and an empty room', async () => {
+    serveChannels();
+    server.use(http.get(voicePaths.people(firstChannel.id), () => HttpResponse.json(peopleDefault.body)));
+    renderRoute(`/canais/${firstChannel.id}`);
+
+    const room = await screen.findByRole('region', { name: firstChannel.name });
+    const people = await within(room).findByRole('region', { name: /Na sala · 3/ });
+
+    for (const person of peopleDefault.body.people) {
+      expect(within(people).getByText(`@${person.nickname}`)).toBeInTheDocument();
+    }
+    expect(within(people).getByText(', falando agora')).toBeInTheDocument();
+    expect(within(people).getByText(', mudo')).toBeInTheDocument();
+    expect(within(room).getByRole('button', { name: 'Entrar na sala' })).toBeInTheDocument();
+  });
+
+  it('says the room is empty when nobody is in it', async () => {
+    serveChannels(() => ({ people: 0, micsOn: 0 }));
+    server.use(http.get(voicePaths.people(firstChannel.id), () => HttpResponse.json(peopleEmpty.body)));
+    renderRoute(`/canais/${firstChannel.id}`);
+
+    const room = await screen.findByRole('region', { name: firstChannel.name });
+    expect(await within(room).findByText('Ninguém na sala agora.')).toBeInTheDocument();
+  });
+
+  it('shows the members no way to create or delete a channel', async () => {
+    serveChannels();
+    renderRoute(`/canais/${firstChannel.id}`);
+
+    await screen.findByRole('region', { name: firstChannel.name });
+    expect(screen.queryByRole('button', { name: 'Novo canal' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Gerenciar o canal ${firstChannel.name}` })).not.toBeInTheDocument();
+  });
+
+  it('lets a moderator create a channel, in a group or a new one, and says why one was refused', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    let created = false;
+
+    server.use(
+      http.get(voicePaths.channels, () =>
+        HttpResponse.json({
+          channels: [
+            ...channelsDefault.body.channels.map((channel) => ({ ...channel, canJoin: true, canModerate: true })),
+            ...(created
+              ? [{ ...firstChannel, ...channelCreated.body.channel, description: '', people: 0, micsOn: 0, canJoin: true, canModerate: true }]
+              : []),
+          ],
+        }),
+      ),
+      http.get(voicePaths.manage, () => HttpResponse.json(manageDefault.body)),
+      http.post(voicePaths.channels, async ({ request }) => {
+        const body: unknown = await request.json();
+
+        sent.push(body);
+        if (sent.length === 1) {
+          return HttpResponse.json(channelTaken.body, { status: channelTaken.status });
+        }
+        created = true;
+        return HttpResponse.json(channelCreated.body, { status: channelCreated.status });
+      }),
+    );
+    const { router } = renderRoute(`/canais/${firstChannel.id}`);
+
+    await user.click(await screen.findByRole('button', { name: 'Novo canal' }));
+    const dialog = screen.getByRole('dialog', { name: 'Novo canal' });
+
+    await user.click(within(dialog).getByRole('button', { name: 'Criar canal' }));
+    expect(within(dialog).getByText('Escreva o nome do canal, com pelo menos uma letra.')).toBeInTheDocument();
+
+    await user.type(within(dialog).getByLabelText('Nome'), 'Cultivo indoor');
+    expect(within(dialog).getByText(/Endereço: \/canais\/cultivo-indoor/)).toBeInTheDocument();
+    await user.selectOptions(within(dialog).getByLabelText('Grupo'), 'Novo grupo…');
+    await user.click(within(dialog).getByRole('button', { name: 'Criar canal' }));
+    expect(within(dialog).getByText('Escreva o nome do grupo novo, com pelo menos uma letra.')).toBeInTheDocument();
+
+    await user.selectOptions(within(dialog).getByLabelText('Grupo'), manageDefault.body.groups[0]?.name ?? '');
+    await user.click(within(dialog).getByRole('button', { name: 'Criar canal' }));
+    expect(await within(dialog).findByText('Já existe um canal com esse nome. Escolha outro.')).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Criar canal' }));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/canais/${channelCreated.body.channel.id}`);
+    });
+    expect(await screen.findByText(`Canal ${channelCreated.body.channel.name} criado.`)).toBeInTheDocument();
+    expect(sent.at(-1)).toEqual({ name: 'Cultivo indoor', description: '', capacity: 50, groupId: manageDefault.body.groups[0]?.id });
+  });
+
+  it('lets a moderator delete a channel, and tells whoever was in its room', async () => {
+    const devices = fakeDevices();
+    const user = userEvent.setup();
+    let deleted = false;
+
+    server.use(
+      http.get(voicePaths.channels, () =>
+        HttpResponse.json({
+          channels: channelsDefault.body.channels
+            .filter((channel) => !deleted || channel.id !== firstChannel.id)
+            .map((channel) => ({ ...channel, canJoin: true, canModerate: true })),
+        }),
+      ),
+      http.get(voicePaths.manage, () => HttpResponse.json(manageDefault.body)),
+      http.delete(voicePaths.channel(firstChannel.id), () => {
+        deleted = true;
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const { router } = renderRoute(`/canais/${firstChannel.id}`, { voiceDevices: devices });
+    const room = await screen.findByRole('region', { name: firstChannel.name });
+
+    await user.click(within(room).getByRole('button', { name: 'Entrar na sala' }));
+    await waitFor(() => {
+      expect(devices.sockets).toHaveLength(1);
+    });
+    await act(async () => {
+      devices.lastSocket().open();
+      devices.lastSocket().receive(socketWelcome.message);
+      devices.lastSocket().receive(socketState.message);
+      await settle();
+    });
+
+    await user.click(screen.getByRole('button', { name: `Gerenciar o canal ${firstChannel.name}` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excluir canal' }));
+    const dialog = screen.getByRole('dialog', { name: `Excluir o canal «${firstChannel.name}»?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir canal' }));
+
+    act(() => {
+      devices.lastSocket().drop(4004);
+    });
+    expect(await screen.findByText(`Canal ${firstChannel.name} excluído.`)).toBeInTheDocument();
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/canais/${listed(1).id}`);
+    });
+    await act(() => router.navigate(`/canais/${firstChannel.id}`));
+    expect(await screen.findByRole('alert')).toHaveTextContent(deletedText(firstChannel.name));
+  });
+
+  it('says why a deletion failed', async () => {
+    const user = userEvent.setup();
+
+    serveChannels(() => ({ canModerate: true }));
+    server.use(
+      http.get(voicePaths.manage, () => HttpResponse.json(manageDefault.body)),
+      http.delete(voicePaths.channel(firstChannel.id), () => HttpResponse.json(unavailable.body, { status: unavailable.status })),
+    );
+    renderRoute(`/canais/${firstChannel.id}`);
+
+    await user.click(await screen.findByRole('button', { name: `Gerenciar o canal ${firstChannel.name}` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Excluir canal' }));
+    const dialog = screen.getByRole('dialog', { name: `Excluir o canal «${firstChannel.name}»?` });
+    await user.click(within(dialog).getByRole('button', { name: 'Excluir canal' }));
+    expect(await within(dialog).findByText(manageFailureTexts.unavailable)).toBeInTheDocument();
   });
 });

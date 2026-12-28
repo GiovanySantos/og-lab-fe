@@ -53,12 +53,21 @@ export function DiaryChips({ strains }: { readonly strains: readonly string[] })
   );
 }
 
-/** A message's 36 px round avatar: the nickname's first two characters, decorative, in its author's tone. */
-export function NicknameAvatar({ nickname }: { readonly nickname: string }) {
+const avatarSizes = {
+  md: 'size-9 text-[0.8125rem]',
+  lg: 'size-12 text-sm',
+  xl: 'size-19 text-xl',
+} as const;
+
+/**
+ * A round avatar: the nickname's first two characters, decorative, in its author's tone. `md`
+ * (36 px) beside a message; `lg` (48 px) and `xl` (76 px) for the people of a voice room.
+ */
+export function NicknameAvatar({ nickname, size = 'md' }: { readonly nickname: string; readonly size?: keyof typeof avatarSizes }) {
   return (
     <span
       aria-hidden="true"
-      className={`flex size-9 flex-none items-center justify-center rounded-full border border-transparent text-[0.8125rem] font-semibold text-off-white ${authorTone(nickname)}`}
+      className={`flex flex-none items-center justify-center rounded-full border border-transparent font-semibold text-off-white ${avatarSizes[size]} ${authorTone(nickname)}`}
     >
       {Array.from(nickname).slice(0, 2).join('').toLocaleUpperCase('pt-BR')}
     </span>

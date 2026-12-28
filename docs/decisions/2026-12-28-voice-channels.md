@@ -8,3 +8,5 @@ Decided by: the owner (canvas «Canais de voz e cotas na Saúde», approved on 2
 - «Dados» › «Saúde» gets a «Canais de voz» tile with the month's audio against the 1,000 GB free tier, the rooms now and the month's forecast, gold from 80 % or when the forecast passes the tier.
 - The app's Permissions-Policy keeps the microphone for its own origin, `microphone=(self)`, in place of `microphone=()` (decisions.md, 2026-12-07): the browser asks the reader only when they enter a room, and the room never reaches the microphone. The camera and screen capture stay off. `config/distAudit.ts` checks the built headers for it.
 - `/voice` joins `apiPathPattern` and `assets.run_worker_first`. The dev proxy forwards WebSockets (`ws: true`) and the hosting Worker hands back og-lab-be's `101` untouched, so the room's socket reaches og-lab-be on the app's own origin.
+
+Later: see [2026-12-28-voice-channel-management.md](2026-12-28-voice-channel-management.md).

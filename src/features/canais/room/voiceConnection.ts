@@ -57,7 +57,7 @@ export interface VoiceDevices {
 export type RoomStatus = 'connecting' | 'open' | 'reconnecting' | 'closed';
 
 /** Why the room closed, for the screen's text. */
-export type CloseReason = 'left' | 'elsewhere' | 'removed' | 'closed' | 'failed';
+export type CloseReason = 'left' | 'elsewhere' | 'removed' | 'closed' | 'deleted' | 'failed';
 
 export interface RoomSnapshot {
   readonly status: RoomStatus;
@@ -460,6 +460,7 @@ export class VoiceConnection {
       [closeCodes.elsewhere]: 'elsewhere',
       [closeCodes.removed]: 'removed',
       [closeCodes.closed]: 'closed',
+      [closeCodes.deleted]: 'deleted',
     };
     const reason = final[code];
 
