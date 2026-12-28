@@ -66,10 +66,17 @@ function save(): void {
   }
 }
 
+const emailPattern = /[^\s@<>()"',;:]+@[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+/gu;
+
+/** Any e-mail address in a step's text, a member's row in «Gestão» for one, becomes «[e-mail]». */
+export function redact(text: string): string {
+  return text.replace(emailPattern, '[e-mail]');
+}
+
 /** Adds a step, keeping the newest `journalLimit` of the last day. */
 export function note(kind: JournalKind, text: string, bad = false): void {
   const time = now();
-  entries = [...entries, { time, kind, text: clip(text), bad }]
+  entries = [...entries, { time, kind, text: clip(redact(text)), bad }]
     .filter((entry) => time - entry.time <= journalSpanMs)
     .slice(-journalLimit);
   save();
@@ -94,6 +101,7 @@ export interface JournalWindow {
   readonly sessionStorage: Pick<Storage, 'getItem' | 'setItem'>;
   addEventListener(type: string, listener: (event: Event) => void): void;
   setInterval(handler: () => void, ms: number): unknown;
+  setTimeout(handler: () => void, ms: number): unknown;
   fetch: typeof fetch;
 }
 
@@ -160,6 +168,16 @@ export function startJournal(target: JournalWindow, clock: () => number = () => 
     const reason: unknown = 'reason' in event ? event.reason : undefined;
     note('error', reason instanceof Error ? `${reason.name}: ${reason.message} (promessa)` : 'NonError: promessa rejeitada', true);
   });
+  // A reload or a navigation away cancels every request in flight, and the browser rejects each
+  // one as if the network had failed. Those are not failures: from `beforeunload` until the page
+  // is gone, or a second later if something kept it, a request with no answer is left out.
+  let leaving = false;
+  target.addEventListener('beforeunload', () => {
+    leaving = true;
+    target.setTimeout(() => {
+      leaving = false;
+    }, 1000);
+  });
   target.addEventListener('online', () => {
     note('network', 'voltou a ficar on-line');
   });
@@ -198,7 +216,12 @@ export function startJournal(target: JournalWindow, clock: () => number = () => 
       note('request', requestLine(method, path, response.status, clock() - started, response.headers.get('x-request-id')), response.status >= 400);
       return response;
     } catch (error) {
-      note('request', `${method} ${path} → sem resposta (${error instanceof Error ? error.name : 'Error'})`, true);
+      const name = typeof error === 'object' && error !== null && 'name' in error && typeof error.name === 'string' ? error.name : 'Error';
+      // An AbortError is the app giving up on a request (a query no screen needs any more): not a
+      // failure either.
+      if (name !== 'AbortError' && !leaving) {
+        note('request', `${method} ${path} → sem resposta (${name})`, true);
+      }
       throw error;
     }
   };

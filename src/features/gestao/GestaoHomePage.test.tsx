@@ -14,6 +14,7 @@ import { mockMediaSpace, resetMockMedia } from '../../mocks/mediaHandlers';
 import { brunoId, mockAccounts, mockLiveClasses, mockRoles } from '../../mocks/mockDirectory';
 import { mockResolveCommunityReport } from '../../mocks/communityHandlers';
 import { mockResolveRoomReport } from '../../mocks/roomHandlers';
+import { betaTriageHandlers } from '../../mocks/betaTriageHandlers';
 import { fixtureResponse } from '../../mocks/sessionHandlers';
 import { gate, recordRequests } from '../../test/authMocks';
 import { expectStableLayout, layoutShape } from '../../test/layoutStability';
@@ -61,7 +62,7 @@ function addAccounts(count: number) {
 }
 
 describe('/gestao: the panel', () => {
-  it('has the h1 «Gestão» for screen readers only, and the five tiles', async () => {
+  it('has the h1 «Gestão» for screen readers only, and the six tiles', async () => {
     await openPanel();
 
     const title = screen.getByRole('heading', { level: 1, name: 'Gestão' });
@@ -76,6 +77,7 @@ describe('/gestao: the panel', () => {
       'Cargos',
       'Aulas ao vivo',
       'Imagens e vídeos',
+      'Bugs',
     ]);
     expect(screen.queryByRole('navigation', { name: 'Gestão' })).not.toBeInTheDocument();
   });
@@ -98,7 +100,7 @@ describe('/gestao: the panel', () => {
     });
   });
 
-  it('reads the four lists, the signed-in admin and the image space, and nothing else of /admin', async () => {
+  it('reads the four lists, the signed-in admin, the image space and the bug count, and nothing else of /admin', async () => {
     const seen: string[] = [];
     server.use(
       http.all('/admin/*', ({ request }) => {
@@ -109,6 +111,7 @@ describe('/gestao: the panel', () => {
 
     expect([...new Set(seen)].sort()).toEqual([
       'GET /admin/accounts',
+      'GET /admin/beta/summary',
       'GET /admin/live-classes',
       'GET /admin/me',
       'GET /admin/media/space',
@@ -964,5 +967,30 @@ describe('/gestao: «Imagens e vídeos»', () => {
     expect(await within(media()).findByRole('status')).toHaveTextContent('Carregando o espaço de imagens e vídeos…');
     held.open();
     expect(await within(media()).findByText('Envios liberados')).toBeInTheDocument();
+  });
+});
+
+describe('/gestao: «Bugs»', () => {
+  const bugs = () => tile('Bugs');
+
+  it('counts the reports waiting for triage, in gold, and leads to «Bugs»', async () => {
+    await openPanel();
+    expect(await within(bugs()).findByText('2 relatos sem problema')).toBeInTheDocument();
+    expect(within(bugs()).getByRole('link', { name: 'Triar' })).toHaveAttribute('href', '/gestao/bugs');
+    expect(bugs()).toHaveClass('bg-tile-gold');
+  });
+
+  it('stays green with nothing to triage, and while the count is unknown', async () => {
+    server.use(...betaTriageHandlers('empty'));
+    await openPanel();
+    expect(await within(bugs()).findByText('Nenhum relato para triar.')).toBeInTheDocument();
+    expect(bugs()).toHaveClass('bg-tile-green');
+  });
+
+  it('shows only the link when the count cannot be read', async () => {
+    server.use(...betaTriageHandlers('error'));
+    await openPanel();
+    expect(within(bugs()).getByText('Os relatos do beta fechado.')).toBeInTheDocument();
+    expect(within(bugs()).getByRole('link', { name: 'Triar' })).toBeInTheDocument();
   });
 });
