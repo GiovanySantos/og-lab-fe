@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
+import { phoneBleedClasses } from '../../components/conversationScreen';
 import { Tile } from '../../components/Tile';
 import { BodyState } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
@@ -36,9 +37,10 @@ export function ChannelList({ selectedId, joinedId, management, className = '' }
   const newChannelRef = useRef<HTMLButtonElement>(null);
 
   return (
-    <Tile tone="deep-green" labelledBy={titleId} className={className}>
-      <div className="flex min-h-11 items-center gap-2.5">
-        <h2 id={titleId} tabIndex={-1} className="flex-1 text-card-title font-bold">
+    <Tile tone="deep-green" labelledBy={titleId} className={`${phoneBleedClasses} ${className}`}>
+      <div className="flex min-h-11 items-center gap-2.5 max-md:min-h-0 max-md:justify-end">
+        {/* Below `md` the top bar already shows «Canais». */}
+        <h2 id={titleId} tabIndex={-1} className="flex-1 text-card-title font-bold max-md:sr-only">
           Canais
         </h2>
         {management !== undefined && (

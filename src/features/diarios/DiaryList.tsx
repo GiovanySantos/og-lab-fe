@@ -1,6 +1,7 @@
 import { type RefObject, useId, useRef } from 'react';
 
 import { Button } from '../../components/Button';
+import { phoneBleedClasses } from '../../components/conversationScreen';
 import { Tile } from '../../components/Tile';
 import { mayAct, useMyAccess } from '../access/accessApi';
 import { useReachEdge } from '../../lib/useReachEdge';
@@ -71,9 +72,10 @@ export function DiaryList({
   );
 
   return (
-    <Tile tone="deep-green" labelledBy={titleId} className={className}>
+    <Tile tone="deep-green" labelledBy={titleId} className={`${phoneBleedClasses} ${className}`}>
       <div className="flex min-h-11 flex-wrap items-center gap-2.5">
-        <h2 id={titleId} tabIndex={-1} className="flex-1 text-card-title font-bold">
+        {/* Below `md` the top bar already shows «Diários». */}
+        <h2 id={titleId} tabIndex={-1} className="flex-1 text-card-title font-bold max-md:sr-only">
           Diários
         </h2>
         {/* Only for whom `create-space` allows it (GET /access/me); while that reading is under way
@@ -85,7 +87,7 @@ export function DiaryList({
             onClick={onNewDiary}
             aria-hidden={creation === 'pending' ? true : undefined}
             tabIndex={creation === 'pending' ? -1 : undefined}
-            className={`${creation === 'pending' ? 'invisible ' : ''}inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green`}
+            className={`${creation === 'pending' ? 'invisible ' : ''}ml-auto inline-flex h-11 flex-none cursor-pointer items-center gap-2 rounded-[1.375rem] border border-transparent bg-success-green px-4 text-button font-semibold whitespace-nowrap text-plant-black hover:bg-botanical-green`}
           >
             <DiaryIcon name="plus" />
             Novo diário

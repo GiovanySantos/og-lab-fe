@@ -421,7 +421,7 @@ describe('Comunidade on a phone', () => {
     expect(screen.queryByRole('region', { name: 'Comunidade' })).not.toBeInTheDocument();
     expect(within(tile).getByRole('textbox', { name: 'Mensagem' })).toHaveAttribute('placeholder', 'Escreva');
 
-    await user.click(within(tile).getByRole('link', { name: 'Comunidade' }));
+    await user.click(within(tile).getByRole('link', { name: 'Voltar a Comunidade' }));
     expect(await within(listTile()).findAllByRole('link')).toHaveLength(12);
     expect(router.state.location.pathname).toBe(comunidadePath);
   });
@@ -431,9 +431,9 @@ describe('Comunidade on a phone', () => {
     renderRoute(tabPath('nada'));
     const loading = await screen.findByRole('region', { name: 'Carregando aba…' });
 
-    expect(within(loading).getByRole('link', { name: 'Comunidade' })).toHaveAttribute('href', comunidadePath);
+    expect(within(loading).getByRole('link', { name: 'Voltar a Comunidade' })).toHaveAttribute('href', comunidadePath);
     const gone = await screen.findByRole('region', { name: 'Aba' });
-    expect(within(gone).getByRole('link', { name: 'Comunidade' })).toHaveAttribute('href', comunidadePath);
+    expect(within(gone).getByRole('link', { name: 'Voltar a Comunidade' })).toHaveAttribute('href', comunidadePath);
     expect(within(gone).getByRole('link', { name: 'Voltar para a lista' })).toBeInTheDocument();
   });
 });
