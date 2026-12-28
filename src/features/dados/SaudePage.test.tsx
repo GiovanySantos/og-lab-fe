@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 
 import storageDefault from '../../../contracts/data/v1/storage.default.json';
 import usageDefault from '../../../contracts/data/v1/usage.default.json';
+import voiceDefault from '../../../contracts/data/v1/voice.default.json';
 import { type DataScenario, dataHandlers } from '../../mocks/dataHandlers';
 import { recordRequests } from '../../test/authMocks';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
@@ -28,6 +29,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Erros')).findByRole('list', { name: 'Erros no navegador' });
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
   await within(tile('Imagens')).findByText('Armazenado');
+  await within(tile('Canais de voz')).findByText('Áudio do mês');
   return { ...rendered, user };
 }
 
@@ -48,6 +50,7 @@ describe('/dados/saude', () => {
       'Erros',
       'Plano gratuito hoje',
       'Imagens',
+      'Canais de voz',
     ]);
     expect(screen.getByRole('link', { name: 'Saúde' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Produção' })).toHaveAttribute('aria-pressed', 'true');
@@ -114,7 +117,40 @@ describe('/dados/saude', () => {
     );
     expect(within(images).getByText('Em dia: nenhum arquivo atrasado.')).toBeInTheDocument();
     expect(within(images).getByText('Os limites do mês voltam a zero em 31/12/2026 21:00.')).toBeInTheDocument();
+
+    const voice = tile('Canais de voz');
+    expect(voice).not.toHaveClass('bg-tile-gold');
+    expect(within(voice).getByRole('progressbar', { name: 'Áudio do mês' })).toHaveAttribute('aria-valuenow', '41');
+    expect(within(voice).getByText('412 GB de 1.000 GB grátis no mês')).toBeInTheDocument();
+    expect(within(voice).getByText('Agora: 2 salas, 50 pessoas, 8 microfones ligados.')).toBeInTheDocument();
+    expect(within(voice).getByText('Previsão do mês: uns 619,2 GB, dentro da faixa grátis.')).toBeInTheDocument();
+    expect(within(voice).queryByText(/Custo no mês/)).not.toBeInTheDocument();
+    expect(within(voice).getByText('A faixa grátis volta a zero em 31/12/2026 21:00.')).toBeInTheDocument();
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
+  });
+
+  it('turns «Canais de voz» gold, with the cost, when the month passes the free audio', async () => {
+    server.use(
+      http.get('/admin/data/health/voice', () =>
+        HttpResponse.json({
+          voice: {
+            ...voiceDefault.body.voice,
+            egressBytes: { used: 1_000_000_000_000, limit: 1_000_000_000_000 },
+            forecastBytes: 1_244_000_000_000,
+            costUsd: { month: 0.01, forecast: 12.2 },
+            rooms: { open: 1, people: 1, micsOn: 1 },
+          },
+        }),
+      ),
+    );
+    await openHealth();
+
+    const voice = tile('Canais de voz');
+    expect(voice).toHaveClass('bg-tile-gold');
+    expect(within(voice).getByRole('progressbar', { name: 'Áudio do mês' })).toHaveAttribute('aria-valuenow', '100');
+    expect(within(voice).getByText('Agora: 1 sala, 1 pessoa, 1 microfone ligado.')).toBeInTheDocument();
+    expect(within(voice).getByText('Previsão do mês: uns 1.244 GB, cerca de US$ 12,20 acima da faixa grátis.')).toBeInTheDocument();
+    expect(within(voice).getByText('Custo no mês: US$ 0,01 até agora; previsão de US$ 12,20.')).toBeInTheDocument();
   });
 
   it('reads another environment and period from the buttons, and keeps them in the address', async () => {

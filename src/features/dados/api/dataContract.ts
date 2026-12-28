@@ -204,6 +204,21 @@ export interface Storage {
   readonly cleanup: StorageCleanup;
 }
 
+/** `voice.default.json`: the voice channels' month (voice v1, Cloudflare Realtime SFU). */
+export interface VoiceUsage {
+  readonly env: HealthEnvironment;
+  readonly generatedAt: string;
+  readonly monthStart: string;
+  readonly resetsAt: string;
+  /** The audio the SFU sent this month, for both environments, against the free 1,000 GB. */
+  readonly egressBytes: Allowance;
+  readonly forecastBytes: number;
+  /** US$ past the free tier, to the cent: the month so far and the forecast. */
+  readonly costUsd: { readonly month: number; readonly forecast: number };
+  /** `env`'s rooms now. */
+  readonly rooms: { readonly open: number; readonly people: number; readonly micsOn: number };
+}
+
 export type Fields = Readonly<Record<string, unknown>>;
 
 /** The parsing helpers below are shared with `insightsContract.ts`. */
@@ -537,4 +552,37 @@ export function dataFailureMessage(error: unknown): string {
 /** Trying again cannot fix a refusal of the account itself. */
 export function canRetry(error: unknown): boolean {
   return !isDataRefusal(error, 'forbidden');
+}
+
+const voiceKeys = ['env', 'generatedAt', 'monthStart', 'resetsAt', 'egressBytes', 'forecastBytes', 'costUsd', 'rooms'] as const;
+
+function dollars(value: unknown, what: string): number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fail(what);
+}
+
+/** `voice.default.json`, `voice.empty.json`. */
+export function parseVoice(data: unknown): VoiceUsage {
+  const fields = record(record(data, ['voice'], 'A voice body')['voice'], voiceKeys, 'Voice');
+  const cost = record(fields['costUsd'], ['month', 'forecast'], 'A voice cost');
+  const rooms = record(fields['rooms'], ['open', 'people', 'micsOn'], 'Voice rooms');
+  return {
+    env: oneOf(healthEnvironments, fields['env'], 'Voice'),
+    generatedAt: instant(fields['generatedAt'], 'Voice'),
+    monthStart: instant(fields['monthStart'], 'Voice'),
+    resetsAt: instant(fields['resetsAt'], 'Voice'),
+    egressBytes: allowance(fields['egressBytes']),
+    forecastBytes: count(fields['forecastBytes'], 'Voice'),
+    costUsd: { month: dollars(cost['month'], 'A voice cost'), forecast: dollars(cost['forecast'], 'A voice cost') },
+    rooms: {
+      open: count(rooms['open'], 'Voice rooms'),
+      people: count(rooms['people'], 'Voice rooms'),
+      micsOn: count(rooms['micsOn'], 'Voice rooms'),
+    },
+  };
+}
+
+/** Gold from 80% of the free tier, or when the forecast passes it (data v1, `voice`). */
+export function voiceNeedsAttention(voice: VoiceUsage): boolean {
+  const { used, limit } = voice.egressBytes;
+  return used >= limit * allowanceWarningShare || voice.forecastBytes > limit;
 }

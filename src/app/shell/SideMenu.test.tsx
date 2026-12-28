@@ -115,6 +115,9 @@ describe('SideMenu', () => {
     expect(within(menu).getByRole('link', { name: 'Parceiros' })).toHaveFocus();
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Canais' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
     expectOpen(menu, true);
 
@@ -149,7 +152,7 @@ describe('SideMenu', () => {
 
   it('toggles on a tap on touch, and closes on a tap outside it', async () => {
     const { menu, user } = renderMenu();
-    const channels = within(menu).getByText('Canais');
+    const channels = within(menu).getByText('Biblioteca');
 
     await tap(user, channels);
     expectOpen(menu, true);
@@ -175,7 +178,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Canais'));
+    await tap(user, within(menu).getByText('Biblioteca'));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);
@@ -184,7 +187,7 @@ describe('SideMenu', () => {
   it('keeps its state when a tap presses «Sair»', async () => {
     const { menu, user } = await renderMenuWithFailingSignOut();
 
-    await tap(user, within(menu).getByText('Canais'));
+    await tap(user, within(menu).getByText('Biblioteca'));
     expectOpen(menu, true);
     await tap(user, within(menu).getByRole('button', { name: 'Sair' }));
     expectOpen(menu, true);
@@ -220,19 +223,19 @@ describe('SideMenu', () => {
     expect(within(menu).getByRole('link', { name: 'Início' })).toHaveFocus();
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Canais'));
+    await tap(user, within(menu).getByText('Biblioteca'));
     expectOpen(menu, false);
   });
 
   it('shows every name on phones and keeps «Em breve» in each unbuilt item for screen readers', () => {
     const { menu } = renderMenu();
-    const canais = within(menu).getByText('Canais');
-    const note = canais.parentElement?.querySelector('span:last-child');
+    const biblioteca = within(menu).getByText('Biblioteca');
+    const note = biblioteca.parentElement?.querySelector('span:last-child');
 
-    expect(canais.closest('.max-md\\:not-sr-only')).not.toBeNull();
+    expect(biblioteca.closest('.max-md\\:not-sr-only')).not.toBeNull();
     expect(note).toHaveTextContent('Em breve');
     expect(note).toHaveClass('sr-only', 'md:not-sr-only');
-    expect(canais.closest('li')).toHaveTextContent('CanaisEm breve');
+    expect(biblioteca.closest('li')).toHaveTextContent('BibliotecaEm breve');
   });
 
   it('fades the edges beyond which items lie, as the scroll moves', () => {

@@ -205,13 +205,16 @@ function auditSharedHeaders(name: string, headers: ReadonlyMap<string, string>):
 }
 
 /** Every powerful feature the app's Permissions-Policy turns off (config/baseHeaders.ts). */
-const appDeniedFeatures = ['camera', 'microphone', 'geolocation', 'display-capture', 'payment', 'usb'];
+const appDeniedFeatures = ['camera', 'geolocation', 'display-capture', 'payment', 'usb'];
+
+/** The microphone is the app's own, for Canais, and never a frame's (config/baseHeaders.ts). */
+const appSelfFeatures = ['microphone'];
 
 /**
  * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
  * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
  * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
- * the powerful features off, no referrer, and a Content-Security-Policy that frames nothing
+ * the powerful features off but the microphone, kept to the app itself, no referrer, and a Content-Security-Policy that frames nothing
  * into the app and enforces Trusted Types, and HSTS with `includeSubDomains`; `/definir-senha`,
  * whose address carries an e-mailed token, must never be cached, with or without a trailing
  * slash; and «Esqueci minha senha» must swap the CSP for its own, which lets in Turnstile and
@@ -257,6 +260,11 @@ export function auditHostingHeaders(label: string, files: readonly BuiltFile[]):
   for (const feature of appDeniedFeatures) {
     if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=()`)) {
       problems.push(`${name}: a Permissions-Policy that does not turn ${feature} off`);
+    }
+  }
+  for (const feature of appSelfFeatures) {
+    if (headers.has('Permissions-Policy') && !permissions.includes(`${feature}=(self)`)) {
+      problems.push(`${name}: a Permissions-Policy that does not keep ${feature} to the app itself`);
     }
   }
   return problems;

@@ -115,3 +115,16 @@ export function readEnvironment(value: string | null): HealthEnvironment {
 export function readRange(value: string | null): HealthRange {
   return healthRanges.find((option) => option === value) ?? '24h';
 }
+
+const gigabytes = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+const dollars = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** «412 GB», «1.244 GB», «0,4 GB»: decimal gigabytes, as Realtime SFU counts its free 1,000 GB. */
+export function formatGigabytes(bytes: number): string {
+  return `${gigabytes.format(bytes / 1e9)} GB`;
+}
+
+/** «US$ 12,20». */
+export function formatDollars(value: number): string {
+  return `US$ ${dollars.format(value)}`;
+}

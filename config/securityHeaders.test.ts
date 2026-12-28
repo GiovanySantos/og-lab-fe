@@ -71,7 +71,7 @@ describe('the app security headers (spec E4)', () => {
     expect(headers['Cross-Origin-Opener-Policy']).toBe('same-origin');
     expect(headers['Cross-Origin-Resource-Policy']).toBe('same-origin');
     expect(headers['Permissions-Policy']).toBe(
-      'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+      'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=()',
     );
     expect(headers).not.toHaveProperty('Cross-Origin-Embedder-Policy');
     expect(headers['X-Robots-Tag']).toBe('noindex, nofollow, noarchive, nosnippet, noimageindex');
@@ -103,7 +103,7 @@ describe('the hosting headers file (dist/_headers)', () => {
         '  Referrer-Policy: no-referrer',
         '  Cross-Origin-Opener-Policy: same-origin',
         '  Cross-Origin-Resource-Policy: same-origin',
-        '  Permissions-Policy: camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+        '  Permissions-Policy: camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=()',
         '  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex',
         '  Strict-Transport-Security: max-age=31536000; includeSubDomains',
         '',

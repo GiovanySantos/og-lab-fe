@@ -232,6 +232,11 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
           // Its own chunk: only a member who opens Comunidade loads it.
           lazy: async () => ({ Component: (await import('../features/comunidade/CommunityPage')).CommunityPage }),
         },
+        {
+          path: 'canais/:channelId?',
+          // Its own chunk: only a member who opens Canais loads it.
+          lazy: async () => ({ Component: (await import('../features/canais/CanaisPage')).CanaisPage }),
+        },
         ...areaRoutes,
         discussoesRoute,
         parceirosRoute,
@@ -245,9 +250,10 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 
 /**
  * The app as published (decisions, 2026-12-08, 2026-12-10, 2026-12-14 and 2026-12-18, and
- * docs/decisions/2026-12-23-community.md): sign-in, the home page, «Perfil», Discussões, Diários,
- * Comunidade, Parceiros, «Gestão» and «Dados» for admins, and in the menu «Início», «Discussões»,
- * «Diários», «Comunidade» and «Parceiros» as links and every other area "Em breve". No
+ * docs/decisions/2026-12-23-community.md and 2026-12-28-voice-channels.md): sign-in, the home
+ * page, «Perfil», Discussões, Diários, Comunidade, Parceiros, Canais, «Gestão» and «Dados» for
+ * admins, and in the menu «Início», «Discussões», «Diários», «Comunidade», «Parceiros» and
+ * «Canais» as links and every other area "Em breve". No
  * Academia OG and no live class route.
  */
 export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);

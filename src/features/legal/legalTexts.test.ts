@@ -20,7 +20,7 @@ describe('the legal texts', () => {
   it('carry the versions og-lab-be pins (contracts/profile/v1, reading 14)', () => {
     expect(legalVersions.termsVersion).toBe(legalDefault.body.legal.termsVersion);
     expect(legalVersions.privacyVersion).toBe(legalDefault.body.legal.privacyVersion);
-    expect(privacyNotice(unset).versionLabel).toBe('22/12/2026');
+    expect(privacyNotice(unset).versionLabel).toBe('28/12/2026');
     expect(termsOfUse(unset).versionLabel).toBe('22/12/2026');
   });
 

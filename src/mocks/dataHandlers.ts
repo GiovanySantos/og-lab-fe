@@ -30,6 +30,8 @@ import summaryDefault from '../../contracts/data/v1/summary.default.json';
 import summaryEmpty from '../../contracts/data/v1/summary.empty.json';
 import unavailable from '../../contracts/data/v1/unavailable.json';
 import usageDefault from '../../contracts/data/v1/usage.default.json';
+import voiceDefault from '../../contracts/data/v1/voice.default.json';
+import voiceEmpty from '../../contracts/data/v1/voice.empty.json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { isMockAdmin } from './mockDirectory';
 import { refuseBySecondFactor } from './secondFactorGate';
@@ -143,6 +145,10 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       const { env, range } = query(request);
       const base = (empty ? storageEmpty : storageDefault).body.storage;
       return HttpResponse.json({ storage: { ...base, env, range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/health/voice', on((request) => {
+      const base = (empty ? voiceEmpty : voiceDefault).body.voice;
+      return HttpResponse.json({ voice: { ...base, env: query(request).env } }, { headers: noStore });
     })),
     // «Insights»: the default fixtures, or the quiet ones for `empty` (the journey hidden), with the period asked for.
     http.get('/admin/data/insights/community', on((request) => {
