@@ -17,6 +17,7 @@ import { discussionsHandlers, readDiscussionWriteScenario, readDiscussionsScenar
 import { partnersHandlers, readPartnerWriteScenario, readPartnersScenario } from './partnersHandlers';
 import { publicDiariesHandlers, readPublicDiariesScenario } from './publicDiariesHandlers';
 import { roomHandlers } from './roomHandlers';
+import { readVoiceScenario, voiceHandlers } from './voiceHandlers';
 import { homeHandlers, readNoticesScenario, readRulesScenario } from './homeHandlers';
 import { liveHandlers, readLiveJoinScenario } from './liveHandlers';
 import { mediaHandlers } from './mediaHandlers';
@@ -34,11 +35,11 @@ import {
 export type DevApiMode = 'mock' | 'be';
 
 /**
- * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, media, home, diaries, discussions, community, partners and creators' rooms mocks
+ * The development server's handlers. With `mock`, the session, staff, access, academy, live, profile, media, home, diaries, discussions, community, partners, creators' rooms and voice mocks
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners` and `partnerWrites` parameters then have
+ * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners`, `partnerWrites` and `voice` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`); against og-lab-be, its own test secret key
  * must pair with it.
@@ -104,6 +105,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
       writes: readPartnerWriteScenario(params.get('partnerWrites')),
       session,
     }),
+    ...voiceHandlers({ voice: readVoiceScenario(params.get('voice')), session }),
     // The creators' rooms share Parceiros' scenarios (`contracts/creator-rooms/v1/`).
     ...roomHandlers({
       partners: readPartnersScenario(params.get('partners')),

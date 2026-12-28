@@ -144,6 +144,7 @@ describe('the hosting headers audit (dist/_headers)', () => {
   it.each([
     ['Trusted Types', "; require-trusted-types-for 'script'; trusted-types 'none'", '', 'that enforces Trusted Types'],
     ['the camera off', 'camera=(), ', '', 'does not turn camera off'],
+    ['the microphone kept to the app', 'microphone=(self)', 'microphone=*', 'does not keep microphone to the app itself'],
     ['DENY', 'X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN', 'no X-Frame-Options with "DENY"'],
     ['no referrer', 'Referrer-Policy: no-referrer', 'Referrer-Policy: origin', 'no Referrer-Policy with "no-referrer"'],
     ['no-store on /definir-senha', '/definir-senha\n  Cache-Control: no-store', '/definir-senha\n  Cache-Control: max-age=60', 'no Cache-Control with "no-store" for /definir-senha'],

@@ -9,8 +9,11 @@ import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import type { SessionState, SignedOutReason } from '../features/auth/sessionState';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
+import { VoiceDevicesContext } from '../features/canais/room/voiceDevicesContext';
+import type { VoiceDevices } from '../features/canais/room/voiceConnection';
 import { MeetingClientContext } from '../features/live/meetingClientContext';
 import { connectSession } from '../lib/session';
+import { fakeDevices } from './fakeVoiceDevices';
 import { createFakeAuthClient, testAdmin, testUser } from './testAuthClient';
 
 interface RenderRouteOptions {
@@ -24,6 +27,8 @@ interface RenderRouteOptions {
   readonly startReason?: SignedOutReason;
   /** The live page's meeting client; none by default, like an app without a room origin. */
   readonly meetingClient?: MeetingClientFactory | null;
+  /** The browser's side of «Canais»: stand-ins by default, so no test opens a real socket. */
+  readonly voiceDevices?: VoiceDevices;
   /** The route table: the published app's by default. */
   readonly routeTable?: RouteObject[];
 }
@@ -55,8 +60,10 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
     <QueryClientProvider client={queryClient}>
       <AuthProvider client={authClient} startReason={startReason} initialState={initialState}>
         <MeetingClientContext value={meetingClient}>
-          <RouterProvider router={router} />
-          <ErrorToastHost />
+          <VoiceDevicesContext value={options.voiceDevices ?? fakeDevices()}>
+            <RouterProvider router={router} />
+            <ErrorToastHost />
+          </VoiceDevicesContext>
         </MeetingClientContext>
       </AuthProvider>
     </QueryClientProvider>,

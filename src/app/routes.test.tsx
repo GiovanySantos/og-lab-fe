@@ -58,7 +58,7 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade» and «Parceiros», and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade», «Parceiros» and «Canais», and shows every other area as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
@@ -69,13 +69,15 @@ describe('the published app, signed in', () => {
     const diaries = within(navigation).getByRole('link', { name: 'Diários' });
     const community = within(navigation).getByRole('link', { name: 'Comunidade' });
     const partners = within(navigation).getByRole('link', { name: 'Parceiros' });
-    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros'];
+    const channels = within(navigation).getByRole('link', { name: 'Canais' });
+    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais'];
 
     expect(items.map((item) => item.textContent)).toEqual(
       menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 5);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 6);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners, channels]);
+    expect(channels).toHaveAttribute('href', '/canais');
     expect(discussions).toHaveAttribute('href', '/discussoes');
     expect(diaries).toHaveAttribute('href', '/diarios');
     expect(community).toHaveAttribute('href', '/comunidade');

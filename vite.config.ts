@@ -29,10 +29,10 @@ export const apiProxyKey = apiPathPattern;
 
 /**
  * The browser sees one origin: the backend gets the request as sent, with the app's own
- * `Origin` (`changeOrigin: false`) and no `X-Forwarded-*` header (`xfwd: false`).
+ * `Origin` (`changeOrigin: false`) and no `X-Forwarded-*` header (`xfwd: false`); `ws` carries the voice room's socket.
  */
 export const apiProxy: Record<string, ProxyOptions> = {
-  [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false },
+  [apiProxyKey]: { target: devApiTarget, changeOrigin: false, xfwd: false, ws: true },
 };
 
 /** Font files are never inlined as `data:` URLs, which the CSP's `font-src 'self'` refuses. */

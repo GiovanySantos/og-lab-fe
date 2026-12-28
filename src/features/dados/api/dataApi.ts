@@ -10,6 +10,7 @@ import {
   parseRoutes,
   parseSummary,
   parseStorage,
+  parseVoice,
   parseUsage,
 } from './dataContract';
 import {
@@ -34,6 +35,7 @@ export const dataPaths = {
   availability: (range: HealthRange) => `${health}/availability?range=${range}`,
   usage: `${health}/usage`,
   storage: (env: HealthEnvironment, range: HealthRange) => `${health}/storage?env=${env}&range=${range}`,
+  voice: (env: HealthEnvironment) => `${health}/voice?env=${env}`,
 } as const;
 
 /** Under `['admin', 'data']`, so «Atualizar» reads every answer of the screen again at once. */
@@ -46,6 +48,7 @@ export const dataKeys = {
   availability: (range: HealthRange) => ['admin', 'data', 'availability', range] as const,
   usage: ['admin', 'data', 'usage'] as const,
   storage: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'storage', env, range] as const,
+  voice: (env: HealthEnvironment) => ['admin', 'data', 'voice', env] as const,
 };
 
 /**
@@ -114,6 +117,15 @@ export function useStorage(env: HealthEnvironment, range: HealthRange) {
   return useQuery({
     queryKey: dataKeys.storage(env, range),
     queryFn: ({ signal }) => requestJson('GET', dataPaths.storage(env, range), { parse: parseStorage, signal }),
+    ...freshness,
+  });
+}
+
+/** «Canais de voz»: the SFU app's month and `env`'s rooms now. */
+export function useVoiceUsage(env: HealthEnvironment) {
+  return useQuery({
+    queryKey: dataKeys.voice(env),
+    queryFn: ({ signal }) => requestJson('GET', dataPaths.voice(env), { parse: parseVoice, signal }),
     ...freshness,
   });
 }

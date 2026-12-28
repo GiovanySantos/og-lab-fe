@@ -275,9 +275,24 @@ describe('the hosting Worker', () => {
     expect(response.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
     expect(response.headers.get('Permissions-Policy')).toBe(
-      'camera=(), microphone=(), geolocation=(), display-capture=(), payment=(), usb=()',
+      'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=()',
     );
     expect(response.headers.has('Cross-Origin-Embedder-Policy')).toBe(false);
+  });
+
+  it('hands the voice room’s 101 back untouched, so the socket reaches the browser', async () => {
+    const upgrade = new Response(null, { status: 200 });
+
+    // Node's Response refuses a 101; the Workers runtime makes one for a WebSocket.
+    Object.defineProperty(upgrade, 'status', { value: 101 });
+
+    const { binding, received } = recordingBinding(() => upgrade);
+    const request = new Request(`${origin}/voice/socket?channel=boteco&ticket=x`, { headers: { Upgrade: 'websocket' } });
+    const response = await handleRequest(request, betaEnv(binding));
+
+    expect(response).toBe(upgrade);
+    expect(onlyRequest(received).headers.get('Upgrade')).toBe('websocket');
+    expect(onlyRequest(received).headers.get('x-env-id')).toBe('beta');
   });
 
   it('adds Cache-Control: no-store when og-lab-be sets none', async () => {

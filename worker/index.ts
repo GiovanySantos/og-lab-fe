@@ -273,7 +273,11 @@ export async function handleRequest(request: Request, env: Env): Promise<Respons
   }
 
   try {
-    return withSecurityHeaders(await api.fetch(forwardedRequest(request, envId)), pathname);
+    const response = await api.fetch(forwardedRequest(request, envId));
+
+    // The voice room's socket (contracts/voice/v1, readings chosen 9): the 101 carries the
+    // WebSocket itself, which a copy of the response would lose, so it goes back untouched.
+    return response.status === 101 ? response : withSecurityHeaders(response, pathname);
   } catch {
     return failure(502, pathname);
   }

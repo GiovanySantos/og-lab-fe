@@ -5,6 +5,8 @@ import {
   formatBytes,
   formatCount,
   formatDecimal,
+  formatDollars,
+  formatGigabytes,
   formatMs,
   formatShare,
   fullSeries,
@@ -30,6 +32,14 @@ describe('the data screen’s formats', () => {
     expect(formatBytes(1_288_490_188)).toBe('1,2 GB');
     expect(formatBytes(10_737_418_240)).toBe('10 GB');
     expect(formatBytes(5 * 1024 ** 5)).toBe('5.120 TB');
+  });
+
+  it('writes the voice channels’ audio in decimal gigabytes and its cost in dollars', () => {
+    expect(formatGigabytes(412_000_000_000)).toBe('412 GB');
+    expect(formatGigabytes(1_244_000_000_000)).toBe('1.244 GB');
+    expect(formatGigabytes(400_000_000)).toBe('0,4 GB');
+    expect(formatDollars(12.2)).toBe('US$ 12,20');
+    expect(formatDollars(0)).toBe('US$ 0,00');
   });
 
   it('names targets and buckets', () => {

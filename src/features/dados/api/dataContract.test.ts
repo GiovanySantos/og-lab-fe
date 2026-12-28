@@ -17,6 +17,8 @@ import summaryDefault from '../../../../contracts/data/v1/summary.default.json';
 import summaryEmpty from '../../../../contracts/data/v1/summary.empty.json';
 import unavailable from '../../../../contracts/data/v1/unavailable.json';
 import usageDefault from '../../../../contracts/data/v1/usage.default.json';
+import voiceDefault from '../../../../contracts/data/v1/voice.default.json';
+import voiceEmpty from '../../../../contracts/data/v1/voice.empty.json';
 import { HttpError, NetworkError } from '../../../lib/httpErrors';
 import {
   DataContractError,
@@ -30,9 +32,11 @@ import {
   parseErrors,
   parseRoutes,
   parseStorage,
+  parseVoice,
   parseSummary,
   parseUsage,
   storageNeedsAttention,
+  voiceNeedsAttention,
 } from './dataContract';
 
 const refusal = (fixture: { readonly status: number; readonly body: { readonly error: string } }) =>
@@ -119,6 +123,26 @@ describe('contracts/data/v1', () => {
     expect(() => parseClientErrors({ clientErrors: { ...body, groups: [{ ...group, page: '' }] } })).toThrow(DataContractError);
     expect(() => parseClientErrors({ clientErrors: { ...body, range: '1y' } })).toThrow(DataContractError);
     expect(() => parseClientErrors({ errors: body })).toThrow(DataContractError);
+  });
+
+  it('reads the voice channels’ month, and warns at 80 % of the free audio or a forecast past it', () => {
+    const voice = parseVoice(voiceDefault.body);
+    expect(voice).toEqual(voiceDefault.body.voice);
+    expect(voiceNeedsAttention(voice)).toBe(false);
+
+    const quiet = parseVoice(voiceEmpty.body);
+    expect(quiet.rooms).toEqual({ open: 0, people: 0, micsOn: 0 });
+    expect(voiceNeedsAttention(quiet)).toBe(false);
+
+    expect(voiceNeedsAttention({ ...quiet, egressBytes: { used: 800_000_000_000, limit: 1_000_000_000_000 } })).toBe(true);
+    expect(voiceNeedsAttention({ ...quiet, forecastBytes: 1_000_000_000_001 })).toBe(true);
+
+    const cost = (costUsd: unknown) => ({ voice: { ...voiceDefault.body.voice, costUsd } });
+    expect(() => parseVoice(cost({ month: -1, forecast: 0 }))).toThrow();
+    expect(() => parseVoice(cost({ month: 0, forecast: Number.POSITIVE_INFINITY }))).toThrow();
+    expect(() => parseVoice(cost({ month: '1', forecast: 0 }))).toThrow();
+    expect(() => parseVoice({ voice: { ...voiceDefault.body.voice, rooms: { open: 1, people: 1 } } })).toThrow();
+    expect(() => parseVoice({ voice: voiceDefault.body.voice, more: 1 })).toThrow();
   });
 
   it('reads the image storage, and warns at 80 % of an allowance, a failed operation or a stopped removal', () => {
