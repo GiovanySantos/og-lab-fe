@@ -23,6 +23,7 @@ import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
 import discussionMessagesDefault from '../../contracts/discussions/v1/messages.default.json';
 import communityMessagesDefault from '../../contracts/community/v1/messages.default.json';
 import roomMessagesDefault from '../../contracts/creator-rooms/v1/messages.default.json';
+import betaTriageReport from '../../contracts/beta/v1/triage-report.default.json';
 import { mockPhotoLandscape, mockPhotoPortraitA, mockPhotoPortraitB } from './mockPhotos';
 import { type SessionScenario, bearerToken, fixtureResponse, mockAccountOf } from './sessionHandlers';
 
@@ -80,7 +81,7 @@ interface KeptImage {
 
 /**
  * The images of the fixtures' messages, the diaries', the discussions', Comunidade's and the
- * creators' rooms' (diaries v1, readings chosen 19; discussions v1, 15; community v1, 8; creator
+ * creators' rooms', and the beta report's (diaries v1, readings chosen 19; discussions v1, 15; community v1, 8; creator
  * rooms v1, 9).
  */
 const fixtureImages: readonly ({ readonly id: string; readonly width: number; readonly height: number } | null)[] = [
@@ -88,6 +89,8 @@ const fixtureImages: readonly ({ readonly id: string; readonly width: number; re
   ...discussionMessagesDefault.body.messages.map((message) => message.image),
   ...communityMessagesDefault.body.messages.map((message) => message.image),
   ...roomMessagesDefault.body.messages.map((message) => message.image),
+  // The closed beta's report image, which «Bugs» shows the admins (beta v1, «Triage»).
+  { id: betaTriageReport.body.report.imageId, width: 390, height: 844 },
 ];
 
 /** The fixtures' message images answer a drawing of their shape, portrait or landscape. */

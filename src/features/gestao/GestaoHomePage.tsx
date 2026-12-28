@@ -9,6 +9,7 @@ import { useSession } from '../auth/useSession';
 import { useMediaSpace } from '../media/api/mediaApi';
 import { useAccountsPage, useAdminLiveClasses, useAdminMe, useRoles } from './api/adminApi';
 import type { AdminRole } from './api/adminContract';
+import { BugsTile } from './home/BugsTile';
 import { LiveClassesTile } from './home/LiveClassesTile';
 import { MediaSpaceDialog } from './home/MediaSpaceDialog';
 import { MediaSpaceTile } from './home/MediaSpaceTile';
@@ -34,7 +35,7 @@ type PanelDialog =
 /**
  * `/gestao`, the panel (owner, 2026-12-11, proposal P1 «Painel com resumo»): a 12-column mosaic
  * with no visible title (the h1 «Gestão» is for screen readers). On the left «Pessoas» (seven
- * columns) over «Imagens e vídeos»; on the right, top to bottom, «Denúncias», «Cargos» and «Aulas
+ * columns) over «Imagens e vídeos» (four) and «Bugs» (three, 2026-12-28); on the right, top to bottom, «Denúncias», «Cargos» and «Aulas
  * ao vivo». From `md` the grid is exactly the height left under the banner, level with the side
  * menu, and the page never scrolls: the people's rows and the classes scroll inside their
  * tiles. On a phone the tiles stack, «Denúncias» first. Every action opens a dialog over the
@@ -131,8 +132,9 @@ function GestaoHome() {
           onReview={() => {
             setDialog({ kind: 'mediaSpace' });
           }}
-          className={`md:col-span-7 md:col-start-1 md:row-start-4 ${tileFit}`}
+          className={`md:col-span-4 md:col-start-1 md:row-start-4 ${tileFit}`}
         />
+        <BugsTile className={`md:col-span-3 md:col-start-5 md:row-start-4 ${tileFit}`} />
       </div>
       {(dialog?.kind === 'create' || dialog?.kind === 'person') && roles.data !== undefined && (
         <PeopleDialogs

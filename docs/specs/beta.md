@@ -38,6 +38,10 @@ A report og-lab-be could not take (no answer, 429, 5xx) is kept in `localStorage
 
 The hosting Worker answers `GET /app-config/beta` with `{ "closedBeta": boolean }` from its `CLOSED_BETA` variable: on unless it reads `off` ([infra.md](../infra.md)). Until that answer arrives, or when it cannot be read, the strip and the tab show.
 
+## Triage in «Gestão» › «Bugs»
+
+The admins read the reports in «Gestão» › «Bugs» (`src/features/gestao/bugs/`, `contracts/beta/v1/` «Triage», [docs/decisions/2026-12-28-bug-triage.md](../decisions/2026-12-28-bug-triage.md)) and link each one to a problem, the cause, or dismiss it. It is never a conversation: nothing there writes to the tester. The panel's «Bugs» tile and the counter beside «Gestão» in the menu (`useUntriagedBugCount()`) are the only notice the team gets of a new report.
+
 ## Development
 
-`?beta=off` hides both; `?betaReports=down` answers 503, so a report goes to the outbox (README, mock scenarios).
+`?beta=off` hides both; `?betaReports=down` answers 503, so a report goes to the outbox; `?betaTriage=empty|error|forbidden` sets «Bugs» (README, mock scenarios).

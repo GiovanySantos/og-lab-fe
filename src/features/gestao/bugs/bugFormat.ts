@@ -1,0 +1,41 @@
+import { formatReportInstant } from '../reports/reportFormat';
+import { type TriagedReport, blockedLabel, kindLabel } from './bugsContract';
+
+export { formatReportInstant as formatBugInstant };
+
+/** A step's time after the first step kept: «+0:08», «+6:07», «+1:02:05». */
+export function formatStepAt(at: number): string {
+  const seconds = Math.floor(at / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, '0');
+
+  return hours > 0 ? `+${String(hours)}:${String(minutes).padStart(2, '0')}:${rest}` : `+${String(minutes)}:${rest}`;
+}
+
+/** «R-0042 · Algo quebrou · travou». */
+export function reportHeadline(report: TriagedReport): string {
+  const blocked = blockedLabel(report.blocked);
+  return [report.reference, kindLabel(report.kind), ...(blocked === null ? [] : [blocked])].join(' · ');
+}
+
+/** «@daniel · /diarios/…» or «sem conta · /entrar». */
+export function reportByline(report: TriagedReport): string {
+  const who = report.nickname !== null ? `@${report.nickname}` : report.withAccount ? 'com conta' : 'sem conta';
+  return `${who} · ${report.page}`;
+}
+
+/** «1 relato parecido», «6 relatos parecidos». */
+export function similarLabel(count: number): string {
+  return count === 1 ? '1 relato parecido' : `${String(count)} relatos parecidos`;
+}
+
+/** «1 relato», «7 relatos». */
+export function reportsLabel(count: number): string {
+  return count === 1 ? '1 relato' : `${String(count)} relatos`;
+}
+
+/** «1 relato sem problema», «5 relatos sem problema». */
+export function untriagedLabel(count: number): string {
+  return count === 1 ? '1 relato sem problema' : `${String(count)} relatos sem problema`;
+}

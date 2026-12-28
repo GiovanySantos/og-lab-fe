@@ -23,6 +23,8 @@ import { AccountMenu } from './shell/AccountMenu';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 
+const bugReportsPage = async () => ({ Component: (await import('../features/gestao/bugs/BugReportsPage')).BugReportsPage });
+
 /** «Gestão», for admins only; anyone else gets the not-found page, with no request. */
 const gestaoRoute: RouteObject = {
   path: 'gestao',
@@ -48,6 +50,18 @@ const gestaoRoute: RouteObject = {
         {
           path: 'pessoas',
           lazy: async () => ({ Component: (await import('../features/gestao/people/PeoplePage')).PeoplePage }),
+        },
+        {
+          // «Bugs» (2026-12-28): the reports at `bugs` and `bugs/relatos/:reportId`, the problems below.
+          path: 'bugs',
+          children: [
+            {
+              path: 'problemas/:problemId?',
+              lazy: async () => ({ Component: (await import('../features/gestao/bugs/ProblemsPage')).ProblemsPage }),
+            },
+            { index: true, lazy: bugReportsPage },
+            { path: 'relatos/:reportId', lazy: bugReportsPage },
+          ],
         },
       ],
     },

@@ -1,0 +1,308 @@
+import { useMutation } from '@tanstack/react-query';
+import { type ReactNode, useId, useState } from 'react';
+
+import { Button } from '../../../components/Button';
+import { Tile } from '../../../components/Tile';
+import { failedTitle, showErrorToast } from '../../../components/errorToast';
+import { BodyState, DiaryHeader } from '../../diarios/diaryParts';
+import { DiaryIcon } from '../../diarios/diaryIcons';
+import { useImageUrl } from '../../media/api/mediaApi';
+import { noStaffAccessMessage } from '../api/adminErrors';
+import { type BugView, bugViewPath, problemPath } from '../gestaoPaths';
+import { TextLink } from '../../../components/TextLink';
+import { formatBugInstant, formatStepAt, reportHeadline, similarLabel } from './bugFormat';
+import { bugsApi, useOpenedReport } from './bugsApi';
+import { type OpenedReport, type Problem, type ProblemRef, type ReportTriage, isBugRefusal } from './bugsContract';
+import { bugWriteMessage } from './problemRules';
+import { LinkProblemDialog, NewProblemDialog } from './triageDialogs';
+
+interface BugReportDetailProps {
+  readonly reportId: string | undefined;
+  readonly view: BugView;
+  /** The view's list is being read, and nothing is open yet. */
+  readonly listLoading: boolean;
+  /** Below `md` the report is a screen of its own, with «Relatos» to go back. */
+  readonly standalone: boolean;
+  /** After a triage: the lists read again and the toast says what changed. */
+  readonly onTriaged: (report: OpenedReport, message: string) => void;
+  /** A refusal that means the report is gone: the lists read again. */
+  readonly onGone: () => void;
+  readonly className?: string;
+}
+
+/** The fixed note of every report (owner, 2026-12-28): a report is only a report. */
+export const reportOnlyNote = 'Relato é só relato: não abre conversa e ninguém responde a quem enviou. Apagado em 180 dias.';
+
+/**
+ * An opened report: what the tester wrote and the image they attached, where it happened (the
+ * page, the fingerprint, the app's version), the device, the last steps the app kept (the bad ones
+ * marked), the account as the server read it, and the triage: the problem it is linked to, or the
+ * suggestion of the reports with the same fingerprint, «Ligar a outro problema», «Criar problema
+ * novo» and «Descartar». Nothing here writes to the tester.
+ */
+export function BugReportDetail({ reportId, view, listLoading, standalone, onTriaged, onGone, className = '' }: BugReportDetailProps) {
+  const titleId = useId();
+  const opened = useOpenedReport(reportId);
+  const back = standalone ? { to: bugViewPath(view), label: 'Relatos' } : undefined;
+  const report = opened.data;
+
+  return (
+    <Tile tone="dark" labelledBy={titleId} className={`overflow-hidden ${className}`}>
+      {report !== undefined ? (
+        <LoadedReport key={report.id} report={report} titleId={titleId} back={back} onTriaged={onTriaged} onGone={onGone} />
+      ) : (
+        <>
+          <DiaryHeader titleId={titleId} title="Relato" back={back} />
+          {reportId === undefined && !listLoading ? (
+            <BodyState icon={<DiaryIcon name="flag" />} title="Nada para triar." hint="Escolha um relato na lista." />
+          ) : opened.isError ? (
+            isBugRefusal(opened.error, 'notFound') ? (
+              <BodyState role="alert" icon={<DiaryIcon name="alert" />} title="Este relato não existe mais." hint="Ele pode ter sido apagado depois de 180 dias." />
+            ) : isBugRefusal(opened.error, 'forbidden') ? (
+              <BodyState role="alert" icon={<DiaryIcon name="alert" />} title={noStaffAccessMessage} />
+            ) : (
+              <BodyState role="alert" icon={<DiaryIcon name="alert" />} title="Não foi possível abrir o relato." hint="Tente de novo em alguns segundos.">
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    void opened.refetch();
+                  }}
+                >
+                  Tentar novamente
+                </Button>
+              </BodyState>
+            )
+          ) : (
+            <BodyState role="status" icon={<DiaryIcon name="flag" />} title="Carregando relato…" />
+          )}
+        </>
+      )}
+    </Tile>
+  );
+}
+
+interface LoadedReportProps {
+  readonly report: OpenedReport;
+  readonly titleId: string;
+  readonly back: { readonly to: string; readonly label: string } | undefined;
+  readonly onTriaged: (report: OpenedReport, message: string) => void;
+  readonly onGone: () => void;
+}
+
+function LoadedReport({ report, titleId, back, onTriaged, onGone }: LoadedReportProps) {
+  const [dialog, setDialog] = useState<'link' | 'create' | null>(null);
+  const close = () => {
+    setDialog(null);
+  };
+  const linkedMessage = (linked: OpenedReport) => `${linked.reference} ligado a ${linked.problem?.reference ?? 'um problema'}.`;
+
+  return (
+    <>
+      <DiaryHeader titleId={titleId} title={reportHeadline(report)} back={back} />
+      <div className="flex flex-col gap-5 md:min-h-0 md:flex-1 md:scroll-inside md:pr-1">
+        <p className="text-sm">
+          <time dateTime={report.createdAt}>{formatBugInstant(report.createdAt)}</time>
+        </p>
+        <p className="whitespace-pre-line wrap-anywhere">{report.text}</p>
+        {report.imageId !== null && <ReportImage id={report.imageId} reference={report.reference} />}
+        <Facts title="Onde">
+          <Fact label="Página">{report.page}</Fact>
+          <Fact label="Impressão digital">{report.fingerprint}</Fact>
+          <Fact label="Versão do app">{report.context.appVersion}</Fact>
+        </Facts>
+        {report.context.device.length > 0 && (
+          <Facts title="Aparelho">
+            {report.context.device.map((fact) => (
+              <Fact key={fact.label} label={fact.label}>
+                {fact.value}
+              </Fact>
+            ))}
+          </Facts>
+        )}
+        <section aria-label="Últimos passos" className="flex flex-col gap-2">
+          <h3 className="font-bold">Últimos passos</h3>
+          {report.context.steps.length === 0 ? (
+            <p className="text-sm">O app não guardou nenhum passo.</p>
+          ) : (
+            <ol className="flex flex-col gap-1 font-mono text-sm">
+              {report.context.steps.map((step, index) => (
+                <li key={index} className={`flex gap-3 rounded-lg px-2 py-1 ${step.bad ? 'bg-alert-surface/60 font-semibold' : ''}`}>
+                  <span className="w-16 flex-none">{formatStepAt(step.at)}</span>
+                  <span className="min-w-0 wrap-anywhere">
+                    {step.text}
+                    {step.bad && <span className="sr-only"> (falhou)</span>}
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+        <Facts title="Conta">
+          {report.account === null ? (
+            <Fact label="Quem">Enviado sem conta</Fact>
+          ) : (
+            <>
+              <Fact label="Apelido">@{report.account.nickname}</Fact>
+              <Fact label="Cargos">{report.account.roles.length === 0 ? 'Nenhum' : report.account.roles.join(', ')}</Fact>
+              <Fact label="Sessão aberta em">{formatBugInstant(report.account.sessionStartedAt)}</Fact>
+            </>
+          )}
+        </Facts>
+        <TriagePanel report={report} onTriaged={onTriaged} onGone={onGone} onLinkOther={() => { setDialog('link'); }} onCreate={() => { setDialog('create'); }} />
+        <p className="text-sm text-green-gray">{reportOnlyNote}</p>
+      </div>
+      {dialog === 'link' && (
+        <LinkProblemDialog
+          report={report}
+          onCancel={close}
+          onLinked={(linked) => {
+            close();
+            onTriaged(linked, linkedMessage(linked));
+          }}
+        />
+      )}
+      {dialog === 'create' && (
+        <NewProblemDialog
+          report={report}
+          onCancel={close}
+          onCreated={(problem: Problem, linked) => {
+            close();
+            onTriaged(
+              linked ?? report,
+              linked === undefined ? `${problem.reference} criado. Ligue ${report.reference} a ele de novo.` : `${problem.reference} criado e ${report.reference} ligado a ele.`,
+            );
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+function ReportImage({ id, reference }: { readonly id: string; readonly reference: string }) {
+  const url = useImageUrl(id);
+
+  return url === null ? (
+    <p className="text-sm">Carregando a imagem anexada…</p>
+  ) : (
+    <img src={url} alt={`Imagem anexada ao ${reference}`} className="max-h-96 max-w-full self-start rounded-[1.375rem] object-contain" />
+  );
+}
+
+function Facts({ title, children }: { readonly title: string; readonly children: ReactNode }) {
+  return (
+    <section aria-label={title} className="flex flex-col gap-2">
+      <h3 className="font-bold">{title}</h3>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">{children}</dl>
+    </section>
+  );
+}
+
+function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
+  return (
+    <>
+      <dt className="font-semibold">{label}</dt>
+      <dd className="wrap-anywhere">{children}</dd>
+    </>
+  );
+}
+
+interface TriagePanelProps {
+  readonly report: OpenedReport;
+  readonly onTriaged: (report: OpenedReport, message: string) => void;
+  readonly onGone: () => void;
+  readonly onLinkOther: () => void;
+  readonly onCreate: () => void;
+}
+
+function problemLink(problem: ProblemRef) {
+  return <TextLink to={problemPath(problem.id)}>{`${problem.reference} · ${problem.title}`}</TextLink>;
+}
+
+/**
+ * Where the triage put the report, and what can move it: a linked report can be unlinked, a
+ * dismissed one brought back; an untriaged one offers the suggestion first. A refusal is the
+ * error toast; a report gone reads the lists again.
+ */
+function TriagePanel({ report, onTriaged, onGone, onLinkOther, onCreate }: TriagePanelProps) {
+  const triage = useMutation({
+    mutationFn: (to: ReportTriage) => bugsApi.triage(report.id, to),
+    onSuccess: (triaged, to) => {
+      onTriaged(
+        triaged,
+        to.to === 'dismissed'
+          ? `${triaged.reference} descartado.`
+          : to.to === 'untriaged'
+            ? `${triaged.reference} voltou para «Sem problema».`
+            : `${triaged.reference} ligado a ${triaged.problem?.reference ?? 'um problema'}.`,
+      );
+    },
+    onError: (error) => {
+      showErrorToast({ title: failedTitle, detail: bugWriteMessage(error) });
+      if (isBugRefusal(error, 'notFound')) {
+        onGone();
+      }
+    },
+  });
+  const run = (to: ReportTriage) => {
+    if (!triage.isPending) {
+      triage.mutate(to);
+    }
+  };
+  const busyLabel = (label: string, kind: ReportTriage['to'], pendingText: string) =>
+    triage.isPending && triage.variables.to === kind ? pendingText : label;
+
+  return (
+    <section aria-label="Triagem" className="flex flex-col gap-3 rounded-[1.375rem] bg-plant-black/28 p-4">
+      <h3 className="font-bold">Triagem</h3>
+      {report.problem !== null ? (
+        <>
+          <p>Ligado a {problemLink(report.problem)}.</p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="secondary" onClick={onLinkOther}>
+              Ligar a outro problema
+            </Button>
+            <Button variant="secondary" onClick={() => { run({ to: 'untriaged' }); }}>
+              {busyLabel('Desligar', 'untriaged', 'Desligando…')}
+            </Button>
+          </div>
+        </>
+      ) : report.dismissed ? (
+        <>
+          <p>Descartado: não é bug, ou repete outro relato.</p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button variant="secondary" onClick={() => { run({ to: 'untriaged' }); }}>
+              {busyLabel('Voltar para «Sem problema»', 'untriaged', 'Voltando…')}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          {report.suggestion !== null ? (
+            <p>
+              {report.similarCount > 0 ? `${similarLabel(report.similarCount)} com a mesma impressão digital, ligados a ` : 'Mesma impressão digital de '}
+              {problemLink(report.suggestion)}.
+            </p>
+          ) : (
+            <p>{report.similarCount > 0 ? `${similarLabel(report.similarCount)}, ainda sem problema.` : 'Nenhum relato parecido ligado a um problema.'}</p>
+          )}
+          <div className="flex flex-wrap gap-2.5">
+            {report.suggestion !== null && (
+              <Button onClick={() => { run({ to: 'problem', problemId: report.suggestion?.id ?? '' }); }}>
+                {busyLabel(`Ligar a ${report.suggestion.reference}`, 'problem', 'Ligando…')}
+              </Button>
+            )}
+            <Button variant="secondary" onClick={onLinkOther}>
+              {report.suggestion !== null ? 'Ligar a outro problema' : 'Ligar a um problema'}
+            </Button>
+            <Button variant="secondary" onClick={onCreate}>
+              Criar problema novo
+            </Button>
+            <Button variant="secondary" onClick={() => { run({ to: 'dismissed' }); }}>
+              {busyLabel('Descartar', 'dismissed', 'Descartando…')}
+            </Button>
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
