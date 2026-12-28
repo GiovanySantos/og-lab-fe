@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router';
 
 import { PageTitle } from '../../components/PageTitle';
 import { ToastProvider } from '../../components/Toast';
+import { usePhoneFullScreen } from '../../lib/phoneFullScreen';
 import { useDebouncedSearch } from '../../lib/useDebounced';
 import { useMediaQuery } from '../../lib/useMediaQuery';
 import { type DiaryScope, listedDiaries, useDiary, useDiaryList } from './api/diariesApi';
@@ -19,8 +20,8 @@ const wideQuery = '(min-width: 48rem)';
  * Diários (docs/specs/diaries.md; layout approved by the owner on 2026-12-11): from `md` the list
  * (five columns) and the open diary (seven) side by side, as tall as the window, with no page
  * scroll; `/diarios` opens the list's first diary there. Below `md` the list and the diary are
- * separate screens, `/diarios` and `/diarios/:id`, and the diary takes the window's height
- * between the banner and the menu bar, its feed scrolling inside it.
+ * separate screens, `/diarios` and `/diarios/:id`, and the open diary holds the whole window,
+ * over the shell's bars (owner, 2026-12-28), its feed scrolling inside it.
  */
 export function DiariesPage() {
   const { id } = useParams();
@@ -45,6 +46,7 @@ export function DiariesPage() {
   const title = id !== undefined && open.data !== undefined ? `${open.data.title} · Diários · OGLAB` : 'Diários · OGLAB';
   const showList = wide || id === undefined;
   const showDiary = wide || id !== undefined;
+  usePhoneFullScreen(!wide && id !== undefined);
 
   return (
     <ToastProvider>
@@ -52,11 +54,7 @@ export function DiariesPage() {
       <PageTitle className="sr-only" focusPath={wide ? diariesPath : (id ?? diariesPath)}>
         Diários
       </PageTitle>
-      {/* Below `md` the diary alone fills the window down to the menu bar: it takes back the room
-          `main` keeps under a page that scrolls. */}
-      <div
-        className={`mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] ${showList ? '' : 'max-md:-mb-16'}`}
-      >
+      <div className="mt-1 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)]">
         {showList && (
           <DiaryList
             scope={scope}
@@ -79,7 +77,7 @@ export function DiariesPage() {
             onDeleted={() => {
               void navigate(diariesPath, { replace: true });
             }}
-            className="[--diary-chrome:12rem] max-md:h-[calc(100dvh-var(--beta-h,0px)-var(--diary-chrome))] sm:[--diary-chrome:12.5rem] md:col-span-7 md:min-h-0"
+            className="md:col-span-7 md:min-h-0"
           />
         )}
       </div>

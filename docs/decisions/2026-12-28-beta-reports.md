@@ -8,3 +8,5 @@ Decided by: the owner («Estamos chegando na reta final e quase abrindo a app pa
 - **One image**, chosen or pasted, no video, for a signed-in member, through media v1, so og-lab-be strips its metadata.
 - **Retention**: 180 days ([2026-12-28-privacy-notice-for-beta-reports.md](2026-12-28-privacy-notice-for-beta-reports.md)).
 - **Triage** is the «Bugs» tab of «Gestão», built in its own task: managing reported bugs, grouped by their cause, never a conversation with the tester.
+
+Later: on a phone, see [2026-12-28-phone-layout.md](2026-12-28-phone-layout.md).
