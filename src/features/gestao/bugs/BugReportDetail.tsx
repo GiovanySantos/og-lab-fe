@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, useId, useState } from 'react';
+import { useId, useState } from 'react';
 
 import { Button } from '../../../components/Button';
 import { Tile } from '../../../components/Tile';
@@ -10,9 +10,10 @@ import { useImageUrl } from '../../media/api/mediaApi';
 import { noStaffAccessMessage } from '../api/adminErrors';
 import { type BugView, bugViewPath, problemPath } from '../gestaoPaths';
 import { TextLink } from '../../../components/TextLink';
-import { formatBugInstant, formatStepAt, reportHeadline, similarLabel } from './bugFormat';
+import { Fact, FactBox, StepsBox } from './bugParts';
+import { blockedSentence, formatBugInstant, similarLabel } from './bugFormat';
 import { bugsApi, useOpenedReport } from './bugsApi';
-import { type OpenedReport, type Problem, type ProblemRef, type ReportTriage, isBugRefusal } from './bugsContract';
+import { type OpenedReport, type Problem, type ProblemRef, type ReportTriage, isBugRefusal, kindLabel } from './bugsContract';
 import { bugWriteMessage } from './problemRules';
 import { LinkProblemDialog, NewProblemDialog } from './triageDialogs';
 
@@ -95,61 +96,69 @@ function LoadedReport({ report, titleId, back, onTriaged, onGone }: LoadedReport
     setDialog(null);
   };
   const linkedMessage = (linked: OpenedReport) => `${linked.reference} ligado a ${linked.problem?.reference ?? 'um problema'}.`;
+  const blocked = blockedSentence(report.blocked);
 
   return (
     <>
-      <DiaryHeader titleId={titleId} title={reportHeadline(report)} back={back} />
-      <div className="flex flex-col gap-5 md:min-h-0 md:flex-1 md:scroll-inside md:pr-1">
-        <p className="text-sm">
-          <time dateTime={report.createdAt}>{formatBugInstant(report.createdAt)}</time>
-        </p>
-        <p className="whitespace-pre-line wrap-anywhere">{report.text}</p>
-        {report.imageId !== null && <ReportImage id={report.imageId} reference={report.reference} />}
-        <Facts title="Onde">
-          <Fact label="Página">{report.page}</Fact>
-          <Fact label="Impressão digital">{report.fingerprint}</Fact>
-          <Fact label="Versão do app">{report.context.appVersion}</Fact>
-        </Facts>
-        {report.context.device.length > 0 && (
-          <Facts title="Aparelho">
-            {report.context.device.map((fact) => (
-              <Fact key={fact.label} label={fact.label}>
-                {fact.value}
-              </Fact>
-            ))}
-          </Facts>
-        )}
-        <section aria-label="Últimos passos" className="flex flex-col gap-2">
-          <h3 className="font-bold">Últimos passos</h3>
-          {report.context.steps.length === 0 ? (
-            <p className="text-sm">O app não guardou nenhum passo.</p>
-          ) : (
-            <ol className="flex flex-col gap-1 font-mono text-sm">
-              {report.context.steps.map((step, index) => (
-                <li key={index} className={`flex gap-3 rounded-lg px-2 py-1 ${step.bad ? 'bg-alert-surface/60 font-semibold' : ''}`}>
-                  <span className="w-16 flex-none">{formatStepAt(step.at)}</span>
-                  <span className="min-w-0 wrap-anywhere">
-                    {step.text}
-                    {step.bad && <span className="sr-only"> (falhou)</span>}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          )}
-        </section>
-        <Facts title="Conta">
-          {report.account === null ? (
-            <Fact label="Quem">Enviado sem conta</Fact>
-          ) : (
-            <>
-              <Fact label="Apelido">@{report.account.nickname}</Fact>
-              <Fact label="Cargos">{report.account.roles.length === 0 ? 'Nenhum' : report.account.roles.join(', ')}</Fact>
-              <Fact label="Sessão aberta em">{formatBugInstant(report.account.sessionStartedAt)}</Fact>
-            </>
-          )}
-        </Facts>
-        <TriagePanel report={report} onTriaged={onTriaged} onGone={onGone} onLinkOther={() => { setDialog('link'); }} onCreate={() => { setDialog('create'); }} />
-        <p className="text-sm text-green-gray">{reportOnlyNote}</p>
+      <DiaryHeader titleId={titleId} title={`${report.reference} · ${kindLabel(report.kind)}`} back={back} />
+      <div className="flex flex-col gap-5 md:min-h-0 md:flex-1 md:scroll-inside md:pr-1 lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-6">
+        <div className="flex min-w-0 flex-col gap-4">
+          <p className="text-sm">
+            {blocked !== null && `${blocked} · `}
+            <time dateTime={report.createdAt}>{formatBugInstant(report.createdAt)}</time>
+          </p>
+          <div className="flex flex-col gap-2.5 sm:flex-row">
+            <p className="min-w-0 flex-1 rounded-[1.375rem] bg-plant-black/28 px-4 py-3 whitespace-pre-line wrap-anywhere">{report.text}</p>
+            {report.imageId !== null && <ReportImage id={report.imageId} reference={report.reference} />}
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            <FactBox title="Onde">
+              <Fact label="Página">{report.page}</Fact>
+              <Fact label="Impressão digital">{report.fingerprint}</Fact>
+              <Fact label="Versão do app">{report.context.appVersion}</Fact>
+            </FactBox>
+            <FactBox title="Aparelho">
+              {report.context.device.length === 0 ? (
+                <Fact label="Aparelho">não informado</Fact>
+              ) : (
+                report.context.device.map((fact) => (
+                  <Fact key={fact.label} label={fact.label}>
+                    {fact.value}
+                  </Fact>
+                ))
+              )}
+            </FactBox>
+          </div>
+          <StepsBox title={`Últimos passos (${String(report.context.steps.length)} guardados)`} steps={report.context.steps} />
+        </div>
+        <div className="flex min-w-0 flex-col gap-5 lg:border-l lg:border-off-white/14 lg:pl-6">
+          <TriagePanel
+            report={report}
+            onTriaged={onTriaged}
+            onGone={onGone}
+            onLinkOther={() => {
+              setDialog('link');
+            }}
+            onCreate={() => {
+              setDialog('create');
+            }}
+          />
+          <section aria-label="Conta" className="flex flex-col gap-1 text-sm">
+            <h3 className="text-green-gray">Conta</h3>
+            {report.account === null ? (
+              <p>Enviado sem conta</p>
+            ) : (
+              <>
+                <p className="text-base">@{report.account.nickname}</p>
+                <p>
+                  {report.account.roles.length === 0 ? 'sem cargo' : report.account.roles.join(', ')} · sessão aberta em{' '}
+                  <time dateTime={report.account.sessionStartedAt}>{formatBugInstant(report.account.sessionStartedAt)}</time>
+                </p>
+              </>
+            )}
+          </section>
+          <p className="text-sm">{reportOnlyNote}</p>
+        </div>
       </div>
       {dialog === 'link' && (
         <LinkProblemDialog
@@ -178,31 +187,16 @@ function LoadedReport({ report, titleId, back, onTriaged, onGone }: LoadedReport
   );
 }
 
+/** The attached image as a thumbnail beside the text, a link that opens it whole in a new tab. */
 function ReportImage({ id, reference }: { readonly id: string; readonly reference: string }) {
   const url = useImageUrl(id);
 
   return url === null ? (
-    <p className="text-sm">Carregando a imagem anexada…</p>
+    <p className="grid h-28 w-full place-items-center rounded-[1.375rem] bg-plant-black/45 text-sm sm:w-36">Carregando imagem…</p>
   ) : (
-    <img src={url} alt={`Imagem anexada ao ${reference}`} className="max-h-96 max-w-full self-start rounded-[1.375rem] object-contain" />
-  );
-}
-
-function Facts({ title, children }: { readonly title: string; readonly children: ReactNode }) {
-  return (
-    <section aria-label={title} className="flex flex-col gap-2">
-      <h3 className="font-bold">{title}</h3>
-      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1 text-sm">{children}</dl>
-    </section>
-  );
-}
-
-function Fact({ label, children }: { readonly label: string; readonly children: ReactNode }) {
-  return (
-    <>
-      <dt className="font-semibold">{label}</dt>
-      <dd className="wrap-anywhere">{children}</dd>
-    </>
+    <a href={url} target="_blank" rel="noreferrer" className="flex-none self-start">
+      <img src={url} alt={`Imagem anexada ao ${reference} (abrir)`} className="h-28 w-full rounded-[1.375rem] object-cover sm:w-36" />
+    </a>
   );
 }
 
@@ -215,7 +209,7 @@ interface TriagePanelProps {
 }
 
 function problemLink(problem: ProblemRef) {
-  return <TextLink to={problemPath(problem.id)}>{`${problem.reference} · ${problem.title}`}</TextLink>;
+  return <TextLink to={problemPath(problem.id)}>{`${problem.reference} «${problem.title}»`}</TextLink>;
 }
 
 /**
@@ -251,56 +245,55 @@ function TriagePanel({ report, onTriaged, onGone, onLinkOther, onCreate }: Triag
   const busyLabel = (label: string, kind: ReportTriage['to'], pendingText: string) =>
     triage.isPending && triage.variables.to === kind ? pendingText : label;
 
+  const full = 'w-full justify-center';
+
   return (
-    <section aria-label="Triagem" className="flex flex-col gap-3 rounded-[1.375rem] bg-plant-black/28 p-4">
-      <h3 className="font-bold">Triagem</h3>
+    <section aria-label="Triagem" className="flex flex-col gap-2.5">
+      <h3 className="sr-only">Triagem</h3>
       {report.problem !== null ? (
         <>
-          <p>Ligado a {problemLink(report.problem)}.</p>
-          <div className="flex flex-wrap gap-2.5">
-            <Button variant="secondary" onClick={onLinkOther}>
-              Ligar a outro problema
-            </Button>
-            <Button variant="secondary" onClick={() => { run({ to: 'untriaged' }); }}>
-              {busyLabel('Desligar', 'untriaged', 'Desligando…')}
-            </Button>
+          <div className="flex flex-col gap-1 rounded-[1.375rem] bg-plant-black/28 px-4 py-3 text-sm">
+            <p className="font-semibold">Ligado a um problema</p>
+            <p>{problemLink(report.problem)}</p>
           </div>
+          <Button variant="secondary" className={full} onClick={onLinkOther}>
+            Ligar a outro problema
+          </Button>
+          <Button variant="secondary" className={full} onClick={() => { run({ to: 'untriaged' }); }}>
+            {busyLabel('Desligar', 'untriaged', 'Desligando…')}
+          </Button>
         </>
       ) : report.dismissed ? (
         <>
-          <p>Descartado: não é bug, ou repete outro relato.</p>
-          <div className="flex flex-wrap gap-2.5">
-            <Button variant="secondary" onClick={() => { run({ to: 'untriaged' }); }}>
-              {busyLabel('Voltar para «Sem problema»', 'untriaged', 'Voltando…')}
-            </Button>
-          </div>
+          <p className="rounded-[1.375rem] bg-plant-black/28 px-4 py-3 text-sm">Descartado: não é bug, ou repete outro relato.</p>
+          <Button variant="secondary" className={full} onClick={() => { run({ to: 'untriaged' }); }}>
+            {busyLabel('Voltar para «Sem problema»', 'untriaged', 'Voltando…')}
+          </Button>
         </>
       ) : (
         <>
           {report.suggestion !== null ? (
-            <p>
-              {report.similarCount > 0 ? `${similarLabel(report.similarCount)} com a mesma impressão digital, ligados a ` : 'Mesma impressão digital de '}
-              {problemLink(report.suggestion)}.
-            </p>
-          ) : (
-            <p>{report.similarCount > 0 ? `${similarLabel(report.similarCount)}, ainda sem problema.` : 'Nenhum relato parecido ligado a um problema.'}</p>
-          )}
-          <div className="flex flex-wrap gap-2.5">
-            {report.suggestion !== null && (
-              <Button onClick={() => { run({ to: 'problem', problemId: report.suggestion?.id ?? '' }); }}>
+            <div className="flex flex-col gap-2.5 rounded-[1.375rem] border border-og-gold/45 bg-plant-black/28 p-3 text-sm">
+              <p className="font-semibold text-og-gold">{report.similarCount > 0 ? similarLabel(report.similarCount) : 'Mesma impressão digital'}</p>
+              <p>Mesma impressão digital, já ligados a {problemLink(report.suggestion)}</p>
+              <Button className={full} onClick={() => { run({ to: 'problem', problemId: report.suggestion?.id ?? '' }); }}>
                 {busyLabel(`Ligar a ${report.suggestion.reference}`, 'problem', 'Ligando…')}
               </Button>
-            )}
-            <Button variant="secondary" onClick={onLinkOther}>
-              {report.suggestion !== null ? 'Ligar a outro problema' : 'Ligar a um problema'}
-            </Button>
-            <Button variant="secondary" onClick={onCreate}>
-              Criar problema novo
-            </Button>
-            <Button variant="secondary" onClick={() => { run({ to: 'dismissed' }); }}>
-              {busyLabel('Descartar', 'dismissed', 'Descartando…')}
-            </Button>
-          </div>
+            </div>
+          ) : (
+            <p className="rounded-[1.375rem] bg-plant-black/28 px-4 py-3 text-sm">
+              {report.similarCount > 0 ? `${similarLabel(report.similarCount)}, ainda sem problema.` : 'Nenhum relato parecido ligado a um problema.'}
+            </p>
+          )}
+          <Button variant="secondary" className={full} onClick={onLinkOther}>
+            {report.suggestion !== null ? 'Ligar a outro problema' : 'Ligar a um problema'}
+          </Button>
+          <Button variant="secondary" className={full} onClick={onCreate}>
+            Criar problema novo
+          </Button>
+          <Button variant="secondary" className={full} onClick={() => { run({ to: 'dismissed' }); }}>
+            {busyLabel('Descartar (não é bug, repetido)', 'dismissed', 'Descartando…')}
+          </Button>
         </>
       )}
     </section>

@@ -10,8 +10,10 @@ import { type BugView, bugReportPath, bugViewPath, gestaoPaths, readBugView } fr
 import { BugReportDetail } from './BugReportDetail';
 import { BugReportList } from './BugReportList';
 import { BugsTabs } from './BugsTabs';
+import { CountPills } from './bugParts';
+import { viewLabels } from './bugFormat';
 import { bugKeys, useTriageList } from './bugsApi';
-import type { OpenedReport } from './bugsContract';
+import { type OpenedReport, triageViews } from './bugsContract';
 
 /** The side-by-side layout, from `md` (48rem), as «Denúncias». */
 const wideQuery = '(min-width: 48rem)';
@@ -75,18 +77,34 @@ function BugReports() {
   const showList = wide || reportId === undefined;
   const showDetail = wide || reportId !== undefined;
 
+  const counts = list.data?.counts;
+
   return (
     <>
       <title>Bugs · Gestão · OGLAB</title>
-      <GestaoHeader
-        title="Bugs"
-        subtitle="Os relatos enviados pela aba «Relatar problema». Cada relato vai para um problema, e o problema guarda a causa de raiz."
-        focusPath={wide ? gestaoPaths.bugs : (reportId ?? gestaoPaths.bugs)}
+      <div className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+        <div className="min-w-0 md:flex-1">
+          <GestaoHeader
+            title="Bugs"
+            subtitle="Os relatos enviados pela aba «Relatar problema». Cada relato vai para um problema, e o problema guarda a causa de raiz."
+            focusPath={wide ? gestaoPaths.bugs : (reportId ?? gestaoPaths.bugs)}
+          />
+        </div>
+        <BugsTabs />
+      </div>
+      <CountPills
+        label="Situação dos relatos"
+        options={triageViews.map((option) => ({
+          key: option,
+          label: viewLabels[option],
+          to: bugViewPath(option),
+          count: counts?.[option],
+          current: option === view,
+        }))}
       />
-      <BugsTabs />
       <div className="mt-4 flex flex-col gap-2.5 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-[minmax(0,1fr)] short:mt-2">
         {showList && (
-          <BugReportList view={view} list={list} selectedId={wide ? reportId : undefined} titleRef={listTitleRef} className="md:col-span-5 md:min-h-0" />
+          <BugReportList view={view} list={list} selectedId={wide ? reportId : undefined} titleRef={listTitleRef} className="md:col-span-5 md:min-h-0 lg:col-span-4" />
         )}
         {showDetail && (
           <BugReportDetail
@@ -98,7 +116,7 @@ function BugReports() {
             onGone={() => {
               void queryClient.invalidateQueries({ queryKey: bugKeys.all });
             }}
-            className="md:col-span-7 md:min-h-0"
+            className="md:col-span-7 md:min-h-0 lg:col-span-8"
           />
         )}
       </div>

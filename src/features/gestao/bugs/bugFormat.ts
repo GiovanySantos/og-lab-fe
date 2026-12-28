@@ -1,4 +1,5 @@
 import { formatReportInstant } from '../reports/reportFormat';
+import type { BugView } from '../gestaoPaths';
 import { type TriagedReport, blockedLabel, kindLabel } from './bugsContract';
 
 export { formatReportInstant as formatBugInstant };
@@ -38,4 +39,12 @@ export function reportsLabel(count: number): string {
 /** «1 relato sem problema», «5 relatos sem problema». */
 export function untriagedLabel(count: number): string {
   return count === 1 ? '1 relato sem problema' : `${String(count)} relatos sem problema`;
+}
+
+/** «Bugs»' three views of the reports. */
+export const viewLabels: Readonly<Record<BugView, string>> = { untriaged: 'Sem problema', linked: 'Ligados', dismissed: 'Descartados' };
+
+/** The opened report's long words for `blocked`. */
+export function blockedSentence(blocked: boolean | null): string | null {
+  return blocked === null ? null : blocked ? 'não conseguiu continuar' : 'conseguiu continuar';
 }

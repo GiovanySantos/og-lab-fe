@@ -61,21 +61,22 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
     expect(views[0]).toHaveAttribute('aria-current', 'page');
     const rows = within(screen.getByRole('list', { name: 'Relatos: Sem problema' })).getAllByRole('link');
     expect(rows.map((row) => row.getAttribute('href'))).toEqual([bugReportPath(r42, 'untriaged'), bugReportPath(r41, 'untriaged')]);
-    expect(rows[0]).toHaveTextContent('R-0042 · Algo quebrou · travou');
+    expect(rows[0]).toHaveTextContent('R-0042 · Algo quebrou');
+    expect(rows[0]).toHaveTextContent('travou');
     expect(rows[0]).toHaveTextContent('1 relato parecido');
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(bugReportPath(r42, 'untriaged'));
     });
-    expect(await screen.findByRole('heading', { level: 2, name: 'R-0042 · Algo quebrou · travou' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'R-0042 · Algo quebrou' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Relatos' })).toHaveAttribute('aria-current', 'page');
     expect(within(screen.getByRole('region', { name: 'Onde' })).getByText('/diarios/:id POST /media/images 503')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Aparelho' })).getByText('Safari 18')).toBeInTheDocument();
-    const steps = within(screen.getByRole('region', { name: 'Últimos passos' })).getAllByRole('listitem');
+    const steps = within(screen.getByRole('region', { name: 'Últimos passos (6 guardados)' })).getAllByRole('listitem');
     expect(steps).toHaveLength(6);
     expect(steps[4]).toHaveTextContent('+6:07POST /media/images → 503 em 2100 ms (7c1e0a2c) (falhou)');
     expect(within(screen.getByRole('region', { name: 'Conta' })).getByText('@daniel')).toBeInTheDocument();
-    expect(await screen.findByRole('img', { name: 'Imagem anexada ao R-0042' })).toBeInTheDocument();
+    expect(await screen.findByRole('img', { name: 'Imagem anexada ao R-0042 (abrir)' })).toBeInTheDocument();
     expect(screen.getByText(/Relato é só relato/)).toBeInTheDocument();
     expect(within(await triage()).getByRole('link', { name: /P-07/ })).toBeInTheDocument();
   });
@@ -89,20 +90,20 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
       expect(router.state.location.pathname).toBe(bugReportPath(r41, 'untriaged'));
     });
     await waitFor(() => {
-      expect(within(listTile()).getAllByRole('link').map((link) => link.textContent)).toContain('Ligados2');
+      expect(screen.getByRole('link', { name: /^Ligados/ })).toHaveTextContent('Ligados2');
     });
     expect(within(listTile()).getByRole('heading', { name: 'Relatos' })).toHaveFocus();
   });
 
   it('dismisses a report and brings it back from «Descartados»', async () => {
     const { user, router } = await openBugs(bugReportPath(r41, 'untriaged'));
-    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar' }));
+    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar (não é bug, repetido)' }));
     expect(await screen.findByText('R-0041 descartado.')).toBeInTheDocument();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(bugReportPath(r42, 'untriaged'));
     });
 
-    await user.click(within(listTile()).getByRole('link', { name: /^Descartados/ }));
+    await user.click(screen.getByRole('link', { name: /^Descartados/ }));
     const rows = await screen.findByRole('list', { name: 'Relatos: Descartados' });
     await waitFor(() => {
       expect(within(rows).getAllByRole('link')).toHaveLength(2);
@@ -114,7 +115,7 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
 
   it('unlinks a linked report, and links it to another problem', async () => {
     const { user } = await openBugs(bugReportPath(r39, 'linked'));
-    expect(await within(await triage()).findByText(/Ligado a/)).toBeInTheDocument();
+    expect(await within(await triage()).findByText('Ligado a um problema')).toBeInTheDocument();
 
     await user.click(within(await triage()).getByRole('button', { name: 'Ligar a outro problema' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ligar R-0039 a um problema' });
@@ -158,7 +159,7 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
   it('says a report triaged elsewhere is gone, and reads the lists again', async () => {
     const { user } = await openBugs();
     server.use(http.put(bugPaths.triage(r42), () => fixtureResponse(notFound)));
-    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar' }));
+    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar (não é bug, repetido)' }));
     await waitFor(() => {
       expect(errorToastText()).toContain('Este relato ou problema não existe mais.');
     });
@@ -197,7 +198,7 @@ describe('«Gestão» › «Bugs» › «Relatos»', () => {
     const { user, router } = await openBugs();
     expect(screen.queryByRole('region', { name: 'Triagem' })).not.toBeInTheDocument();
     await user.click(within(screen.getByRole('list', { name: 'Relatos: Sem problema' })).getByRole('link', { name: /R-0041/ }));
-    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar' }));
+    await user.click(await within(await triage()).findByRole('button', { name: 'Descartar (não é bug, repetido)' }));
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/gestao/bugs');
     });

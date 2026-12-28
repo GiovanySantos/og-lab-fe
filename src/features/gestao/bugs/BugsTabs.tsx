@@ -15,14 +15,14 @@ export function BugsTabs() {
   ];
 
   return (
-    <nav aria-label="Bugs" className="mt-4 flex-none short:mt-2">
-      <ul className="inline-flex gap-0.5 rounded-[1.375rem] bg-plant-black/35 p-0.75">
+    <nav aria-label="Bugs" className="flex-none">
+      <ul className="inline-flex gap-0.5 rounded-full bg-tile-deep-green p-1">
         {tabs.map(({ to, label, current }) => (
           <li key={to}>
             <Link
               to={to}
               aria-current={current ? 'page' : undefined}
-              className={`grid h-9.5 items-center rounded-[1.1875rem] border border-transparent px-4 font-medium whitespace-nowrap ${current ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[Highlight]' : 'hover:bg-off-white/10'}`}
+              className={`grid h-11 items-center rounded-full border border-transparent px-5 font-medium whitespace-nowrap ${current ? 'bg-off-white font-semibold text-plant-black forced-colors:border-[Highlight]' : 'hover:bg-off-white/10'}`}
             >
               {label}
             </Link>

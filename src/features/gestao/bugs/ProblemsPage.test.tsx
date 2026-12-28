@@ -42,12 +42,14 @@ describe('«Gestão» › «Bugs» › «Problemas»', () => {
   it('lists the open problems and opens the first with its fields and reports', async () => {
     const { router } = await openProblems();
 
-    expect(screen.getByRole('link', { name: 'Problemas' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Bugs' })).toHaveAttribute('href', '/gestao/bugs');
+    expect(await screen.findByRole('link', { name: 'Triar o próximo' })).toHaveAttribute('href', expect.stringContaining('/gestao/bugs/relatos/'));
     const groups = within(screen.getByRole('navigation', { name: 'Situação dos problemas' })).getAllByRole('link');
     expect(groups.map((link) => link.textContent)).toEqual(['Abertos1', 'Corrigidos0', 'Não vamos corrigir0']);
     const rows = within(screen.getByRole('list', { name: 'Problemas: Abertos' })).getAllByRole('link');
     expect(rows[0]).toHaveTextContent('P-07 · Backend · Diários');
-    expect(rows[0]).toHaveTextContent('Investigando · 1 relato');
+    expect(rows[0]).toHaveTextContent('1 relato');
+    expect(rows[0]).toHaveTextContent('Investigando · og-lab-be PR 97');
 
     await waitFor(() => {
       expect(router.state.location.pathname).toBe(problemPath(p07));
@@ -166,6 +168,6 @@ describe('«Gestão» › «Bugs» › «Problemas»', () => {
     expect(screen.queryByRole('form')).not.toBeInTheDocument();
     await user.click(within(screen.getByRole('list', { name: 'Problemas: Abertos' })).getByRole('link', { name: /P-07/ }));
     expect(await editor()).toBeInTheDocument();
-    expect(screen.getAllByRole('link', { name: 'Problemas' })).toHaveLength(2);
+    expect(screen.getByRole('link', { name: 'Problemas' })).toHaveAttribute('href', '/gestao/bugs/problemas');
   });
 });
