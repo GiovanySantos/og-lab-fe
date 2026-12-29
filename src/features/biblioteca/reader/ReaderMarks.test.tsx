@@ -103,11 +103,24 @@ describe('marking in the reader (library v1, readings 14 to 16)', () => {
 
     expect(within(dialog).getByRole('textbox', { name: 'Sua nota' })).toHaveValue('As três partes da receita base.');
     await user.click(within(dialog).getByRole('radio', { name: 'Dúvida' }));
+
+    const hidden = within(dialog).getByRole('combobox', { name: 'Revisar este trecho' });
+
+    expect(hidden).toHaveValue('');
+    expect(within(hidden).getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Não revisar',
+      'Esconder «estrutura»',
+      'Esconder «nutrição»',
+      'Esconder «aeração»',
+    ]);
+    await user.selectOptions(hidden, 'nutrição');
     await user.click(within(dialog).getByRole('button', { name: 'Salvar' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(sent).toEqual([{ method: 'PUT', path: libraryPaths.mark(marksDefault.body.marks[1]?.id ?? ''), body: { color: 'duvida', note: 'As três partes da receita base.', topic: null } }]);
+    expect(sent).toEqual([
+      { method: 'PUT', path: libraryPaths.mark(marksDefault.body.marks[1]?.id ?? ''), body: { color: 'duvida', note: 'As três partes da receita base.', topic: null, hidden: 'nutrição' } },
+    ]);
   });
 
   it('opens a mark from the keyboard and deletes it', async () => {
@@ -144,7 +157,7 @@ describe('marking in the reader (library v1, readings 14 to 16)', () => {
       {
         method: 'POST',
         path: libraryPaths.textMarks(text.id),
-        body: { chapterId: chapter.id, blockId: lastParagraph?.id, start: 0, end: 7, quote: 'Misture', color: 'importante', note: '', topic: null },
+        body: { chapterId: chapter.id, blockId: lastParagraph?.id, start: 0, end: 7, quote: 'Misture', color: 'importante', note: '', topic: null, hidden: null },
       },
     ]);
     expect(screen.queryByRole('toolbar')).not.toBeInTheDocument();

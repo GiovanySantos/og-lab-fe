@@ -84,6 +84,18 @@ export function topicFromQuote(quote: string): string {
 }
 
 /** What the editor opens on: a passage just selected, or a mark the reader has. */
+/**
+ * The words of a passage a reader may hide in review (reading 17): letters and digits, with
+ * inner hyphens or apostrophes, of 2 or more characters, each once, in the passage's order.
+ */
+export function hideableWords(quote: string): readonly string[] {
+  const words = quote.match(/[\p{L}\p{N}]+(?:[-'’][\p{L}\p{N}]+)*/gu) ?? [];
+  return [...new Set(words)].filter((word) => {
+    const size = Array.from(word).length;
+    return size >= 2 && size <= libraryLimits.hidden;
+  });
+}
+
 export type MarkDraft =
   | { readonly kind: 'new'; readonly chapterId: string; readonly passage: SelectedPassage; readonly color: MarkColor; readonly pin: boolean }
   | { readonly kind: 'edit'; readonly mark: Mark };

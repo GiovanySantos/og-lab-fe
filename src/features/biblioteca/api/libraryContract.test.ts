@@ -17,6 +17,9 @@ import nicknameRequired from '../../../../contracts/library/v1/nickname-required
 import noContent from '../../../../contracts/library/v1/no-content.json';
 import notFound from '../../../../contracts/library/v1/not-found.json';
 import notebookDefault from '../../../../contracts/library/v1/notebook.default.json';
+import reviewAnswered from '../../../../contracts/library/v1/review.answered.json';
+import reviewsDefault from '../../../../contracts/library/v1/reviews.default.json';
+import reviewsEmpty from '../../../../contracts/library/v1/reviews.empty.json';
 import searchDefault from '../../../../contracts/library/v1/search.default.json';
 import searchEmpty from '../../../../contracts/library/v1/search.empty.json';
 import stale from '../../../../contracts/library/v1/stale.json';
@@ -36,6 +39,8 @@ import {
   parseAudiencesBody,
   parseChapterBody,
   parseMarkBody,
+  parseReviewAnsweredBody,
+  parseReviewsBody,
   parseMarksBody,
   parseMineBody,
   parseNoContent,
@@ -227,9 +232,9 @@ describe('the library v1 validator', () => {
   });
 
   it('builds the mark bodies with exactly the contract\'s keys', () => {
-    const change = { color: 'duvida' as const, note: 'n', topic: null };
+    const change = { color: 'duvida' as const, note: 'n', topic: null, hidden: 'ab' };
 
-    expect(markChangeBody(change)).toEqual({ color: 'duvida', note: 'n', topic: null });
+    expect(markChangeBody(change)).toEqual({ color: 'duvida', note: 'n', topic: null, hidden: 'ab' });
     expect(newMarkBody({ chapterId: 'c', blockId: 'b', start: 1, end: 3, quote: 'ab', ...change })).toEqual({
       chapterId: 'c',
       blockId: 'b',
@@ -239,6 +244,45 @@ describe('the library v1 validator', () => {
       color: 'duvida',
       note: 'n',
       topic: null,
+      hidden: 'ab',
     });
+  });
+
+  it('reads the reviews and an answer (readings 17 and 18)', () => {
+    const reviews = parseReviewsBody(reviewsDefault.body);
+
+    expect(reviews.due.map((card) => [card.mark.hidden, card.intervalDays, card.dueOn, card.next])).toEqual([
+      ['adubo', 3, '2026-12-27', { forgot: 1, hard: 3, easy: 7 }],
+      ['organismo', 1, '2026-12-29', { forgot: 1, hard: 3, easy: 7 }],
+    ]);
+    expect(reviews.goal).toBe(10);
+    expect(reviews.week).toHaveLength(7);
+    expect(reviews.upcoming).toEqual([{ date: '2026-12-30', cards: 1 }, { date: '2027-01-01', cards: 3 }]);
+    expect(parseReviewsBody(reviewsEmpty.body).due).toEqual([]);
+    expect(parseReviewAnsweredBody(reviewAnswered.body)).toEqual({ markId: 'e3c1a7f0-4b2d-4e9a-8c71-5d0f2a6b9c02', intervalDays: 7, dueOn: '2027-01-05' });
+    expect(parseMarksBody(marksDefault.body).map((mark) => mark.hidden)).toEqual(['adubo', null, 'organismo', 'três']);
+  });
+
+  it('refuses reviews off-contract', () => {
+    const [card] = reviewsDefault.body.due;
+    const body = reviewsDefault.body;
+
+    for (const bad of [
+      { ...body, extra: 1 },
+      { ...body, goal: 0 },
+      { ...body, goal: 101 },
+      { ...body, week: body.week.slice(1) },
+      { ...body, week: [{ date: '29/12/2026', cards: 1 }, ...body.week.slice(1)] },
+      { ...body, week: [{ date: '2026-13-45', cards: 1 }, ...body.week.slice(1)] },
+      { ...body, week: [{ date: '2026-12-28' }, ...body.week.slice(1)] },
+      { ...body, due: [{ ...card, intervalDays: 2 }] },
+      { ...body, due: [{ ...card, extra: 1 }] },
+      { ...body, due: [{ ...card, next: { forgot: 1, hard: 3 } }] },
+      { ...body, due: [{ ...card, mark: { ...card?.mark, hidden: null } }] },
+    ]) {
+      expect(() => parseReviewsBody(bad)).toThrow(LibraryContractError);
+    }
+    expect(() => parseReviewAnsweredBody({ review: { markId: 'x', intervalDays: 7, dueOn: '2027-01-05' } })).toThrow(LibraryContractError);
+    expect(() => parseReviewAnsweredBody({ review: { markId: card?.mark.id } })).toThrow(LibraryContractError);
   });
 });

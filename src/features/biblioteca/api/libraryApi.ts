@@ -24,6 +24,11 @@ import {
   parseMineBody,
   parseNoContent,
   parseNotebookBody,
+  parseReviewAnsweredBody,
+  parseReviewsBody,
+  type ReviewAnswer,
+  type ReviewAnswered,
+  type Reviews,
   parseSearchBody,
   parseShelfBody,
   parseTextBody,
@@ -45,6 +50,7 @@ export const libraryKeys = {
   chapter: (textId: string, chapterId: string) => ['library', 'chapter', textId, chapterId] as const,
   marks: ['library', 'marks'] as const,
   textMarks: (textId: string) => ['library', 'marks', textId] as const,
+  reviews: ['library', 'marks', 'reviews'] as const,
   search: (textId: string, query: string) => ['library', 'search', textId, query] as const,
 };
 
@@ -97,6 +103,11 @@ export const libraryApi = {
     requestJson('DELETE', libraryPaths.mark(markId), { parse: parseNoContent, signal: writeSignal() }),
   search: (textId: string, query: string, signal: AbortSignal): Promise<readonly SearchResult[]> =>
     requestJson('GET', libraryPaths.search(textId, query), { parse: parseSearchBody, signal }),
+  reviews: (signal: AbortSignal): Promise<Reviews> => requestJson('GET', libraryPaths.reviews, { parse: parseReviewsBody, signal }),
+  answerReview: (markId: string, answer: ReviewAnswer): Promise<ReviewAnswered> =>
+    requestJson('POST', libraryPaths.review(markId), { body: { answer }, parse: parseReviewAnsweredBody, signal: writeSignal() }),
+  setReviewGoal: (cardsPerDay: number): Promise<null> =>
+    requestJson('PUT', libraryPaths.reviewGoal, { body: { cardsPerDay }, parse: parseNoContent, signal: writeSignal() }),
 };
 
 export function useShelf() {
@@ -147,6 +158,11 @@ export function useTextMarks(textId: string) {
 }
 
 /** «Meu caderno»: every mark of the reader they may open now (reading 15). */
+/** Today's review cards, the goal, the week and what comes next; an error for anyone who may not mark. */
+export function useReviews() {
+  return useQuery({ queryKey: libraryKeys.reviews, retry: false, queryFn: ({ signal }) => libraryApi.reviews(signal) });
+}
+
 export function useNotebook() {
   return useQuery({ queryKey: libraryKeys.marks, retry: false, queryFn: ({ signal }) => libraryApi.notebook(signal) });
 }

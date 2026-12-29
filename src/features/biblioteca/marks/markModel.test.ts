@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { Mark } from '../api/libraryContract';
-import { markedStretches, placeOf, topicFromQuote } from './markModel';
+import { hideableWords, markedStretches, placeOf, topicFromQuote } from './markModel';
 
 const base: Mark = {
   id: 'm1',
@@ -14,6 +14,7 @@ const base: Mark = {
   color: 'importante',
   note: '',
   topic: null,
+  hidden: null,
   changed: false,
   createdAt: '2026-12-29T00:00:00.000Z',
   updatedAt: '2026-12-29T00:00:00.000Z',
@@ -49,5 +50,13 @@ describe('topicFromQuote', () => {
   it('takes the passage, cut at 80 characters', () => {
     expect(topicFromQuote('  uma   frase\n curta ')).toBe('uma frase curta');
     expect(Array.from(topicFromQuote('palavra '.repeat(20)))).toHaveLength(80);
+  });
+});
+
+describe('hideableWords (reading 17)', () => {
+  it('offers each word of 2 to 60 characters once, inner hyphens and apostrophes kept', () => {
+    expect(hideableWords('O solo é um organismo: o solo-vivo d’água, 12 vezes.')).toEqual(['solo', 'um', 'organismo', 'solo-vivo', 'd’água', '12', 'vezes']);
+    expect(hideableWords(`a ${'x'.repeat(61)}`)).toEqual([]);
+    expect(hideableWords('…')).toEqual([]);
   });
 });

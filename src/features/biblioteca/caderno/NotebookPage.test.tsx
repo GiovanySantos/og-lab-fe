@@ -1,11 +1,13 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse, type JsonBodyType } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import forbidden from '../../../../contracts/library/v1/forbidden.json';
 import marksEmpty from '../../../../contracts/library/v1/marks.empty.json';
 import notebookDefault from '../../../../contracts/library/v1/notebook.default.json';
+import reviewsDefault from '../../../../contracts/library/v1/reviews.default.json';
+import reviewsEmpty from '../../../../contracts/library/v1/reviews.empty.json';
 import textsDefault from '../../../../contracts/library/v1/texts.default.json';
 import unavailable from '../../../../contracts/library/v1/unavailable.json';
 import { expectFocusedPageTitle } from '../../../test/pageTitle';
@@ -86,5 +88,42 @@ describe('«Meu caderno»', () => {
     server.use(http.get(libraryPaths.texts, () => HttpResponse.json(textsDefault.body)));
     renderRoute('/biblioteca');
     expect(await screen.findByRole('link', { name: 'Meu caderno' })).toHaveAttribute('href', '/biblioteca/caderno');
+  });
+
+  it('links to the day\'s review, and downloads the filtered notebook as Markdown or PDF', async () => {
+    const user = userEvent.setup();
+    const saved: { name: string; type: string; size: number }[] = [];
+
+    vi.spyOn(URL, 'createObjectURL').mockImplementation((blob) => {
+      saved.push({ name: '', type: blob instanceof Blob ? blob.type : '', size: blob instanceof Blob ? blob.size : 0 });
+      return 'blob:caderno';
+    });
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+      const last = saved.at(-1);
+      if (last !== undefined) {
+        last.name = this.download;
+      }
+    });
+    serve(notebookDefault.body);
+    server.use(http.get(libraryPaths.reviews, () => HttpResponse.json(reviewsDefault.body)));
+    renderRoute('/biblioteca/caderno');
+
+    expect(await screen.findByRole('link', { name: 'Revisar 2 de hoje' })).toHaveAttribute('href', '/biblioteca/caderno/revisao');
+    await user.click(screen.getByRole('button', { name: 'Baixar em Markdown' }));
+    await user.click(within(screen.getByRole('region', { name: 'Filtros' })).getByRole('button', { name: /Revisar/ }));
+    await user.click(screen.getByRole('button', { name: 'Baixar em PDF' }));
+    expect(saved.map(({ name, type }) => [name, type])).toEqual([
+      ['meu-caderno.md', 'text/markdown;charset=utf-8'],
+      ['meu-caderno.pdf', 'application/pdf'],
+    ]);
+    vi.restoreAllMocks();
+  });
+
+  it('says the review is done when nothing is due', async () => {
+    serve(notebookDefault.body);
+    server.use(http.get(libraryPaths.reviews, () => HttpResponse.json(reviewsEmpty.body)));
+    renderRoute('/biblioteca/caderno');
+    expect(await screen.findByRole('link', { name: 'Revisão em dia' })).toBeInTheDocument();
   });
 });

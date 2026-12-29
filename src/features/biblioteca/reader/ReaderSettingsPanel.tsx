@@ -83,9 +83,17 @@ function PanelButton({
 
 /**
  * «Ajustes de leitura» (the canvas approved on 2026-12-28): the page's theme, the font
- * (OpenDyslexic among them), the size and the spacing, applied at once and kept on the device.
+ * (OpenDyslexic among them), the size and the spacing, applied at once and kept on the device,
+ * and listening to the chapter with the device's voice where the browser can speak.
  */
-export function ReaderSettingsPanel({ settings, onChange }: { readonly settings: ReaderSettings; readonly onChange: (settings: ReaderSettings) => void }) {
+interface ReaderSettingsPanelProps {
+  readonly settings: ReaderSettings;
+  readonly onChange: (settings: ReaderSettings) => void;
+  /** Reading the chapter aloud, when the device can. */
+  readonly voice?: { readonly speaking: boolean; readonly onToggle: (on: boolean) => void } | undefined;
+}
+
+export function ReaderSettingsPanel({ settings, onChange, voice }: ReaderSettingsPanelProps) {
   const size = readerSizes[settings.size] ?? 18;
 
   return (
@@ -102,6 +110,19 @@ export function ReaderSettingsPanel({ settings, onChange }: { readonly settings:
       </Group>
       <Choices legend="Espaço entre linhas" values={readerSpacings} labels={spacingLabels} current={settings.spacing} onPick={(spacing) => { onChange({ ...settings, spacing }); }} />
       <Choices legend="Largura da coluna" values={readerWidths} labels={widthLabels} current={settings.width} onPick={(width) => { onChange({ ...settings, width }); }} />
+      {voice !== undefined && (
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm">
+          <input
+            type="checkbox"
+            checked={voice.speaking}
+            onChange={(event) => {
+              voice.onToggle(event.currentTarget.checked);
+            }}
+            className="size-5 accent-success-green"
+          />
+          Ouvir o capítulo com a voz do aparelho
+        </label>
+      )}
     </section>
   );
 }

@@ -198,6 +198,7 @@ const bibliotecaRoute: RouteObject = {
     { index: true, lazy: async () => ({ Component: (await import('../features/biblioteca/BibliotecaPage')).BibliotecaPage }) },
     { path: 'novo', lazy: async () => ({ Component: (await import('../features/biblioteca/editor/NewTextPage')).NewTextPage }) },
     { path: 'caderno', lazy: async () => ({ Component: (await import('../features/biblioteca/caderno/NotebookPage')).NotebookPage }) },
+    { path: 'caderno/revisao', lazy: async () => ({ Component: (await import('../features/biblioteca/revisao/ReviewPage')).ReviewPage }) },
     { path: 'enviar', lazy: async () => ({ Component: (await import('../features/biblioteca/import/ImportPage')).ImportPage }) },
     { path: ':textId', lazy: async () => ({ Component: (await import('../features/biblioteca/TextPage')).TextPage }) },
     {

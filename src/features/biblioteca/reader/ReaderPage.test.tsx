@@ -34,6 +34,7 @@ function serveText(progress: unknown = null) {
 afterEach(() => {
   window.localStorage.clear();
   vi.useRealTimers();
+  vi.unstubAllGlobals();
 });
 
 describe('the Foco reader', () => {
@@ -103,6 +104,45 @@ describe('the Foco reader', () => {
     expect(article.style.fontFamily).toContain('Literata Variable');
     await user.click(within(panel).getByRole('button', { name: 'Diminuir o texto' }));
     expect(article.style.fontSize).toBe('18px');
+  });
+
+  it('reads the chapter aloud with the device\'s voice, and stops', async () => {
+    const user = userEvent.setup();
+    const spoken: string[] = [];
+    const cancel = vi.fn();
+
+    vi.stubGlobal('speechSynthesis', { speak: (utterance: { text: string }) => spoken.push(utterance.text), cancel, getVoices: () => [] });
+    vi.stubGlobal(
+      'SpeechSynthesisUtterance',
+      class {
+        public lang = '';
+        public voice = null;
+        public constructor(public readonly text: string) {}
+      },
+    );
+    serveText();
+    renderRoute(`/biblioteca/${text.id}/ler/${chapter.id}`);
+    await screen.findByRole('heading', { level: 1, name: chapter.title });
+    await user.click(screen.getByRole('button', { name: 'Ajustes de leitura' }));
+
+    const listen = screen.getByRole('checkbox', { name: 'Ouvir o capítulo com a voz do aparelho' });
+
+    await user.click(listen);
+    expect(listen).toBeChecked();
+    expect(spoken).toEqual([chapter.blocks[0]?.text]);
+    await user.click(listen);
+    expect(listen).not.toBeChecked();
+    expect(cancel).toHaveBeenCalled();
+  });
+
+  it('offers no listening where the browser cannot speak', async () => {
+    const user = userEvent.setup();
+
+    serveText();
+    renderRoute(`/biblioteca/${text.id}/ler/${chapter.id}`);
+    await screen.findByRole('heading', { level: 1, name: chapter.title });
+    await user.click(screen.getByRole('button', { name: 'Ajustes de leitura' }));
+    expect(screen.queryByRole('checkbox', { name: 'Ouvir o capítulo com a voz do aparelho' })).not.toBeInTheDocument();
   });
 
   it('lists the chapters and goes to the next one', async () => {

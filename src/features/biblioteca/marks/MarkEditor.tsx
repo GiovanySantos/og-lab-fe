@@ -1,14 +1,15 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 
 import { Button } from '../../../components/Button';
 import { FormDialog } from '../../../components/FormDialog';
 import { TextAreaField } from '../../../components/TextAreaField';
+import { fieldFillClasses } from '../../../components/fieldErrorClasses';
 import { TextField } from '../../../components/TextField';
 import { isContractError } from '../../../lib/httpErrors';
 import { libraryApi, refreshMarks } from '../api/libraryApi';
 import { libraryErrors, libraryLimits, type MarkColor, markColors } from '../api/libraryContract';
-import { type MarkDraft, markColorClasses, markColorNames, markSaveErrors, topicFromQuote } from './markModel';
+import { hideableWords, type MarkDraft, markColorClasses, markColorNames, markSaveErrors, topicFromQuote } from './markModel';
 
 const fieldErrors = {
   note: `A nota pode ter até ${libraryLimits.note.toLocaleString('pt-BR')} caracteres.`,
@@ -55,6 +56,9 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
   const noteRef = useRef<HTMLTextAreaElement>(null);
   const topicRef = useRef<HTMLInputElement>(null);
   const quoteId = useId();
+  const hiddenId = useId();
+  const hiddenHintId = useId();
+  const words = useMemo(() => hideableWords(quote), [quote]);
 
   const finish = () => {
     refreshMarks(queryClient);
@@ -80,7 +84,9 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
       return;
     }
 
-    const change = { color, note, topic: pinned ? name : null };
+    const hiddenValue = form.get('hidden');
+    const hidden = typeof hiddenValue === 'string' && words.includes(hiddenValue) ? hiddenValue : null;
+    const change = { color, note, topic: pinned ? name : null, hidden };
     const request =
       draft.kind === 'edit'
         ? libraryApi.changeMark(draft.mark.id, change)
@@ -176,6 +182,28 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
           error={errors.topic}
           errorMessages={[fieldErrors.topic]}
         />
+      )}
+      {words.length > 0 && (
+        <div className="flex min-w-0 flex-col gap-2">
+          <label htmlFor={hiddenId} className="font-semibold">
+            Revisar este trecho
+          </label>
+          <select
+            id={hiddenId}
+            name="hidden"
+            defaultValue={mark?.hidden ?? ''}
+            aria-describedby={hiddenHintId}
+            className={`min-h-11.5 w-full min-w-0 rounded-lg px-4 ${fieldFillClasses}`}
+          >
+            <option value="">Não revisar</option>
+            {words.map((word) => (
+              <option key={word} value={word}>{`Esconder «${word}»`}</option>
+            ))}
+          </select>
+          <p id={hiddenHintId} className="text-sm text-green-gray">
+            A palavra escondida vira a lacuna do cartão na sua revisão.
+          </p>
+        </div>
       )}
       {mark !== null && (
         <div>

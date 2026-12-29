@@ -1,17 +1,22 @@
 import { type ReactNode, useId, useState } from 'react';
 import { Link } from 'react-router';
 
+import { Button } from '../../../components/Button';
+import { ButtonLink } from '../../../components/ButtonLink';
 import { PageHeader } from '../../../components/PageHeader';
 import { Tile, TilePlaceholder } from '../../../components/Tile';
 import { isContractError } from '../../../lib/httpErrors';
 import { BodyState } from '../../diarios/diaryParts';
 import { DiaryIcon } from '../../diarios/diaryIcons';
 import { RetryButton } from '../../parceiros/partnerParts';
-import { useNotebook } from '../api/libraryApi';
+import { useNotebook, useReviews } from '../api/libraryApi';
 import { libraryErrors, type MarkColor, markColors, type NotebookMark } from '../api/libraryContract';
 import { bibliotecaPaths } from '../bibliotecaPaths';
 import { markColorClasses, markColorNames } from '../marks/markModel';
+import { notebookMarkdown, notebookPdf, saveFile } from './notebookExport';
 import { filterNotebook, groupNotebook, type NotebookFilter, noFilter } from './notebookFilter';
+
+const exportDate = () => new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'long' }).format(new Date());
 
 const filterClasses = (on: boolean) =>
   `flex min-h-11 w-full cursor-pointer items-center gap-2.5 rounded-2xl px-3 text-left text-sm ${on ? 'bg-off-white/18 font-semibold' : 'hover:bg-off-white/10'}`;
@@ -23,6 +28,7 @@ const filterClasses = (on: boolean) =>
  */
 export function NotebookPage() {
   const notebook = useNotebook();
+  const reviews = useReviews();
   const [filter, setFilter] = useState<NotebookFilter>(noFilter);
   const filtersId = useId();
   const marksId = useId();
@@ -73,7 +79,9 @@ export function NotebookPage() {
 
   const marks = notebook.data;
   const texts = groupNotebook(marks);
-  const shown = groupNotebook(filterNotebook(marks, filter));
+  const filtered = filterNotebook(marks, filter);
+  const shown = groupNotebook(filtered);
+  const due = reviews.data?.due.length;
   const count = (test: (mark: NotebookMark) => boolean) => String(marks.filter(test).length);
   const pinned = marks.filter((mark) => mark.topic !== null);
   const change = (next: Partial<NotebookFilter>) => {
@@ -144,6 +152,27 @@ export function NotebookPage() {
             <h2 id={marksId} className="sr-only">
               Marcações
             </h2>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {due !== undefined && (
+                <ButtonLink to={bibliotecaPaths.review}>{due === 0 ? 'Revisão em dia' : `Revisar ${String(due)} de hoje`}</ButtonLink>
+              )}
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  saveFile(notebookMarkdown(filtered, exportDate()), 'text/markdown;charset=utf-8', 'meu-caderno.md');
+                }}
+              >
+                Baixar em Markdown
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  saveFile(notebookPdf(filtered, exportDate()), 'application/pdf', 'meu-caderno.pdf');
+                }}
+              >
+                Baixar em PDF
+              </Button>
+            </div>
             <label className="flex min-h-11 items-center gap-2 rounded-full bg-off-white px-4 text-plant-black">
               <span className="sr-only">Buscar no caderno</span>
               <input
