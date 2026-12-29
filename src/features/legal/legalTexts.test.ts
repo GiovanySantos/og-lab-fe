@@ -20,7 +20,7 @@ describe('the legal texts', () => {
   it('carry the versions og-lab-be pins (contracts/profile/v1, reading 14)', () => {
     expect(legalVersions.termsVersion).toBe(legalDefault.body.legal.termsVersion);
     expect(legalVersions.privacyVersion).toBe(legalDefault.body.legal.privacyVersion);
-    expect(privacyNotice(unset).versionLabel).toBe('30/12/2026');
+    expect(privacyNotice(unset).versionLabel).toBe('31/12/2026');
     expect(termsOfUse(unset).versionLabel).toBe('29/12/2026');
   });
 
@@ -59,6 +59,15 @@ describe('the legal texts', () => {
     expect(privacy).toContain('peça pelo e-mail privacidade@example.com que apagamos na hora');
     expect(terms).toContain('Em casos graves, a administração pode apagar uma conta na hora e de vez, sem o prazo de 7 dias.');
     expect(terms).toContain('peça pelo e-mail de contato que a administração apaga a conta na hora');
+  });
+
+  it('tell what the Biblioteca keeps, that only the reader sees it, and that no reading time is kept', () => {
+    const text = allText(privacyNotice(unset));
+
+    expect(text).toContain('Biblioteca: o ponto onde você parou em cada texto');
+    expect(text).toContain('Não guardamos quanto tempo você lê.');
+    expect(text).toContain('nem quem escreveu o texto nem a equipe, na Gestão, conseguem vê-las');
+    expect(text).toContain('Marcações, notas e revisões da Biblioteca: enquanto a conta existir');
   });
 
   it('never validate or encourage any use, and remind everyone the same way', () => {

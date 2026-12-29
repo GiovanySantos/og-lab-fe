@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-30' } as const;
+export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-31' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -81,6 +81,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
           list(
             'Conta: e-mail, nome, @apelido, pronome e a senha, guardada só como código que não se desfaz. Servem para você entrar e participar da comunidade.',
             'O que você escreve e envia: diários, mensagens, discussões e fotos. É o próprio serviço da comunidade.',
+            'Biblioteca: o ponto onde você parou em cada texto e os trechos que você marca, com a cor, a nota e o tópico que escolher. Quando você transforma um trecho em cartão de revisão, guardamos também a palavra escondida, a data da próxima revisão, quantos cartões você respondeu em cada dia e a sua meta diária. Não guardamos quanto tempo você lê. O app mostra suas marcações, notas e revisões só a você: nem quem escreveu o texto nem a equipe, na Gestão, conseguem vê-las, e elas só saem na exportação dos seus próprios dados. Baixar o caderno e ouvir um capítulo acontecem no seu aparelho, e o OG Lab não recebe nada disso.',
             'Fotos: antes de guardar, apagamos todos os metadados do arquivo, como localização (GPS), aparelho e data. Fica só a imagem.',
             'Sessões: quando cada acesso começou e terminou. A lei (Marco Civil da Internet) pede que guardemos esse registro.',
             'Atividade: os dias em que você abriu o app e o que viu em cada dia, só a data, sem hora nem aparelho. Serve para medir se a comunidade está ativa. Você pode desligar isso no Perfil.',
@@ -145,6 +146,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
         blocks: [
           list(
             'Conta e o que você escreveu: enquanto a conta existir.',
+            'Marcações, notas e revisões da Biblioteca: enquanto a conta existir, até você apagá-las ou até o texto ser apagado.',
             'Atividade: 120 dias.',
             'Inscrição numa aula ao vivo: 120 dias depois da aula.',
             'Sessões: 6 meses depois do fim.',
