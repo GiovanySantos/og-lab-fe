@@ -23,6 +23,10 @@ export type TextStatus = (typeof textStatuses)[number];
 export type ChapterStatus = (typeof chapterStatuses)[number];
 export type BlockType = (typeof blockTypes)[number];
 
+/** A mark's four colours (reading 14), in the toolbar's order. */
+export const markColors = ['importante', 'definicao', 'duvida', 'revisar'] as const;
+export type MarkColor = (typeof markColors)[number];
+
 /** The input limits of «Requests», checked by the forms before a write. */
 export const libraryLimits = {
   textTitle: 120,
@@ -38,6 +42,13 @@ export const libraryLimits = {
   chapterCharacters: 200_000,
   emphasis: 200,
   roles: 50,
+  quote: 2000,
+  note: 2000,
+  markTopic: 80,
+  markOffset: 40_000,
+  marks: 5000,
+  queryMin: 2,
+  query: 100,
 } as const;
 
 /** Where the reader stopped, and how much of the text they read (0 to 100). */
@@ -171,6 +182,57 @@ export interface ChapterSave {
   readonly blocks: readonly BlockInput[];
 }
 
+/** A reader's own mark of one passage of one block (reading 14). */
+export interface Mark {
+  readonly id: string;
+  readonly textId: string;
+  readonly chapterId: string;
+  /** `null` once the block was deleted. */
+  readonly blockId: string | null;
+  readonly start: number;
+  readonly end: number;
+  readonly quote: string;
+  readonly color: MarkColor;
+  readonly note: string;
+  /** The pinned topic's name, `null` when the mark is not pinned. */
+  readonly topic: string | null;
+  readonly changed: boolean;
+  readonly createdAt: string;
+  readonly updatedAt: string;
+}
+
+/** A mark of `GET /library/marks`, with the titles of its text and chapter. */
+export interface NotebookMark extends Mark {
+  readonly textTitle: string;
+  readonly chapterTitle: string;
+}
+
+/** What `POST /library/texts/{textId}/marks` sends. */
+export interface NewMark {
+  readonly chapterId: string;
+  readonly blockId: string;
+  readonly start: number;
+  readonly end: number;
+  readonly quote: string;
+  readonly color: MarkColor;
+  readonly note: string;
+  readonly topic: string | null;
+}
+
+/** What `PUT /library/marks/{markId}` replaces. */
+export interface MarkChange {
+  readonly color: MarkColor;
+  readonly note: string;
+  readonly topic: string | null;
+}
+
+/** One block that matched a search in a text (reading 16). */
+export interface SearchResult {
+  readonly chapterId: string;
+  readonly blockId: string;
+  readonly excerpt: string;
+}
+
 /** The refusals' `{ error }` texts the app tells apart (the fixtures'). */
 export const libraryErrors = {
   forbidden: 'This library action is not allowed.',
@@ -179,6 +241,7 @@ export const libraryErrors = {
   limitReached: 'The text reached a library limit.',
   nicknameRequired: 'A nickname is required to create a text.',
   imageUnusable: 'An image cannot be attached.',
+  invalidInput: 'Invalid library request.',
 } as const;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -512,3 +575,88 @@ export function chapterSaveBody(save: ChapterSave): Record<string, unknown> {
   };
 }
 
+
+const markKeys = ['id', 'textId', 'chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic', 'changed', 'createdAt', 'updatedAt'] as const;
+
+function parseMarkFields(value: Readonly<Record<string, unknown>>): Mark {
+  const start = count(value['start'], 'mark start');
+  const end = count(value['end'], 'mark end');
+  const changed = value['changed'];
+  const topic = value['topic'];
+
+  if (end <= start) {
+    throw new LibraryContractError('A mark that ends before it starts');
+  }
+  if (typeof changed !== 'boolean') {
+    throw new LibraryContractError('A mark whose «changed» is not a boolean');
+  }
+
+  return {
+    id: id(value['id'], 'mark id'),
+    textId: id(value['textId'], 'mark text id'),
+    chapterId: id(value['chapterId'], 'mark chapter id'),
+    blockId: nullableId(value['blockId'], 'mark block id'),
+    start,
+    end,
+    quote: string(value['quote'], 'mark quote', true),
+    color: oneOf(markColors, value['color'], 'mark colour'),
+    note: string(value['note'], 'mark note'),
+    topic: topic === null ? null : string(topic, 'mark topic', true),
+    changed,
+    createdAt: instant(value['createdAt'], 'mark creation'),
+    updatedAt: instant(value['updatedAt'], 'mark change'),
+  };
+}
+
+export function parseMark(value: unknown): Mark {
+  if (!hasExactKeys(value, markKeys)) {
+    throw new LibraryContractError('A mark without exactly its keys');
+  }
+  return parseMarkFields(value);
+}
+
+function parseNotebookMark(value: unknown): NotebookMark {
+  if (!hasExactKeys(value, [...markKeys, 'textTitle', 'chapterTitle'])) {
+    throw new LibraryContractError('A notebook mark without exactly its keys');
+  }
+  return {
+    ...parseMarkFields(value),
+    textTitle: string(value['textTitle'], 'mark text title', true),
+    chapterTitle: string(value['chapterTitle'], 'mark chapter title', true),
+  };
+}
+
+function parseSearchResult(value: unknown): SearchResult {
+  if (!hasExactKeys(value, ['chapterId', 'blockId', 'excerpt'])) {
+    throw new LibraryContractError('A search result without exactly its keys');
+  }
+  return {
+    chapterId: id(value['chapterId'], 'result chapter id'),
+    blockId: id(value['blockId'], 'result block id'),
+    excerpt: string(value['excerpt'], 'result excerpt'),
+  };
+}
+
+export const parseMarksBody = (data: unknown): readonly Mark[] => list(only(data, 'marks'), 'mark list').map(parseMark);
+export const parseNotebookBody = (data: unknown): readonly NotebookMark[] => list(only(data, 'marks'), 'mark list').map(parseNotebookMark);
+export const parseMarkBody = (data: unknown): Mark => parseMark(only(data, 'mark'));
+export const parseSearchBody = (data: unknown): readonly SearchResult[] => list(only(data, 'results'), 'result list').map(parseSearchResult);
+
+/** The body of `POST /library/texts/{textId}/marks`. */
+export function newMarkBody(mark: NewMark): Record<string, unknown> {
+  return {
+    chapterId: mark.chapterId,
+    blockId: mark.blockId,
+    start: mark.start,
+    end: mark.end,
+    quote: mark.quote,
+    color: mark.color,
+    note: mark.note,
+    topic: mark.topic,
+  };
+}
+
+/** The body of `PUT /library/marks/{markId}`. */
+export function markChangeBody(change: MarkChange): Record<string, unknown> {
+  return { color: change.color, note: change.note, topic: change.topic };
+}

@@ -9,7 +9,7 @@ import { Tile, TilePlaceholder } from '../../components/Tile';
 import { BodyState } from '../diarios/diaryParts';
 import { DiaryIcon } from '../diarios/diaryIcons';
 import { RetryButton } from '../parceiros/partnerParts';
-import { useMyTexts, useShelf } from './api/libraryApi';
+import { useMyTexts, useNotebook, useShelf } from './api/libraryApi';
 import type { MyText, ShelfText } from './api/libraryContract';
 import { bibliotecaPaths } from './bibliotecaPaths';
 import { Cover } from './Cover';
@@ -18,12 +18,14 @@ import { shortDate, textMeta, textOnlyNote, textStatusLabels } from './libraryTe
 /**
  * The Biblioteca's shelf (the canvas approved by the owner on 2026-12-28, «Biblioteca de
  * estudos»): «Continuar lendo», the topics and the covers. A Professor also gets «Meus textos»
- * «Escrever texto» and «Enviar arquivo», shown only once og-lab-be answers `GET /library/mine` (reading 2).
+ * «Escrever texto» and «Enviar arquivo», shown only once og-lab-be answers `GET /library/mine` (reading 2),
+ * and a reader who may mark gets «Meu caderno», once `GET /library/marks` answers (reading 14).
  */
 export function BibliotecaPage() {
   const [params] = useSearchParams();
   const mine = useMyTexts();
   const canWrite = mine.data !== undefined;
+  const notebook = useNotebook();
   const tab = canWrite && params.get('aba') === 'meus' ? 'meus' : 'estante';
 
   return (
@@ -41,12 +43,21 @@ export function BibliotecaPage() {
             </TabLink>
           </nav>
         )}
-        {canWrite && (
+        {(canWrite || notebook.isSuccess) && (
           <div className="ml-auto flex flex-wrap gap-2.5">
-            <ButtonLink variant="secondary" to={bibliotecaPaths.newText}>
-              Escrever texto
-            </ButtonLink>
-            <ButtonLink to={bibliotecaPaths.send}>Enviar arquivo</ButtonLink>
+            {notebook.isSuccess && (
+              <ButtonLink variant="secondary" to={bibliotecaPaths.notebook}>
+                Meu caderno
+              </ButtonLink>
+            )}
+            {canWrite && (
+              <>
+                <ButtonLink variant="secondary" to={bibliotecaPaths.newText}>
+                  Escrever texto
+                </ButtonLink>
+                <ButtonLink to={bibliotecaPaths.send}>Enviar arquivo</ButtonLink>
+              </>
+            )}
           </div>
         )}
       </div>

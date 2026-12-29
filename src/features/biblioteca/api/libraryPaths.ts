@@ -9,6 +9,10 @@ export const libraryPaths = {
   chapters: (textId: string) => `/library/texts/${encodeURIComponent(textId)}/chapters`,
   chapter: (textId: string, chapterId: string) =>
     `/library/texts/${encodeURIComponent(textId)}/chapters/${encodeURIComponent(chapterId)}`,
+  marks: '/library/marks',
+  mark: (markId: string) => `/library/marks/${encodeURIComponent(markId)}`,
+  textMarks: (textId: string) => `/library/texts/${encodeURIComponent(textId)}/marks`,
+  search: (textId: string, query: string) => `/library/texts/${encodeURIComponent(textId)}/search?${new URLSearchParams({ q: query }).toString()}`,
   chapterStatus: (textId: string, chapterId: string) =>
     `/library/texts/${encodeURIComponent(textId)}/chapters/${encodeURIComponent(chapterId)}/status`,
 } as const;

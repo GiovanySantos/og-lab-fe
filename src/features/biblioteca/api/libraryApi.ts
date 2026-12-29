@@ -8,15 +8,26 @@ import {
   type ChapterStatus,
   chapterSaveBody,
   type LibraryText,
+  type Mark,
+  type MarkChange,
+  markChangeBody,
   type MyText,
+  type NewMark,
+  newMarkBody,
   type NewText,
   newTextBody,
+  type NotebookMark,
   parseAudiencesBody,
   parseChapterBody,
+  parseMarkBody,
+  parseMarksBody,
   parseMineBody,
   parseNoContent,
+  parseNotebookBody,
+  parseSearchBody,
   parseShelfBody,
   parseTextBody,
+  type SearchResult,
   type ShelfText,
   type TextDetails,
   textDetailsBody,
@@ -32,6 +43,9 @@ export const libraryKeys = {
   audiences: ['library', 'audiences'] as const,
   text: (textId: string) => ['library', 'text', textId] as const,
   chapter: (textId: string, chapterId: string) => ['library', 'chapter', textId, chapterId] as const,
+  marks: ['library', 'marks'] as const,
+  textMarks: (textId: string) => ['library', 'marks', textId] as const,
+  search: (textId: string, query: string) => ['library', 'search', textId, query] as const,
 };
 
 /** Writes are never cancelled from the screen: once sent, their answer always lands. */
@@ -71,6 +85,18 @@ export const libraryApi = {
     requestJson('PUT', libraryPaths.chapterStatus(textId, chapterId), { body: { status }, parse: parseChapterBody, signal: writeSignal() }),
   deleteChapter: (textId: string, chapterId: string): Promise<null> =>
     requestJson('DELETE', libraryPaths.chapter(textId, chapterId), { parse: parseNoContent, signal: writeSignal() }),
+  textMarks: (textId: string, signal: AbortSignal): Promise<readonly Mark[]> =>
+    requestJson('GET', libraryPaths.textMarks(textId), { parse: parseMarksBody, signal }),
+  notebook: (signal: AbortSignal): Promise<readonly NotebookMark[]> =>
+    requestJson('GET', libraryPaths.marks, { parse: parseNotebookBody, signal }),
+  createMark: (textId: string, mark: NewMark): Promise<Mark> =>
+    requestJson('POST', libraryPaths.textMarks(textId), { body: newMarkBody(mark), parse: parseMarkBody, signal: writeSignal() }),
+  changeMark: (markId: string, change: MarkChange): Promise<Mark> =>
+    requestJson('PUT', libraryPaths.mark(markId), { body: markChangeBody(change), parse: parseMarkBody, signal: writeSignal() }),
+  deleteMark: (markId: string): Promise<null> =>
+    requestJson('DELETE', libraryPaths.mark(markId), { parse: parseNoContent, signal: writeSignal() }),
+  search: (textId: string, query: string, signal: AbortSignal): Promise<readonly SearchResult[]> =>
+    requestJson('GET', libraryPaths.search(textId, query), { parse: parseSearchBody, signal }),
 };
 
 export function useShelf() {
@@ -102,7 +128,34 @@ export function useChapter(textId: string, chapterId: string | undefined) {
   });
 }
 
+/** After a mark's write: the marks of every text and the notebook read again. */
+export function refreshMarks(queryClient: QueryClient): void {
+  void queryClient.invalidateQueries({ queryKey: libraryKeys.marks });
+}
+
 /** After a write: everything of the library reads again, so the shelf and the text agree. */
 export function refreshLibrary(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: libraryKeys.all });
+}
+
+/**
+ * The reader's marks in a text, or an error for anyone who may not mark (a refusal, with no
+ * retry): the reader then draws no marking tools.
+ */
+export function useTextMarks(textId: string) {
+  return useQuery({ queryKey: libraryKeys.textMarks(textId), retry: false, queryFn: ({ signal }) => libraryApi.textMarks(textId, signal) });
+}
+
+/** «Meu caderno»: every mark of the reader they may open now (reading 15). */
+export function useNotebook() {
+  return useQuery({ queryKey: libraryKeys.marks, retry: false, queryFn: ({ signal }) => libraryApi.notebook(signal) });
+}
+
+/** The blocks of a text that match `query`; nothing is asked below the contract's two characters. */
+export function useTextSearch(textId: string, query: string) {
+  return useQuery({
+    queryKey: libraryKeys.search(textId, query),
+    enabled: query.length >= 2,
+    queryFn: ({ signal }) => libraryApi.search(textId, query, signal),
+  });
 }

@@ -5,12 +5,20 @@ import chapterCreated from '../../../../contracts/library/v1/chapter.created.jso
 import chapterDefault from '../../../../contracts/library/v1/chapter.default.json';
 import forbidden from '../../../../contracts/library/v1/forbidden.json';
 import imageUnusable from '../../../../contracts/library/v1/image-unusable.json';
+import invalidInput from '../../../../contracts/library/v1/invalid-input.json';
 import limitReached from '../../../../contracts/library/v1/limit-reached.json';
+import markCreated from '../../../../contracts/library/v1/mark.created.json';
+import markDefault from '../../../../contracts/library/v1/mark.default.json';
+import marksDefault from '../../../../contracts/library/v1/marks.default.json';
+import marksEmpty from '../../../../contracts/library/v1/marks.empty.json';
 import mineDefault from '../../../../contracts/library/v1/mine.default.json';
 import mineEmpty from '../../../../contracts/library/v1/mine.empty.json';
 import nicknameRequired from '../../../../contracts/library/v1/nickname-required.json';
 import noContent from '../../../../contracts/library/v1/no-content.json';
 import notFound from '../../../../contracts/library/v1/not-found.json';
+import notebookDefault from '../../../../contracts/library/v1/notebook.default.json';
+import searchDefault from '../../../../contracts/library/v1/search.default.json';
+import searchEmpty from '../../../../contracts/library/v1/search.empty.json';
 import stale from '../../../../contracts/library/v1/stale.json';
 import textAuthor from '../../../../contracts/library/v1/text.author.json';
 import textCreated from '../../../../contracts/library/v1/text.created.json';
@@ -21,13 +29,19 @@ import {
   chapterSaveBody,
   LibraryContractError,
   libraryErrors,
+  markChangeBody,
+  newMarkBody,
   newTextBody,
   parseAudience,
   parseAudiencesBody,
   parseChapterBody,
+  parseMarkBody,
+  parseMarksBody,
   parseMineBody,
   parseNoContent,
+  parseNotebookBody,
   parseProgress,
+  parseSearchBody,
   parseShelfBody,
   parseTextBody,
   textDetailsBody,
@@ -94,6 +108,7 @@ describe('the library v1 validator', () => {
       limitReached: limitReached.body.error,
       nicknameRequired: nicknameRequired.body.error,
       imageUnusable: imageUnusable.body.error,
+      invalidInput: invalidInput.body.error,
     });
   });
 
@@ -174,6 +189,56 @@ describe('the library v1 validator', () => {
       title: 'Um',
       expectedVersion: 3,
       blocks: [{ id: null, type: 'paragraph', level: null, ordered: null, text: 'Oi', imageId: null, emphasis: [{ start: 0, end: 2, style: 'bold' }] }],
+    });
+  });
+
+  it('reads every mark, notebook and search fixture', () => {
+    const marks = parseMarksBody(marksDefault.body);
+
+    expect(marks).toHaveLength(4);
+    expect(marks[0]).toMatchObject({ blockId: null, changed: true, color: 'duvida' });
+    expect(marks[2]?.topic).toBe('Solo é organismo');
+    expect(parseMarksBody(marksEmpty.body)).toEqual([]);
+    expect(parseNotebookBody(notebookDefault.body)[1]).toMatchObject({ textTitle: 'Solo vivo na prática', chapterTitle: 'Montando o substrato' });
+    expect(parseMarkBody(markCreated.body).color).toBe('revisar');
+    expect(parseMarkBody(markDefault.body).note).toBe('Ler de novo antes da aula.');
+    expect(parseSearchBody(searchDefault.body)).toHaveLength(2);
+    expect(parseSearchBody(searchEmpty.body)).toEqual([]);
+  });
+
+  const mark = markCreated.body.mark;
+
+  it.each([
+    ['an extra key', { ...mark, extra: 1 }],
+    ['an end before its start', { ...mark, end: mark.start }],
+    ['an unknown colour', { ...mark, color: 'roxo' }],
+    ['an empty quote', { ...mark, quote: '' }],
+    ['an empty topic', { ...mark, topic: '' }],
+    ['a changed that is not a boolean', { ...mark, changed: 'não' }],
+    ['a bad block id', { ...mark, blockId: 'x' }],
+  ])('refuses a mark with %s', (_name, value) => {
+    expect(() => parseMarkBody({ mark: value })).toThrow(LibraryContractError);
+  });
+
+  it('refuses a notebook mark without its titles, and a search result off-contract', () => {
+    expect(() => parseNotebookBody({ marks: [mark] })).toThrow(LibraryContractError);
+    expect(() => parseNotebookBody({ marks: [{ ...mark, textTitle: '', chapterTitle: 'x' }] })).toThrow(LibraryContractError);
+    expect(() => parseSearchBody({ results: [{ chapterId: mark.chapterId, blockId: mark.blockId }] })).toThrow(LibraryContractError);
+  });
+
+  it('builds the mark bodies with exactly the contract\'s keys', () => {
+    const change = { color: 'duvida' as const, note: 'n', topic: null };
+
+    expect(markChangeBody(change)).toEqual({ color: 'duvida', note: 'n', topic: null });
+    expect(newMarkBody({ chapterId: 'c', blockId: 'b', start: 1, end: 3, quote: 'ab', ...change })).toEqual({
+      chapterId: 'c',
+      blockId: 'b',
+      start: 1,
+      end: 3,
+      quote: 'ab',
+      color: 'duvida',
+      note: 'n',
+      topic: null,
     });
   });
 });
