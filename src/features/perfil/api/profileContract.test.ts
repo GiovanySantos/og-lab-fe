@@ -15,6 +15,7 @@ import weak from '../../../../contracts/profile/v1/password.weak.json';
 import photoDefault from '../../../../contracts/profile/v1/photo.default.json';
 import photoNone from '../../../../contracts/profile/v1/photo.none.json';
 import photoUnusable from '../../../../contracts/profile/v1/photo.unusable.json';
+import photosDefault from '../../../../contracts/profile/v1/photos.default.json';
 import profileDefault from '../../../../contracts/profile/v1/profile.default.json';
 import profileNew from '../../../../contracts/profile/v1/profile.new.json';
 import profileUnnamed from '../../../../contracts/profile/v1/profile.unnamed.json';
@@ -35,6 +36,7 @@ import {
   parseLegalBody,
   parseNoContent,
   parsePhotoBody,
+  parsePhotosBody,
   parseProfileBody,
   profileFailureMessage,
   profileFailureMessages,
@@ -119,6 +121,26 @@ describe('the profile contract validator', () => {
       expect(() => parsePhotoBody(body)).toThrow(ProfileContractError);
     }
     expect(profileRefusals.photoUnusable).toEqual({ status: photoUnusable.status, error: photoUnusable.body.error });
+  });
+
+  it('reads the photos fixture and refuses photos off its shape', () => {
+    expect(parsePhotosBody(photosDefault.body)).toEqual([
+      { nickname: 'aninha', imageId: '9b2f1c4e-3d5a-4e8b-a1c7-0f6d2e8b4a90' },
+      { nickname: 'cobalo', imageId: null },
+    ]);
+    for (const body of [
+      {},
+      { photos: {} },
+      { photos: [], x: 1 },
+      { photos: [null] },
+      { photos: [{ imageId: null }] },
+      { photos: [{ nickname: 7, imageId: null }] },
+      { photos: [{ nickname: 'aninha', imageId: 7 }] },
+      { photos: [{ nickname: 'aninha', imageId: '9B2F1C4E-3D5A-4E8B-A1C7-0F6D2E8B4A90' }] },
+      { photos: [{ nickname: 'aninha', imageId: null, x: 1 }] },
+    ]) {
+      expect(() => parsePhotosBody(body)).toThrow(ProfileContractError);
+    }
   });
 
   it('refuses a 204 with a body', () => {

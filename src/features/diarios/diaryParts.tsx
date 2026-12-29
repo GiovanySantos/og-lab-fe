@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, use, useId } from 'react';
 import { Link } from 'react-router';
 
 import { Button } from '../../components/Button';
@@ -6,6 +6,7 @@ import { fieldFillClasses } from '../../components/fieldErrorClasses';
 
 import { formatDiaryDay, formatDiaryTime } from './api/diaryDates';
 import { authorTone } from './authorTones';
+import { AvatarPhotoContext } from './avatarPhoto';
 import { DiaryIcon } from './diaryIcons';
 import { arrivedText } from './feedChanges';
 
@@ -60,16 +61,20 @@ const avatarSizes = {
 } as const;
 
 /**
- * A round avatar: the nickname's first two characters, decorative, in its author's tone. `md`
- * (36 px) beside a message; `lg` (48 px) and `xl` (76 px) for the people of a voice room.
+ * A round avatar: the member's profile photo inside the signed-in shell (profile v1, reading 15),
+ * or the nickname's first two characters, decorative, in its author's tone, while there is none,
+ * while it loads or when it cannot be read. `md` (36 px) beside a message; `lg` (48 px) and `xl`
+ * (76 px) for the people of a voice room.
  */
 export function NicknameAvatar({ nickname, size = 'md' }: { readonly nickname: string; readonly size?: keyof typeof avatarSizes }) {
+  const photo = use(AvatarPhotoContext);
+
   return (
     <span
       aria-hidden="true"
-      className={`flex flex-none items-center justify-center rounded-full border border-transparent font-semibold text-off-white ${avatarSizes[size]} ${authorTone(nickname)}`}
+      className={`flex flex-none items-center justify-center overflow-hidden rounded-full border border-transparent font-semibold text-off-white ${avatarSizes[size]} ${authorTone(nickname)}`}
     >
-      {Array.from(nickname).slice(0, 2).join('').toLocaleUpperCase('pt-BR')}
+      {photo({ nickname, initials: Array.from(nickname).slice(0, 2).join('').toLocaleUpperCase('pt-BR') })}
     </span>
   );
 }

@@ -30,6 +30,7 @@ export const profilePaths = {
   export: '/profile/export',
   privacy: '/profile/privacy',
   photo: '/profile/photo',
+  photos: '/profile/photos',
   legal: '/profile/legal',
 } as const;
 

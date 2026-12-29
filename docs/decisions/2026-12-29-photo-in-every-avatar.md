@@ -1,0 +1,7 @@
+# 2026-12-29: The profile photo in every avatar
+
+Decided by: the owner (2026-12-29, «a miniatura da foto não aparecem em todos os chats, vamos fazer a miniatura da foto aparecem em todos os chats e lugares que tiver o perfil»); the shape of the route was chosen by Claude in the same change.
+
+- **Every round avatar of a person shows their photo.** `NicknameAvatar` draws the member's profile photo, cropped to the circle, in the diaries, Discussões, Comunidade, the creators' rooms, «Canais» and «Denúncias»; the initials in the author's tone stay while there is no photo, while it loads and when it cannot be read. The account menu and «Perfil» already showed the member's own.
+- **One lookup by nickname.** Every avatar already knows its nickname, so the app asks `GET /profile/photos?nicknames=…` (profile v1, reading 15) instead of changing every area's author object. The avatars drawn within 10 ms of each other go in one request of at most 50 nicknames; each answer is kept for five minutes, and saving one's own photo reads them again. The photo's bytes come from `GET /media/images/{id}`, which the browser keeps for a day.
+- **Inside the app only.** The signed-in shell gives every avatar its photo through `AvatarPhotoContext`; outside it the avatar draws the initials alone, so the public diaries send no request beyond their own and their bundle carries no code that reads with the session's token (`npm run test:dist`), since the photo is never shown outside the app (reading 13).

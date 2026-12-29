@@ -262,3 +262,29 @@ export function parsePhotoBody(data: unknown): ProfilePhoto {
   return { imageId };
 }
 
+
+/** Another member's photo by nickname (reading 15): a media v1 image id, or `null`. */
+export interface MemberPhoto {
+  readonly nickname: string;
+  readonly imageId: string | null;
+}
+
+/** `photos.default.json`: `{ "photos": [{ "nickname", "imageId" }] }`. */
+export function parsePhotosBody(data: unknown): readonly MemberPhoto[] {
+  if (!hasExactKeys(data, ['photos']) || !Array.isArray(data['photos'])) {
+    throw new ProfileContractError('A photos body without exactly the list «photos»');
+  }
+
+  return data['photos'].map((entry: unknown): MemberPhoto => {
+    if (!hasExactKeys(entry, ['nickname', 'imageId']) || typeof entry['nickname'] !== 'string') {
+      throw new ProfileContractError('A member photo without exactly «nickname» and «imageId»');
+    }
+
+    const imageId = entry['imageId'];
+
+    if (imageId !== null && (typeof imageId !== 'string' || !photoIdPattern.test(imageId))) {
+      throw new ProfileContractError('A member photo whose «imageId» is neither null nor an image id');
+    }
+    return { nickname: entry['nickname'], imageId };
+  });
+}
