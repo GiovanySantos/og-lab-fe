@@ -9,6 +9,7 @@ import { expectFocusedPageTitle } from '../../test/pageTitle';
 import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { libraryPaths } from './api/libraryPaths';
+import { resetMockLibrary } from '../../mocks/libraryHandlers';
 import { textOnlyNote } from './libraryText';
 
 const [solo, genetica] = textsDefault.body.texts;
@@ -55,6 +56,7 @@ describe('the Biblioteca shelf', () => {
   it('says so when the shelf is empty, and offers a retry when it fails', async () => {
     const user = userEvent.setup();
 
+    resetMockLibrary('empty');
     renderRoute('/biblioteca');
     expect(await screen.findByText('Nenhum texto na estante ainda.')).toBeInTheDocument();
 

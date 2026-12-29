@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
-import { renderAcademiaRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
 // Loaded up front, so the lazy route of «Cargos» resolves at once.
 import '../../features/gestao/people/PeoplePage';
 import { testUser } from '../../test/testAuthClient';
@@ -18,7 +18,6 @@ const menuAreas = [
   'Canais',
   'Biblioteca',
 ];
-const unbuiltAreas = menuAreas.filter((area) => !['Academia OG', 'Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais'].includes(area));
 
 function renderTopBar() {
   const rendered = renderAcademiaRoute('/academia');
@@ -71,16 +70,18 @@ describe('TopBar', () => {
     expect(within(banner).queryByText('Curadoria')).not.toBeInTheDocument();
   });
 
-  it('shows the areas not built as text marked "Em breve", never as links or buttons', () => {
+  it('links every built area, and shows an area not built as text marked "Em breve", never as a link or button', () => {
     const { menu } = renderTopBar();
 
-    expect(within(menu).getAllByText('Em breve')).toHaveLength(unbuiltAreas.length);
-    for (const area of unbuiltAreas) {
-      const item = within(menu).getByText(area).closest('li');
-      expect(item).toHaveTextContent(`${area}Em breve`);
-      expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
-    }
-    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/discussoes', '/diarios', '/comunidade', '/parceiros', '/canais']);
+    expect(within(menu).queryByText('Em breve')).not.toBeInTheDocument();
+    expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/discussoes', '/diarios', '/comunidade', '/parceiros', '/canais', '/biblioteca']);
+
+    renderRoute('/');
+    const [, published] = screen.getAllByRole('navigation', { name: 'Principal' });
+    const item = within(published ?? menu).getByText('Academia OG').closest('li');
+    expect(within(published ?? menu).getAllByText('Em breve')).toHaveLength(1);
+    expect(item).toHaveTextContent('Academia OGEm breve');
+    expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
   });
 
@@ -106,7 +107,7 @@ describe('TopBar', () => {
     expect(signOut.closest('ul')?.previousElementSibling).toHaveAttribute('aria-hidden', 'true');
   });
 
-  it('lets the keyboard stop on Início, Academia OG, Discussões, Diários, Comunidade, Parceiros and Canais, then on «Sair»', async () => {
+  it('lets the keyboard stop on Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais and Biblioteca, then on «Sair»', async () => {
     const user = userEvent.setup();
     const { menu } = renderTopBar();
     const pageTitle = screen.getByRole('heading', { level: 1, name: 'Academia OG' });
@@ -139,6 +140,9 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('link', { name: 'Canais' })).toHaveFocus();
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Biblioteca' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
   });
 
@@ -155,6 +159,8 @@ describe('TopBar', () => {
     expect(within(menu).getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current');
 
     screen.getByRole('heading', { level: 1 }).blur();
+    // The skip link, then Início, Academia OG, Discussões, Diários, Comunidade, Parceiros, Canais and Biblioteca.
+    await user.tab();
     await user.tab();
     await user.tab();
     await user.tab();

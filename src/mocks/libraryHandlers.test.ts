@@ -32,6 +32,7 @@ import {
 import { libraryPaths } from '../features/biblioteca/api/libraryPaths';
 import { addDays, todayInSaoPaulo } from '../features/biblioteca/revisao/reviewSchedule';
 import { type LibraryScenario, libraryHandlers, readLibraryScenario, resetMockLibrary } from './libraryHandlers';
+import { listRules, resetMockAccess, setRule } from './accessStore';
 import { brunoId, findMockAccount } from './mockDirectory';
 import { resetMockProfiles } from './profileHandlers';
 import { issueMockSession } from './sessionHandlers';
@@ -49,6 +50,14 @@ function admin(path: string, method = 'GET', body?: unknown): Request {
     bruno.mustChangePassword = false;
   }
   return request(path, method, issueMockSession(brunoId), body);
+}
+
+/** Takes away the members' `view` and `participate` rules on `biblioteca`, as before the area opened. */
+function closeToMembers() {
+  for (const action of ['view', 'participate']) {
+    const current = listRules().rules.find((entry) => entry.targetId === 'biblioteca' && entry.action === action)?.rule ?? null;
+    setRule('biblioteca', action, null, current);
+  }
 }
 
 async function respond(made: Request, library: LibraryScenario = 'default', session?: 'expired') {
@@ -71,6 +80,7 @@ async function created(): Promise<string> {
 
 describe('libraryHandlers', () => {
   beforeEach(() => {
+    resetMockAccess();
     resetMockLibrary();
     resetMockProfiles();
   });
@@ -84,6 +94,8 @@ describe('libraryHandlers', () => {
     const shelf = parseShelfBody(await (await respond(admin(libraryPaths.texts))).json());
 
     expect(shelf.map((text) => text.title)).toEqual(textsDefault.body.texts.map((text) => text.title));
+    expect(parseShelfBody(await (await respond(request(libraryPaths.texts))).json())).toHaveLength(shelf.length);
+    closeToMembers();
     expect(parseShelfBody(await (await respond(request(libraryPaths.texts))).json())).toEqual([]);
 
     resetMockLibrary('empty');
@@ -114,6 +126,7 @@ describe('libraryHandlers', () => {
 
     expect(chapter.blocks).toHaveLength(fixtureChapter.blocks.length);
     expect(chapter.previousId).toBe(fixtureChapter.previousId);
+    closeToMembers();
     expect((await respond(request(libraryPaths.text(solo)))).status).toBe(notFound.status);
     expect((await respond(admin(libraryPaths.text('x')))).status).toBe(invalidInput.status);
     expect((await respond(admin(libraryPaths.chapter(solo, solo)))).status).toBe(notFound.status);
@@ -192,6 +205,7 @@ describe('libraryHandlers', () => {
       expect(parseMarksBody(await (await respond(admin(libraryPaths.textMarks(solo)))).json())).toHaveLength(3);
       expect((await respond(admin(libraryPaths.textMarks('x')))).status).toBe(invalidInput.status);
 
+      closeToMembers();
       expect((await respond(request(libraryPaths.marks))).status).toBe(forbidden.status);
     });
 
@@ -225,6 +239,7 @@ describe('libraryHandlers', () => {
       expect((await post(newMark({ quote: 'não está aqui' }))).status).toBe(invalidInput.status);
       expect((await post(newMark({ blockId: fixtureChapter.blocks[5]?.id ?? '', quote: 'A mistura' }))).status).toBe(invalidInput.status);
       expect((await post(newMark({ chapterId: solo }))).status).toBe(notFound.status);
+      closeToMembers();
       expect((await respond(request(libraryPaths.textMarks(solo), 'POST', issueMockSession(), newMark()))).status).toBe(notFound.status);
       expect((await respond(admin(libraryPaths.mark('x'), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null, hidden: null })))).status).toBe(invalidInput.status);
       expect((await respond(admin(libraryPaths.mark(solo), 'PUT', { color: 'duvida' }))).status).toBe(invalidInput.status);
@@ -265,6 +280,7 @@ describe('libraryHandlers', () => {
       expect(parseSearchBody(await (await respond(admin(libraryPaths.search(solo, 'girassol')))).json())).toEqual([]);
       expect((await respond(admin(libraryPaths.search(solo, 'a')))).status).toBe(invalidInput.status);
       expect((await respond(admin(`${libraryPaths.search(solo, 'três')}&x=1`))).status).toBe(invalidInput.status);
+      closeToMembers();
       expect((await respond(request(libraryPaths.search(solo, 'três')))).status).toBe(notFound.status);
     });
 
@@ -319,6 +335,7 @@ describe('libraryHandlers', () => {
       for (const body of [{ cardsPerDay: 0 }, { cardsPerDay: 101 }, { cardsPerDay: 1.5 }, { goal: 5 }]) {
         expect((await respond(admin(libraryPaths.reviewGoal, 'PUT', body))).status).toBe(invalidInput.status);
       }
+      closeToMembers();
       expect((await respond(request(libraryPaths.reviewGoal, 'PUT', issueMockSession(), { cardsPerDay: 5 }))).status).toBe(forbidden.status);
       expect((await respond(request(libraryPaths.reviews))).status).toBe(forbidden.status);
       expect((await respond(request(libraryPaths.reviews, 'GET', null))).status).toBe(401);

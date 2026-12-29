@@ -66,7 +66,7 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade», «Parceiros» and «Canais», and shows every other area as "Em breve", in order', async () => {
+  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade», «Parceiros», «Canais» and «Biblioteca», and shows «Academia OG» as "Em breve", in order', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
@@ -78,14 +78,16 @@ describe('the published app, signed in', () => {
     const community = within(navigation).getByRole('link', { name: 'Comunidade' });
     const partners = within(navigation).getByRole('link', { name: 'Parceiros' });
     const channels = within(navigation).getByRole('link', { name: 'Canais' });
-    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais'];
+    const library = within(navigation).getByRole('link', { name: 'Biblioteca' });
+    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais', 'Biblioteca'];
 
     expect(items.map((item) => item.textContent)).toEqual(
       menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
     );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 6);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners, channels]);
+    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 7);
+    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners, channels, library]);
     expect(channels).toHaveAttribute('href', '/canais');
+    expect(library).toHaveAttribute('href', '/biblioteca');
     expect(discussions).toHaveAttribute('href', '/discussoes');
     expect(diaries).toHaveAttribute('href', '/diarios');
     expect(community).toHaveAttribute('href', '/comunidade');

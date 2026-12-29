@@ -2,7 +2,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderAcademiaRoute } from '../../test/renderRoute';
+import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
 import { createFakeAuthClient } from '../../test/testAuthClient';
 
 /** A session whose «Sair» the server never confirms. */
@@ -12,6 +12,13 @@ function failingSignOut() {
 
 function renderMenu() {
   const rendered = renderAcademiaRoute('/academia');
+  const menu = screen.getByRole('navigation', { name: 'Principal' });
+  return { ...rendered, menu, user: userEvent.setup() };
+}
+
+/** The published app's menu, where «Academia OG» is still «Em breve». */
+function renderPublishedMenu() {
+  const rendered = renderRoute('/');
   const menu = screen.getByRole('navigation', { name: 'Principal' });
   return { ...rendered, menu, user: userEvent.setup() };
 }
@@ -113,6 +120,9 @@ describe('SideMenu', () => {
     expect(within(menu).getByRole('link', { name: 'Canais' })).toHaveFocus();
 
     await user.tab();
+    expect(within(menu).getByRole('link', { name: 'Biblioteca' })).toHaveFocus();
+
+    await user.tab();
     expect(within(menu).getByRole('button', { name: 'Sair' })).toHaveFocus();
     expectOpen(menu, true);
 
@@ -146,8 +156,8 @@ describe('SideMenu', () => {
   });
 
   it('toggles on a tap on touch, and closes on a tap outside it', async () => {
-    const { menu, user } = renderMenu();
-    const channels = within(menu).getByText('Biblioteca');
+    const { menu, user } = renderPublishedMenu();
+    const channels = within(menu).getByText('Academia OG');
 
     await tap(user, channels);
     expectOpen(menu, true);
@@ -161,8 +171,8 @@ describe('SideMenu', () => {
   });
 
   it('does not open when a tap focuses a control, and closes when a tapped link leads away', async () => {
-    const { menu, user } = renderMenu();
-    const academia = within(menu).getByRole('link', { name: 'Academia OG' });
+    const { menu, user } = renderPublishedMenu();
+    const academia = within(menu).getByRole('link', { name: 'Discussões' });
 
     // Some browsers focus a tapped link: that focus must not open the menu.
     await user.pointer({ keys: '[TouchA>]', target: academia });
@@ -173,7 +183,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Biblioteca'));
+    await tap(user, within(menu).getByText('Academia OG'));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);
@@ -182,7 +192,7 @@ describe('SideMenu', () => {
   it('keeps its state when a tap presses «Sair»', async () => {
     const { menu, user } = await renderMenuWithFailingSignOut();
 
-    await tap(user, within(menu).getByText('Biblioteca'));
+    await tap(user, menu);
     expectOpen(menu, true);
     await tap(user, within(menu).getByRole('button', { name: 'Sair' }));
     expectOpen(menu, true);
@@ -205,14 +215,14 @@ describe('SideMenu', () => {
   });
 
   it('shows every name on phones and keeps «Em breve» in each unbuilt item for screen readers', () => {
-    const { menu } = renderMenu();
-    const biblioteca = within(menu).getByText('Biblioteca');
-    const note = biblioteca.parentElement?.querySelector('span:last-child');
+    const { menu } = renderPublishedMenu();
+    const academia = within(menu).getByText('Academia OG');
+    const note = academia.parentElement?.querySelector('span:last-child');
 
-    expect(biblioteca.closest('.max-md\\:not-sr-only')).not.toBeNull();
+    expect(academia.closest('.max-md\\:not-sr-only')).not.toBeNull();
     expect(note).toHaveTextContent('Em breve');
     expect(note).toHaveClass('sr-only', 'md:not-sr-only');
-    expect(biblioteca.closest('li')).toHaveTextContent('BibliotecaEm breve');
+    expect(academia.closest('li')).toHaveTextContent('Academia OGEm breve');
   });
 
   it('fades the edges beyond which items lie, as the scroll moves', () => {

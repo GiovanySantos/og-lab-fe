@@ -50,11 +50,11 @@ describe('the phone tab bar', () => {
     await user.click(more);
     const sheet = screen.getByRole('dialog', { name: 'Mais' });
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    for (const name of ['Parceiros', 'Canais', 'Gestão', 'Dados', 'Perfil']) {
+    for (const name of ['Parceiros', 'Canais', 'Biblioteca', 'Gestão', 'Dados', 'Perfil']) {
       expect(within(sheet).getByRole('link', { name })).toBeInTheDocument();
     }
     expect(within(sheet).getByRole('link', { name: 'Parceiros' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sheet).getByText('Biblioteca').closest('span')).toHaveTextContent('BibliotecaEm breve');
+    expect(within(sheet).getByText('Academia OG').closest('span')).toHaveTextContent('Academia OGEm breve');
     expect(within(sheet).getByRole('button', { name: 'Sair' })).toHaveAccessibleDescription(/Conectado como/);
 
     await user.click(within(sheet).getByRole('button', { name: 'Fechar' }));
