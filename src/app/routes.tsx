@@ -18,10 +18,15 @@ import { liveClassRoute } from '../features/live/livePaths';
 import { NotFoundPage } from './NotFoundPage';
 import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
+import { type AvatarPhoto, AvatarPhotoContext } from '../features/diarios/avatarPhoto';
+import { MemberAvatarPhoto } from '../features/perfil/MemberAvatarPhoto';
 import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
+
+/** Inside the signed-in shell, each person's round avatar draws their photo (profile v1, reading 15). */
+const memberAvatarPhoto: AvatarPhoto = (avatar) => <MemberAvatarPhoto {...avatar} />;
 
 const bugReportsPage = async () => ({ Component: (await import('../features/gestao/bugs/BugReportsPage')).BugReportsPage });
 
@@ -269,7 +274,10 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
     {
       element: (
         <RequireSession>
-          <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<SignedInGates />} />
+          {/* The members' photos show in their avatars inside the app alone (profile v1, reading 15). */}
+          <AvatarPhotoContext value={memberAvatarPhoto}>
+            <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<SignedInGates />} />
+          </AvatarPhotoContext>
         </RequireSession>
       ),
       errorElement: <RouteErrorPage />,

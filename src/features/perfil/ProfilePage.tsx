@@ -43,6 +43,7 @@ import {
   useProfile,
   useProfilePhoto,
 } from './api/profileApi';
+import { memberPhotoKeys } from './api/memberPhotos';
 import {
   type Profile,
   type Pronoun,
@@ -408,6 +409,8 @@ function PhotoTile({ profile }: { readonly profile: Profile }) {
     },
     onSuccess: (saved) => {
       queryClient.setQueryData(profileKeys.photo, saved);
+      // The avatars beside the member's own messages read the new photo too (reading 15).
+      void queryClient.invalidateQueries({ queryKey: memberPhotoKeys.all });
       status.announce(saved.imageId === null ? photoRemovedMessage : photoSavedMessage);
     },
     onError: (error) => {

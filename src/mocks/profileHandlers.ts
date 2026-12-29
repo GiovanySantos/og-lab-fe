@@ -221,6 +221,25 @@ export function profileHandlers(scenarios: { readonly profile: ProfileScenario; 
         return HttpResponse.json(photoBody(account), { headers: noStore });
       }),
     ),
+    http.get(
+      profilePaths.photos,
+      on((request) => {
+        const query = new URL(request.url).searchParams;
+        const nicknames = (query.get('nicknames') ?? '').split(',').map((nickname) => nickname.toLowerCase());
+        const wellFormed = nicknames.length <= 50 && nicknames.every((nickname) => /^[a-z0-9][a-z0-9_.]{2,19}$/.test(nickname));
+
+        if ([...query.keys()].some((key) => key !== 'nicknames') || query.getAll('nicknames').length !== 1 || !wellFormed) {
+          return fixtureResponse(invalidInput);
+        }
+
+        // One entry per distinct nickname, in order; null for one with no photo or no account (reading 15).
+        const found = [...new Set(nicknames)].map((nickname) => {
+          const owner = mockAccounts().find((account) => profileOf(account).nickname === nickname);
+          return { nickname, imageId: owner === undefined ? null : (photos.get(owner.id) ?? null) };
+        });
+        return HttpResponse.json({ photos: found }, { headers: noStore });
+      }),
+    ),
     http.get(profilePaths.legal, on((_request, account) => HttpResponse.json(legalBody(account), { headers: noStore }))),
     http.put(
       profilePaths.legal,
