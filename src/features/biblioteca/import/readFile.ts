@@ -1,4 +1,4 @@
-import { type ImportedText, ImportRefusedError, importLimits, tidy } from './importModel';
+import { type ImportedText, ImportRefusedError, importLimits, megabytes, tidy } from './importModel';
 
 /** The formats the Biblioteca reads (the owner, 2026-12-28), by extension, with their label. */
 export const importFormats = [
@@ -31,7 +31,7 @@ export function titleOfName(name: string): string {
  * pt-BR). Each format's reader loads only when a file of it is chosen, so the shelf and the
  * reader never download pdf.js or mammoth.
  */
-export async function readImportFile(file: File): Promise<ImportedText> {
+export async function readImportFile(file: File, maxBytes: number = importLimits.fileBytes.phone): Promise<ImportedText> {
   const format = formatOf(file.name);
   if (format === null) {
     throw new ImportRefusedError('A Biblioteca lê só PDF, EPUB, DOCX, TXT e Markdown.');
@@ -39,8 +39,9 @@ export async function readImportFile(file: File): Promise<ImportedText> {
   if (file.size === 0) {
     throw new ImportRefusedError('O arquivo está vazio.');
   }
-  if (file.size > importLimits.fileBytes) {
-    throw new ImportRefusedError('O arquivo passa de 50 MB. Divida-o e envie em partes.');
+  if (file.size > maxBytes) {
+    const onComputer = maxBytes < importLimits.fileBytes.computer ? ` No computador, o limite é ${megabytes(importLimits.fileBytes.computer)}.` : '';
+    throw new ImportRefusedError(`O arquivo passa de ${megabytes(maxBytes)}. Divida-o e envie em partes.${onComputer}`);
   }
   const title = titleOfName(file.name);
   switch (format) {

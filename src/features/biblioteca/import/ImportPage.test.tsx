@@ -114,6 +114,42 @@ describe('sending a file to the Biblioteca', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('A Biblioteca lê só PDF, EPUB, DOCX, TXT e Markdown.');
   });
 
+  it('takes 50 MB on a phone, and tells of the computer\'s 200 MB', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    const user = userEvent.setup();
+    const handout = () => {
+      const file = new File(['# Apostila\ntexto'], 'apostila.md');
+      Object.defineProperty(file, 'size', { value: 80 * 1024 * 1024 });
+      return file;
+    };
+
+    try {
+      await openImport();
+      expect(screen.getByText('Um arquivo por vez, até 50 MB.')).toBeInTheDocument();
+      await user.upload(fileInput(), handout());
+      expect(await screen.findByRole('alert')).toHaveTextContent('O arquivo passa de 50 MB. Divida-o e envie em partes. No computador, o limite é 200 MB.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('reads a handout of 80 MB on a computer', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: fine)' }));
+    const user = userEvent.setup();
+    const handout = new File(['# Apostila\ntexto'], 'apostila.md');
+    Object.defineProperty(handout, 'size', { value: 80 * 1024 * 1024 });
+
+    try {
+      await openImport();
+      expect(screen.getByText('Um arquivo por vez, até 200 MB.')).toBeInTheDocument();
+      await user.upload(fileInput(), handout);
+      expect(await screen.findByText(/«apostila\.md»/)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('takes a dropped file, keeps what was typed, and goes back to the form from the review', async () => {
     const user = userEvent.setup();
     await openImport();
