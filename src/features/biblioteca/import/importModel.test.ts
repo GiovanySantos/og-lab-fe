@@ -71,10 +71,30 @@ describe('the limits', () => {
     expect(() => checkLimits(text(chaptersOf(many, 'L')))).toThrow('2 milhões');
     const images = Array.from({ length: 301 }, () => imageBlock(new Blob(['x'])));
     expect(() => checkLimits(text(chaptersOf([paragraph('a'), ...images], 'L')))).toThrow('301 imagens');
-    const chapters = Array.from({ length: 301 }, (_, at) => [{ chapter: `C${String(at)}` }, paragraph('a')]).flat();
-    expect(() => checkLimits(text(chaptersOf(chapters, 'L')))).toThrow(ImportRefusedError);
+    const chapters = Array.from({ length: 301 }, (_, at) => ({ title: `C${String(at)}`, blocks: [paragraph('a')] }));
+    expect(() => checkLimits(text(chapters))).toThrow(ImportRefusedError);
     const fine = text(chaptersOf([paragraph('a')], 'L'));
     expect(checkLimits(fine)).toBe(fine);
+  });
+
+  it('joins a flow of more than 300 chapters, the first of each group its title and the others subtitles', () => {
+    const flow = Array.from({ length: 601 }, (_, at) => [{ chapter: at === 1 ? ' ' : `C${String(at)}` }, paragraph(`p${String(at)}`)]).flat();
+    const chapters = chaptersOf(flow, 'L');
+
+    expect(chapters).toHaveLength(201);
+    expect(chapters[0]?.title).toBe('C0');
+    expect(chapters[0]?.blocks.map((block) => `${block.kind}:${block.text}`)).toEqual(['paragraph:p0', 'paragraph:p1', 'heading2:C2', 'paragraph:p2']);
+    expect(chapters[200]?.title).toBe('C600');
+    expect(checkLimits(text(chapters)).chapters).toHaveLength(201);
+  });
+
+  it('joins more chapters to a group when their parts still pass 300', () => {
+    const long = paragraph('x'.repeat(19_000));
+    const flow = Array.from({ length: 160 }, (_, at) => [{ chapter: `C${String(at)}` }, ...Array.from({ length: 11 }, () => long)]).flat();
+    const chapters = chaptersOf(flow, 'L');
+
+    expect(chapters.length).toBeLessThanOrEqual(300);
+    expect(chapters[1]?.title).toBe('C0 (parte 2)');
   });
 
   it('tells garbled text from text', () => {

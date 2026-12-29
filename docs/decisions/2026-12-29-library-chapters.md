@@ -1,0 +1,8 @@
+# 2026-12-29: The app finds a PDF's chapters by its words' size, and never asks to split over 300 chapters
+
+Decided by: the owner (2026-12-29, after «O texto passa de 300 capítulos» on a 152-page handout: «Por que temos essa limitação? Não podemos nós mesmo fazer essa quebra?»). The shape below by the Tech Lead. It changes the chapter detection of `docs/decisions/2026-12-29-library-files.md`.
+
+- **The cause.** The handout sets each list's bullet «•» at twice its words' size. A line took its largest run's size, so every bulleted line read as a title of the largest size, and 443 lines became chapters. A line's size is now the size most of its letters and digits are set in; a symbol no longer counts. On that handout: 41 chapters, its modules and numbered sections.
+- **Hyphens set apart.** A hyphen that the PDF sets as a run of its own now joins the word before it, so the line-end cleanup rejoins the split words (785 on that handout), which it missed before.
+- **No split over 300 chapters.** A file whose breaks still pass a text's 300 chapters (library v1, reading 6) has them joined in reading order, a few to a chapter: the first gives the chapter its title and the others become subtitles in it. «O texto passa de 300 capítulos» can no longer reach the Professor from a file.
+- **The 300 stays.** It bounds what one text answers at once (`GET /library/texts/{textId}` lists every chapter, the «Sumário» shows them all) and what one save checks; a reader's place, marks and progress are per chapter. The 2,000,000 characters and 300 images still refuse a file, because past them the text no longer fits one text and splitting it is a product choice.
