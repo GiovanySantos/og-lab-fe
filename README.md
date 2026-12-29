@@ -260,6 +260,16 @@ O app é publicado no Cloudflare (Workers static assets, com um script pequeno q
 - O wrangler fica fora da instalação do app, em `deploy/` (`npm ci --prefix deploy --ignore-scripts`), com versão exata.
 - A arquitetura, os workflows, a segurança do deploy e os nomes dos segredos e variáveis estão em [docs/infra.md](docs/infra.md).
 
+## Instalar como aplicativo
+
+O app é um PWA: no celular ele vai para a tela inicial e abre em tela cheia, sem a barra do navegador, com o ícone do OGLAB. Não passa pelas lojas e não precisa de nada além do site (`public/manifest.webmanifest` e os ícones de `public/icons/`).
+
+- **Android (Chrome):** abra https://oglab.app.br, toque no menu ⋮ e em **Instalar app** (ou **Adicionar à tela inicial**).
+- **iPhone (Safari):** abra https://oglab.app.br, toque em **Compartilhar** e em **Adicionar à Tela de Início**. No iPhone, o app instalado guarda a sessão separada do Safari, então é preciso entrar de novo uma vez.
+- **Computador (Chrome ou Edge):** o ícone de instalar aparece na barra de endereço.
+
+O app instalado é o mesmo site: cada deploy já chega nele, e ele precisa de internet, pois não guarda nada para uso offline. A decisão está em [docs/decisions/2026-12-29-installable-app.md](docs/decisions/2026-12-29-installable-app.md).
+
 ## Problemas comuns
 
 - **No WSL, o navegador do Windows não abre uma porta.** O Windows alcança as portas que o Vite abre em `127.0.0.1` dentro do WSL, então abra `http://127.0.0.1:5173` (e a sala, `http://127.0.0.1:5174`) no navegador do Windows. Já as portas que o Docker publica em `0.0.0.0`, como a `54321` do Supabase, não chegam ao Windows, e você não precisa delas: o navegador só fala com a 5173 e a 5174, o proxy do Vite fala com o og-lab-be na 3000, e o og-lab-be fala com o Supabase, tudo dentro do WSL. Para olhar o Supabase, use o terminal do WSL. Se a 5173 responde dentro do WSL (`curl -I http://127.0.0.1:5173`) mas não no Windows, o repasse de portas do WSL parou: rode `wsl --shutdown` no PowerShell, abra o WSL de novo e suba os servidores outra vez (ou reinicie o computador).
