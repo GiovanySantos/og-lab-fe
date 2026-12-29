@@ -26,6 +26,24 @@ describe('parseMarkup', () => {
     expect(textOf(parseMarkup('a<script>never closed'))).toBe('a');
   });
 
+  it('reads a hostile tag in linear time, as text when it never closes', () => {
+    const hostile = `<- !=${'"" !='.repeat(50_000)}`;
+    const started = performance.now();
+
+    expect(textOf(parseMarkup(`<p${'"" !='.repeat(50_000)}>a`))).toBe('a');
+    expect(textOf(parseMarkup(hostile))).toBe(hostile);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it('reads quoted and unquoted attributes, a self-closing slash included', () => {
+    const element = parseMarkup('<img src=a.png alt="x > y" />').children[0];
+
+    expect(typeof element === 'object' ? [...element.attributes] : []).toEqual([
+      ['src', 'a.png'],
+      ['alt', 'x > y'],
+    ]);
+  });
+
   it('decodes references, and drops an impossible one', () => {
     expect(decodeEntities('&#0;&#x110000;&LT;&lt;')).toBe('<<');
   });

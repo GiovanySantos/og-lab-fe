@@ -36,12 +36,17 @@ export function parseMarkup(source: string): MarkupElement {
   const root: MarkupElement = { name: '#root', attributes: new Map(), children: [] };
   const stack: MarkupElement[] = [root];
   const top = () => stack[stack.length - 1] ?? root;
-  const pattern = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<[!?][\s\S]*?>|<\/\s*([\w:.-]+)\s*>|<([\w:.-]+)((?:\s+[^\s=>/]+(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))?)*)\s*(\/?)>/g;
+  const pattern = /<!--[\s\S]*?(?:-->|$)|<!\[CDATA\[[\s\S]*?(?:\]\]>|$)|<[!?][\s\S]*?>|<\/\s*([\w:.-]+)\s*>|<([\w:.-]+)((?:[^>"']|"[^"]*"|'[^']*')*)>/g;
   let at = 0;
   let skipUntil: string | null = null;
 
   for (const match of source.matchAll(pattern)) {
-    const [whole, closing, opening, attributeText, selfClosing] = match;
+    // The tag's rest is read with disjoint alternatives, so the pattern runs in linear time;
+    // a final `/` makes the element self-closing.
+    const [whole, closing, opening, rest = ''] = match;
+    const trimmed = rest.trimEnd();
+    const selfClosing = trimmed.endsWith('/') ? '/' : '';
+    const attributeText = selfClosing === '/' ? trimmed.slice(0, -1) : trimmed;
     const index = match.index;
     if (skipUntil === null && index > at) {
       top().children.push(decodeEntities(source.slice(at, index)));
@@ -69,7 +74,7 @@ export function parseMarkup(source: string): MarkupElement {
       continue;
     }
     const attributes = new Map<string, string>();
-    for (const attribute of (attributeText ?? '').matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
+    for (const attribute of attributeText.matchAll(/([^\s=>/]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+)))?/g)) {
       attributes.set(localName(attribute[1] ?? ''), decodeEntities(attribute[2] ?? attribute[3] ?? attribute[4] ?? ''));
     }
     const element: MarkupElement = { name, attributes, children: [] };
