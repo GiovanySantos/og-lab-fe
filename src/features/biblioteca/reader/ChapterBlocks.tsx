@@ -117,21 +117,23 @@ function BlockImage({ block, page = false, pageHeight }: BlockImageProps) {
   const height = block.image?.height ?? 3;
   // A page's words are read from the text beside it, so its image says only what it is.
   const name = page ? (block.text === '' ? 'Página escaneada, sem texto' : 'Página do PDF') : block.text === '' ? 'Imagem do capítulo' : block.text;
-  // In «Páginas» a PDF's page is as tall as a page, the image whole inside it; a chapter's image
-  // keeps its shape and at most 70 % of a page's height, so its caption fits under it.
+  // In «Páginas» a PDF's page is as tall as a page allows and its frame takes the image's shape, so
+  // the magnifier in its corner sits on the page; a chapter's image keeps its shape and at most
+  // 70 % of a page's height, so its caption fits under it.
   const frameStyle: CSSProperties =
     pageHeight === undefined
       ? { aspectRatio: `${String(width)} / ${String(height)}` }
       : page
-        ? { height: `${String(pageHeight)}px` }
+        ? { aspectRatio: `${String(width)} / ${String(height)}`, width: `min(100%, ${String((pageHeight * width) / height)}px)` }
         : { aspectRatio: `${String(width)} / ${String(height)}`, width: `min(100%, ${String((pageHeight * 0.7 * width) / height)}px)` };
 
   return (
     <figure
       data-chapter-image={page ? undefined : ''}
-      className={page ? (pageHeight === undefined ? 'relative my-3 flex flex-col' : 'relative flex flex-col') : 'my-6 flex flex-col gap-2'}
+      style={page && pageHeight !== undefined ? { height: `${String(pageHeight)}px` } : undefined}
+      className={page ? (pageHeight === undefined ? 'relative my-3 flex flex-col' : 'relative flex flex-col items-center justify-center') : 'my-6 flex flex-col gap-2'}
     >
-      <div ref={frame} style={frameStyle} className={`w-full overflow-hidden ${pageHeight !== undefined && page ? '' : 'bg-current/8'} ${page ? 'rounded-sm' : 'rounded-xl'}`}>
+      <div ref={frame} style={frameStyle} className={`relative w-full overflow-hidden ${pageHeight !== undefined && page ? '' : 'bg-current/8'} ${page ? 'rounded-sm' : 'rounded-xl'}`}>
         {url === null ? (
           <span role="img" aria-label={failed ? `${name}: não foi possível carregar` : `${name}: carregando`} className={`flex size-full items-center justify-center text-sm opacity-75 ${pageHeight !== undefined && page ? 'bg-current/8' : ''}`}>
             {failed ? 'Imagem indisponível' : ''}
@@ -139,20 +141,20 @@ function BlockImage({ block, page = false, pageHeight }: BlockImageProps) {
         ) : (
           <img src={url} alt={name} width={width} height={height} className="size-full object-contain" />
         )}
+        {page && url !== null && (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-label="Ampliar a página"
+            onClick={() => {
+              setZoomed(true);
+            }}
+            className="absolute top-2 right-2 flex size-11 cursor-zoom-in items-center justify-center rounded-full bg-plant-black/75 font-body text-off-white hover:bg-plant-black forced-colors:border forced-colors:border-[CanvasText]"
+          >
+            <ZoomIcon />
+          </button>
+        )}
       </div>
-      {page && url !== null && (
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-label="Ampliar a página"
-          onClick={() => {
-            setZoomed(true);
-          }}
-          className="absolute top-2 right-2 flex size-11 cursor-zoom-in items-center justify-center rounded-full bg-plant-black/75 font-body text-off-white hover:bg-plant-black forced-colors:border forced-colors:border-[CanvasText]"
-        >
-          <ZoomIcon />
-        </button>
-      )}
       {page ? (
         block.text !== '' && <figcaption className="sr-only whitespace-pre-line">{block.text}</figcaption>
       ) : (
