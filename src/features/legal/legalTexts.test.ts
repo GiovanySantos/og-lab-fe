@@ -66,7 +66,7 @@ describe('the legal texts', () => {
 
     expect(text).toContain('Biblioteca: o ponto onde você parou em cada texto');
     expect(text).toContain('Não guardamos quanto tempo você lê.');
-    expect(text).toContain('nem quem escreveu o texto nem a equipe têm acesso a elas');
+    expect(text).toContain('nem quem escreveu o texto nem a equipe, na Gestão, conseguem vê-las');
     expect(text).toContain('Marcações, notas e revisões da Biblioteca: enquanto a conta existir');
   });
 
