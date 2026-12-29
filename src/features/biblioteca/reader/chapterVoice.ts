@@ -12,10 +12,17 @@ function synthesis(): SpeechSynthesis | null {
  * it has one; a PDF page's words sentence by sentence, its lines being only where the page broke.
  */
 export function spokenParts(blocks: readonly Block[]): readonly string[] {
-  return blocks
-    .flatMap((block) => (block.type === 'page' ? block.text.replace(/\s+/g, ' ').split(/(?<=[.!?…:])\s+/u) : block.text.split('\n')))
-    .map((part) => part.trim())
-    .filter((part) => part !== '');
+  return spokenBlockParts(blocks).map((part) => part.text);
+}
+
+/** The parts read aloud, each with the block it comes from, so the pages can follow the voice. */
+export function spokenBlockParts(blocks: readonly Block[]): readonly { readonly text: string; readonly blockId: string }[] {
+  return blocks.flatMap((block) =>
+    (block.type === 'page' ? block.text.replace(/\s+/g, ' ').split(/(?<=[.!?…:])\s+/u) : block.text.split('\n'))
+      .map((part) => part.trim())
+      .filter((part) => part !== '')
+      .map((text) => ({ text, blockId: block.id })),
+  );
 }
 
 /** A Portuguese voice of the device, Brazil's first, or `null` to let the browser choose. */
@@ -26,12 +33,18 @@ export function portugueseVoice<T extends { readonly lang: string }>(voices: rea
 /**
  * «Ouvir o capítulo com a voz do aparelho» (library v1, reading 19): the chapter's blocks read
  * aloud by the browser's own speech synthesis, one after the other; nothing leaves the device.
- * Reading stops when the chapter changes or the reader leaves.
+ * Reading stops when the chapter changes or the reader leaves. `onBlock` hears each block as
+ * its reading starts, so «Páginas» turns to it.
  */
-export function useChapterVoice(blocks: readonly Block[]) {
+export function useChapterVoice(blocks: readonly Block[], onBlock?: (blockId: string) => void) {
   const speech = synthesis();
   const [speaking, setSpeaking] = useState(false);
   const run = useRef(0);
+  const onBlockRef = useRef(onBlock);
+
+  useEffect(() => {
+    onBlockRef.current = onBlock;
+  });
 
   const stop = useCallback(() => {
     run.current += 1;
@@ -46,7 +59,7 @@ export function useChapterVoice(blocks: readonly Block[]) {
     }
     engine.cancel();
     const mine = ++run.current;
-    const parts = spokenParts(blocks);
+    const parts = spokenBlockParts(blocks);
     const voice = portugueseVoice(engine.getVoices());
     const say = (index: number) => {
       const part = parts[index];
@@ -57,7 +70,8 @@ export function useChapterVoice(blocks: readonly Block[]) {
         setSpeaking(false);
         return;
       }
-      const utterance = new SpeechSynthesisUtterance(part);
+      onBlockRef.current?.(part.blockId);
+      const utterance = new SpeechSynthesisUtterance(part.text);
       utterance.lang = 'pt-BR';
       utterance.voice = voice;
       utterance.onend = () => {

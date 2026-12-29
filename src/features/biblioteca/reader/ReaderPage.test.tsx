@@ -159,6 +159,7 @@ describe('the Foco reader', () => {
       size: 2,
       spacing: 'folgado',
       width: 'larga',
+      layout: 'rolando',
     });
 
     const article = screen.getByRole('article');

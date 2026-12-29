@@ -14,6 +14,8 @@ import { type MarkDraft, markSaveErrors } from '../marks/markModel';
 import { MarkToolbar } from '../marks/MarkToolbar';
 import { type SelectedPassage, selectedPassage } from '../marks/selectionOffsets';
 import { ChapterBlock } from './ChapterBlocks';
+import { PagedChapter, type PageTarget } from './PagedChapter';
+import type { TurnDirection } from './pagedLayout';
 import { useChapterVoice } from './chapterVoice';
 import { percentAt, progressSaveDelayMs } from './readerProgress';
 import { ReaderSettingsPanel } from './ReaderSettingsPanel';
@@ -49,7 +51,8 @@ const columnWidths: Readonly<Record<ReaderWidth, string>> = { estreita: '34rem',
 /**
  * The Foco reader (the canvas approved by the owner on 2026-12-28): one chapter on a quiet page,
  * outside the app's shell, with its own bar (the way back, «Sumário», «Aa» and «Sair do foco»)
- * and the reader's settings. Where the person stops is saved, and they come back there.
+ * and the reader's settings. Where the person stops is saved, and they come back there. The
+ * chapter scrolls, or turns as pages («Leitura» in «Aa», `PagedChapter`).
  */
 export function ReaderPage() {
   const { textId = '', chapterId: chapterParam } = useParams();
@@ -78,7 +81,7 @@ export function ReaderPage() {
   const failed = !missing && (text.isError || chapter.isError);
 
   return (
-    <div className={`flex min-h-dvh flex-col ${theme.page}`}>
+    <div className={`flex flex-col ${settings.layout === 'paginas' ? 'h-[calc(100dvh-var(--beta-h,0px))] overflow-hidden' : 'min-h-dvh'} ${theme.page}`}>
       {data === undefined || chapter.data === undefined || missing || failed ? (
         <>
           <title>Biblioteca · OGLAB</title>
@@ -126,6 +129,10 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const askedBlock = searchParams.get('bloco');
+  // Back from the next chapter's first page, «Páginas» opens this one at its last.
+  const askedEnd = searchParams.get('pagina') === lastPageParam;
+  const paged = settings.layout === 'paginas';
+  const pdf = chapter.blocks.length > 0 && chapter.blocks.every((block) => block.type === 'page');
   const [panel, setPanel] = useState<Panel | null>(null);
   const marks = useTextMarks(text.id);
   const canMark = marks.isSuccess;
@@ -133,7 +140,18 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   const [passage, setPassage] = useState<SelectedPassage | null>(null);
   const [draft, setDraft] = useState<MarkDraft | null>(null);
   const [notice, setNotice] = useState('');
-  const voice = useChapterVoice(chapter.blocks);
+  const [target, setTarget] = useState<PageTarget>(() => {
+    const kept = askedBlock ?? (text.progress?.chapterId === chapter.id ? text.progress.blockId : null);
+
+    if (askedEnd && askedBlock === null) {
+      return { seq: 0, kind: 'end' };
+    }
+    return kept !== null && chapter.blocks.some((block) => block.id === kept) ? { seq: 0, kind: 'block', blockId: kept } : { seq: 0, kind: 'start' };
+  });
+  const showBlock = useCallback((blockId: string) => {
+    setTarget((current) => ({ seq: current.seq + 1, kind: 'block', blockId }));
+  }, []);
+  const voice = useChapterVoice(chapter.blocks, paged ? showBlock : undefined);
   const articleRef = useRef<HTMLElement>(null);
   const panelId = useId();
   const theme = themeClasses[settings.theme];
@@ -193,12 +211,15 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
     const kept = asked ?? (text.progress?.chapterId === chapter.id ? chapter.blocks.find((block) => block.id === text.progress?.blockId) : undefined);
     const element = kept === undefined ? null : document.querySelector(`[data-block="${kept.id}"]`);
 
-    if (element !== null && typeof element.scrollIntoView === 'function') {
+    // In «Páginas» the pages open at the place themselves (`target`).
+    if (paged) {
+      document.documentElement.scrollTop = 0;
+    } else if (element !== null && typeof element.scrollIntoView === 'function') {
       element.scrollIntoView({ block: 'start' });
     } else {
       document.documentElement.scrollTop = 0;
     }
-    if (first !== undefined && kept === undefined) {
+    if (first !== undefined && kept === undefined && !(paged && askedEnd)) {
       remember(first.id);
     }
   });
@@ -209,16 +230,29 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   }, [chapter.id, flush]);
 
   // A search result or a notebook card names a block: the page goes there, even in this chapter.
+  const [seenAsked, setSeenAsked] = useState(askedBlock);
+
+  if (askedBlock !== seenAsked) {
+    setSeenAsked(askedBlock);
+    if (paged && askedBlock !== null) {
+      setTarget((current) => ({ seq: current.seq + 1, kind: 'block', blockId: askedBlock }));
+    }
+  }
+
   useEffect(() => {
-    const element = askedBlock === null ? null : document.querySelector(`[data-block="${askedBlock}"]`);
+    const element = askedBlock === null || paged ? null : document.querySelector(`[data-block="${askedBlock}"]`);
 
     if (element !== null && typeof element.scrollIntoView === 'function') {
       element.scrollIntoView({ block: 'start' });
     }
-  }, [askedBlock]);
+  }, [askedBlock, paged]);
 
-  // The block at the top of the page is where the person is.
+  // The block at the top of the page is where the person is. In «Páginas», the top of the spread.
   useEffect(() => {
+    if (paged) {
+      return undefined;
+    }
+
     let frame = 0;
 
     const onScroll = () => {
@@ -240,12 +274,28 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', onScroll);
     };
-  }, [remember]);
+  }, [paged, remember]);
 
-  const goTo = (target: string | null) => {
-    if (target !== null) {
+  const goTo = (chapterTo: string | null, atEnd = false) => {
+    if (chapterTo !== null) {
       flush();
-      void navigate(bibliotecaPaths.read(text.id, target));
+      void navigate(`${bibliotecaPaths.read(text.id, chapterTo)}${atEnd ? `?pagina=${lastPageParam}` : ''}`);
+    }
+  };
+
+  // A turn past the first page opens the previous chapter at its last; past the last, the next.
+  const onBeyond = (direction: TurnDirection) => {
+    if (direction === 'next') {
+      goTo(chapter.nextId);
+    } else {
+      goTo(chapter.previousId, true);
+    }
+  };
+
+  const finish = () => {
+    if (lastBlock !== undefined) {
+      remember(lastBlock.id, true, true);
+      void navigate(bibliotecaPaths.text(text.id));
     }
   };
 
@@ -255,6 +305,36 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
     lineHeight: lineHeights[settings.spacing],
     maxWidth: columnWidths[settings.width],
   };
+
+  const pagedStyle: CSSProperties = {
+    fontFamily: fontFamilies[settings.font],
+    fontSize: `${String(readerSizes[settings.size] ?? 18)}px`,
+    lineHeight: lineHeights[settings.spacing],
+  };
+
+  // A PDF's chapter in «Páginas» opens straight on its first page: its title is in the bar.
+  const chapterHeading = (hidden: boolean) => (
+    <div className={hidden ? 'sr-only' : undefined}>
+      <p className={`text-[0.8em] font-semibold tracking-wide uppercase ${theme.muted}`}>{`Capítulo ${String(index + 1)}`}</p>
+      <h1 ref={titleRef} tabIndex={-1} className="mt-1 mb-6 font-[inherit] text-[1.8em] leading-tight font-bold wrap-break-word">
+        {chapter.title}
+      </h1>
+    </div>
+  );
+
+  const chapterBody = (pageHeight: number | undefined) =>
+    chapter.blocks.length === 0 ? (
+      <p className={theme.muted}>Este capítulo ainda não tem texto.</p>
+    ) : (
+      chapter.blocks.map((block) => (
+        <ChapterBlock
+          key={block.id}
+          block={block}
+          pageHeight={pageHeight}
+          marking={canMark ? { marks: chapterMarks.filter((mark) => mark.blockId === block.id), onOpen: openMark } : undefined}
+        />
+      ))
+    );
 
   const toggle = (which: Panel) => {
     setPanel((open) => (open === which ? null : which));
@@ -328,6 +408,12 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
 
   const goToMark = (mark: Mark) => {
     setPanel(null);
+    if (paged) {
+      if (mark.blockId !== null) {
+        showBlock(mark.blockId);
+      }
+      return;
+    }
     const element = document.querySelector(`[data-block="${mark.blockId ?? ''}"]`);
 
     if (element !== null && typeof element.scrollIntoView === 'function') {
@@ -410,42 +496,48 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
           )}
         </div>
       </header>
-      <main className="flex-1 px-5 py-10">
-        <article ref={articleRef} style={columnStyle} className="mx-auto">
-          <p className={`text-[0.8em] font-semibold tracking-wide uppercase ${theme.muted}`}>{`Capítulo ${String(index + 1)}`}</p>
-          <h1 ref={titleRef} tabIndex={-1} className="mt-1 mb-6 font-[inherit] text-[1.8em] leading-tight font-bold wrap-break-word">
-            {chapter.title}
-          </h1>
-          {chapter.blocks.length === 0 ? (
-            <p className={theme.muted}>Este capítulo ainda não tem texto.</p>
-          ) : (
-            chapter.blocks.map((block) => (
-              <ChapterBlock
-                key={block.id}
-                block={block}
-                marking={canMark ? { marks: chapterMarks.filter((mark) => mark.blockId === block.id), onOpen: openMark } : undefined}
-              />
-            ))
-          )}
-          <nav aria-label="Capítulos" className="mt-12 flex flex-wrap justify-between gap-3 border-t border-current/15 pt-6 font-body text-base">
-            {chapter.previousId === null ? <span /> : <Button variant="secondary" onClick={() => { goTo(chapter.previousId); }}>Capítulo anterior</Button>}
-            {chapter.nextId !== null ? (
+      {paged ? (
+        <PagedChapter
+          pdf={pdf}
+          target={target}
+          keysOff={draft !== null}
+          articleRef={articleRef}
+          articleStyle={pagedStyle}
+          layoutKey={`${settings.font}:${String(settings.size)}:${settings.spacing}`}
+          mutedClass={theme.muted}
+          onPlace={remember}
+          onBeyond={onBeyond}
+          ending={
+            chapter.nextId !== null ? (
               <Button onClick={() => { goTo(chapter.nextId); }}>Próximo capítulo</Button>
             ) : (
-              lastBlock !== undefined && (
-                <Button
-                  onClick={() => {
-                    remember(lastBlock.id, true, true);
-                    void navigate(bibliotecaPaths.text(text.id));
-                  }}
-                >
-                  Concluir leitura
-                </Button>
-              )
-            )}
-          </nav>
-        </article>
-      </main>
+              lastBlock !== undefined && <Button onClick={finish}>Concluir leitura</Button>
+            )
+          }
+        >
+          {(pageHeight) => (
+            <>
+              {chapterHeading(pdf)}
+              {chapterBody(pageHeight)}
+            </>
+          )}
+        </PagedChapter>
+      ) : (
+        <main className="flex-1 px-5 py-10">
+          <article ref={articleRef} style={columnStyle} className="mx-auto">
+            {chapterHeading(false)}
+            {chapterBody(undefined)}
+            <nav aria-label="Capítulos" className="mt-12 flex flex-wrap justify-between gap-3 border-t border-current/15 pt-6 font-body text-base">
+              {chapter.previousId === null ? <span /> : <Button variant="secondary" onClick={() => { goTo(chapter.previousId); }}>Capítulo anterior</Button>}
+              {chapter.nextId !== null ? (
+                <Button onClick={() => { goTo(chapter.nextId); }}>Próximo capítulo</Button>
+              ) : (
+                lastBlock !== undefined && <Button onClick={finish}>Concluir leitura</Button>
+              )}
+            </nav>
+          </article>
+        </main>
+      )}
       <p role="status" className="sr-only">
         {notice}
       </p>
@@ -475,6 +567,9 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
 }
 
 type Panel = 'sumario' | 'ajustes' | 'caderno' | 'busca';
+
+/** `?pagina=ultima`: open the chapter at its last page. */
+const lastPageParam = 'ultima';
 
 interface BarButtonProps {
   readonly expanded: boolean;
