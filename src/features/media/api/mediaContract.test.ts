@@ -15,6 +15,7 @@ import tooLarge from '../../../../contracts/media/v1/too-large.json';
 import unavailable from '../../../../contracts/media/v1/unavailable.json';
 import uploadAvatar from '../../../../contracts/media/v1/upload.avatar.json';
 import uploadDefault from '../../../../contracts/media/v1/upload.default.json';
+import uploadLibrary from '../../../../contracts/media/v1/upload.library.json';
 import uploadsOpen from '../../../../contracts/media/v1/uploads.open.json';
 import uploadsPaused from '../../../../contracts/media/v1/uploads.paused.json';
 import { HttpError, NetworkError } from '../../../lib/httpErrors';
@@ -37,10 +38,11 @@ const refusal = (fixture: { readonly status: number; readonly body: { readonly e
   new HttpError(fixture.status, fixture.body.error);
 
 describe('contracts/media/v1', () => {
-  it('reads both upload fixtures', () => {
+  it('reads the upload fixtures', () => {
     expect(parseUploadedImage(uploadDefault.body)).toEqual(uploadDefault.body.image);
     const avatar = parseUploadedImage(uploadAvatar.body);
     expect([avatar.use, avatar.contentType, avatar.width]).toEqual(['avatar', 'image/webp', 512]);
+    expect(parseUploadedImage(uploadLibrary.body)).toEqual(uploadLibrary.body.image);
   });
 
   it('refuses an upload body that says more or less than the contract', () => {

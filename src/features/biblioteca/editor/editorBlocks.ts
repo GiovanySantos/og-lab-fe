@@ -5,8 +5,8 @@ import { type BlockKind, blockKindLabels, kindOf } from '../libraryText';
 
 /**
  * A block as the editor holds it: its id (`null` until saved), its kind and what the author
- * types, bold and italic written as marks (`emphasisMarkup.ts`). An image keeps its image; only
- * its caption is edited until the library's images ship (reading 7).
+ * types, bold and italic written as marks (`emphasisMarkup.ts`). An image block holds a media
+ * v1 image sent for the library (reading 7); only its caption is typed.
  */
 export interface EditorBlock {
   /** Stable while the editor lives, for React and for focus. */
@@ -17,7 +17,7 @@ export interface EditorBlock {
   readonly imageId: string | null;
 }
 
-/** The kinds a block can take in the editor; an image is kept, never added, until phase 4. */
+/** The kinds a typed block can take; an image block is added by sending an image, never typed. */
 export const writableKinds: readonly Exclude<BlockKind, 'image'>[] = ['paragraph', 'heading2', 'heading3', 'quote', 'list', 'orderedList', 'note'];
 
 /** Whether the kind's text carries bold and italic: a heading, a list and an image do not. */

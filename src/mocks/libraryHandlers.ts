@@ -36,6 +36,7 @@ import { libraryPaths } from '../features/biblioteca/api/libraryPaths';
 import { hasExactKeys, isRecord } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
+import { mockAttachLibraryImage, mockLibraryImagePending } from './mediaHandlers';
 import type { MockAccount } from './mockDirectory';
 import { isMockAdmin } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
@@ -706,9 +707,14 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
       if (save.blocks.some((block) => block.id !== null && !kept.has(block.id))) {
         return fixtureResponse(invalidInput);
       }
-      // A new image is never attachable until the library's images ship (reading 7).
-      if (save.blocks.some((block) => block.type === 'image' && kept.get(block.id ?? '')?.image?.id !== block.imageId)) {
+      // Reading 7: a block keeps its image; a new one must be a pending library image the mock handed out.
+      const newImages = save.blocks.filter((block) => block.type === 'image' && kept.get(block.id ?? '')?.image?.id !== block.imageId);
+      if (newImages.some((block) => !mockLibraryImagePending(block.imageId ?? ''))) {
         return fixtureResponse(imageUnusable);
+      }
+      const otherImages = found.text.chapters.filter((each) => each !== chapter).reduce((sum, each) => sum + each.blocks.filter((block) => block.image !== null).length, 0);
+      if (otherImages + save.blocks.filter((block) => block.type === 'image').length > 300) {
+        return fixtureResponse(limitReached);
       }
 
       const others = textCharacters(found.text) - chapter.blocks.reduce((sum, block) => sum + block.text.length, 0);
@@ -724,7 +730,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         level: block.level,
         ordered: block.ordered,
         text: block.text,
-        image: block.type === 'image' ? (kept.get(block.id ?? '')?.image ?? null) : null,
+        image: block.type === 'image' ? (kept.get(block.id ?? '')?.image ?? mockAttachLibraryImage(block.imageId ?? '')) : null,
         emphasis: block.emphasis,
       }));
       chapter.version += 1;

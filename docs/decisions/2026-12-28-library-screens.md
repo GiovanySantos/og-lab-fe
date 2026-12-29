@@ -11,3 +11,4 @@ Decided by: the owner (2026-12-28), approving the Biblioteca canvas with comment
 - **Covers and pages** add eight colour tokens to `src/styles/index.css`: four cover fills (`cover-terra`, `cover-azul`, `cover-vinho`, `cover-grafite`; the covers «verde» and «ambar» use the mosaic's `tile-green` and `tile-gold`), the «Sépia» page and ink (`sepia-paper`, `sepia-ink`, 10.69:1), and the muted inks of «Papel» and «Sépia» (`paper-muted`, `sepia-muted`, 5.44:1 or more). Every cover's text keeps at least 4.5:1, the AA target for normal text.
 
 Later: see `docs/decisions/2026-12-28-library-audience-choice.md`.
+Later: see `docs/decisions/2026-12-29-library-files.md`.

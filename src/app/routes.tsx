@@ -197,6 +197,7 @@ const bibliotecaRoute: RouteObject = {
   children: [
     { index: true, lazy: async () => ({ Component: (await import('../features/biblioteca/BibliotecaPage')).BibliotecaPage }) },
     { path: 'novo', lazy: async () => ({ Component: (await import('../features/biblioteca/editor/NewTextPage')).NewTextPage }) },
+    { path: 'enviar', lazy: async () => ({ Component: (await import('../features/biblioteca/import/ImportPage')).ImportPage }) },
     { path: ':textId', lazy: async () => ({ Component: (await import('../features/biblioteca/TextPage')).TextPage }) },
     {
       path: ':textId/editar/:chapterId?',

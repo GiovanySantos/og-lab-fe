@@ -18,7 +18,7 @@ import { shortDate, textMeta, textOnlyNote, textStatusLabels } from './libraryTe
 /**
  * The Biblioteca's shelf (the canvas approved by the owner on 2026-12-28, «Biblioteca de
  * estudos»): «Continuar lendo», the topics and the covers. A Professor also gets «Meus textos»
- * and «Escrever texto», shown only once og-lab-be answers `GET /library/mine` (reading 2).
+ * «Escrever texto» and «Enviar arquivo», shown only once og-lab-be answers `GET /library/mine` (reading 2).
  */
 export function BibliotecaPage() {
   const [params] = useSearchParams();
@@ -42,9 +42,12 @@ export function BibliotecaPage() {
           </nav>
         )}
         {canWrite && (
-          <ButtonLink to={bibliotecaPaths.newText} className="ml-auto">
-            Escrever texto
-          </ButtonLink>
+          <div className="ml-auto flex flex-wrap gap-2.5">
+            <ButtonLink variant="secondary" to={bibliotecaPaths.newText}>
+              Escrever texto
+            </ButtonLink>
+            <ButtonLink to={bibliotecaPaths.send}>Enviar arquivo</ButtonLink>
+          </div>
         )}
       </div>
       <div className="flex flex-col gap-4 md:min-h-0 md:flex-1 md:scroll-inside">

@@ -6,25 +6,13 @@ import { Button } from '../../../components/Button';
 import { fieldErrorClasses } from '../../../components/fieldErrorClasses';
 import { PageHeader } from '../../../components/PageHeader';
 import { Tile } from '../../../components/Tile';
-import { isContractError } from '../../../lib/httpErrors';
 import { libraryApi, refreshLibrary } from '../api/libraryApi';
-import { type CoverColor, libraryErrors } from '../api/libraryContract';
+import type { CoverColor } from '../api/libraryContract';
 import { bibliotecaPaths } from '../bibliotecaPaths';
 import { textOnlyNote } from '../libraryText';
-import { type DetailsErrors, readDetailsForm } from './detailsForm';
+import { type DetailsErrors, createTextFailure, readDetailsForm } from './detailsForm';
 import { AudienceFields } from './AudienceFields';
 import { TextDetailsFields } from './TextDetailsFields';
-
-/** Why a new text was not created, in pt-BR; the server's text is never shown. */
-function createFailure(error: unknown): string {
-  if (isContractError(error, 409, libraryErrors.nicknameRequired)) {
-    return 'nickname';
-  }
-  if (isContractError(error, 403, libraryErrors.forbidden)) {
-    return 'Você não pode criar textos na Biblioteca.';
-  }
-  return 'Não foi possível criar o texto. Tente de novo.';
-}
 
 /**
  * «Escrever texto» (the plan's phase 3): a Professor names the text, picks its cover and goes on
@@ -58,7 +46,7 @@ export function NewTextPage() {
       },
       (error: unknown) => {
         setPending(false);
-        setFailure(createFailure(error));
+        setFailure(createTextFailure(error));
       },
     );
   };

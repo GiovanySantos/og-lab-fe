@@ -12,12 +12,14 @@ import spaceWarning from '../../contracts/media/v1/space.warning.json';
 import tooLarge from '../../contracts/media/v1/too-large.json';
 import uploadAvatar from '../../contracts/media/v1/upload.avatar.json';
 import uploadDefault from '../../contracts/media/v1/upload.default.json';
+import uploadLibrary from '../../contracts/media/v1/upload.library.json';
 import uploadsOpen from '../../contracts/media/v1/uploads.open.json';
 import uploadsPaused from '../../contracts/media/v1/uploads.paused.json';
 import { mediaPaths } from '../features/media/api/mediaApi';
 import { type MediaSpace, type SpaceState, mediaLimits, parseMediaSpace, spaceCeilingLimits } from '../features/media/api/mediaContract';
 import { hasExactKeys } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
+import { decide } from './accessStore';
 import { isMockAdmin } from './mockDirectory';
 import messagesDefault from '../../contracts/diaries/v1/messages.default.json';
 import discussionMessagesDefault from '../../contracts/discussions/v1/messages.default.json';
@@ -113,6 +115,8 @@ const sentAvatars = new Set<string>([uploadAvatar.body.image.id]);
 const pendingMessageImages = new Map<string, { readonly width: number; readonly height: number }>([
   [uploadDefault.body.image.id, { width: uploadDefault.body.image.width, height: uploadDefault.body.image.height }],
 ]);
+/** The `library` images the mock handed out and no block holds yet, with their size. */
+const pendingLibraryImages = new Map<string, { readonly width: number; readonly height: number }>();
 /** What was sent, answered back as it came, so a photo sent in development shows itself. */
 const keptBytes = new Map<string, KeptImage>(seededPhotos);
 
@@ -133,6 +137,25 @@ export function mockAttachMessageImage(id: string): { readonly id: string; reado
     return null;
   }
   pendingMessageImages.delete(id);
+  return { id, ...size };
+}
+
+/** Whether the mock handed out this id for the library and no block holds it yet. */
+export function mockLibraryImagePending(id: string): boolean {
+  return pendingLibraryImages.has(id);
+}
+
+/**
+ * Attaches a pending `library` image to a block (library v1, reading 7): its size, or `null`
+ * for any id the mock did not hand out for the library or that a block already holds.
+ */
+export function mockAttachLibraryImage(id: string): { readonly id: string; readonly width: number; readonly height: number } | null {
+  const size = pendingLibraryImages.get(id);
+
+  if (size === undefined) {
+    return null;
+  }
+  pendingLibraryImages.delete(id);
   return { id, ...size };
 }
 
@@ -167,8 +190,15 @@ export function mediaHandlers(scenarios: { readonly session?: SessionScenario } 
   return [
     http.post('/media/images', async ({ request }) => {
       const use = new URL(request.url).searchParams.get('use');
-      if (use !== 'avatar' && use !== 'message') {
+      if (use !== 'avatar' && use !== 'message' && use !== 'library') {
         return fixtureResponse(invalidInput);
+      }
+      if (use === 'library') {
+        // Reading 10: only who may create Biblioteca texts sends its images.
+        const account = mockAccountOf(bearerToken(request));
+        if (account === null || !decide(account.id, 'biblioteca', 'create-content').allowed) {
+          return fixtureResponse(forbidden);
+        }
       }
       const body = await request.arrayBuffer();
       if (body.byteLength === 0) {
@@ -184,13 +214,15 @@ export function mediaHandlers(scenarios: { readonly session?: SessionScenario } 
       if (space.state === 'paused') {
         return fixtureResponse(paused);
       }
-      const fixture = use === 'avatar' ? uploadAvatar : uploadDefault;
+      const fixture = use === 'avatar' ? uploadAvatar : use === 'library' ? uploadLibrary : uploadDefault;
       const id = crypto.randomUUID();
       sent.add(id);
       keptBytes.set(id, { bytes: new Uint8Array(body), type });
       const size = use === 'avatar' ? { width: fixture.body.image.width, height: fixture.body.image.height } : await sizeOf(body, type);
       if (use === 'avatar') {
         sentAvatars.add(id);
+      } else if (use === 'library') {
+        pendingLibraryImages.set(id, size);
       } else {
         pendingMessageImages.set(id, size);
       }

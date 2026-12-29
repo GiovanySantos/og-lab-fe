@@ -9,6 +9,7 @@ export const bibliotecaPaths = {
   home: bibliotecaPath,
   mine: `${bibliotecaPath}?aba=meus`,
   newText: `${bibliotecaPath}/novo`,
+  send: `${bibliotecaPath}/enviar`,
   text: (textId: string) => `${bibliotecaPath}/${encodeURIComponent(textId)}`,
   read: (textId: string, chapterId?: string) =>
     `${bibliotecaPath}/${encodeURIComponent(textId)}/ler${chapterId === undefined ? '' : `/${encodeURIComponent(chapterId)}`}`,
