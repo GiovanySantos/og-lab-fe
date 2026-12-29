@@ -53,7 +53,12 @@ describe('readPdf', () => {
         { texts: [{ x: 72, y: 760, size: 18, text: 'Segundo' }, { x: 72, y: 720, size: 15, text: 'Parte menor' }, body(700, 'Texto dois.')] },
       ],
     });
-    const read = await readPdf(file(pdf), 'meu arquivo');
+    const heard: number[][] = [];
+    const read = await readPdf(file(pdf), 'meu arquivo', (at, of) => heard.push([at, of]));
+    expect(heard).toEqual([
+      [1, 2],
+      [2, 2],
+    ]);
     expect(read.title).toBe('meu arquivo');
     expect(read.chapters.map((chapter) => [chapter.title, chapter.blocks.map((block) => block.text)])).toEqual([
       ['Primeiro', ['Texto um.']],

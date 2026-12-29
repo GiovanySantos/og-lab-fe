@@ -16,7 +16,7 @@ import { importSummary } from './importText';
 import { importAccept, importFormats, readImportFile } from './readFile';
 import { ReviewImport } from './ReviewImport';
 
-type Reading = { readonly state: 'idle' } | { readonly state: 'reading'; readonly name: string } | { readonly state: 'read'; readonly name: string; readonly text: ImportedText } | { readonly state: 'refused'; readonly message: string };
+type Reading = { readonly state: 'idle' } | { readonly state: 'reading'; readonly name: string; readonly page?: { readonly at: number; readonly of: number } } | { readonly state: 'read'; readonly name: string; readonly text: ImportedText } | { readonly state: 'refused'; readonly message: string };
 
 /**
  * «Enviar texto para a Biblioteca» (the plan's phase 4, the approved canvas's «enviar»): the
@@ -48,7 +48,9 @@ export function ImportPage() {
     }
     setMissingFile(false);
     setReading({ state: 'reading', name: file.name });
-    readImportFile(file, fileLimit).then(
+    readImportFile(file, fileLimit, (at, of) => {
+      setReading((now) => (now.state === 'reading' && now.name === file.name ? { state: 'reading', name: file.name, page: { at, of } } : now));
+    }).then(
       (text) => {
         setReading({ state: 'read', name: file.name, text });
         const form = formRef.current === null ? null : new FormData(formRef.current);
@@ -170,7 +172,11 @@ export function ImportPage() {
             </ul>
             <p className="text-sm text-green-gray">Um arquivo por vez, até {megabytes(fileLimit)}.</p>
             <div aria-live="polite" className="min-h-6">
-              {reading.state === 'reading' && <p role="status">Lendo «{reading.name}» no seu aparelho…</p>}
+              {reading.state === 'reading' && (
+                <p role="status">
+                  Lendo «{reading.name}» no seu aparelho…{reading.page === undefined ? '' : ` Página ${String(reading.page.at)} de ${String(reading.page.of)}.`}
+                </p>
+              )}
               {reading.state === 'read' && (
                 <p role="status">
                   <strong>«{reading.name}»</strong>: {importSummary(reading.text)}.

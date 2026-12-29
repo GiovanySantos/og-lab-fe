@@ -31,7 +31,7 @@ export function titleOfName(name: string): string {
  * pt-BR). Each format's reader loads only when a file of it is chosen, so the shelf and the
  * reader never download pdf.js or mammoth.
  */
-export async function readImportFile(file: File, maxBytes: number = importLimits.fileBytes.phone): Promise<ImportedText> {
+export async function readImportFile(file: File, maxBytes: number = importLimits.fileBytes.phone, onPage?: (page: number, pages: number) => void): Promise<ImportedText> {
   const format = formatOf(file.name);
   if (format === null) {
     throw new ImportRefusedError('A Biblioteca lê só PDF, EPUB, DOCX, TXT e Markdown.');
@@ -46,7 +46,7 @@ export async function readImportFile(file: File, maxBytes: number = importLimits
   const title = titleOfName(file.name);
   switch (format) {
     case 'pdf':
-      return (await import('./readPdf')).readPdf(file, title);
+      return (await import('./readPdf')).readPdf(file, title, onPage);
     case 'docx':
       return (await import('./readDocx')).readDocx(file, title);
     case 'epub':

@@ -1,5 +1,6 @@
-import type { KeyboardEvent, ReactNode } from 'react';
+import { type KeyboardEvent, type ReactNode, useRef, useState } from 'react';
 
+import { useReachEdge } from '../../../lib/useReachEdge';
 import { useImage } from '../../media/api/mediaApi';
 import type { Block, Mark } from '../api/libraryContract';
 import { type StyledRun, styledRuns } from '../emphasisMarkup';
@@ -82,15 +83,23 @@ function MarkedText({ block, marking }: { readonly block: Pick<Block, 'text' | '
   );
 }
 
+/** How far below the screen an image starts to load: a long chapter downloads its pictures as the reader nears them. */
+const imageMargin = '800px';
+
 function BlockImage({ block }: { readonly block: Block }) {
-  const { url, failed } = useImage(block.image?.id ?? null);
+  const frame = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(() => typeof IntersectionObserver !== 'function');
+  useReachEdge(frame, () => {
+    setNear(true);
+  }, { enabled: !near, margin: imageMargin });
+  const { url, failed } = useImage(near ? (block.image?.id ?? null) : null);
   const width = block.image?.width ?? 4;
   const height = block.image?.height ?? 3;
   const name = block.text === '' ? 'Imagem do capítulo' : block.text;
 
   return (
     <figure className="my-6 flex flex-col gap-2">
-      <div style={{ aspectRatio: `${String(width)} / ${String(height)}` }} className="w-full overflow-hidden rounded-xl bg-current/8">
+      <div ref={frame} style={{ aspectRatio: `${String(width)} / ${String(height)}` }} className="w-full overflow-hidden rounded-xl bg-current/8">
         {url === null ? (
           <span role="img" aria-label={failed ? `${name}: não foi possível carregar` : `${name}: carregando`} className="flex size-full items-center justify-center text-sm opacity-75">
             {failed ? 'Imagem indisponível' : ''}

@@ -72,6 +72,52 @@ describe('the Foco reader', () => {
     expect(saved).toEqual([]);
   });
 
+  it('loads a chapter image only once it nears the screen', async () => {
+    // Opening at the place already saved saves nothing, so no save outlives the test.
+    const saved = serveText({ chapterId: chapter.id, blockId: chapter.blocks[0]?.id, percent: 20 });
+    const observers: { readonly callback: (entries: { readonly isIntersecting: boolean }[]) => void; readonly margin: string | undefined }[] = [];
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: (entries: { readonly isIntersecting: boolean }[]) => void, options?: { readonly rootMargin?: string }) {
+          observers.push({ callback, margin: options?.rootMargin });
+        }
+
+        observe() {
+          return undefined;
+        }
+
+        disconnect() {
+          return undefined;
+        }
+      },
+    );
+    const asked: string[] = [];
+    server.events.on('request:start', ({ request }) => {
+      if (new URL(request.url).pathname.startsWith('/media/images/')) {
+        asked.push(request.url);
+      }
+    });
+
+    renderRoute(`/biblioteca/${text.id}/ler/${chapter.id}`);
+
+    expect(await screen.findByRole('img', { name: /A mistura pronta.*: carregando$/ })).toBeInTheDocument();
+    expect(asked).toEqual([]);
+    const image = observers.find((observer) => observer.margin === '800px');
+    act(() => {
+      image?.callback([{ isIntersecting: false }]);
+    });
+    expect(asked).toEqual([]);
+    act(() => {
+      image?.callback([{ isIntersecting: true }]);
+    });
+    await waitFor(() => {
+      expect(asked).toHaveLength(1);
+    });
+    expect(saved).toEqual([]);
+    server.events.removeAllListeners();
+  });
+
   it('changes and keeps the reading settings', async () => {
     const user = userEvent.setup();
 
