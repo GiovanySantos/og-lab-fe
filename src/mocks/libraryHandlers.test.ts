@@ -23,11 +23,14 @@ import {
   parseMarksBody,
   parseMineBody,
   parseNotebookBody,
+  parseReviewAnsweredBody,
+  parseReviewsBody,
   parseSearchBody,
   parseShelfBody,
   parseTextBody,
 } from '../features/biblioteca/api/libraryContract';
 import { libraryPaths } from '../features/biblioteca/api/libraryPaths';
+import { addDays, todayInSaoPaulo } from '../features/biblioteca/revisao/reviewSchedule';
 import { type LibraryScenario, libraryHandlers, readLibraryScenario, resetMockLibrary } from './libraryHandlers';
 import { brunoId, findMockAccount } from './mockDirectory';
 import { resetMockProfiles } from './profileHandlers';
@@ -180,7 +183,7 @@ describe('libraryHandlers', () => {
     const paragraph = fixtureChapter.blocks[1];
     const quote = 'estrutura, nutrição e aeração';
     const newMark = (extra: Partial<Parameters<typeof newMarkBody>[0]> = {}) =>
-      newMarkBody({ chapterId: fixtureChapter.id, blockId: paragraph?.id ?? '', start: 64, end: 93, quote, color: 'importante', note: '', topic: null, ...extra });
+      newMarkBody({ chapterId: fixtureChapter.id, blockId: paragraph?.id ?? '', start: 64, end: 93, quote, color: 'importante', note: '', topic: null, hidden: null, ...extra });
 
     it('gives each reader the fixture\'s marks once, and refuses one who may not mark', async () => {
       const marks = parseMarksBody(await (await respond(admin(libraryPaths.textMarks(solo)))).json());
@@ -198,7 +201,7 @@ describe('libraryHandlers', () => {
       expect(created).toMatchObject({ quote, note: 'Ver de novo', changed: false });
 
       const changed = parseMarkBody(
-        await (await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: 'Três partes' })))).json(),
+        await (await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: 'Três partes', hidden: null })))).json(),
       );
 
       expect(changed).toMatchObject({ color: 'duvida', topic: 'Três partes' });
@@ -208,7 +211,7 @@ describe('libraryHandlers', () => {
       expect(notebook.some((mark) => mark.id === created.id && mark.textTitle === 'Solo vivo na prática')).toBe(true);
       expect((await respond(admin(libraryPaths.mark(created.id), 'DELETE'))).status).toBe(204);
       expect((await respond(admin(libraryPaths.mark(created.id), 'DELETE'))).status).toBe(notFound.status);
-      expect((await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(notFound.status);
+      expect((await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null, hidden: null })))).status).toBe(notFound.status);
     });
 
     it('refuses a mark off-contract, on a block that lacks the passage, or in a chapter it cannot open', async () => {
@@ -223,11 +226,11 @@ describe('libraryHandlers', () => {
       expect((await post(newMark({ blockId: fixtureChapter.blocks[5]?.id ?? '', quote: 'A mistura' }))).status).toBe(invalidInput.status);
       expect((await post(newMark({ chapterId: solo }))).status).toBe(notFound.status);
       expect((await respond(request(libraryPaths.textMarks(solo), 'POST', issueMockSession(), newMark()))).status).toBe(notFound.status);
-      expect((await respond(admin(libraryPaths.mark('x'), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.mark('x'), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null, hidden: null })))).status).toBe(invalidInput.status);
       expect((await respond(admin(libraryPaths.mark(solo), 'PUT', { color: 'duvida' }))).status).toBe(invalidInput.status);
       expect((await respond(admin(libraryPaths.mark('x'), 'DELETE'))).status).toBe(invalidInput.status);
       expect((await respond(request(libraryPaths.mark(solo), 'DELETE'))).status).toBe(forbidden.status);
-      expect((await respond(request(libraryPaths.mark(solo), 'PUT', issueMockSession(), markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(forbidden.status);
+      expect((await respond(request(libraryPaths.mark(solo), 'PUT', issueMockSession(), markChangeBody({ color: 'duvida', note: '', topic: null, hidden: null })))).status).toBe(forbidden.status);
     });
 
     it('stops at 5,000 marks, and forgets the marks of a deleted chapter or text', async () => {
@@ -248,7 +251,7 @@ describe('libraryHandlers', () => {
       );
       const blockId = saved.blocks[0]?.id ?? '';
 
-      await respond(admin(libraryPaths.textMarks(id), 'POST', newMarkBody({ chapterId: chapter.id, blockId, start: 0, end: 6, quote: 'Raízes', color: 'revisar', note: '', topic: null })));
+      await respond(admin(libraryPaths.textMarks(id), 'POST', newMarkBody({ chapterId: chapter.id, blockId, start: 0, end: 6, quote: 'Raízes', color: 'revisar', note: '', topic: null, hidden: null })));
       await respond(admin(libraryPaths.chapter(id, chapter.id), 'PUT', chapterSaveBody({ title: 'Um', expectedVersion: 2, blocks: [] })));
       expect(parseMarksBody(await (await respond(admin(libraryPaths.textMarks(id)))).json())).toMatchObject([{ blockId: null, changed: true }]);
       expect((await respond(admin(libraryPaths.text(id), 'DELETE'))).status).toBe(204);
@@ -268,6 +271,71 @@ describe('libraryHandlers', () => {
     it('starts with no marks outside the default scenario', async () => {
       resetMockLibrary('empty');
       expect(parseNotebookBody(await (await respond(admin(libraryPaths.marks))).json())).toEqual([]);
+    });
+  });
+
+  describe('reviews (readings 17 and 18)', () => {
+    it('gives the day\'s cards, counts each answer once and moves the card forward', async () => {
+      const today = todayInSaoPaulo();
+      const first = parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json());
+
+      expect(first.due.map((card) => card.mark.hidden)).toEqual(['organismo', 'três']);
+      expect(first.goal).toBe(10);
+      expect(first.week.find((day) => day.date === today)?.cards).toBe(0);
+
+      const markId = first.due[0]?.mark.id ?? '';
+      const answered = parseReviewAnsweredBody(await (await respond(admin(libraryPaths.review(markId), 'POST', { answer: 'easy' }))).json());
+
+      expect(answered).toEqual({ markId, intervalDays: 7, dueOn: addDays(today, 7) });
+      expect((await respond(admin(libraryPaths.review(markId), 'POST', { answer: 'easy' }))).status).toBe(stale.status);
+
+      const after = parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json());
+
+      expect(after.due.map((card) => card.mark.hidden)).toEqual(['três']);
+      expect(after.week.find((day) => day.date === today)?.cards).toBe(1);
+      expect(after.upcoming).toEqual([{ date: addDays(today, 7), cards: 1 }]);
+    });
+
+    it('starts a card the day after a word is hidden, keeps it while a word stays, and forgets it without one', async () => {
+      const notebook = parseNotebookBody(await (await respond(admin(libraryPaths.marks))).json());
+      const plain = notebook.find((mark) => mark.hidden === null);
+      const id = plain?.id ?? '';
+      const change = { color: 'definicao' as const, note: '', topic: null };
+      const tomorrow = addDays(todayInSaoPaulo(), 1);
+
+      expect(parseMarkBody(await (await respond(admin(libraryPaths.mark(id), 'PUT', markChangeBody({ ...change, hidden: 'nutrição' })))).json()).hidden).toBe('nutrição');
+      expect(parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json()).upcoming).toEqual([{ date: tomorrow, cards: 1 }]);
+      await respond(admin(libraryPaths.mark(id), 'PUT', markChangeBody({ ...change, hidden: 'aeração' })));
+      expect(parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json()).upcoming).toEqual([{ date: tomorrow, cards: 1 }]);
+      await respond(admin(libraryPaths.mark(id), 'PUT', markChangeBody({ ...change, hidden: null })));
+      expect(parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json()).upcoming).toEqual([]);
+      expect((await respond(admin(libraryPaths.mark(id), 'PUT', markChangeBody({ ...change, hidden: 'girassol' })))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.mark(id), 'PUT', markChangeBody({ ...change, hidden: 'dois termos' })))).status).toBe(invalidInput.status);
+    });
+
+    it('sets the goal, and refuses what is off-contract or not the reader\'s', async () => {
+      expect((await respond(admin(libraryPaths.reviewGoal, 'PUT', { cardsPerDay: 20 }))).status).toBe(204);
+      expect(parseReviewsBody(await (await respond(admin(libraryPaths.reviews))).json()).goal).toBe(20);
+      for (const body of [{ cardsPerDay: 0 }, { cardsPerDay: 101 }, { cardsPerDay: 1.5 }, { goal: 5 }]) {
+        expect((await respond(admin(libraryPaths.reviewGoal, 'PUT', body))).status).toBe(invalidInput.status);
+      }
+      expect((await respond(request(libraryPaths.reviewGoal, 'PUT', issueMockSession(), { cardsPerDay: 5 }))).status).toBe(forbidden.status);
+      expect((await respond(request(libraryPaths.reviews))).status).toBe(forbidden.status);
+      expect((await respond(request(libraryPaths.reviews, 'GET', null))).status).toBe(401);
+      expect((await respond(request(libraryPaths.review(solo), 'POST', null, { answer: 'easy' }))).status).toBe(401);
+      expect((await respond(request(libraryPaths.reviewGoal, 'PUT', null, { cardsPerDay: 5 }))).status).toBe(401);
+      expect((await respond(admin(libraryPaths.review(solo), 'POST', { answer: 'later' }))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.review('x'), 'POST', { answer: 'easy' }))).status).toBe(invalidInput.status);
+      expect((await respond(request(libraryPaths.review(solo), 'POST', issueMockSession(), { answer: 'easy' }))).status).toBe(forbidden.status);
+      expect((await respond(admin(libraryPaths.review(solo), 'POST', { answer: 'easy' }))).status).toBe(notFound.status);
+    });
+
+    it('refuses a new mark whose hidden word is not in its passage', async () => {
+      const paragraph = fixtureChapter.blocks[1];
+      const body = newMarkBody({ chapterId: fixtureChapter.id, blockId: paragraph?.id ?? '', start: 64, end: 93, quote: 'estrutura, nutrição e aeração', color: 'importante', note: '', topic: null, hidden: 'girassol' });
+
+      expect((await respond(admin(libraryPaths.textMarks(solo), 'POST', body))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.textMarks(solo), 'POST', { ...body, hidden: 'nutrição' }))).status).toBe(201);
     });
   });
 });

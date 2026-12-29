@@ -12,6 +12,9 @@ export const libraryPaths = {
   marks: '/library/marks',
   mark: (markId: string) => `/library/marks/${encodeURIComponent(markId)}`,
   textMarks: (textId: string) => `/library/texts/${encodeURIComponent(textId)}/marks`,
+  reviews: '/library/reviews',
+  review: (markId: string) => `/library/reviews/${encodeURIComponent(markId)}`,
+  reviewGoal: '/library/reviews/goal',
   search: (textId: string, query: string) => `/library/texts/${encodeURIComponent(textId)}/search?${new URLSearchParams({ q: query }).toString()}`,
   chapterStatus: (textId: string, chapterId: string) =>
     `/library/texts/${encodeURIComponent(textId)}/chapters/${encodeURIComponent(chapterId)}/status`,

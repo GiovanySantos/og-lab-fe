@@ -12,6 +12,7 @@ export const bibliotecaPaths = {
   newText: `${bibliotecaPath}/novo`,
   send: `${bibliotecaPath}/enviar`,
   notebook: `${bibliotecaPath}/caderno`,
+  review: `${bibliotecaPath}/caderno/revisao`,
   text: (textId: string) => `${bibliotecaPath}/${encodeURIComponent(textId)}`,
   read: (textId: string, chapterId?: string, blockId?: string) =>
     `${bibliotecaPath}/${encodeURIComponent(textId)}/ler${chapterId === undefined ? '' : `/${encodeURIComponent(chapterId)}`}${

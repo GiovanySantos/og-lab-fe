@@ -27,6 +27,7 @@ import {
   libraryLimits,
   type MarkColor,
   markColors,
+  reviewAnswers,
   parseAudience,
   parseChapter,
   parseMark,
@@ -37,6 +38,7 @@ import {
   textStatuses,
 } from '../features/biblioteca/api/libraryContract';
 import { libraryPaths } from '../features/biblioteca/api/libraryPaths';
+import { addDays, nextIntervals, todayInSaoPaulo, weekOf } from '../features/biblioteca/revisao/reviewSchedule';
 import { hasExactKeys, isRecord } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
@@ -105,6 +107,10 @@ interface StoredMark {
   color: MarkColor;
   note: string;
   topic: string | null;
+  hidden: string | null;
+  /** The review's step and due date while `hidden` is set (reading 17). */
+  intervalDays: number;
+  dueOn: string;
   readonly createdAt: string;
   updatedAt: string;
 }
@@ -113,6 +119,9 @@ interface StoredMark {
 let marks: StoredMark[] = [];
 const seededMarks = new Set<string>();
 let marksSeedOn = true;
+/** Each account's cards answered per day, and its goal (reading 18). */
+const reviewDays = new Map<string, Map<string, number>>();
+const reviewGoals = new Map<string, number>();
 
 /** A fresh lower-case UUID of the mock's own, never one of the fixtures'. */
 function mockId(): string {
@@ -177,6 +186,8 @@ export function resetMockLibrary(scenario: LibraryScenario = 'default'): void {
   places.clear();
   marks = [];
   seededMarks.clear();
+  reviewDays.clear();
+  reviewGoals.clear();
   marksSeedOn = scenario === 'default';
   texts = scenario === 'default' ? seed() : [];
 }
@@ -445,7 +456,7 @@ function seedMarksOf(accountId: string): void {
     const mark = parseMark(value);
 
     if (mark.blockId !== null) {
-      marks.push({ ...mark, id: mockId(), accountId, blockId: mark.blockId });
+      marks.push({ ...mark, id: mockId(), accountId, blockId: mark.blockId, intervalDays: 1, dueOn: todayInSaoPaulo() });
     }
   }
 }
@@ -468,6 +479,7 @@ function markBody(text: StoredText, mark: StoredMark) {
     color: mark.color,
     note: mark.note,
     topic: mark.topic,
+    hidden: mark.hidden,
     changed: block?.text.includes(mark.quote) !== true,
     createdAt: mark.createdAt,
     updatedAt: mark.updatedAt,
@@ -493,13 +505,54 @@ function marksIn(accountId: string, text: StoredText, verdict: Verdict): StoredM
     });
 }
 
-/** A mark's colour, note and topic as sent; `null` when any is off-contract. */
-function readMarkChange(body: Readonly<Record<string, unknown>>): { color: MarkColor; note: string; topic: string | null } | null {
+interface MarkChangeInput {
+  readonly color: MarkColor;
+  readonly note: string;
+  readonly topic: string | null;
+  readonly hidden: string | null;
+}
+
+/** A mark's colour, note, topic and hidden word as sent; `null` when any is off-contract. */
+function readMarkChange(body: Readonly<Record<string, unknown>>): MarkChangeInput | null {
   const color = markColors.find((each) => each === body['color']);
   const note = body['note'] === '' ? '' : line(body['note'], 1, libraryLimits.note, true);
   const topic = body['topic'] === null ? null : line(body['topic'], 1, libraryLimits.markTopic);
+  const hidden = body['hidden'] === null ? null : line(body['hidden'], 1, libraryLimits.hidden);
+  const off = (body['topic'] !== null && topic === null) || (body['hidden'] !== null && (hidden === null || /\s/u.test(hidden)));
 
-  return color === undefined || note === null || (body['topic'] !== null && topic === null) ? null : { color, note, topic };
+  return color === undefined || note === null || off ? null : { color, note, topic, hidden };
+}
+
+/** The schedule a change gives a mark: a first review tomorrow, kept while a word stays hidden. */
+function scheduleOf(mark: Pick<StoredMark, 'hidden' | 'intervalDays' | 'dueOn'> | null, hidden: string | null): Pick<StoredMark, 'intervalDays' | 'dueOn'> {
+  return mark !== null && mark.hidden !== null && hidden !== null
+    ? { intervalDays: mark.intervalDays, dueOn: mark.dueOn }
+    : { intervalDays: 1, dueOn: addDays(todayInSaoPaulo(), 1) };
+}
+
+/** Every mark of the account in the texts and chapters it may open now, in the notebook's order. */
+function notebookOf(account: MockAccount) {
+  const latest = (text: StoredText) =>
+    marks.filter((mark) => mark.accountId === account.id && mark.textId === text.id).reduce((max, mark) => (mark.updatedAt > max ? mark.updatedAt : max), '');
+
+  return texts
+    .flatMap((text) => {
+      const verdict = verdictOf(account, text);
+      const own = verdict === null ? [] : marksIn(account.id, text, verdict);
+
+      return own.length === 0 ? [] : [{ text, own, latest: latest(text) }];
+    })
+    .sort((a, b) => b.latest.localeCompare(a.latest))
+    .flatMap(({ text, own }) =>
+      own.map((mark) => ({
+        stored: mark,
+        body: {
+          ...markBody(text, mark),
+          textTitle: text.title,
+          chapterTitle: text.chapters.find((chapter) => chapter.id === mark.chapterId)?.title ?? '',
+        },
+      })),
+    );
 }
 
 /** The words of a search, lower case and without accents. */
@@ -711,26 +764,94 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return fixtureResponse(forbidden);
       }
       seedMarksOf(account.id);
+      return HttpResponse.json({ marks: notebookOf(account).map((entry) => entry.body) }, { headers: noStore });
+    }),
+    http.get('/library/reviews', async ({ request }) => {
+      const account = await member(request);
 
-      const latest = (text: StoredText) =>
-        marks.filter((mark) => mark.accountId === account.id && mark.textId === text.id).reduce((max, mark) => (mark.updatedAt > max ? mark.updatedAt : max), '');
-      const notebook = texts
-        .flatMap((text) => {
-          const verdict = verdictOf(account, text);
-          const own = verdict === null ? [] : marksIn(account.id, text, verdict);
+      if (account instanceof Response) {
+        return account;
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+      seedMarksOf(account.id);
 
-          return own.length === 0 ? [] : [{ text, own, latest: latest(text) }];
-        })
-        .sort((a, b) => b.latest.localeCompare(a.latest))
-        .flatMap(({ text, own }) =>
-          own.map((mark) => ({
-            ...markBody(text, mark),
-            textTitle: text.title,
-            chapterTitle: text.chapters.find((chapter) => chapter.id === mark.chapterId)?.title ?? '',
-          })),
-        );
+      const today = todayInSaoPaulo();
+      const inReview = notebookOf(account).filter((entry) => entry.stored.hidden !== null);
+      const due = inReview
+        .filter((entry) => entry.stored.dueOn <= today)
+        .sort((a, b) => a.stored.dueOn.localeCompare(b.stored.dueOn))
+        .slice(0, 100)
+        .map((entry) => ({ mark: entry.body, intervalDays: entry.stored.intervalDays, dueOn: entry.stored.dueOn, next: nextIntervals(entry.stored.intervalDays) }));
+      const days = reviewDays.get(account.id) ?? new Map<string, number>();
+      const upcoming = Array.from({ length: 7 }, (_, index) => addDays(today, index + 1))
+        .map((date) => ({ date, cards: inReview.filter((entry) => entry.stored.dueOn === date).length }))
+        .filter((day) => day.cards > 0);
 
-      return HttpResponse.json({ marks: notebook }, { headers: noStore });
+      return HttpResponse.json(
+        { due, goal: reviewGoals.get(account.id) ?? 10, week: weekOf(today).map((date) => ({ date, cards: days.get(date) ?? 0 })), upcoming },
+        { headers: noStore },
+      );
+    }),
+    http.post('/library/reviews/:markId', async ({ request, params }) => {
+      const body = await readJson(request);
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+
+      const answer = hasExactKeys(body, ['answer']) ? reviewAnswers.find((each) => each === body['answer']) : undefined;
+
+      if (answer === undefined || !isLibraryId(params['markId'])) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+
+      const entry = notebookOf(account).find((each) => each.stored.id === params['markId'] && each.stored.hidden !== null);
+
+      if (entry === undefined) {
+        return fixtureResponse(notFound);
+      }
+
+      const today = todayInSaoPaulo();
+
+      if (entry.stored.dueOn > today) {
+        return fixtureResponse(stale);
+      }
+
+      const days = reviewDays.get(account.id) ?? new Map<string, number>();
+      entry.stored.intervalDays = nextIntervals(entry.stored.intervalDays)[answer];
+      entry.stored.dueOn = addDays(today, entry.stored.intervalDays);
+      days.set(today, (days.get(today) ?? 0) + 1);
+      reviewDays.set(account.id, days);
+      return HttpResponse.json(
+        { review: { markId: entry.stored.id, intervalDays: entry.stored.intervalDays, dueOn: entry.stored.dueOn } },
+        { headers: noStore },
+      );
+    }),
+    http.put('/library/reviews/goal', async ({ request }) => {
+      const body = await readJson(request);
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+
+      const goal = hasExactKeys(body, ['cardsPerDay']) ? body['cardsPerDay'] : undefined;
+
+      if (typeof goal !== 'number' || !Number.isInteger(goal) || goal < libraryLimits.goalMin || goal > libraryLimits.goalMax) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+      reviewGoals.set(account.id, goal);
+      return noContent();
+
     }),
     http.get('/library/texts/:textId/marks', async ({ request, params }) => {
       const found = await readable(request, params['textId']);
@@ -755,7 +876,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return found;
       }
 
-      const keys = ['chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic'];
+      const keys = ['chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic', 'hidden'];
       const fields = hasExactKeys(body, keys) ? body : null;
       const change = fields === null ? null : readMarkChange(fields);
       const { chapterId, blockId, start, end, quote } = fields ?? {};
@@ -790,7 +911,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
 
       const block = chapter.blocks.find((each) => each.id === blockId);
 
-      if (block === undefined || block.type === 'image' || !block.text.includes(quote)) {
+      if (block === undefined || block.type === 'image' || !block.text.includes(quote) || (change.hidden !== null && !quote.includes(change.hidden))) {
         return fixtureResponse(invalidInput);
       }
       seedMarksOf(found.account.id);
@@ -799,7 +920,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
       }
 
       const at = now();
-      const mark: StoredMark = { id: mockId(), accountId: found.account.id, textId: found.text.id, chapterId, blockId, start, end, quote, ...change, createdAt: at, updatedAt: at };
+      const mark: StoredMark = { id: mockId(), accountId: found.account.id, textId: found.text.id, chapterId, blockId, start, end, quote, ...change, ...scheduleOf(null, change.hidden), createdAt: at, updatedAt: at };
 
       marks.push(mark);
       return HttpResponse.json({ mark: markBody(found.text, mark) }, { status: 201, headers: noStore });
@@ -812,7 +933,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return account;
       }
 
-      const change = hasExactKeys(body, ['color', 'note', 'topic']) ? readMarkChange(body) : null;
+      const change = hasExactKeys(body, ['color', 'note', 'topic', 'hidden']) ? readMarkChange(body) : null;
 
       if (change === null || !isLibraryId(params['markId'])) {
         return fixtureResponse(invalidInput);
@@ -827,7 +948,10 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
       if (mark === undefined || text === undefined) {
         return fixtureResponse(notFound);
       }
-      Object.assign(mark, change, { updatedAt: now() });
+      if (change.hidden !== null && !mark.quote.includes(change.hidden)) {
+        return fixtureResponse(invalidInput);
+      }
+      Object.assign(mark, change, scheduleOf(mark, change.hidden), { updatedAt: now() });
       return HttpResponse.json({ mark: markBody(text, mark) }, { headers: noStore });
     }),
     http.delete('/library/marks/:markId', async ({ request, params }) => {

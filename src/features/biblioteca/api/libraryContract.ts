@@ -27,6 +27,10 @@ export type BlockType = (typeof blockTypes)[number];
 export const markColors = ['importante', 'definicao', 'duvida', 'revisar'] as const;
 export type MarkColor = (typeof markColors)[number];
 
+/** A review's three answers (reading 17), in the buttons' order. */
+export const reviewAnswers = ['forgot', 'hard', 'easy'] as const;
+export type ReviewAnswer = (typeof reviewAnswers)[number];
+
 /** The input limits of «Requests», checked by the forms before a write. */
 export const libraryLimits = {
   textTitle: 120,
@@ -45,6 +49,9 @@ export const libraryLimits = {
   quote: 2000,
   note: 2000,
   markTopic: 80,
+  hidden: 60,
+  goalMin: 1,
+  goalMax: 100,
   markOffset: 40_000,
   marks: 5000,
   queryMin: 2,
@@ -196,6 +203,8 @@ export interface Mark {
   readonly note: string;
   /** The pinned topic's name, `null` when the mark is not pinned. */
   readonly topic: string | null;
+  /** The word hidden when the mark comes back for review, `null` when it is not in review. */
+  readonly hidden: string | null;
   readonly changed: boolean;
   readonly createdAt: string;
   readonly updatedAt: string;
@@ -217,6 +226,7 @@ export interface NewMark {
   readonly color: MarkColor;
   readonly note: string;
   readonly topic: string | null;
+  readonly hidden: string | null;
 }
 
 /** What `PUT /library/marks/{markId}` replaces. */
@@ -224,6 +234,38 @@ export interface MarkChange {
   readonly color: MarkColor;
   readonly note: string;
   readonly topic: string | null;
+  readonly hidden: string | null;
+}
+
+/** One card of `GET /library/reviews` (readings 17 and 18). */
+export interface ReviewCard {
+  readonly mark: NotebookMark;
+  readonly intervalDays: number;
+  /** `YYYY-MM-DD` in America/Sao_Paulo. */
+  readonly dueOn: string;
+  /** The days each answer would set. */
+  readonly next: Readonly<Record<ReviewAnswer, number>>;
+}
+
+/** A date and how many cards it counts. */
+export interface ReviewDay {
+  readonly date: string;
+  readonly cards: number;
+}
+
+/** `GET /library/reviews`. */
+export interface Reviews {
+  readonly due: readonly ReviewCard[];
+  readonly goal: number;
+  readonly week: readonly ReviewDay[];
+  readonly upcoming: readonly ReviewDay[];
+}
+
+/** `POST /library/reviews/{markId}`'s answer. */
+export interface ReviewAnswered {
+  readonly markId: string;
+  readonly intervalDays: number;
+  readonly dueOn: string;
 }
 
 /** One block that matched a search in a text (reading 16). */
@@ -576,13 +618,14 @@ export function chapterSaveBody(save: ChapterSave): Record<string, unknown> {
 }
 
 
-const markKeys = ['id', 'textId', 'chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic', 'changed', 'createdAt', 'updatedAt'] as const;
+const markKeys = ['id', 'textId', 'chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic', 'hidden', 'changed', 'createdAt', 'updatedAt'] as const;
 
 function parseMarkFields(value: Readonly<Record<string, unknown>>): Mark {
   const start = count(value['start'], 'mark start');
   const end = count(value['end'], 'mark end');
   const changed = value['changed'];
   const topic = value['topic'];
+  const hidden = value['hidden'];
 
   if (end <= start) {
     throw new LibraryContractError('A mark that ends before it starts');
@@ -602,6 +645,7 @@ function parseMarkFields(value: Readonly<Record<string, unknown>>): Mark {
     color: oneOf(markColors, value['color'], 'mark colour'),
     note: string(value['note'], 'mark note'),
     topic: topic === null ? null : string(topic, 'mark topic', true),
+    hidden: hidden === null ? null : string(hidden, 'mark hidden word', true),
     changed,
     createdAt: instant(value['createdAt'], 'mark creation'),
     updatedAt: instant(value['updatedAt'], 'mark change'),
@@ -653,10 +697,85 @@ export function newMarkBody(mark: NewMark): Record<string, unknown> {
     color: mark.color,
     note: mark.note,
     topic: mark.topic,
+    hidden: mark.hidden,
   };
 }
 
 /** The body of `PUT /library/marks/{markId}`. */
 export function markChangeBody(change: MarkChange): Record<string, unknown> {
-  return { color: change.color, note: change.note, topic: change.topic };
+  return { color: change.color, note: change.note, topic: change.topic, hidden: change.hidden };
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const intervals = [1, 3, 7, 14, 30] as const;
+
+function date(value: unknown, what: string): string {
+  if (typeof value !== 'string' || !DATE.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00Z`))) {
+    throw new LibraryContractError(`An invalid ${what}`);
+  }
+  return value;
+}
+
+function interval(value: unknown, what: string): number {
+  const days = intervals.find((candidate) => candidate === value);
+  if (days === undefined) {
+    throw new LibraryContractError(`An invalid ${what}`);
+  }
+  return days;
+}
+
+function parseReviewDay(value: unknown): ReviewDay {
+  if (!hasExactKeys(value, ['date', 'cards'])) {
+    throw new LibraryContractError('A review day without exactly its keys');
+  }
+  return { date: date(value['date'], 'review date'), cards: count(value['cards'], 'review count') };
+}
+
+function parseReviewCard(value: unknown): ReviewCard {
+  if (!hasExactKeys(value, ['mark', 'intervalDays', 'dueOn', 'next'])) {
+    throw new LibraryContractError('A review card without exactly its keys');
+  }
+  const mark = parseNotebookMark(value['mark']);
+  const next = value['next'];
+  if (mark.hidden === null) {
+    throw new LibraryContractError('A review card with no hidden word');
+  }
+  if (!hasExactKeys(next, reviewAnswers)) {
+    throw new LibraryContractError('A review card without its next intervals');
+  }
+  return {
+    mark,
+    intervalDays: interval(value['intervalDays'], 'review interval'),
+    dueOn: date(value['dueOn'], 'review due date'),
+    next: { forgot: interval(next['forgot'], 'next interval'), hard: interval(next['hard'], 'next interval'), easy: interval(next['easy'], 'next interval') },
+  };
+}
+
+export function parseReviewsBody(data: unknown): Reviews {
+  if (!hasExactKeys(data, ['due', 'goal', 'week', 'upcoming'])) {
+    throw new LibraryContractError('Reviews without exactly their keys');
+  }
+  const goal = count(data['goal'], 'review goal');
+  const week = list(data['week'], 'review week').map(parseReviewDay);
+  if (goal < libraryLimits.goalMin || goal > libraryLimits.goalMax || week.length !== 7) {
+    throw new LibraryContractError('Reviews with an invalid goal or week');
+  }
+  return {
+    due: list(data['due'], 'review cards').map(parseReviewCard),
+    goal,
+    week,
+    upcoming: list(data['upcoming'], 'upcoming reviews').map(parseReviewDay),
+  };
+}
+
+export function parseReviewAnsweredBody(data: unknown): ReviewAnswered {
+  const review = only(data, 'review');
+  if (!hasExactKeys(review, ['markId', 'intervalDays', 'dueOn'])) {
+    throw new LibraryContractError('A review answer without exactly its keys');
+  }
+  return {
+    markId: id(review['markId'], 'review mark id'),
+    intervalDays: interval(review['intervalDays'], 'review interval'),
+    dueOn: date(review['dueOn'], 'review due date'),
+  };
 }

@@ -14,6 +14,7 @@ import { type MarkDraft, markSaveErrors } from '../marks/markModel';
 import { MarkToolbar } from '../marks/MarkToolbar';
 import { type SelectedPassage, selectedPassage } from '../marks/selectionOffsets';
 import { ChapterBlock } from './ChapterBlocks';
+import { useChapterVoice } from './chapterVoice';
 import { percentAt, progressSaveDelayMs } from './readerProgress';
 import { ReaderSettingsPanel } from './ReaderSettingsPanel';
 import { TextSearch } from './TextSearch';
@@ -132,6 +133,7 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   const [passage, setPassage] = useState<SelectedPassage | null>(null);
   const [draft, setDraft] = useState<MarkDraft | null>(null);
   const [notice, setNotice] = useState('');
+  const voice = useChapterVoice(chapter.blocks);
   const articleRef = useRef<HTMLElement>(null);
   const panelId = useId();
   const theme = themeClasses[settings.theme];
@@ -286,7 +288,7 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
     }
     clearSelection();
     setNotice('');
-    libraryApi.createMark(text.id, { chapterId: chapter.id, ...passage, color, note: '', topic: null }).then(
+    libraryApi.createMark(text.id, { chapterId: chapter.id, ...passage, color, note: '', topic: null, hidden: null }).then(
       () => {
         refreshMarks(queryClient);
         setNotice('Trecho marcado.');
@@ -388,7 +390,13 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
               </ol>
             </nav>
           )}
-          {panel === 'ajustes' && <ReaderSettingsPanel settings={settings} onChange={onChange} />}
+          {panel === 'ajustes' && (
+            <ReaderSettingsPanel
+              settings={settings}
+              onChange={onChange}
+              voice={voice.available ? { speaking: voice.speaking, onToggle: (on) => { if (on) { voice.start(); } else { voice.stop(); } } } : undefined}
+            />
+          )}
           {panel === 'caderno' && <ChapterMarks marks={chapterMarks} mutedClass={theme.muted} onGo={goToMark} onOpen={openMark} />}
           {panel === 'busca' && (
             <TextSearch
