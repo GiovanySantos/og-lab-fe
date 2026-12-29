@@ -18,9 +18,10 @@ export function fingerprint(data: Uint8Array): string {
 /**
  * Reads a PDF on the device with unpdf (pdf.js in the page, with no worker of its own): each page's text runs
  * with their place and size, its images as PNG, the bookmarks and the title, then lays them out
- * (`pdfLayout.ts`). A PDF with a password or that pdf.js cannot open is refused.
+ * (`pdfLayout.ts`). A PDF with a password or that pdf.js cannot open is refused. `onPage` hears each page
+ * read, the images being the slow part of a long PDF.
  */
-export async function readPdf(file: Blob, fileTitle: string): Promise<ImportedText> {
+export async function readPdf(file: Blob, fileTitle: string, onPage: (page: number, pages: number) => void = () => undefined): Promise<ImportedText> {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let document;
   try {
@@ -43,6 +44,7 @@ export async function readPdf(file: Blob, fileTitle: string): Promise<ImportedTe
           blob: new Blob([new Uint8Array(image.data)], { type: 'image/png' }),
         }));
       pages.push({ runs, pictures });
+      onPage(index + 1, items.length);
     }
     const outline = await extractOutline(document);
     const bookmarks = outline.flatMap((item) => (item.targetPageNumber === null || tidy(item.title) === '' ? [] : [{ title: item.title, page: item.targetPageNumber }]));

@@ -11,10 +11,16 @@ import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { UnreadableImageError, reduceImage } from '../../media/reduceImage';
 import { libraryPaths } from '../api/libraryPaths';
+import { readImportFile } from './readFile';
 
 vi.mock('../../media/reduceImage', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../media/reduceImage')>();
   return { ...actual, reduceImage: vi.fn() };
+});
+
+vi.mock('./readFile', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./readFile')>();
+  return { ...actual, readImportFile: vi.fn(actual.readImportFile) };
 });
 
 afterEach(() => {
@@ -102,6 +108,27 @@ describe('sending a file to the Biblioteca', () => {
     await expectFocusedPageTitle('Pragas');
     // The image this browser could not open was left out; the other one was sent.
     expect(reduceImage).toHaveBeenCalledTimes(2);
+  });
+
+  it('tells the page a long PDF is at while it reads, for the file chosen last', async () => {
+    const heard: ((page: number, pages: number) => void)[] = [];
+    vi.mocked(readImportFile).mockImplementation((_file, _limit, onPage) => {
+      if (onPage !== undefined) {
+        heard.push(onPage);
+      }
+      return new Promise(() => undefined);
+    });
+    const user = userEvent.setup();
+    await openImport();
+
+    await user.upload(fileInput(), new File(['%PDF'], 'primeira.pdf'));
+    await user.upload(fileInput(), new File(['%PDF'], 'apostila.pdf'));
+    expect(screen.getByRole('status')).toHaveTextContent('Lendo «apostila.pdf» no seu aparelho…');
+    heard[0]?.(9, 10);
+    heard[1]?.(3, 152);
+
+    expect(await screen.findByText('Lendo «apostila.pdf» no seu aparelho… Página 3 de 152.')).toBeInTheDocument();
+    vi.mocked(readImportFile).mockReset();
   });
 
   it('refuses a format it does not read, and asks for a file before going on', async () => {
