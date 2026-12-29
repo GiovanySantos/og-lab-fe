@@ -13,3 +13,5 @@ Decided by: the owner (2026-12-28, on the approved Biblioteca plan: device-side 
 - **The editor** gains «+ Imagem»: an image is reduced as the app's photos are (2,048 px, 5 MiB) and sent with `use=library`, and the block keeps it.
 - **The CSP stays as it is.** pdf.js asks once whether WebAssembly may be compiled; the policy refuses it (one `wasm-eval` report in the console) and pdf.js reads with its JavaScript decoders. Nothing is added to `script-src`.
 - **The area stays closed** to members: the menu still shows «Em breve».
+Later: see `docs/decisions/2026-12-29-library-file-size.md`.
+Later: see `docs/decisions/2026-12-29-open-library.md`.

@@ -55,14 +55,30 @@ export interface ImportedText {
 
 /** The whole text's limits (library v1, reading 6): over them, the file is refused. */
 export const importLimits = {
-  /** A file read on the device, in bytes. */
-  fileBytes: 50 * 1024 * 1024,
+  /**
+   * A file read on the device, in bytes: 50 MB on a phone or tablet, 200 MB on a computer, whose
+   * memory reads a long handout (owner, 2026-12-29; docs/decisions/2026-12-29-library-file-size.md).
+   */
+  fileBytes: { phone: 50 * 1024 * 1024, computer: 200 * 1024 * 1024 },
   characters: 2_000_000,
   images: 300,
   chapters: 300,
   /** The least share of a PDF's pages (blank ones aside) that must hold text. */
   textPages: 0.7,
 } as const;
+
+/** A computer: its main pointer is a mouse or a trackpad, not a finger. */
+export const computerQuery = '(pointer: fine)';
+
+/** The largest file this device reads, in bytes. */
+export function fileLimitOf(computer: boolean): number {
+  return computer ? importLimits.fileBytes.computer : importLimits.fileBytes.phone;
+}
+
+/** «50 MB» or «200 MB». */
+export function megabytes(bytes: number): string {
+  return `${String(Math.round(bytes / (1024 * 1024)))} MB`;
+}
 
 /** The file cannot be turned into a text; `message` is in pt-BR, for the Professor. */
 export class ImportRefusedError extends Error {

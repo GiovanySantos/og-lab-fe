@@ -10,7 +10,8 @@ import { type CoverColor, type TextDetails } from '../api/libraryContract';
 import { AudienceFields } from '../editor/AudienceFields';
 import { type DetailsErrors, readDetailsForm } from '../editor/detailsForm';
 import { TextDetailsFields } from '../editor/TextDetailsFields';
-import { type ImportedText, ImportRefusedError } from './importModel';
+import { useMediaQuery } from '../../../lib/useMediaQuery';
+import { type ImportedText, ImportRefusedError, computerQuery, fileLimitOf, megabytes } from './importModel';
 import { importSummary } from './importText';
 import { importAccept, importFormats, readImportFile } from './readFile';
 import { ReviewImport } from './ReviewImport';
@@ -39,13 +40,15 @@ export function ImportPage() {
   const [missingFile, setMissingFile] = useState(false);
   const [reviewing, setReviewing] = useState<{ readonly text: ImportedText; readonly details: TextDetails } | null>(null);
 
+  const fileLimit = fileLimitOf(useMediaQuery(computerQuery, false));
+
   const choose = (file: File | undefined) => {
     if (file === undefined) {
       return;
     }
     setMissingFile(false);
     setReading({ state: 'reading', name: file.name });
-    readImportFile(file).then(
+    readImportFile(file, fileLimit).then(
       (text) => {
         setReading({ state: 'read', name: file.name, text });
         const form = formRef.current === null ? null : new FormData(formRef.current);
@@ -165,7 +168,7 @@ export function ImportPage() {
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-green-gray">Um arquivo por vez, até 50 MB.</p>
+            <p className="text-sm text-green-gray">Um arquivo por vez, até {megabytes(fileLimit)}.</p>
             <div aria-live="polite" className="min-h-6">
               {reading.state === 'reading' && <p role="status">Lendo «{reading.name}» no seu aparelho…</p>}
               {reading.state === 'read' && (
