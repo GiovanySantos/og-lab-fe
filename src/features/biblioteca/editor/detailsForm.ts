@@ -1,4 +1,5 @@
-import { type Audience, coverColors, isLibraryId, libraryLimits, type TextDetails } from '../api/libraryContract';
+import { isContractError } from '../../../lib/httpErrors';
+import { type Audience, coverColors, isLibraryId, libraryErrors, libraryLimits, type TextDetails } from '../api/libraryContract';
 
 export interface DetailsErrors {
   readonly title?: string;
@@ -67,4 +68,18 @@ export function readDetailsForm(form: FormData, fallback: Audience): { readonly 
   }
 
   return Object.keys(errors).length > 0 ? { errors } : { details: { title, author, topic, description, cover, audience: read.audience } };
+}
+
+/**
+ * Why a new text was not created, in pt-BR (the server's text is never shown): `nickname` when
+ * the account has no nickname yet, which the page answers with a link to the profile.
+ */
+export function createTextFailure(error: unknown): string {
+  if (isContractError(error, 409, libraryErrors.nicknameRequired)) {
+    return 'nickname';
+  }
+  if (isContractError(error, 403, libraryErrors.forbidden)) {
+    return 'Você não pode criar textos na Biblioteca.';
+  }
+  return 'Não foi possível criar o texto. Tente de novo.';
 }

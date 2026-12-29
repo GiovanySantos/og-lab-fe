@@ -6,6 +6,7 @@ import chapterDefault from '../../contracts/library/v1/chapter.default.json';
 import forbidden from '../../contracts/library/v1/forbidden.json';
 import imageUnusable from '../../contracts/library/v1/image-unusable.json';
 import invalidInput from '../../contracts/library/v1/invalid-input.json';
+import limitReached from '../../contracts/library/v1/limit-reached.json';
 import nicknameRequired from '../../contracts/library/v1/nickname-required.json';
 import notFound from '../../contracts/library/v1/not-found.json';
 import stale from '../../contracts/library/v1/stale.json';
@@ -13,10 +14,16 @@ import textsDefault from '../../contracts/library/v1/texts.default.json';
 import unavailable from '../../contracts/library/v1/unavailable.json';
 import {
   chapterSaveBody,
+  markChangeBody,
+  newMarkBody,
   newTextBody,
   parseAudiencesBody,
   parseChapterBody,
+  parseMarkBody,
+  parseMarksBody,
   parseMineBody,
+  parseNotebookBody,
+  parseSearchBody,
   parseShelfBody,
   parseTextBody,
 } from '../features/biblioteca/api/libraryContract';
@@ -167,5 +174,100 @@ describe('libraryHandlers', () => {
 
     resetMockProfiles('new');
     expect((await respond(admin(libraryPaths.texts, 'POST', newTextBody({ ...details, source: 'app' })))).status).toBe(nicknameRequired.status);
+  });
+
+  describe('marks and search (readings 14 to 16)', () => {
+    const paragraph = fixtureChapter.blocks[1];
+    const quote = 'estrutura, nutrição e aeração';
+    const newMark = (extra: Partial<Parameters<typeof newMarkBody>[0]> = {}) =>
+      newMarkBody({ chapterId: fixtureChapter.id, blockId: paragraph?.id ?? '', start: 64, end: 93, quote, color: 'importante', note: '', topic: null, ...extra });
+
+    it('gives each reader the fixture\'s marks once, and refuses one who may not mark', async () => {
+      const marks = parseMarksBody(await (await respond(admin(libraryPaths.textMarks(solo)))).json());
+
+      expect(marks.map((mark) => mark.color)).toEqual(['definicao', 'importante', 'revisar']);
+      expect(parseMarksBody(await (await respond(admin(libraryPaths.textMarks(solo)))).json())).toHaveLength(3);
+      expect((await respond(admin(libraryPaths.textMarks('x')))).status).toBe(invalidInput.status);
+
+      expect((await respond(request(libraryPaths.marks))).status).toBe(forbidden.status);
+    });
+
+    it('marks, changes and deletes a passage, and lists it in the notebook', async () => {
+      const created = parseMarkBody(await (await respond(admin(libraryPaths.textMarks(solo), 'POST', newMark({ note: 'Ver de novo' })))).json());
+
+      expect(created).toMatchObject({ quote, note: 'Ver de novo', changed: false });
+
+      const changed = parseMarkBody(
+        await (await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: 'Três partes' })))).json(),
+      );
+
+      expect(changed).toMatchObject({ color: 'duvida', topic: 'Três partes' });
+
+      const notebook = parseNotebookBody(await (await respond(admin(libraryPaths.marks))).json());
+
+      expect(notebook.some((mark) => mark.id === created.id && mark.textTitle === 'Solo vivo na prática')).toBe(true);
+      expect((await respond(admin(libraryPaths.mark(created.id), 'DELETE'))).status).toBe(204);
+      expect((await respond(admin(libraryPaths.mark(created.id), 'DELETE'))).status).toBe(notFound.status);
+      expect((await respond(admin(libraryPaths.mark(created.id), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(notFound.status);
+    });
+
+    it('refuses a mark off-contract, on a block that lacks the passage, or in a chapter it cannot open', async () => {
+      const post = (body: unknown) => respond(admin(libraryPaths.textMarks(solo), 'POST', body));
+
+      expect((await post({ ...newMark(), extra: 1 })).status).toBe(invalidInput.status);
+      expect((await post(newMark({ end: 64 }))).status).toBe(invalidInput.status);
+      expect((await post(newMark({ quote: ' ' }))).status).toBe(invalidInput.status);
+      expect((await post(newMark({ topic: '' }))).status).toBe(invalidInput.status);
+      expect((await post({ ...newMark(), color: 'roxo' })).status).toBe(invalidInput.status);
+      expect((await post(newMark({ quote: 'não está aqui' }))).status).toBe(invalidInput.status);
+      expect((await post(newMark({ blockId: fixtureChapter.blocks[5]?.id ?? '', quote: 'A mistura' }))).status).toBe(invalidInput.status);
+      expect((await post(newMark({ chapterId: solo }))).status).toBe(notFound.status);
+      expect((await respond(request(libraryPaths.textMarks(solo), 'POST', issueMockSession(), newMark()))).status).toBe(notFound.status);
+      expect((await respond(admin(libraryPaths.mark('x'), 'PUT', markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.mark(solo), 'PUT', { color: 'duvida' }))).status).toBe(invalidInput.status);
+      expect((await respond(admin(libraryPaths.mark('x'), 'DELETE'))).status).toBe(invalidInput.status);
+      expect((await respond(request(libraryPaths.mark(solo), 'DELETE'))).status).toBe(forbidden.status);
+      expect((await respond(request(libraryPaths.mark(solo), 'PUT', issueMockSession(), markChangeBody({ color: 'duvida', note: '', topic: null })))).status).toBe(forbidden.status);
+    });
+
+    it('stops at 5,000 marks, and forgets the marks of a deleted chapter or text', async () => {
+      for (let index = 0; index < 4997; index += 1) {
+        await respond(admin(libraryPaths.textMarks(solo), 'POST', newMark()));
+      }
+      expect((await respond(admin(libraryPaths.textMarks(solo), 'POST', newMark()))).status).toBe(limitReached.status);
+      expect((await respond(admin(libraryPaths.chapter(solo, fixtureChapter.id), 'DELETE'))).status).toBe(204);
+      expect(parseMarksBody(await (await respond(admin(libraryPaths.textMarks(solo)))).json())).toEqual([]);
+    }, 60_000);
+
+    it('keeps a mark whose block was deleted, as changed', async () => {
+      const id = await created();
+      const chapter = parseChapterBody(await (await respond(admin(libraryPaths.chapters(id), 'POST', { title: 'Um' }))).json());
+      const block = { id: null, type: 'paragraph' as const, level: null, ordered: null, text: 'Raízes fortes.', imageId: null, emphasis: [] };
+      const saved = parseChapterBody(
+        await (await respond(admin(libraryPaths.chapter(id, chapter.id), 'PUT', chapterSaveBody({ title: 'Um', expectedVersion: 1, blocks: [block] })))).json(),
+      );
+      const blockId = saved.blocks[0]?.id ?? '';
+
+      await respond(admin(libraryPaths.textMarks(id), 'POST', newMarkBody({ chapterId: chapter.id, blockId, start: 0, end: 6, quote: 'Raízes', color: 'revisar', note: '', topic: null })));
+      await respond(admin(libraryPaths.chapter(id, chapter.id), 'PUT', chapterSaveBody({ title: 'Um', expectedVersion: 2, blocks: [] })));
+      expect(parseMarksBody(await (await respond(admin(libraryPaths.textMarks(id)))).json())).toMatchObject([{ blockId: null, changed: true }]);
+      expect((await respond(admin(libraryPaths.text(id), 'DELETE'))).status).toBe(204);
+      expect(parseNotebookBody(await (await respond(admin(libraryPaths.marks))).json()).some((mark) => mark.textId === id)).toBe(false);
+    });
+
+    it('searches the chapters the reader can open, and refuses a query off-contract', async () => {
+      const results = parseSearchBody(await (await respond(admin(libraryPaths.search(solo, 'três')))).json());
+
+      expect(results.map((result) => result.blockId)).toEqual([fixtureChapter.blocks[1]?.id, fixtureChapter.blocks[4]?.id]);
+      expect(parseSearchBody(await (await respond(admin(libraryPaths.search(solo, 'girassol')))).json())).toEqual([]);
+      expect((await respond(admin(libraryPaths.search(solo, 'a')))).status).toBe(invalidInput.status);
+      expect((await respond(admin(`${libraryPaths.search(solo, 'três')}&x=1`))).status).toBe(invalidInput.status);
+      expect((await respond(request(libraryPaths.search(solo, 'três')))).status).toBe(notFound.status);
+    });
+
+    it('starts with no marks outside the default scenario', async () => {
+      resetMockLibrary('empty');
+      expect(parseNotebookBody(await (await respond(admin(libraryPaths.marks))).json())).toEqual([]);
+    });
   });
 });

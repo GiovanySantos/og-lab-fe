@@ -6,8 +6,8 @@ export class MediaContractError extends Error {
   override readonly name = 'MediaContractError';
 }
 
-/** Where an image is used: the profile photo, or an image in a conversation. */
-export const imageUses = ['avatar', 'message'] as const;
+/** Where an image is used: the profile photo, an image in a conversation, or one in a Biblioteca text (reading 10). */
+export const imageUses = ['avatar', 'message', 'library'] as const;
 export type ImageUse = (typeof imageUses)[number];
 
 /** The types og-lab-be accepts, read from the file's own bytes. */
@@ -27,9 +27,9 @@ export interface UploadedImage {
 
 /** The limits of media v1, «Limits», and the size the app reduces to before sending (reading 5). */
 export const mediaLimits = {
-  maxBytes: { avatar: 1_048_576, message: 5_242_880 },
+  maxBytes: { avatar: 1_048_576, message: 5_242_880, library: 5_242_880 },
   maxSide: 4096,
-  reduceTo: { avatar: 512, message: 2048 },
+  reduceTo: { avatar: 512, message: 2048, library: 2048 },
 } as const satisfies {
   readonly maxBytes: Readonly<Record<ImageUse, number>>;
   readonly maxSide: number;

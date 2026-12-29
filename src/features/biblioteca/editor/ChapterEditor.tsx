@@ -8,6 +8,9 @@ import { fieldErrorClasses, fieldFillClasses } from '../../../components/fieldEr
 import { StatusBadge } from '../../../components/StatusBadge';
 import { TextField } from '../../../components/TextField';
 import { isContractError } from '../../../lib/httpErrors';
+import { uploadImage, useImage } from '../../media/api/mediaApi';
+import { imageAccept, imageUnreadableMessage, mediaFailureMessage, mediaLimits } from '../../media/api/mediaContract';
+import { UnreadableImageError, reduceImage } from '../../media/reduceImage';
 import { libraryApi, libraryKeys, refreshLibrary } from '../api/libraryApi';
 import { type Chapter, libraryErrors } from '../api/libraryContract';
 import { bibliotecaPaths } from '../bibliotecaPaths';
@@ -33,6 +36,16 @@ function wrapSelection(field: HTMLTextAreaElement, mark: string): string {
   const { selectionStart: start, selectionEnd: end, value } = field;
 
   return `${value.slice(0, start)}${mark}${value.slice(start, end)}${mark}${value.slice(end)}`;
+}
+
+/** A small view of an image block's picture, read as its author may read it. */
+function EditorImage({ imageId }: { readonly imageId: string | null }) {
+  const { url, failed } = useImage(imageId);
+
+  if (url === null) {
+    return <span className="text-sm text-green-gray">{failed ? 'Imagem indisponível' : 'Carregando a imagem…'}</span>;
+  }
+  return <img src={url} alt="" className="max-h-40 w-auto self-start rounded-lg" />;
 }
 
 interface ChapterEditorProps {
@@ -62,6 +75,9 @@ export function ChapterEditor({ textId, chapter, onReload, onDeleted }: ChapterE
   const [deleting, setDeleting] = useState(false);
   const [deletePending, setDeletePending] = useState(false);
   const [deleteError, setDeleteError] = useState<string | undefined>(undefined);
+  const [imageSending, setImageSending] = useState(false);
+  const [imageProblem, setImageProblem] = useState<string | null>(null);
+  const imageInput = useRef<HTMLInputElement>(null);
   const fields = useRef(new Map<string, HTMLTextAreaElement>());
   const focusNext = useRef<string | null>(null);
   const problemId = useId();
@@ -114,6 +130,24 @@ export function ChapterEditor({ textId, chapter, onReload, onDeleted }: ChapterE
 
     focusNext.current = block.key;
     edit([...blocks, block]);
+  };
+
+  /** Reading 7: a new image is sent for the library, reduced as the app's photos are, and saved with the chapter. */
+  const addImage = async (file: File) => {
+    setImageProblem(null);
+    setImageSending(true);
+    try {
+      const reduced = await reduceImage(file, mediaLimits.reduceTo.library, mediaLimits.maxBytes.library);
+      const sent = await uploadImage('library', reduced);
+      const block: EditorBlock = { key: newKey(), id: null, kind: 'image', value: '', imageId: sent.id };
+
+      focusNext.current = block.key;
+      edit([...blocks, block]);
+    } catch (error) {
+      setImageProblem(error instanceof UnreadableImageError ? imageUnreadableMessage : mediaFailureMessage(error));
+    } finally {
+      setImageSending(false);
+    }
   };
 
   const applied = (saved: Chapter) => {
@@ -262,6 +296,7 @@ export function ChapterEditor({ textId, chapter, onReload, onDeleted }: ChapterE
                   </SmallButton>
                 </div>
               </div>
+              {block.kind === 'image' && <EditorImage imageId={block.imageId} />}
               <textarea
                 ref={(element) => {
                   if (element === null) {
@@ -296,9 +331,38 @@ export function ChapterEditor({ textId, chapter, onReload, onDeleted }: ChapterE
             {`+ ${blockKindLabels[kind]}`}
           </Button>
         ))}
+        <Button
+          variant="secondary"
+          unavailable={imageSending}
+          onClick={() => {
+            imageInput.current?.click();
+          }}
+        >
+          {imageSending ? 'Enviando a imagem…' : `+ ${blockKindLabels.image}`}
+        </Button>
+        <input
+          ref={imageInput}
+          type="file"
+          accept={imageAccept}
+          tabIndex={-1}
+          aria-hidden="true"
+          className="sr-only"
+          onChange={(event) => {
+            const file = event.target.files?.[0];
+            event.target.value = '';
+            if (file !== undefined) {
+              void addImage(file);
+            }
+          }}
+        />
       </div>
+      {imageProblem !== null && (
+        <p role="alert" className={fieldErrorClasses()}>
+          {imageProblem}
+        </p>
+      )}
       <p className="text-sm text-green-gray">
-        Use **dois asteriscos** para negrito e *um* para itálico, ou os botões B e I. Imagens no meio do texto chegam com o envio de arquivos.
+        Use **dois asteriscos** para negrito e *um* para itálico, ou os botões B e I. Uma imagem entra sem os dados de local e de aparelho, como as fotos do resto do app.
       </p>
       <div>
         <Button

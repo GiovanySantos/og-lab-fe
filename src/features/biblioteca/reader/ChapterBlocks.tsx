@@ -1,14 +1,14 @@
-import type { ReactNode } from 'react';
+import type { KeyboardEvent, ReactNode } from 'react';
 
 import { useImage } from '../../media/api/mediaApi';
-import type { Block } from '../api/libraryContract';
-import { styledRuns } from '../emphasisMarkup';
+import type { Block, Mark } from '../api/libraryContract';
+import { type StyledRun, styledRuns } from '../emphasisMarkup';
+import { markColorClasses, markColorNames, markedStretches } from '../marks/markModel';
 
-/** The text of a block with its bold and italic spans. */
-export function StyledText({ block }: { readonly block: Pick<Block, 'text' | 'emphasis'> }) {
+function Runs({ runs }: { readonly runs: readonly StyledRun[] }) {
   return (
     <>
-      {styledRuns(block.text, block.emphasis).map((run, index) => {
+      {runs.map((run, index) => {
         let node: ReactNode = run.text;
 
         if (run.italic) {
@@ -18,6 +18,65 @@ export function StyledText({ block }: { readonly block: Pick<Block, 'text' | 'em
           node = <strong>{node}</strong>;
         }
         return <span key={index}>{node}</span>;
+      })}
+    </>
+  );
+}
+
+/** The text of a block with its bold and italic spans. */
+export function StyledText({ block }: { readonly block: Pick<Block, 'text' | 'emphasis'> }) {
+  return <Runs runs={styledRuns(block.text, block.emphasis)} />;
+}
+
+/** The marks of a block and what opening one does; without them a block is drawn unmarked. */
+export interface BlockMarks {
+  readonly marks: readonly Mark[];
+  readonly onOpen: (mark: Mark) => void;
+}
+
+/**
+ * The text with the reader's marks over it (library v1, reading 14): each mark a `<mark>` in its
+ * colour that opens on a click, Enter or Space, its colour's name said with its words. It adds
+ * no text of its own, so the offsets of a new selection stay the block's.
+ */
+function MarkedText({ block, marking }: { readonly block: Pick<Block, 'text' | 'emphasis'>; readonly marking: BlockMarks | undefined }) {
+  if (marking === undefined || marking.marks.length === 0) {
+    return <StyledText block={block} />;
+  }
+  return (
+    <>
+      {markedStretches(block.text, block.emphasis, marking.marks).map((stretch, index) => {
+        const mark = stretch.mark;
+
+        if (mark === null) {
+          return <Runs key={index} runs={stretch.runs} />;
+        }
+
+        const open = () => {
+          if (window.getSelection()?.isCollapsed !== false) {
+            marking.onOpen(mark);
+          }
+        };
+        const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            marking.onOpen(mark);
+          }
+        };
+
+        return (
+          <mark
+            key={index}
+            role="button"
+            tabIndex={0}
+            aria-label={`${markColorNames[mark.color]}${mark.note === '' ? '' : ', com nota'}${mark.topic === null ? '' : ', tópico fixado'}: ${mark.quote}`}
+            onClick={open}
+            onKeyDown={onKeyDown}
+            className={`cursor-pointer rounded-sm text-inherit ${markColorClasses[mark.color].fill}`}
+          >
+            <Runs runs={stretch.runs} />
+          </mark>
+        );
       })}
     </>
   );
@@ -48,26 +107,28 @@ function BlockImage({ block }: { readonly block: Block }) {
 /**
  * One block of a chapter as the Foco reader draws it, in the reader's own font, size and
  * spacing (set on the column, so every size here is relative: `em`). `data-block` carries its
- * id, so the reader finds where the person stopped.
+ * id, so the reader finds where the person stopped; `data-block-text` is the element that holds
+ * the text a reader may mark, nothing else (a list and an image are not marked).
  */
-export function ChapterBlock({ block }: { readonly block: Block }) {
+export function ChapterBlock({ block, marking }: { readonly block: Block; readonly marking?: BlockMarks | undefined }) {
   const data = { 'data-block': block.id };
+  const text = { 'data-block-text': '' };
 
   switch (block.type) {
     case 'heading':
       return block.level === 3 ? (
-        <h3 {...data} className="mt-8 mb-2 font-[inherit] text-[1.15em] font-bold">
-          {block.text}
+        <h3 {...data} {...text} className="mt-8 mb-2 font-[inherit] text-[1.15em] font-bold">
+          <MarkedText block={block} marking={marking} />
         </h3>
       ) : (
-        <h2 {...data} className="mt-10 mb-3 font-[inherit] text-[1.35em] font-bold">
-          {block.text}
+        <h2 {...data} {...text} className="mt-10 mb-3 font-[inherit] text-[1.35em] font-bold">
+          <MarkedText block={block} marking={marking} />
         </h2>
       );
     case 'quote':
       return (
-        <blockquote {...data} className="my-5 border-l-4 border-current/40 pl-4 italic">
-          <StyledText block={block} />
+        <blockquote {...data} {...text} className="my-5 border-l-4 border-current/40 pl-4 italic">
+          <MarkedText block={block} marking={marking} />
         </blockquote>
       );
     case 'list': {
@@ -86,8 +147,8 @@ export function ChapterBlock({ block }: { readonly block: Block }) {
       return (
         <aside {...data} aria-label="Nota do Professor" className="my-6 rounded-xl bg-current/8 p-4">
           <p className="mb-1 text-[0.8em] font-bold tracking-wide uppercase">Nota do Professor</p>
-          <p className="whitespace-pre-line">
-            <StyledText block={block} />
+          <p {...text} className="whitespace-pre-line">
+            <MarkedText block={block} marking={marking} />
           </p>
         </aside>
       );
@@ -99,8 +160,8 @@ export function ChapterBlock({ block }: { readonly block: Block }) {
       );
     default:
       return (
-        <p {...data} className="my-4 whitespace-pre-line">
-          <StyledText block={block} />
+        <p {...data} {...text} className="my-4 whitespace-pre-line">
+          <MarkedText block={block} marking={marking} />
         </p>
       );
   }

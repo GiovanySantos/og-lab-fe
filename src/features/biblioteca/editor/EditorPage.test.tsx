@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import nicknameRequired from '../../../../contracts/library/v1/nickname-required.json';
 import stale from '../../../../contracts/library/v1/stale.json';
@@ -10,6 +10,16 @@ import { expectFocusedPageTitle } from '../../../test/pageTitle';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { libraryPaths } from '../api/libraryPaths';
+import { UnreadableImageError, reduceImage } from '../../media/reduceImage';
+
+vi.mock('../../media/reduceImage', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../media/reduceImage')>();
+  return { ...actual, reduceImage: vi.fn() };
+});
+
+afterEach(() => {
+  vi.mocked(reduceImage).mockReset();
+});
 
 /** An admin writes a new text in the mock, as a Professor would, and lands in its editor. */
 async function writeText(user: ReturnType<typeof userEvent.setup>) {
@@ -130,6 +140,27 @@ describe('the Professor\'s editor', () => {
     expect(within(again).getByRole('checkbox', { name: 'Mestre' })).toBeChecked();
     await user.click(within(again).getByRole('checkbox', { name: 'A partir de um nível e um plano' }));
     expect(within(again).getByText('Quem tiver um destes cargos:')).toBeInTheDocument();
+  });
+
+  it('adds an image block, sent for the library, and saves it with a caption', async () => {
+    const user = userEvent.setup();
+
+    vi.mocked(reduceImage).mockRejectedValueOnce(new UnreadableImageError('no')).mockResolvedValueOnce(new Blob([new Uint8Array(64)], { type: 'image/webp' }));
+    await writeText(user);
+    await user.type(screen.getByLabelText('Novo capítulo'), 'Com foto');
+    await user.click(screen.getByRole('button', { name: '+ Novo capítulo' }));
+    await screen.findByLabelText('Título do capítulo');
+
+    const input = document.querySelector<HTMLInputElement>('input[type=file]');
+
+    expect(input).not.toBeNull();
+    await user.upload(input ?? document.createElement('input'), new File(['x'], 'foto.heic', { type: 'image/heic' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível abrir esta imagem.');
+    await user.upload(input ?? document.createElement('input'), new File(['x'], 'foto.jpg', { type: 'image/jpeg' }));
+    await user.type(await screen.findByLabelText('Bloco 1, Imagem: legenda'), 'Tricomas');
+    await user.click(screen.getByRole('button', { name: 'Salvar' }));
+    expect(await screen.findByText(/^Salvo às/)).toBeInTheDocument();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
   it('keeps the rule a text has when the choices cannot load', async () => {

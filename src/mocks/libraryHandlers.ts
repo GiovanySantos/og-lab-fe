@@ -6,6 +6,7 @@ import forbidden from '../../contracts/library/v1/forbidden.json';
 import imageUnusable from '../../contracts/library/v1/image-unusable.json';
 import invalidInput from '../../contracts/library/v1/invalid-input.json';
 import limitReached from '../../contracts/library/v1/limit-reached.json';
+import marksDefault from '../../contracts/library/v1/marks.default.json';
 import nicknameRequired from '../../contracts/library/v1/nickname-required.json';
 import notFound from '../../contracts/library/v1/not-found.json';
 import stale from '../../contracts/library/v1/stale.json';
@@ -24,8 +25,11 @@ import {
   type Emphasis,
   isLibraryId,
   libraryLimits,
+  type MarkColor,
+  markColors,
   parseAudience,
   parseChapter,
+  parseMark,
   type TextProgress,
   type TextSource,
   textSources,
@@ -36,6 +40,7 @@ import { libraryPaths } from '../features/biblioteca/api/libraryPaths';
 import { hasExactKeys, isRecord } from '../lib/json';
 import { mockAccessCheck, refuseRequest } from './accessCheck';
 import { decide } from './accessStore';
+import { mockAttachLibraryImage, mockLibraryImagePending } from './mediaHandlers';
 import type { MockAccount } from './mockDirectory';
 import { isMockAdmin } from './mockDirectory';
 import { mockNicknameOf } from './profileHandlers';
@@ -88,6 +93,27 @@ let texts: StoredText[] = [];
 const places = new Map<string, TextProgress>();
 let nextId = 1;
 
+interface StoredMark {
+  readonly id: string;
+  readonly accountId: string;
+  readonly textId: string;
+  readonly chapterId: string;
+  readonly blockId: string;
+  readonly start: number;
+  readonly end: number;
+  readonly quote: string;
+  color: MarkColor;
+  note: string;
+  topic: string | null;
+  readonly createdAt: string;
+  updatedAt: string;
+}
+
+/** Every reader's marks (reading 14), and the accounts that got the fixture's marks already. */
+let marks: StoredMark[] = [];
+const seededMarks = new Set<string>();
+let marksSeedOn = true;
+
 /** A fresh lower-case UUID of the mock's own, never one of the fixtures'. */
 function mockId(): string {
   const tail = (nextId++).toString(16).padStart(12, '0');
@@ -99,7 +125,7 @@ const now = () => new Date().toISOString();
 const filler = [
   'Este capítulo é um exemplo do mock: o texto real vem do Professor que escreveu o livro.',
   'Leia no seu ritmo. O ponto onde você parou fica salvo e volta quando você abrir o texto de novo.',
-  'Cada parágrafo é um bloco: é nele que as marcações e as notas da próxima fase vão se apoiar.',
+  'Cada parágrafo é um bloco: selecione um trecho dele para marcar, anotar ou fixar como tópico.',
 ];
 
 function fillerChapter(title: string, status: ChapterStatus): StoredChapter {
@@ -149,6 +175,9 @@ function seed(): StoredText[] {
 export function resetMockLibrary(scenario: LibraryScenario = 'default'): void {
   nextId = 1;
   places.clear();
+  marks = [];
+  seededMarks.clear();
+  marksSeedOn = scenario === 'default';
   texts = scenario === 'default' ? seed() : [];
 }
 
@@ -156,7 +185,7 @@ resetMockLibrary();
 
 type Verdict = 'author' | 'moderator' | 'reader' | null;
 
-function holds(account: MockAccount, action: 'view' | 'create-content' | 'moderate'): boolean {
+function holds(account: MockAccount, action: 'view' | 'participate' | 'create-content' | 'moderate'): boolean {
   return decide(account.id, 'biblioteca', action).allowed;
 }
 
@@ -406,6 +435,78 @@ function readSave(body: unknown): { title: string; expectedVersion: number; bloc
 const textCharacters = (text: StoredText) =>
   text.chapters.reduce((sum, chapter) => sum + chapter.blocks.reduce((inner, block) => inner + block.text.length, 0), 0);
 
+/** The fixture's marks whose block still exists, given once to each reader of the default scenario. */
+function seedMarksOf(accountId: string): void {
+  if (!marksSeedOn || seededMarks.has(accountId)) {
+    return;
+  }
+  seededMarks.add(accountId);
+  for (const value of marksDefault.body.marks) {
+    const mark = parseMark(value);
+
+    if (mark.blockId !== null) {
+      marks.push({ ...mark, id: mockId(), accountId, blockId: mark.blockId });
+    }
+  }
+}
+
+function blockOf(text: StoredText, mark: StoredMark): Block | undefined {
+  return text.chapters.find((chapter) => chapter.id === mark.chapterId)?.blocks.find((block) => block.id === mark.blockId);
+}
+
+function markBody(text: StoredText, mark: StoredMark) {
+  const block = blockOf(text, mark);
+
+  return {
+    id: mark.id,
+    textId: mark.textId,
+    chapterId: mark.chapterId,
+    blockId: block === undefined ? null : mark.blockId,
+    start: mark.start,
+    end: mark.end,
+    quote: mark.quote,
+    color: mark.color,
+    note: mark.note,
+    topic: mark.topic,
+    changed: block?.text.includes(mark.quote) !== true,
+    createdAt: mark.createdAt,
+    updatedAt: mark.updatedAt,
+  };
+}
+
+/** The reader's marks in the chapters of `text` they can open, in reading order (reading 15). */
+function marksIn(accountId: string, text: StoredText, verdict: Verdict): StoredMark[] {
+  const chapters = openChapters(text, verdict);
+  const placeOf = (mark: StoredMark): [number, number, number] => {
+    const chapter = chapters.findIndex((each) => each.id === mark.chapterId);
+    const block = chapters[chapter]?.blocks.findIndex((each) => each.id === mark.blockId) ?? -1;
+
+    return [chapter, block === -1 ? Number.MAX_SAFE_INTEGER : block, mark.start];
+  };
+
+  return marks
+    .filter((mark) => mark.accountId === accountId && mark.textId === text.id && chapters.some((chapter) => chapter.id === mark.chapterId))
+    .sort((a, b) => {
+      const [ca, ba, sa] = placeOf(a);
+      const [cb, bb, sb] = placeOf(b);
+      return ca - cb || ba - bb || sa - sb;
+    });
+}
+
+/** A mark's colour, note and topic as sent; `null` when any is off-contract. */
+function readMarkChange(body: Readonly<Record<string, unknown>>): { color: MarkColor; note: string; topic: string | null } | null {
+  const color = markColors.find((each) => each === body['color']);
+  const note = body['note'] === '' ? '' : line(body['note'], 1, libraryLimits.note, true);
+  const topic = body['topic'] === null ? null : line(body['topic'], 1, libraryLimits.markTopic);
+
+  return color === undefined || note === null || (body['topic'] !== null && topic === null) ? null : { color, note, topic };
+}
+
+/** The words of a search, lower case and without accents. */
+function folded(value: string): string {
+  return value.normalize('NFD').replace(/\p{Mn}/gu, '').toLowerCase();
+}
+
 async function readJson(request: Request): Promise<unknown> {
   return request.json().catch(() => undefined);
 }
@@ -597,7 +698,180 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return found;
       }
       texts = texts.filter((text) => text.id !== found.text.id);
+      marks = marks.filter((mark) => mark.textId !== found.text.id);
       return noContent();
+    }),
+    http.get('/library/marks', async ({ request }) => {
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+      seedMarksOf(account.id);
+
+      const latest = (text: StoredText) =>
+        marks.filter((mark) => mark.accountId === account.id && mark.textId === text.id).reduce((max, mark) => (mark.updatedAt > max ? mark.updatedAt : max), '');
+      const notebook = texts
+        .flatMap((text) => {
+          const verdict = verdictOf(account, text);
+          const own = verdict === null ? [] : marksIn(account.id, text, verdict);
+
+          return own.length === 0 ? [] : [{ text, own, latest: latest(text) }];
+        })
+        .sort((a, b) => b.latest.localeCompare(a.latest))
+        .flatMap(({ text, own }) =>
+          own.map((mark) => ({
+            ...markBody(text, mark),
+            textTitle: text.title,
+            chapterTitle: text.chapters.find((chapter) => chapter.id === mark.chapterId)?.title ?? '',
+          })),
+        );
+
+      return HttpResponse.json({ marks: notebook }, { headers: noStore });
+    }),
+    http.get('/library/texts/:textId/marks', async ({ request, params }) => {
+      const found = await readable(request, params['textId']);
+
+      if (found instanceof Response) {
+        return found;
+      }
+      if (!holds(found.account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+      seedMarksOf(found.account.id);
+      return HttpResponse.json(
+        { marks: marksIn(found.account.id, found.text, found.verdict).map((mark) => markBody(found.text, mark)) },
+        { headers: noStore },
+      );
+    }),
+    http.post('/library/texts/:textId/marks', async ({ request, params }) => {
+      const body = await readJson(request);
+      const found = await readable(request, params['textId']);
+
+      if (found instanceof Response) {
+        return found;
+      }
+
+      const keys = ['chapterId', 'blockId', 'start', 'end', 'quote', 'color', 'note', 'topic'];
+      const fields = hasExactKeys(body, keys) ? body : null;
+      const change = fields === null ? null : readMarkChange(fields);
+      const { chapterId, blockId, start, end, quote } = fields ?? {};
+
+      if (
+        fields === null ||
+        change === null ||
+        !isLibraryId(chapterId) ||
+        !isLibraryId(blockId) ||
+        typeof start !== 'number' ||
+        typeof end !== 'number' ||
+        !Number.isInteger(start) ||
+        !Number.isInteger(end) ||
+        start < 0 ||
+        end <= start ||
+        end > libraryLimits.markOffset ||
+        typeof quote !== 'string' ||
+        quote.trim() === '' ||
+        Array.from(quote).length > libraryLimits.quote
+      ) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!holds(found.account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+
+      const chapter = openChapters(found.text, found.verdict).find((each) => each.id === chapterId);
+
+      if (chapter === undefined) {
+        return fixtureResponse(notFound);
+      }
+
+      const block = chapter.blocks.find((each) => each.id === blockId);
+
+      if (block === undefined || block.type === 'image' || !block.text.includes(quote)) {
+        return fixtureResponse(invalidInput);
+      }
+      seedMarksOf(found.account.id);
+      if (marks.filter((mark) => mark.accountId === found.account.id).length >= libraryLimits.marks) {
+        return fixtureResponse(limitReached);
+      }
+
+      const at = now();
+      const mark: StoredMark = { id: mockId(), accountId: found.account.id, textId: found.text.id, chapterId, blockId, start, end, quote, ...change, createdAt: at, updatedAt: at };
+
+      marks.push(mark);
+      return HttpResponse.json({ mark: markBody(found.text, mark) }, { status: 201, headers: noStore });
+    }),
+    http.put('/library/marks/:markId', async ({ request, params }) => {
+      const body = await readJson(request);
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+
+      const change = hasExactKeys(body, ['color', 'note', 'topic']) ? readMarkChange(body) : null;
+
+      if (change === null || !isLibraryId(params['markId'])) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+
+      const mark = marks.find((each) => each.id === params['markId'] && each.accountId === account.id);
+      const text = texts.find((each) => each.id === mark?.textId);
+
+      if (mark === undefined || text === undefined) {
+        return fixtureResponse(notFound);
+      }
+      Object.assign(mark, change, { updatedAt: now() });
+      return HttpResponse.json({ mark: markBody(text, mark) }, { headers: noStore });
+    }),
+    http.delete('/library/marks/:markId', async ({ request, params }) => {
+      const account = await member(request);
+
+      if (account instanceof Response) {
+        return account;
+      }
+      if (!isLibraryId(params['markId'])) {
+        return fixtureResponse(invalidInput);
+      }
+      if (!holds(account, 'participate')) {
+        return fixtureResponse(forbidden);
+      }
+      if (!marks.some((mark) => mark.id === params['markId'] && mark.accountId === account.id)) {
+        return fixtureResponse(notFound);
+      }
+      marks = marks.filter((mark) => mark.id !== params['markId']);
+      return noContent();
+    }),
+    http.get('/library/texts/:textId/search', async ({ request, params }) => {
+      const found = await readable(request, params['textId']);
+
+      if (found instanceof Response) {
+        return found;
+      }
+
+      const query = new URL(request.url).searchParams;
+      const q = [...query.keys()].length === 1 ? line(query.get('q'), libraryLimits.queryMin, libraryLimits.query) : null;
+
+      if (q === null) {
+        return fixtureResponse(invalidInput);
+      }
+
+      const words = folded(q).split(/\s+/).map((word) => (word.length > 4 ? word.slice(0, -2) : word));
+      const results = openChapters(found.text, found.verdict)
+        .flatMap((chapter) =>
+          chapter.blocks
+            .filter((block) => words.every((word) => folded(block.text).includes(word)))
+            .map((block) => ({ chapterId: chapter.id, blockId: block.id, excerpt: block.text.slice(0, 300) })),
+        )
+        .slice(0, 50);
+
+      return HttpResponse.json({ results }, { headers: noStore });
     }),
     http.put('/library/texts/:textId/progress', async ({ request, params }) => {
       const body = await readJson(request);
@@ -706,9 +980,14 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
       if (save.blocks.some((block) => block.id !== null && !kept.has(block.id))) {
         return fixtureResponse(invalidInput);
       }
-      // A new image is never attachable until the library's images ship (reading 7).
-      if (save.blocks.some((block) => block.type === 'image' && kept.get(block.id ?? '')?.image?.id !== block.imageId)) {
+      // Reading 7: a block keeps its image; a new one must be a pending library image the mock handed out.
+      const newImages = save.blocks.filter((block) => block.type === 'image' && kept.get(block.id ?? '')?.image?.id !== block.imageId);
+      if (newImages.some((block) => !mockLibraryImagePending(block.imageId ?? ''))) {
         return fixtureResponse(imageUnusable);
+      }
+      const otherImages = found.text.chapters.filter((each) => each !== chapter).reduce((sum, each) => sum + each.blocks.filter((block) => block.image !== null).length, 0);
+      if (otherImages + save.blocks.filter((block) => block.type === 'image').length > 300) {
+        return fixtureResponse(limitReached);
       }
 
       const others = textCharacters(found.text) - chapter.blocks.reduce((sum, block) => sum + block.text.length, 0);
@@ -724,7 +1003,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         level: block.level,
         ordered: block.ordered,
         text: block.text,
-        image: block.type === 'image' ? (kept.get(block.id ?? '')?.image ?? null) : null,
+        image: block.type === 'image' ? (kept.get(block.id ?? '')?.image ?? mockAttachLibraryImage(block.imageId ?? '')) : null,
         emphasis: block.emphasis,
       }));
       chapter.version += 1;
@@ -766,6 +1045,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return fixtureResponse(notFound);
       }
       found.text.chapters = found.text.chapters.filter((each) => each.id !== params['chapterId']);
+      marks = marks.filter((mark) => mark.chapterId !== params['chapterId']);
       touch(found.text);
       return noContent();
     }),

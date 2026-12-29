@@ -1,16 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { type CSSProperties, useCallback, useEffect, useEffectEvent, useId, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import { Button } from '../../../components/Button';
 import { PageTitle } from '../../../components/PageTitle';
 import { isContractError } from '../../../lib/httpErrors';
-import { libraryApi, refreshLibrary, useChapter, useLibraryText } from '../api/libraryApi';
-import { type Chapter, type LibraryText, libraryErrors, type TextProgress } from '../api/libraryContract';
+import { libraryApi, refreshLibrary, refreshMarks, useChapter, useLibraryText, useTextMarks } from '../api/libraryApi';
+import { type Chapter, type LibraryText, libraryErrors, type Mark, type MarkColor, type TextProgress } from '../api/libraryContract';
 import { bibliotecaPaths } from '../bibliotecaPaths';
+import { ChapterMarks } from '../marks/ChapterMarks';
+import { MarkEditor } from '../marks/MarkEditor';
+import { type MarkDraft, markSaveErrors } from '../marks/markModel';
+import { MarkToolbar } from '../marks/MarkToolbar';
+import { type SelectedPassage, selectedPassage } from '../marks/selectionOffsets';
 import { ChapterBlock } from './ChapterBlocks';
 import { percentAt, progressSaveDelayMs } from './readerProgress';
 import { ReaderSettingsPanel } from './ReaderSettingsPanel';
+import { TextSearch } from './TextSearch';
 import {
   loadReaderFont,
   type ReaderFont,
@@ -117,7 +123,16 @@ interface ReadingProps {
 function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const [panel, setPanel] = useState<'sumario' | 'ajustes' | null>(null);
+  const [searchParams] = useSearchParams();
+  const askedBlock = searchParams.get('bloco');
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const marks = useTextMarks(text.id);
+  const canMark = marks.isSuccess;
+  const chapterMarks = (marks.data ?? []).filter((mark) => mark.chapterId === chapter.id);
+  const [passage, setPassage] = useState<SelectedPassage | null>(null);
+  const [draft, setDraft] = useState<MarkDraft | null>(null);
+  const [notice, setNotice] = useState('');
+  const articleRef = useRef<HTMLElement>(null);
   const panelId = useId();
   const theme = themeClasses[settings.theme];
   const index = text.chapters.findIndex((entry) => entry.id === chapter.id);
@@ -172,7 +187,8 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
   const open = useEffectEvent(() => {
     titleRef.current?.focus({ preventScroll: true });
     const first = chapter.blocks[0];
-    const kept = text.progress?.chapterId === chapter.id ? chapter.blocks.find((block) => block.id === text.progress?.blockId) : undefined;
+    const asked = chapter.blocks.find((block) => block.id === askedBlock);
+    const kept = asked ?? (text.progress?.chapterId === chapter.id ? chapter.blocks.find((block) => block.id === text.progress?.blockId) : undefined);
     const element = kept === undefined ? null : document.querySelector(`[data-block="${kept.id}"]`);
 
     if (element !== null && typeof element.scrollIntoView === 'function') {
@@ -189,6 +205,15 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
     open();
     return flush;
   }, [chapter.id, flush]);
+
+  // A search result or a notebook card names a block: the page goes there, even in this chapter.
+  useEffect(() => {
+    const element = askedBlock === null ? null : document.querySelector(`[data-block="${askedBlock}"]`);
+
+    if (element !== null && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'start' });
+    }
+  }, [askedBlock]);
 
   // The block at the top of the page is where the person is.
   useEffect(() => {
@@ -229,8 +254,83 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
     maxWidth: columnWidths[settings.width],
   };
 
-  const toggle = (which: 'sumario' | 'ajustes') => {
+  const toggle = (which: Panel) => {
     setPanel((open) => (open === which ? null : which));
+  };
+
+  // A passage selected in one block's text offers the toolbar; anything else hides it.
+  useEffect(() => {
+    if (!canMark) {
+      return undefined;
+    }
+
+    const onSelection = () => {
+      const article = articleRef.current;
+      setPassage(article === null ? null : selectedPassage(window.getSelection(), article));
+    };
+
+    document.addEventListener('selectionchange', onSelection);
+    return () => {
+      document.removeEventListener('selectionchange', onSelection);
+    };
+  }, [canMark]);
+
+  const clearSelection = () => {
+    window.getSelection()?.removeAllRanges();
+    setPassage(null);
+  };
+
+  const markNow = (color: MarkColor) => {
+    if (passage === null) {
+      return;
+    }
+    clearSelection();
+    setNotice('');
+    libraryApi.createMark(text.id, { chapterId: chapter.id, ...passage, color, note: '', topic: null }).then(
+      () => {
+        refreshMarks(queryClient);
+        setNotice('Trecho marcado.');
+      },
+      (error: unknown) => {
+        setNotice(isContractError(error, 409, libraryErrors.limitReached) ? markSaveErrors.limit : markSaveErrors.failed);
+      },
+    );
+  };
+
+  const openEditor = (pin: boolean) => {
+    if (passage !== null) {
+      setDraft({ kind: 'new', chapterId: chapter.id, passage, color: 'importante', pin });
+      clearSelection();
+    }
+  };
+
+  const copyQuote = () => {
+    if (passage !== null) {
+      const quotation = `“${passage.quote}” (${text.title}, ${chapter.title})`;
+
+      clearSelection();
+      navigator.clipboard.writeText(quotation).then(
+        () => {
+          setNotice('Citação copiada.');
+        },
+        () => {
+          setNotice('Não foi possível copiar a citação.');
+        },
+      );
+    }
+  };
+
+  const openMark = (mark: Mark) => {
+    setDraft({ kind: 'edit', mark });
+  };
+
+  const goToMark = (mark: Mark) => {
+    setPanel(null);
+    const element = document.querySelector(`[data-block="${mark.blockId ?? ''}"]`);
+
+    if (element !== null && typeof element.scrollIntoView === 'function') {
+      element.scrollIntoView({ block: 'center' });
+    }
   };
 
   return (
@@ -246,6 +346,14 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
           <div className="flex gap-1">
             <BarButton expanded={panel === 'sumario'} controls={panelId} onClick={() => { toggle('sumario'); }}>
               Sumário
+            </BarButton>
+            {canMark && (
+              <BarButton expanded={panel === 'caderno'} controls={panelId} onClick={() => { toggle('caderno'); }}>
+                Caderno
+              </BarButton>
+            )}
+            <BarButton expanded={panel === 'busca'} controls={panelId} label="Buscar neste texto" onClick={() => { toggle('busca'); }}>
+              Buscar
             </BarButton>
             <BarButton expanded={panel === 'ajustes'} controls={panelId} label="Ajustes de leitura" onClick={() => { toggle('ajustes'); }}>
               Aa
@@ -281,10 +389,21 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
             </nav>
           )}
           {panel === 'ajustes' && <ReaderSettingsPanel settings={settings} onChange={onChange} />}
+          {panel === 'caderno' && <ChapterMarks marks={chapterMarks} mutedClass={theme.muted} onGo={goToMark} onOpen={openMark} />}
+          {panel === 'busca' && (
+            <TextSearch
+              text={text}
+              mutedClass={theme.muted}
+              onGo={() => {
+                flush();
+                setPanel(null);
+              }}
+            />
+          )}
         </div>
       </header>
       <main className="flex-1 px-5 py-10">
-        <article style={columnStyle} className="mx-auto">
+        <article ref={articleRef} style={columnStyle} className="mx-auto">
           <p className={`text-[0.8em] font-semibold tracking-wide uppercase ${theme.muted}`}>{`Capítulo ${String(index + 1)}`}</p>
           <h1 ref={titleRef} tabIndex={-1} className="mt-1 mb-6 font-[inherit] text-[1.8em] leading-tight font-bold wrap-break-word">
             {chapter.title}
@@ -292,7 +411,13 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
           {chapter.blocks.length === 0 ? (
             <p className={theme.muted}>Este capítulo ainda não tem texto.</p>
           ) : (
-            chapter.blocks.map((block) => <ChapterBlock key={block.id} block={block} />)
+            chapter.blocks.map((block) => (
+              <ChapterBlock
+                key={block.id}
+                block={block}
+                marking={canMark ? { marks: chapterMarks.filter((mark) => mark.blockId === block.id), onOpen: openMark } : undefined}
+              />
+            ))
           )}
           <nav aria-label="Capítulos" className="mt-12 flex flex-wrap justify-between gap-3 border-t border-current/15 pt-6 font-body text-base">
             {chapter.previousId === null ? <span /> : <Button variant="secondary" onClick={() => { goTo(chapter.previousId); }}>Capítulo anterior</Button>}
@@ -313,9 +438,35 @@ function Reading({ text, chapter, settings, onChange }: ReadingProps) {
           </nav>
         </article>
       </main>
+      <p role="status" className="sr-only">
+        {notice}
+      </p>
+      {passage !== null && draft === null && (
+        <MarkToolbar
+          onColor={markNow}
+          onNote={() => {
+            openEditor(false);
+          }}
+          onPin={() => {
+            openEditor(true);
+          }}
+          onCopy={copyQuote}
+        />
+      )}
+      {draft !== null && (
+        <MarkEditor
+          textId={text.id}
+          draft={draft}
+          onDone={() => {
+            setDraft(null);
+          }}
+        />
+      )}
     </>
   );
 }
+
+type Panel = 'sumario' | 'ajustes' | 'caderno' | 'busca';
 
 interface BarButtonProps {
   readonly expanded: boolean;
