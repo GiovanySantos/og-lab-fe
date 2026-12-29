@@ -30,8 +30,9 @@ describe('the reader settings', () => {
   it('reads what was saved, each unknown value replaced by its default', () => {
     const storage = memory();
 
-    saveReaderSettings({ theme: 'papel', font: 'dyslexic', size: 4, spacing: 'justo', width: 'estreita' }, storage);
-    expect(readReaderSettings(storage)).toEqual({ theme: 'papel', font: 'dyslexic', size: 4, spacing: 'justo', width: 'estreita' });
+    saveReaderSettings({ theme: 'papel', font: 'dyslexic', size: 4, spacing: 'justo', width: 'estreita', layout: 'paginas' }, storage);
+    expect(readReaderSettings(storage)).toEqual({ theme: 'papel', font: 'dyslexic', size: 4, spacing: 'justo', width: 'estreita', layout: 'paginas' });
+    expect(readReaderSettings(memory({ [readerSettingsStorageKey]: '{"layout":"livro"}' })).layout).toBe('rolando');
     expect(readReaderSettings(memory({ [readerSettingsStorageKey]: '{"theme":"neon","size":9}' }))).toEqual(defaultReaderSettings());
     expect(readReaderSettings(memory({ [readerSettingsStorageKey]: 'não é json' }))).toEqual(defaultReaderSettings());
     expect(readReaderSettings(broken)).toEqual(defaultReaderSettings());
