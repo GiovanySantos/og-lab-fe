@@ -40,6 +40,7 @@ export const blockKindLabels = {
   orderedList: 'Lista numerada',
   note: 'Nota do Professor',
   image: 'Imagem',
+  page: 'Página',
 } as const;
 
 export type BlockKind = keyof typeof blockKindLabels;

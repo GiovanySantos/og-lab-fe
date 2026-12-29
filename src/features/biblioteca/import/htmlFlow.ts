@@ -13,6 +13,20 @@ const headingLevel = (name: string) => (/^h[1-6]$/.test(name) ? Number(name.slic
 const blockNames = new Set(['p', 'div', 'section', 'article', 'main', 'body', 'html', 'blockquote', 'ul', 'ol', 'li', 'table', 'tr', 'figure', 'figcaption', 'pre', 'header', 'footer', 'aside', 'nav', 'dl', 'dt', 'dd', 'hr', '#root']);
 const styles: Readonly<Record<string, Emphasis['style']>> = { b: 'bold', strong: 'bold', i: 'italic', em: 'italic', cite: 'italic' };
 
+/**
+ * The style an element sets: its tag's, unless its `style` says otherwise. Pasted HTML sets
+ * bold and italic in `style` (Google Docs wraps a whole copy in `<b style="font-weight:normal">`
+ * and marks each bold run as a `<span style="font-weight:700">`).
+ */
+function styleOf(node: MarkupElement): Emphasis['style'] | undefined {
+  const css = (node.attributes.get('style') ?? '').toLowerCase().replace(/\s+/g, '');
+  const weight = /font-weight:(\w+)/.exec(css)?.[1];
+  if (weight !== undefined) {
+    return weight === 'bold' || weight === 'bolder' || Number(weight) >= 600 ? 'bold' : css.includes('font-style:italic') ? 'italic' : undefined;
+  }
+  return css.includes('font-style:italic') ? 'italic' : styles[node.name];
+}
+
 /** Resolves an image's `src` to its bytes, or `null` when the file does not hold it. */
 export type ImageSource = (src: string) => Blob | null;
 
@@ -46,7 +60,7 @@ export function inlineText(nodes: readonly MarkupNode[]): { text: string; emphas
       text = `${text.trimEnd()} `;
       return;
     }
-    const style = styles[node.name];
+    const style = styleOf(node);
     const start = text.length;
     const now = style === undefined || active.has(style) ? active : new Set([...active, style]);
     node.children.forEach((child) => {
@@ -88,6 +102,9 @@ function mergeSpans(text: string, spans: readonly Emphasis[]): Emphasis[] {
   return merged.toSorted((a, b) => a.start - b.start);
 }
 
+/** Whether an inline element holds blocks, as Google Docs' `<b>` around a whole copy: it is read as a block. */
+const holdsBlock = (node: MarkupNode): boolean => typeof node !== 'string' && node.children.some((child) => isBlock(child) || holdsBlock(child));
+
 const isBlock = (node: MarkupNode) => typeof node !== 'string' && (blockNames.has(node.name) || headingLevel(node.name) !== null || node.name === 'img' || node.name === 'image' || node.name === 'svg');
 
 /** The library's flow of a document; `levels` are the heading levels its whole book uses. */
@@ -116,7 +133,7 @@ export function htmlFlow(root: MarkupElement, levels: readonly number[], images:
       inline = [];
     };
     for (const node of element.children) {
-      if (!isBlock(node)) {
+      if (!isBlock(node) && !holdsBlock(node)) {
         inline.push(node);
         continue;
       }

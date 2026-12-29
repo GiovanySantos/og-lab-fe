@@ -11,6 +11,10 @@ describe('chaptersOf', () => {
     expect(chapters[1]?.blocks).toEqual([paragraph('Dentro.')]);
   });
 
+  it('joins a title right after another into one: «Parte 1 · Capítulo 1»', () => {
+    expect(chaptersOf([{ chapter: 'Parte 1' }, { chapter: 'Capítulo 1' }, paragraph('Texto.')], 'L').map((chapter) => chapter.title)).toEqual(['Parte 1 · Capítulo 1']);
+  });
+
   it('splits a chapter over 2,000 blocks into parts', () => {
     const blocks = Array.from({ length: 2001 }, (_, at) => paragraph(`P${String(at)}`));
     const chapters = chaptersOf([{ chapter: 'Longo' }, ...blocks], 'L');

@@ -1,6 +1,5 @@
 import type { Emphasis, TextSource } from '../api/libraryContract';
 import { libraryLimits } from '../api/libraryContract';
-import { cleanText } from '../editor/editorBlocks';
 import type { BlockKind } from '../libraryText';
 
 /*
@@ -11,6 +10,16 @@ import type { BlockKind } from '../libraryText';
  */
 
 /** A block read from a file: what a library block holds, with an image's bytes. */
+/**
+ * Words as the contract takes them: NFC, a tab as a space, and no other control or format
+ * character but the line feed (a pasted zero-width space, a carriage return).
+ */
+export function cleanText(value: string): string {
+  return Array.from(value.normalize('NFC').replace(/\r\n?/g, '\n').replace(/\t/g, ' '))
+    .filter((char) => char === '\n' || !/[\p{Cc}\p{Cf}]/u.test(char))
+    .join('');
+}
+
 export interface DraftBlock {
   readonly kind: BlockKind;
   /** The block's text (a list's items one per line, an image's caption). */
@@ -51,6 +60,8 @@ export interface ImportedText {
   readonly source: Exclude<TextSource, 'app'>;
   readonly chapters: readonly DraftChapter[];
   readonly report: CleanupReport;
+  /** For a PDF the app does not recommend reading as text; absent for any other file. */
+  readonly pdf?: PdfVerdict;
 }
 
 /** The whole text's limits (library v1, reading 6): over them, the file is refused. */
@@ -65,6 +76,8 @@ export const importLimits = {
   chapters: 300,
   /** The least share of a PDF's pages (blank ones aside) that must hold text. */
   textPages: 0.7,
+  /** From this share of a PDF's pages with words over a picture, the PDF is designed. */
+  layeredPages: 0.3,
 } as const;
 
 /** A computer: its main pointer is a mouse or a trackpad, not a finger. */
@@ -83,6 +96,21 @@ export function megabytes(bytes: number): string {
 /** The file cannot be turned into a text; `message` is in pt-BR, for the Professor. */
 export class ImportRefusedError extends Error {
   override readonly name = 'ImportRefusedError';
+}
+
+/** A PDF whose text cannot be read (scanned, or its font garbled): it can only come in as pages. */
+export class ScannedPdfError extends ImportRefusedError {}
+
+/**
+ * A PDF the app does not recommend reading as text (owner, 2026-12-29): `designed` when its words
+ * sit over its pictures, as a Canva or InDesign page; `scanned` when it has no words to read.
+ * The Professor chooses: its pages as images, or (a designed one) its text anyway.
+ */
+export interface PdfVerdict {
+  readonly kind: 'designed' | 'scanned';
+  readonly pages: number;
+  /** What its parts are, when its pages name them («os 5 módulos»): they become the chapters. */
+  readonly parts: string | null;
 }
 
 /** A chapter break or a block, as a reader finds them in reading order. */
@@ -178,8 +206,13 @@ export function chaptersOf(flow: readonly FlowItem[], textTitle: string): DraftC
 
   for (const item of flow) {
     if ('chapter' in item) {
-      current = { title: item.chapter, blocks: [] };
-      raw.push(current);
+      // A title right after another, with nothing between, is one title: «Parte 1 · Capítulo 1».
+      if (current !== null && current.blocks.length === 0 && raw.length > 0) {
+        current.title = `${current.title} · ${item.chapter}`;
+      } else {
+        current = { title: item.chapter, blocks: [] };
+        raw.push(current);
+      }
     } else {
       if (current === null) {
         current = { title: textTitle, blocks: [] };

@@ -14,6 +14,7 @@ import textAuthor from '../../contracts/library/v1/text.author.json';
 import textsDefault from '../../contracts/library/v1/texts.default.json';
 import unavailable from '../../contracts/library/v1/unavailable.json';
 import {
+  holdsImage,
   type Audience,
   type Block,
   type BlockType,
@@ -396,14 +397,14 @@ function readBlock(value: unknown): BlockInputRead | null {
       ? line(value['text'], 1, libraryLimits.heading)
       : type === 'image'
         ? line(value['text'], 0, libraryLimits.caption)
-        : line(value['text'], 1, libraryLimits.blockText, true);
+        : line(value['text'], type === 'page' ? 0 : 1, libraryLimits.blockText, true);
   const shapeOk =
     (type === 'heading' ? level === 2 || level === 3 : level === null) &&
     (type === 'list' ? typeof ordered === 'boolean' && lines.length <= libraryLimits.listLines && lines.every((each) => each.trim() !== '') : ordered === null) &&
-    (type === 'image' ? isLibraryId(imageId) : imageId === null);
+    (holdsImage(type) ? isLibraryId(imageId) : imageId === null);
   const emphasis = text === null ? null : readEmphasis(value['emphasis'], text.length);
 
-  if (text === null || !shapeOk || emphasis === null || ((type === 'heading' || type === 'image') && emphasis.length > 0)) {
+  if (text === null || !shapeOk || emphasis === null || ((type === 'heading' || holdsImage(type)) && emphasis.length > 0)) {
     return null;
   }
   return {
@@ -1105,12 +1106,12 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         return fixtureResponse(invalidInput);
       }
       // Reading 7: a block keeps its image; a new one must be a pending library image the mock handed out.
-      const newImages = save.blocks.filter((block) => block.type === 'image' && kept.get(block.id ?? '')?.image?.id !== block.imageId);
+      const newImages = save.blocks.filter((block) => holdsImage(block.type) && kept.get(block.id ?? '')?.image?.id !== block.imageId);
       if (newImages.some((block) => !mockLibraryImagePending(block.imageId ?? ''))) {
         return fixtureResponse(imageUnusable);
       }
       const otherImages = found.text.chapters.filter((each) => each !== chapter).reduce((sum, each) => sum + each.blocks.filter((block) => block.image !== null).length, 0);
-      if (otherImages + save.blocks.filter((block) => block.type === 'image').length > 300) {
+      if (otherImages + save.blocks.filter((block) => holdsImage(block.type)).length > 300) {
         return fixtureResponse(limitReached);
       }
 
@@ -1127,7 +1128,7 @@ export function libraryHandlers(scenarios: { readonly library: LibraryScenario; 
         level: block.level,
         ordered: block.ordered,
         text: block.text,
-        image: block.type === 'image' ? (kept.get(block.id ?? '')?.image ?? mockAttachLibraryImage(block.imageId ?? '')) : null,
+        image: holdsImage(block.type) ? (kept.get(block.id ?? '')?.image ?? mockAttachLibraryImage(block.imageId ?? '')) : null,
         emphasis: block.emphasis,
       }));
       chapter.version += 1;

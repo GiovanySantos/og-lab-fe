@@ -35,4 +35,18 @@ describe('layOutPdf', () => {
 
     expect(layout.flow.filter((item) => 'chapter' in item)).toEqual([{ chapter: 'PLANTIO' }, { chapter: 'COLHEITA' }]);
   });
+
+  it('opens chapters at the size of the titles repeated over the pages, a little over the body, and at any larger one', () => {
+    const page = (runs: PdfRun[]) => ({ runs, pictures: [] });
+    const body = Array.from({ length: 20 }, (_, at) => run(`Linha de texto comum número ${String(at)} da página`, 0, 600 - at * 30, 24));
+    const layout = layOutPdf(
+      [
+        page([run('GUIA DE CULTIVO', 0, 760, 55), ...body]),
+        ...['Raízes fortes', 'Folhas e luz', 'Flores'].map((title) => page([run(title, 0, 760, 28), ...body])),
+      ],
+      [],
+    );
+
+    expect(layout.flow.filter((item) => 'chapter' in item)).toEqual([{ chapter: 'GUIA DE CULTIVO' }, { chapter: 'Raízes fortes' }, { chapter: 'Folhas e luz' }, { chapter: 'Flores' }]);
+  });
 });

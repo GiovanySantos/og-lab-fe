@@ -345,3 +345,110 @@
     --beta-h: 2.5rem;
   }
 }
+
+/*
+ * The writer's document (biblioteca/writer, the canvas approved on 2026-12-29): its blocks drawn
+ * near the reader's look, on paper. A chapter title carries «Capítulo N» above it, counted on
+ * the page, so the Professor sees where each chapter starts.
+ */
+@utility writer-text {
+  counter-reset: chapter;
+
+  & > * + * {
+    margin-top: 0.9em;
+  }
+
+  & h1 {
+    counter-increment: chapter;
+    margin-top: 1.6em;
+    font-size: 1.6rem;
+    font-weight: 600;
+    line-height: 1.3;
+  }
+
+  & h1::before {
+    content: 'Capítulo ' counter(chapter);
+    display: block;
+    margin-bottom: 0.25rem;
+    font-family: var(--font-body);
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-tile-green);
+  }
+
+  & h1:first-child {
+    margin-top: 0;
+  }
+
+  & h2 {
+    font-size: 1.3rem;
+    font-weight: 600;
+  }
+
+  & h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+  }
+
+  & strong,
+  & b {
+    font-weight: 700;
+  }
+
+  & em,
+  & i {
+    font-style: italic;
+  }
+
+  & blockquote {
+    padding-inline-start: 1em;
+    border-inline-start: 3px solid var(--color-botanical-green);
+    font-style: italic;
+  }
+
+  & aside {
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    background-color: var(--color-sepia-paper);
+    font-family: var(--font-body);
+    font-size: 1rem;
+  }
+
+  & aside::before {
+    content: 'Nota do Professor';
+    display: block;
+    font-weight: 700;
+  }
+
+  & ul {
+    padding-inline-start: 1.5em;
+    list-style: disc;
+  }
+
+  & ol {
+    padding-inline-start: 1.5em;
+    list-style: decimal;
+  }
+
+  & figure img {
+    max-height: 24rem;
+    border-radius: 0.75rem;
+  }
+
+  /* A PDF's page drawn as an image: the whole page, framed as a sheet. */
+  & figure[data-page] img {
+    width: 100%;
+    max-height: none;
+    border-radius: 0.25rem;
+    box-shadow: 0 0 0 1px rgb(16 21 16 / 0.18);
+  }
+
+  & figcaption {
+    margin-top: 0.4rem;
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    color: var(--color-paper-muted);
+  }
+}

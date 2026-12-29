@@ -24,6 +24,7 @@ import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
 import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
+import { bibliotecaPaths } from '../features/biblioteca/bibliotecaPaths';
 
 /** Inside the signed-in shell, each person's round avatar draws their photo (profile v1, reading 15). */
 const memberAvatarPhoto: AvatarPhoto = (avatar) => <MemberAvatarPhoto {...avatar} />;
@@ -201,14 +202,14 @@ const bibliotecaRoute: RouteObject = {
   path: 'biblioteca',
   children: [
     { index: true, lazy: async () => ({ Component: (await import('../features/biblioteca/BibliotecaPage')).BibliotecaPage }) },
-    { path: 'novo', lazy: async () => ({ Component: (await import('../features/biblioteca/editor/NewTextPage')).NewTextPage }) },
+    { path: 'novo', lazy: async () => ({ Component: (await import('../features/biblioteca/writer/WriterPage')).WriterPage }) },
     { path: 'caderno', lazy: async () => ({ Component: (await import('../features/biblioteca/caderno/NotebookPage')).NotebookPage }) },
     { path: 'caderno/revisao', lazy: async () => ({ Component: (await import('../features/biblioteca/revisao/ReviewPage')).ReviewPage }) },
-    { path: 'enviar', lazy: async () => ({ Component: (await import('../features/biblioteca/import/ImportPage')).ImportPage }) },
+    { path: 'enviar', element: <Navigate to={bibliotecaPaths.newText} replace /> },
     { path: ':textId', lazy: async () => ({ Component: (await import('../features/biblioteca/TextPage')).TextPage }) },
     {
       path: ':textId/editar/:chapterId?',
-      lazy: async () => ({ Component: (await import('../features/biblioteca/editor/EditorPage')).EditorPage }),
+      lazy: async () => ({ Component: (await import('../features/biblioteca/writer/WriterPage')).WriterPage }),
     },
   ],
 };

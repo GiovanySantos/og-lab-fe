@@ -49,8 +49,8 @@ describe('the Biblioteca shelf', () => {
     expect(within(shelf).getAllByRole('link')).toHaveLength(1);
     expect(within(shelf).getByRole('link', { name: new RegExp(genetica?.title ?? '') })).toBeInTheDocument();
 
-    // A student is no Professor: no «Meus textos», no «Escrever texto».
-    expect(screen.queryByRole('link', { name: 'Escrever texto' })).not.toBeInTheDocument();
+    // A student is no Professor: no «Meus textos», no «Novo texto».
+    expect(screen.queryByRole('link', { name: 'Novo texto' })).not.toBeInTheDocument();
   });
 
   it('says so when the shelf is empty, and offers a retry when it fails', async () => {
@@ -71,12 +71,12 @@ describe('the Biblioteca shelf', () => {
     expect(await screen.findAllByRole('region', { name: 'Estante' })).not.toHaveLength(0);
   });
 
-  it('gives a Professor «Meus textos» and «Escrever texto»', async () => {
+  it('gives a Professor «Meus textos» and «Novo texto»', async () => {
     const user = userEvent.setup();
 
     renderRoute('/biblioteca', { session: 'admin' });
 
-    const write = await screen.findByRole('link', { name: 'Escrever texto' });
+    const write = await screen.findByRole('link', { name: 'Novo texto' });
 
     expect(write).toHaveAttribute('href', '/biblioteca/novo');
     await user.click(screen.getByRole('link', { name: 'Meus textos' }));

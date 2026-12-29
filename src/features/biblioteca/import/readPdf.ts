@@ -1,10 +1,14 @@
 import { extractImages, extractOutline, extractTextItems, getDocumentProxy, getMeta } from 'unpdf';
 
-import { type ImportedText, ImportRefusedError, chaptersOf, checkLimits, tidy } from './importModel';
-import { type PdfPageContent, type PdfPicture, layOutPdf } from './pdfLayout';
+import { type ImportedText, ImportRefusedError, ScannedPdfError, chaptersOf, checkLimits, emptyReport, importLimits, tidy } from './importModel';
+import { type PdfPageContent, type PdfPicture, layOutPdf, linesOf } from './pdfLayout';
+import { partsOf } from './readPdfPages';
 
 /** An image smaller than this on either side, in pixels or in points, is an ornament: left out. */
 const TINY = 24;
+
+/** A picture that covers this share of its page, or more, is the page's background: left out. */
+const BACKGROUND = 0.6;
 
 /** A fingerprint of an image's bytes (FNV-1a): the same picture on two pages has the same one. */
 export function fingerprint(data: Uint8Array): string {
@@ -32,11 +36,28 @@ export async function readPdf(file: Blob, fileTitle: string, onPage: (page: numb
   try {
     const { items } = await extractTextItems(document);
     const pages: PdfPageContent[] = [];
+    let backgrounds = 0;
+    let layered = 0;
+    let withText = 0;
     for (const [index, runs] of items.entries()) {
       const images = await extractImages(document, index + 1, { format: 'png' });
-      const pictures: PdfPicture[] = images
+      const words = runs.filter((run) => run.str.trim() !== '');
+      const { width: pageWidth, height: pageHeight } = (await document.getPage(index + 1)).getViewport({ scale: 1 });
+      const kept = images
         .filter((image) => image.width >= TINY && image.height >= TINY && image.bounds.width >= TINY && image.bounds.height >= TINY)
-        .map((image) => ({
+        .filter((image) => {
+          // A picture under most of a page of words is its background (a designed PDF's paper texture).
+          const covered = (Math.min(image.bounds.x + image.bounds.width, pageWidth) - Math.max(image.bounds.x, 0)) * (Math.min(image.bounds.y + image.bounds.height, pageHeight) - Math.max(image.bounds.y, 0));
+          if (words.length > 0 && covered >= pageWidth * pageHeight * BACKGROUND) {
+            backgrounds += 1;
+            return false;
+          }
+          return true;
+        });
+      withText += words.length > 0 ? 1 : 0;
+      // Words set over a picture: the page is a layout, not a text with figures.
+      layered += words.some((run) => kept.some(({ bounds }) => run.x >= bounds.x && run.x <= bounds.x + bounds.width && run.y >= bounds.y && run.y <= bounds.y + bounds.height)) ? 1 : 0;
+      const pictures: PdfPicture[] = kept.map((image) => ({
           key: `${String(image.width)}x${String(image.height)}:${fingerprint(image.data)}`,
           top: image.bounds.y + image.bounds.height,
           width: image.width,
@@ -50,8 +71,20 @@ export async function readPdf(file: Blob, fileTitle: string, onPage: (page: numb
     const bookmarks = outline.flatMap((item) => (item.targetPageNumber === null || tidy(item.title) === '' ? [] : [{ title: item.title, page: item.targetPageNumber }]));
     const { info } = await getMeta(document);
     const title = tidy(info.Title ?? '') || fileTitle;
-    const layout = layOutPdf(pages, bookmarks);
-    return checkLimits({ title, author: tidy(info.Author ?? ''), source: 'pdf', chapters: chaptersOf(layout.flow, title), report: layout.report });
+    const author = tidy(info.Author ?? '');
+    const parts = partsOf(items.map((runs) => linesOf(runs).map((line) => line.text)))?.label ?? null;
+    let laid;
+    try {
+      laid = layOutPdf(pages, bookmarks);
+    } catch (error) {
+      if (error instanceof ScannedPdfError) {
+        return { title, author, source: 'pdf', chapters: [], report: emptyReport, pdf: { kind: 'scanned', pages: pages.length, parts } };
+      }
+      throw error;
+    }
+    const report = { ...laid.report, repeatedImages: laid.report.repeatedImages + backgrounds };
+    const designed = withText > 0 && layered / withText >= importLimits.layeredPages;
+    return { ...checkLimits({ title, author, source: 'pdf', chapters: chaptersOf(laid.flow, title), report }), ...(designed ? { pdf: { kind: 'designed', pages: pages.length, parts } } : {}) };
   } finally {
     await document.cleanup();
   }

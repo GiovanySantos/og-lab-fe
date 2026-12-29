@@ -1,4 +1,4 @@
-import { type CleanupReport, type FlowItem, ImportRefusedError, importLimits, imageBlock, looksGarbled, paragraph, tidy } from './importModel';
+import { type CleanupReport, type FlowItem, ScannedPdfError, importLimits, imageBlock, looksGarbled, paragraph, tidy } from './importModel';
 
 /*
  * The PDF cleanup of the plan (phase 4, «A limpeza do PDF»), on what pdf.js read from each page:
@@ -6,8 +6,9 @@ import { type CleanupReport, type FlowItem, ImportRefusedError, importLimits, im
  * only a number changes), page numbers out, «conti-» + «nua» joined, lines joined into
  * paragraphs by the space between them, chapters from the bookmarks or else from the lines in a
  * much larger font, images where they stood with the ones repeated on every page out, a page
- * that is only an image kept as one and reported, and the file refused when under 70% of its
- * pages (blank ones aside) hold text or the text is garbled. Pure: `readPdf.ts` feeds it.
+ * that is only an image kept as one and reported, and the file read as pages instead
+ * (`ScannedPdfError`) when under 70% of its pages (blank ones aside) hold text or the text is
+ * garbled. Pure: `readPdf.ts` feeds it.
  */
 
 /** A run of text as pdf.js gives it, in points from the page's bottom left. */
@@ -113,6 +114,12 @@ function edges(lines: readonly Line[]): Line[] {
   return [...lines.slice(0, EDGE), ...lines.slice(-EDGE)];
 }
 
+/**
+ * How much larger than the body a title is set, at least: 1.15, since a designed PDF (Canva)
+ * sets its section titles at 28 pt over a 24 pt body.
+ */
+const headingRatio = 1.15;
+
 /** The size most of the text is set in: the body. */
 function bodySize(pages: readonly Line[][]): number {
   const weight = new Map<number, number>();
@@ -174,10 +181,15 @@ export function layOutPdf(pages: readonly PdfPageContent[], bookmarks: readonly 
   const everywhere = (key: string) => pages.length > 1 && (keyPages.get(key) ?? 0) >= Math.max(2, Math.ceil(pages.length / 2));
 
   const body = bodySize(lines);
-  const allHeadingSizes = [...new Set(lines.flat().filter((line) => line.size >= body * 1.3).map((line) => line.size))].toSorted((a, b) => b - a);
+  const isHeading = (line: Line) => line.size >= body * headingRatio && (line.text.match(/\p{L}/gu)?.length ?? 0) >= 3;
+  const allHeadingSizes = [...new Set(lines.flat().filter(isHeading).map((line) => line.size))].toSorted((a, b) => b - a);
   const useBookmarks = bookmarks.length > 0;
-  const chapterSize = useBookmarks ? null : (allHeadingSizes[0] ?? null);
-  const headingSizes = allHeadingSizes.filter((size) => size !== chapterSize);
+  // Chapters are the largest titles that repeat: a size set on fewer than 3 pages is a cover or
+  // a banner (a designed PDF's «Módulo» page), which opens the chapter that follows it.
+  const pagesOfSize = (size: number) => new Set(lines.flatMap((pageLines, index) => (pageLines.some((line) => line.size === size && isHeading(line)) ? [index] : []))).size;
+  const chapterSize = useBookmarks ? null : (allHeadingSizes.find((size) => pagesOfSize(size) >= 3) ?? allHeadingSizes[0] ?? null);
+  const opensChapter = (size: number) => chapterSize !== null && size >= chapterSize;
+  const headingSizes = allHeadingSizes.filter((size) => !opensChapter(size));
   const bookmarksAt = new Map<number, PdfBookmark[]>();
   for (const bookmark of bookmarks) {
     bookmarksAt.set(bookmark.page, [...(bookmarksAt.get(bookmark.page) ?? []), bookmark]);
@@ -244,7 +256,7 @@ export function layOutPdf(pages: readonly PdfPageContent[], bookmarks: readonly 
     const closeHeading = () => {
       if (heading !== null) {
         const level = headingSizes.indexOf(heading.size);
-        if (heading.size === chapterSize) {
+        if (opensChapter(heading.size)) {
           flow.push({ chapter: heading.text });
         } else if (!markTitles.has(shapeOf(heading.text))) {
           flow.push({ kind: level <= 0 ? 'heading2' : 'heading3', text: heading.text, emphasis: [], image: null });
@@ -262,7 +274,7 @@ export function layOutPdf(pages: readonly PdfPageContent[], bookmarks: readonly 
         continue;
       }
       const { line } = item;
-      if (line.size >= body * 1.3) {
+      if (isHeading(line)) {
         closeParagraph();
         if (heading !== null && heading.size === line.size) {
           heading = { size: line.size, text: `${heading.text} ${line.text}` };
@@ -300,13 +312,13 @@ export function layOutPdf(pages: readonly PdfPageContent[], bookmarks: readonly 
   closeParagraph();
 
   if (nonBlank === 0 || pagesWithText / nonBlank < importLimits.textPages) {
-    throw new ImportRefusedError(
+    throw new ScannedPdfError(
       'Este PDF é quase todo imagem, como foto ou escaneamento das páginas. A Biblioteca guarda texto: envie um arquivo em que dê para selecionar as palavras.',
     );
   }
   const allText = flow.map((item) => ('chapter' in item ? item.chapter : item.text)).join(' ');
   if (looksGarbled(allText)) {
-    throw new ImportRefusedError('O texto deste PDF veio quebrado, com letras trocadas por símbolos. Isso acontece com fontes mal embutidas: exporte o PDF de novo ou envie o arquivo original.');
+    throw new ScannedPdfError('O texto deste PDF veio quebrado, com letras trocadas por símbolos. Isso acontece com fontes mal embutidas: exporte o PDF de novo ou envie o arquivo original.');
   }
   return { flow, report };
 }

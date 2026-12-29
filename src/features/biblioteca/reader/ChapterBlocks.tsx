@@ -86,7 +86,7 @@ function MarkedText({ block, marking }: { readonly block: Pick<Block, 'text' | '
 /** How far below the screen an image starts to load: a long chapter downloads its pictures as the reader nears them. */
 const imageMargin = '800px';
 
-function BlockImage({ block }: { readonly block: Block }) {
+function BlockImage({ block, page = false }: { readonly block: Block; readonly page?: boolean }) {
   const frame = useRef<HTMLDivElement>(null);
   const [near, setNear] = useState(() => typeof IntersectionObserver !== 'function');
   useReachEdge(frame, () => {
@@ -95,11 +95,12 @@ function BlockImage({ block }: { readonly block: Block }) {
   const { url, failed } = useImage(near ? (block.image?.id ?? null) : null);
   const width = block.image?.width ?? 4;
   const height = block.image?.height ?? 3;
-  const name = block.text === '' ? 'Imagem do capítulo' : block.text;
+  // A page's words are read from the text beside it, so its image says only what it is.
+  const name = page ? (block.text === '' ? 'Página escaneada, sem texto' : 'Página do PDF') : block.text === '' ? 'Imagem do capítulo' : block.text;
 
   return (
-    <figure className="my-6 flex flex-col gap-2">
-      <div ref={frame} style={{ aspectRatio: `${String(width)} / ${String(height)}` }} className="w-full overflow-hidden rounded-xl bg-current/8">
+    <figure className={page ? 'my-3 flex flex-col' : 'my-6 flex flex-col gap-2'}>
+      <div ref={frame} style={{ aspectRatio: `${String(width)} / ${String(height)}` }} className={`w-full overflow-hidden bg-current/8 ${page ? 'rounded-sm' : 'rounded-xl'}`}>
         {url === null ? (
           <span role="img" aria-label={failed ? `${name}: não foi possível carregar` : `${name}: carregando`} className="flex size-full items-center justify-center text-sm opacity-75">
             {failed ? 'Imagem indisponível' : ''}
@@ -108,7 +109,11 @@ function BlockImage({ block }: { readonly block: Block }) {
           <img src={url} alt={name} width={width} height={height} className="size-full object-contain" />
         )}
       </div>
-      {block.text !== '' && <figcaption className="text-[0.875em] opacity-80">{block.text}</figcaption>}
+      {page ? (
+        block.text !== '' && <figcaption className="sr-only whitespace-pre-line">{block.text}</figcaption>
+      ) : (
+        block.text !== '' && <figcaption className="text-[0.875em] opacity-80">{block.text}</figcaption>
+      )}
     </figure>
   );
 }
@@ -165,6 +170,14 @@ export function ChapterBlock({ block, marking }: { readonly block: Block; readon
       return (
         <div {...data}>
           <BlockImage block={block} />
+        </div>
+      );
+    case 'page':
+      // A PDF's page as it was drawn (library v1, «Block»): its words are for assistive
+      // technology, the search and the audio, never shown and never marked.
+      return (
+        <div {...data}>
+          <BlockImage block={block} page />
         </div>
       );
     default:

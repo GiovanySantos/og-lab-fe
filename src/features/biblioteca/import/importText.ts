@@ -1,9 +1,8 @@
 import { uploadImage } from '../../media/api/mediaApi';
 import { mediaLimits } from '../../media/api/mediaContract';
 import { UnreadableImageError, reduceImage } from '../../media/reduceImage';
-import { libraryApi } from '../api/libraryApi';
-import { type ImportedText, countText } from './importModel';
-import type { ImportServices } from './publishImport';
+import { type ImportedText, type PdfVerdict, countText } from './importModel';
+import type { UploadedImage } from '../../media/api/mediaContract';
 
 /** «5 capítulos, 18.200 palavras e 14 imagens», or «1 capítulo e 2 palavras» with no image. */
 export function importSummary(text: ImportedText): string {
@@ -13,26 +12,22 @@ export function importSummary(text: ImportedText): string {
   return counted.images === 0 ? `${chapters} e ${words}` : `${chapters}, ${words} e ${counted.images.toLocaleString('pt-BR')} ${counted.images === 1 ? 'imagem' : 'imagens'}`;
 }
 
-/** The routes the review sends through; an image this browser cannot open is left out. */
-export const importServices: ImportServices = {
-  createText: libraryApi.createText,
-  createChapter: libraryApi.createChapter,
-  saveChapter: libraryApi.saveChapter,
-  setChapterStatus: libraryApi.setChapterStatus,
-  setTextStatus: libraryApi.setTextStatus,
-  sendImage: async (image) => {
-    let reduced: Blob;
-    try {
-      reduced = await reduceImage(image, mediaLimits.reduceTo.library, mediaLimits.maxBytes.library);
-    } catch (error) {
-      if (error instanceof UnreadableImageError) {
-        return null;
-      }
-      throw error;
+/**
+ * Reduces an image as the app's photos are (2,048 px, 5 MiB) and sends it for the library,
+ * pending until a save attaches it; `null` when this browser cannot open it.
+ */
+export async function sendLibraryImage(image: Blob): Promise<{ readonly image: UploadedImage; readonly reduced: Blob } | null> {
+  let reduced: Blob;
+  try {
+    reduced = await reduceImage(image, mediaLimits.reduceTo.library, mediaLimits.maxBytes.library);
+  } catch (error) {
+    if (error instanceof UnreadableImageError) {
+      return null;
     }
-    return uploadImage('library', reduced);
-  },
-};
+    throw error;
+  }
+  return { image: await uploadImage('library', reduced), reduced };
+}
 
 /** «Página 31», «Páginas 31 a 33», «Páginas 4, 31 a 33»: pages grouped into runs. */
 export function pageRuns(pages: readonly number[]): string {
@@ -66,3 +61,9 @@ export function cleanupLines(text: ImportedText): string[] {
   ].filter((line) => line !== null);
 }
 
+
+/** What the readers cannot do on a text of pages, by the PDF's kind (owner, 2026-12-29: only what is really lost). */
+export function lostFeatures(kind: PdfVerdict['kind']): string[] {
+  const always = ['marcar trechos e escrever notas', 'aumentar a letra ou trocar as cores da página: ela fica como foi feita, e o zoom perde nitidez'];
+  return kind === 'scanned' ? ['buscar palavras', 'ouvir em áudio', ...always] : always;
+}
