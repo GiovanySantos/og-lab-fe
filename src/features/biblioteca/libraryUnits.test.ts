@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { readingFontStorageKey } from '../../lib/readingFont';
 import { readDetailsForm } from './editor/detailsForm';
-import { blockInputOf, chapterSaveOf, cleanText, editorBlockOf } from './editor/editorBlocks';
+import { cleanText } from './import/importModel';
 import { chapterCount, kindOf, readingTime, textMeta } from './libraryText';
 import { defaultReaderSettings, loadReaderFont, readReaderSettings, readerSettingsStorageKey, saveReaderSettings } from './reader/readerSettings';
 
@@ -116,39 +116,8 @@ describe('the details form', () => {
   });
 });
 
-describe('the editor\'s blocks', () => {
-  const block = (kind: Parameters<typeof blockInputOf>[0]['kind'], value: string) => ({ key: 'k', id: null, kind, value, imageId: null });
-
-  it('cleans what was typed', () => {
+describe('cleaning words', () => {
+  it('cleans what was typed or read', () => {
     expect(cleanText('a\tb\r\nc\u200bd')).toBe('a b\ncd');
-  });
-
-  it('builds each kind of block, and says why one cannot be sent', () => {
-    expect(blockInputOf(block('heading3', ' Um\ntítulo '))).toMatchObject({ type: 'heading', level: 3, text: 'Um título' });
-    expect(blockInputOf(block('orderedList', 'a\n\n b '))).toMatchObject({ type: 'list', ordered: true, text: 'a\nb' });
-    expect(blockInputOf(block('list', ' \n'))).toBe('Lista: escreva ao menos um item.');
-    expect(blockInputOf(block('list', Array.from({ length: 201 }, () => 'x').join('\n')))).toBe('Lista: até 200 itens.');
-    expect(blockInputOf(block('paragraph', '  **a** b'))).toMatchObject({ text: 'a b', emphasis: [{ start: 0, end: 1, style: 'bold' }] });
-    expect(blockInputOf(block('heading2', 'x'.repeat(301)))).toBe('Título: até 300 caracteres.');
-    expect(blockInputOf({ ...block('image', ''), id: 'c51f7a93-2d4b-4c8e-9f1a-6b7c8d9e0f15', imageId: '5e2d1c0b-9a8f-4e7d-8c6b-5a4f3e2d1c0b' })).toMatchObject({
-      type: 'image',
-      text: '',
-      imageId: '5e2d1c0b-9a8f-4e7d-8c6b-5a4f3e2d1c0b',
-    });
-  });
-
-  it('builds the save, or names the first problem', () => {
-    expect(chapterSaveOf(' ', 1, [])).toBe('Dê um título ao capítulo.');
-    expect(chapterSaveOf('x'.repeat(201), 1, [])).toBe('O título do capítulo tem até 200 caracteres.');
-    expect(chapterSaveOf('Um', 1, Array.from({ length: 2001 }, () => block('paragraph', 'a')))).toBe('Um capítulo tem até 2.000 blocos. Divida-o em dois.');
-    expect(chapterSaveOf('Um', 1, Array.from({ length: 11 }, () => block('paragraph', 'a'.repeat(19_000))))).toBe(
-      'Um capítulo tem até 200.000 caracteres. Divida-o em dois.',
-    );
-    expect(chapterSaveOf('Um', 2, [block('note', 'Oi')])).toEqual({
-      title: 'Um',
-      expectedVersion: 2,
-      blocks: [{ id: null, type: 'note', level: null, ordered: null, text: 'Oi', imageId: null, emphasis: [] }],
-    });
-    expect(editorBlockOf({ id: 'x', type: 'paragraph', level: null, ordered: null, text: 'a*b', image: null, emphasis: [] }).value).toBe('a\\*b');
   });
 });

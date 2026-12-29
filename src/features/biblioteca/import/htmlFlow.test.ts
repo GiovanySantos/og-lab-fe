@@ -7,6 +7,23 @@ const picture = new Blob(['img']);
 const images = (src: string) => (src === 'a.png' ? picture : null);
 
 describe('htmlFlow', () => {
+  it('reads a Google Docs copy: blocks inside a «b» of normal weight, and bold and italic set by style', () => {
+    const root = parseMarkup('<b style="font-weight:normal" id="docs-internal-guid"><h1>Título</h1><p><span style="font-weight:700">forte</span> e <span style="font-style:italic">leve</span> e <span style="font-weight:400">comum</span></p></b>');
+    const flow = htmlFlow(root, headingLevels(root), images);
+    expect(flow).toEqual([
+      { chapter: 'Título' },
+      {
+        kind: 'paragraph',
+        text: 'forte e leve e comum',
+        emphasis: [
+          { start: 0, end: 5, style: 'bold' },
+          { start: 8, end: 12, style: 'italic' },
+        ],
+        image: null,
+      },
+    ]);
+  });
+
   it('lays out headings, paragraphs, quotes, lists, figures and tables', () => {
     const root = parseMarkup(`
       <h1>Capítulo</h1><h2></h2>

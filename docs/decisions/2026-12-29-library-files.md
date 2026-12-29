@@ -16,3 +16,5 @@ Decided by: the owner (2026-12-28, on the approved Biblioteca plan: device-side 
 Later: see `docs/decisions/2026-12-29-library-file-size.md`.
 Later: see `docs/decisions/2026-12-29-open-library.md`.
 Later: see `docs/decisions/2026-12-29-library-chapters.md`.
+Later: see `docs/decisions/2026-12-29-one-page-writer.md`.
+Later: see `docs/decisions/2026-12-29-pdf-pages.md`.

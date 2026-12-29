@@ -7,9 +7,15 @@ function synthesis(): SpeechSynthesis | null {
   return typeof window !== 'undefined' && 'speechSynthesis' in window ? window.speechSynthesis : null;
 }
 
-/** What is read aloud of a block: its text, a list's items one by one; an image's caption, when it has one. */
+/**
+ * What is read aloud of a block: its text, a list's items one by one; an image's caption, when
+ * it has one; a PDF page's words sentence by sentence, its lines being only where the page broke.
+ */
 export function spokenParts(blocks: readonly Block[]): readonly string[] {
-  return blocks.flatMap((block) => block.text.split('\n')).map((part) => part.trim()).filter((part) => part !== '');
+  return blocks
+    .flatMap((block) => (block.type === 'page' ? block.text.replace(/\s+/g, ' ').split(/(?<=[.!?…:])\s+/u) : block.text.split('\n')))
+    .map((part) => part.trim())
+    .filter((part) => part !== '');
 }
 
 /** A Portuguese voice of the device, Brazil's first, or `null` to let the browser choose. */

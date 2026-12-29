@@ -36,6 +36,8 @@ describe('listening to the chapter (library v1, reading 19)', () => {
 
   it('reads every block\'s text, a list item by item, and skips what is empty', () => {
     expect(spokenParts(blocks)).toEqual(['Raízes', 'um', 'dois']);
+    // A PDF page's lines are where the page broke: its words are read sentence by sentence.
+    expect(spokenParts([block('page', 'MÓDULO 1\nAs raízes\ncrescem. No escuro!\n')])).toEqual(['MÓDULO 1 As raízes crescem.', 'No escuro!']);
   });
 
   it('picks Brazil\'s voice, another Portuguese one, or lets the browser choose', () => {

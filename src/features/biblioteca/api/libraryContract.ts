@@ -15,7 +15,7 @@ export const coverColors = ['verde', 'terra', 'ambar', 'azul', 'vinho', 'grafite
 export const textSources = ['pdf', 'epub', 'docx', 'txt', 'md', 'app'] as const;
 export const textStatuses = ['draft', 'published', 'archived'] as const;
 export const chapterStatuses = ['draft', 'published'] as const;
-export const blockTypes = ['heading', 'paragraph', 'quote', 'list', 'note', 'image'] as const;
+export const blockTypes = ['heading', 'paragraph', 'quote', 'list', 'note', 'image', 'page'] as const;
 
 export type CoverColor = (typeof coverColors)[number];
 export type TextSource = (typeof textSources)[number];
@@ -491,6 +491,11 @@ function parseImage(value: unknown): BlockImage {
   return { id: id(value['id'], 'image id'), width, height };
 }
 
+/** An image block and a page block (a PDF's page drawn as an image, its text hidden) hold an image. */
+export function holdsImage(type: BlockType): boolean {
+  return type === 'image' || type === 'page';
+}
+
 function parseBlock(value: unknown): Block {
   if (!hasExactKeys(value, ['id', 'type', 'level', 'ordered', 'text', 'image', 'emphasis'])) {
     throw new LibraryContractError('A block without exactly its seven keys');
@@ -502,8 +507,8 @@ function parseBlock(value: unknown): Block {
   const shapeOk =
     (type === 'heading' ? level === 2 || level === 3 : level === null) &&
     (type === 'list' ? typeof ordered === 'boolean' : ordered === null) &&
-    (type === 'image' ? image !== null : image === null) &&
-    (type === 'image' || text.length > 0);
+    (holdsImage(type) ? image !== null : image === null) &&
+    (holdsImage(type) || text.length > 0);
 
   if (!shapeOk) {
     throw new LibraryContractError('A block whose fields do not fit its type');

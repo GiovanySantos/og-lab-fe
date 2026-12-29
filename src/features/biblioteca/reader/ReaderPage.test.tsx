@@ -118,6 +118,24 @@ describe('the Foco reader', () => {
     server.events.removeAllListeners();
   });
 
+  it('shows a PDF page as its image, its words only for assistive technology', async () => {
+    const image = chapter.blocks.find((block) => block.type === 'image')?.image;
+    const pages = [
+      { id: '7b1a0000-0000-4000-8000-0000000000a1', type: 'page', level: null, ordered: null, text: 'MÓDULO 1\nAs raízes crescem.', image, emphasis: [] },
+      { id: '7b1a0000-0000-4000-8000-0000000000a2', type: 'page', level: null, ordered: null, text: '', image, emphasis: [] },
+    ];
+    serveText({ chapterId: chapter.id, blockId: pages[0]?.id, percent: 0 });
+    server.use(http.get(libraryPaths.chapter(text.id, chapter.id), () => HttpResponse.json({ chapter: { ...chapter, blocks: pages } })));
+
+    renderRoute(`/biblioteca/${text.id}/ler/${chapter.id}`);
+
+    expect(await screen.findByRole('img', { name: /^Página do PDF/ })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /^Página escaneada, sem texto/ })).toBeInTheDocument();
+    const words = screen.getByText(/As raízes crescem/);
+    expect(words).toHaveClass('sr-only');
+    expect(document.querySelector('[data-block-text]')).toBeNull();
+  });
+
   it('changes and keeps the reading settings', async () => {
     const user = userEvent.setup();
 

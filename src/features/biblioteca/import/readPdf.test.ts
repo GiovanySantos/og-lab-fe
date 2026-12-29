@@ -67,11 +67,30 @@ describe('readPdf', () => {
     expect(read.chapters[1]?.blocks.map((block) => block.kind)).toEqual(['heading3', 'paragraph']);
   });
 
-  it('refuses a PDF that is mostly images, or whose text is garbled', async () => {
+  it('calls a PDF that is mostly images, or whose text is garbled, scanned: it can only come in as pages', async () => {
     const scanned = makePdf({ pages: [{ texts: [body(700, 'Capa')] }, ...Array.from({ length: 3 }, (_, at) => ({ images: [{ name: `P${String(at)}`, x: 0, y: 0, width: 595, height: 842, pixels: 30, rgb: [at * 40, 0, 0] as const }] }))] });
-    await expect(readPdf(file(scanned), 'x')).rejects.toThrow('quase todo imagem');
+    const read = await readPdf(file(scanned), 'x');
+    expect(read.pdf).toEqual({ kind: 'scanned', pages: 4, parts: null });
+    expect(read.chapters).toEqual([]);
     const garbled = makePdf({ pages: [{ texts: [body(700, '!#$%&*+=?@[]{}|~^!#$%&*+')] }] });
-    await expect(readPdf(file(garbled), 'x')).rejects.toThrow('veio quebrado');
+    expect((await readPdf(file(garbled), 'x')).pdf).toEqual({ kind: 'scanned', pages: 1, parts: null });
+  });
+
+  it('calls a PDF designed when its words sit over its pictures, naming its parts', async () => {
+    const art = (at: number) => ({ name: `Arte${String(at)}`, x: 60, y: 300, width: 300, height: 300, pixels: 30, rgb: [at * 30, 90, 40] as const });
+    const designed = makePdf({
+      pages: [
+        { texts: [body(760, 'Módulo 1 - Raízes'), body(740, 'Módulo 2 - Folhas')] },
+        { texts: [{ x: 72, y: 800, size: 20, text: 'MÓDULO 1' }, body(400, 'Texto sobre a arte.')], images: [art(1)] },
+        { texts: [{ x: 72, y: 800, size: 20, text: 'MÓDULO 2' }, body(400, 'Mais texto sobre a arte.')], images: [art(2)] },
+      ],
+    });
+    const read = await readPdf(file(designed), 'x');
+    expect(read.pdf).toEqual({ kind: 'designed', pages: 3, parts: 'os 2 módulos' });
+    expect(read.chapters.length).toBeGreaterThan(0);
+    // A text with a figure beside its words is not designed.
+    const plain = makePdf({ pages: [{ texts: [body(700, 'Um texto.')], images: [{ name: 'Figura', x: 72, y: 300, width: 200, height: 150, pixels: 30 }] }] });
+    expect((await readPdf(file(plain), 'x')).pdf).toBeUndefined();
   });
 
   it('refuses a file pdf.js cannot open', async () => {

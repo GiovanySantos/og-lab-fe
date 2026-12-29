@@ -1,5 +1,5 @@
 import { fromMarkup } from '../emphasisMarkup';
-import { cleanText } from '../editor/editorBlocks';
+import { cleanText } from './importModel';
 import { type FlowItem, type ImportedText, chaptersOf, checkLimits, emptyReport, tidy } from './importModel';
 
 /** The file's text, as UTF-8, or as Windows-1252 when it is not valid UTF-8 (an old TXT). */

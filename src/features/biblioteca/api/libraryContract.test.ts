@@ -103,6 +103,9 @@ describe('the library v1 validator', () => {
     expect(parsed.blocks[2]?.ordered).toBe(false);
     expect(parsed.blocks[5]?.image).toEqual({ id: '5e2d1c0b-9a8f-4e7d-8c6b-5a4f3e2d1c0b', width: 1280, height: 853 });
     expect(parsed.blocks[1]?.emphasis[0]).toEqual({ start: 64, end: 73, style: 'bold' });
+    // A page holds an image and the words read from it, none when it was scanned.
+    const page = parseChapterBody({ chapter: { ...chapterDefault.body.chapter, blocks: [{ ...chapterDefault.body.chapter.blocks[5], type: 'page', text: '' }] } });
+    expect(page.blocks[0]?.type).toBe('page');
   });
 
   it('names the refusals as their fixtures do', () => {
@@ -157,6 +160,8 @@ describe('the library v1 validator', () => {
     ['a paragraph with a level', { ...chapter, blocks: [{ ...blocks[1], level: 2 }] }],
     ['a list without ordered', { ...chapter, blocks: [{ ...blocks[2], ordered: null }] }],
     ['an image without its image', { ...chapter, blocks: [{ ...blocks[5], image: null }] }],
+    ['a page without its image', { ...chapter, blocks: [{ ...blocks[5], type: 'page', image: null }] }],
+    ['a paragraph with an image', { ...chapter, blocks: [{ ...blocks[5], type: 'paragraph' }] }],
     ['an image of no size', { ...chapter, blocks: [{ ...blocks[5], image: { id: blocks[5]?.image?.id, width: 0, height: 1 } }] }],
     ['an image with another key', { ...chapter, blocks: [{ ...blocks[5], image: { width: 1, height: 1 } }] }],
     ['an empty paragraph', { ...chapter, blocks: [{ ...blocks[1], text: '', emphasis: [] }] }],

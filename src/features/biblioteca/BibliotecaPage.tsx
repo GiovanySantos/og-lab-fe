@@ -51,12 +51,7 @@ export function BibliotecaPage() {
               </ButtonLink>
             )}
             {canWrite && (
-              <>
-                <ButtonLink variant="secondary" to={bibliotecaPaths.newText}>
-                  Escrever texto
-                </ButtonLink>
-                <ButtonLink to={bibliotecaPaths.send}>Enviar arquivo</ButtonLink>
-              </>
+<ButtonLink to={bibliotecaPaths.newText}>Novo texto</ButtonLink>
             )}
           </div>
         )}
