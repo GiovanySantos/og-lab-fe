@@ -162,13 +162,18 @@ function fitBlock(block: DraftBlock): DraftBlock[] {
 
 const blockLength = (block: DraftBlock) => length(block.text);
 
+type RawChapter = { readonly title: string; readonly blocks: readonly DraftBlock[] };
+
 /**
  * The chapters of a reading flow: a break starts one, blocks before the first break go in a
  * chapter named after the text, and a chapter over a save's limits (2,000 blocks, 200,000
- * characters) goes on in «(parte 2)» and so on. Chapters left empty are dropped.
+ * characters) goes on in «(parte 2)» and so on. Chapters left empty are dropped. A flow with
+ * more breaks than a text's 300 chapters joins them, in reading order, a few to a chapter: the
+ * first gives the chapter its title and each next one becomes a subtitle in it, so the
+ * Professor never splits the file over the count (owner, 2026-12-29).
  */
 export function chaptersOf(flow: readonly FlowItem[], textTitle: string): DraftChapter[] {
-  const raw: { title: string; blocks: DraftBlock[] }[] = [];
+  const raw: { readonly title: string; readonly blocks: DraftBlock[] }[] = [];
   let current: { title: string; blocks: DraftBlock[] } | null = null;
 
   for (const item of flow) {
@@ -184,6 +189,36 @@ export function chaptersOf(flow: readonly FlowItem[], textTitle: string): DraftC
     }
   }
 
+  let chapters = partsOf(raw);
+  for (let size = Math.max(2, Math.ceil(raw.length / importLimits.chapters)); chapters.length > importLimits.chapters && size <= raw.length; size += 1) {
+    chapters = partsOf(joined(raw, size));
+  }
+  return chapters;
+}
+
+/** Every `size` chapters in a row as one: the first's title, the others' titles as subtitles. */
+function joined(raw: readonly RawChapter[], size: number): RawChapter[] {
+  const groups: RawChapter[] = [];
+  for (let at = 0; at < raw.length; at += size) {
+    const [first, ...rest] = raw.slice(at, at + size);
+    if (first !== undefined) {
+      groups.push({
+        title: first.title,
+        blocks: [
+          ...first.blocks,
+          ...rest.flatMap((chapter) => {
+            const title = tidy(chapter.title);
+            return [...(title === '' ? [] : fitBlock({ kind: 'heading2', text: title, emphasis: [], image: null })), ...chapter.blocks];
+          }),
+        ],
+      });
+    }
+  }
+  return groups;
+}
+
+/** Each chapter, in parts where it passes a save's limits. */
+function partsOf(raw: readonly RawChapter[]): DraftChapter[] {
   const chapters: DraftChapter[] = [];
   raw.forEach((chapter, index) => {
     const title = clip(tidy(chapter.title), libraryLimits.chapterTitle) || `Capítulo ${String(index + 1)}`;

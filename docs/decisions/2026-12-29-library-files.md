@@ -15,3 +15,4 @@ Decided by: the owner (2026-12-28, on the approved Biblioteca plan: device-side 
 - **The area stays closed** to members: the menu still shows «Em breve».
 Later: see `docs/decisions/2026-12-29-library-file-size.md`.
 Later: see `docs/decisions/2026-12-29-open-library.md`.
+Later: see `docs/decisions/2026-12-29-library-chapters.md`.

@@ -67,9 +67,38 @@ export function linesOf(runs: readonly PdfRun[]): Line[] {
   }
   return lines.map((line) => {
     const ordered = line.runs.toSorted((a, b) => a.x - b.x);
-    const text = ordered.reduce((out, run) => (out === '' || out.endsWith(' ') || run.str.startsWith(' ') ? out + run.str : `${out} ${run.str}`), '');
-    return { text: tidy(text), size: round(line.size), y: line.y };
+    // A hyphen set as a run of its own ends the word before it, with no space.
+    const text = ordered.reduce(
+      (out, run) => (out === '' || out.endsWith(' ') || run.str.startsWith(' ') || /^[-‐]$/.test(run.str) ? out + run.str : `${out} ${run.str}`),
+      '',
+    );
+    return { text: tidy(text), size: round(sizeOfWords(line.runs) ?? line.size), y: line.y };
   });
+}
+
+const wordCharacters = (text: string) => text.match(/[\p{L}\p{N}]/gu)?.length ?? 0;
+
+/**
+ * The size most of a line's letters and digits are set in, so a bullet or a symbol set larger
+ * than its words does not make the line a heading; `null` for a line with no letter or digit.
+ */
+function sizeOfWords(runs: readonly PdfRun[]): number | null {
+  const weight = new Map<number, number>();
+  for (const run of runs) {
+    const count = wordCharacters(run.str);
+    if (count > 0) {
+      weight.set(run.fontSize, (weight.get(run.fontSize) ?? 0) + count);
+    }
+  }
+  let best: number | null = null;
+  let bestWeight = 0;
+  for (const [size, total] of weight) {
+    if (total > bestWeight || (total === bestWeight && best !== null && size > best)) {
+      best = size;
+      bestWeight = total;
+    }
+  }
+  return best;
 }
 
 const pageNumber = /^(?:p(?:á|a)g(?:ina)?\.?\s*)?[-–—]?\s*(?:\d{1,4}|[ivxlcdm]{1,7})\s*[-–—]?(?:\s*(?:de|of|\/)\s*\d{1,4})?$/i;
