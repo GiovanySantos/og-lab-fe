@@ -61,6 +61,7 @@ describe('the closed beta’s reporter', () => {
     expect(bannerHost).toHaveTextContent('Beta fechado');
     expect(bannerHost).toHaveTextContent('O OG Lab está em teste com um grupo convidado.');
 
+    expect(tab()).toHaveAttribute('data-beta-tab', 'all');
     await user.click(tab());
     expect(screen.getByRole('heading', { name: 'Relatar um problema' })).toBeInTheDocument();
     expect(noTab()).toBe(true);
@@ -81,6 +82,7 @@ describe('the closed beta’s reporter', () => {
       const pill = await screen.findByRole('button', { name: 'Beta fechado: relatar problema' });
       expect(slot).toContainElement(pill);
       expect(tab()).toHaveClass('max-md:hidden');
+      expect(tab()).toHaveAttribute('data-beta-tab', 'wide');
 
       await user.click(pill);
       expect(screen.getByRole('heading', { name: 'Relatar um problema' })).toBeInTheDocument();

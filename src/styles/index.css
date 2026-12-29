@@ -347,6 +347,21 @@
 }
 
 /*
+ * The beta's side tab (src/features/beta/ReportTab.tsx) on the window's right edge: 32 px wide on a
+ * phone, where the app's bars may hold the «BETA» button instead, and 44 px from `md`. A page that
+ * keeps controls on that edge, the reader in «Páginas», keeps `--beta-tab-w` clear for it.
+ */
+:root:has([data-beta-tab='all']) {
+  --beta-tab-w: 2rem;
+}
+
+:root:has([data-beta-tab]) {
+  @media (width >= 48rem) {
+    --beta-tab-w: 2.75rem;
+  }
+}
+
+/*
  * The writer's document (biblioteca/writer, the canvas approved on 2026-12-29): its blocks drawn
  * near the reader's look, on paper. A chapter title carries «Capítulo N» above it, counted on
  * the page, so the Professor sees where each chapter starts.

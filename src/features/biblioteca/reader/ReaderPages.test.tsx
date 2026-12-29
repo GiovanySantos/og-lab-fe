@@ -370,6 +370,12 @@ describe('a PDF read as pages', () => {
     server.use(http.get('/media/images/:id', () => new HttpResponse(new Uint8Array([1, 2, 3]), { headers: { 'Content-Type': 'image/png' } })));
     await open();
     const zoom = await screen.findAllByRole('button', { name: 'Ampliar a página' });
+    // The magnifier sits in the corner of a frame shaped as the page, never past the page's edge.
+    const frame = zoom[0]?.parentElement;
+
+    expect(frame).toContainElement(screen.getAllByRole('img', { name: /^Página do PDF/ })[0] ?? null);
+    expect(frame?.style.aspectRatio).toMatch(/^\d+ \/ \d+$/);
+    expect(frame?.style.width).toMatch(/^min\(100%, [\d.]+px\)$/);
 
     await user.click(zoom[0] ?? document.body);
     const dialog = screen.getByRole('dialog', { name: 'Página ampliada' });

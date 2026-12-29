@@ -16,6 +16,7 @@ export function ReportTab({ onOpen, pending, phoneHidden = false }: ReportTabPro
     <button
       type="button"
       data-beta-reporter=""
+      data-beta-tab={phoneHidden ? 'wide' : 'all'}
       onClick={onOpen}
       aria-label={pending > 0 ? `Relatar problema (${String(pending)} aguardando envio)` : 'Relatar problema'}
       className={`${phoneHidden ? 'max-md:hidden ' : ''}fixed top-[58%] right-0 z-40 flex h-11 w-8 -translate-y-1/2 cursor-pointer items-center justify-center rounded-l-lg bg-og-gold text-plant-black shadow-[0_8px_24px_rgb(16_21_16/55%)] hover:bg-off-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-off-white md:top-1/2 md:h-auto md:w-11 md:flex-col md:gap-2 md:rounded-l-xl md:py-3`}

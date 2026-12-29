@@ -331,7 +331,7 @@ export function PagedChapter({ pdf, target, keysOff, articleRef, articleStyle, l
 
   return (
     <>
-      <main className="relative flex min-h-0 flex-1 items-stretch px-5 pt-5 lg:px-0">
+      <main className="relative flex min-h-0 flex-1 items-stretch pt-5 pr-[calc(1.25rem+var(--beta-tab-w,0px))] pl-5 lg:px-(--beta-tab-w)">
         <TurnStrip direction="previous" visible={perSpread === 2} onTurn={turn} />
         <div
           ref={viewportRef}
