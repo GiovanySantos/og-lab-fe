@@ -125,6 +125,8 @@ describe('the access mocks', () => {
       'comunidade.view',
       'comunidade.participate',
       'comunidade.moderate',
+      'biblioteca.view',
+      'biblioteca.participate',
       'biblioteca.create-content',
       'biblioteca.moderate',
       'parceiros.view',
@@ -183,7 +185,8 @@ describe('the access mocks', () => {
 
     expect(await check('academia.aula-ao-vivo', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'academia' });
     expect(await check('diarios', 'view')).toEqual({ allowed: true, layer: 'override-allow', ruleTargetId: 'diarios' });
-    expect(await check('biblioteca', 'view')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
+    expect(await check('biblioteca', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'biblioteca' });
+    expect(await check('diarios', 'moderate')).toEqual({ allowed: false, layer: 'no-rule', ruleTargetId: null });
     expect(await check('comunidade.boteco', 'participate')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'comunidade' });
     expect(await check('comunidade.boteco', 'moderate')).toEqual({ allowed: false, layer: 'area-rule', ruleTargetId: 'comunidade' });
     expect(await check('discussoes.duvidas', 'view')).toEqual({ allowed: true, layer: 'area-rule', ruleTargetId: 'discussoes' });

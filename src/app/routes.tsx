@@ -188,9 +188,9 @@ const parceirosRoute: RouteObject = {
 };
 
 /**
- * The Biblioteca (contracts/library/v1/), routed but still closed (the plan's phase 3): the menu
- * shows it «Em breve» and og-lab-be answers only whoever an admin opens it to. Each screen is its
- * own chunk, loaded only by whoever opens it.
+ * The Biblioteca (contracts/library/v1/), open to every member since 2026-12-29
+ * (docs/decisions/2026-12-29-open-library.md). Each screen is its own chunk, loaded only by
+ * whoever opens it.
  */
 const bibliotecaRoute: RouteObject = {
   path: 'biblioteca',

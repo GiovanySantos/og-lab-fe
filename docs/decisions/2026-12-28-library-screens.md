@@ -12,3 +12,4 @@ Decided by: the owner (2026-12-28), approving the Biblioteca canvas with comment
 
 Later: see `docs/decisions/2026-12-28-library-audience-choice.md`.
 Later: see `docs/decisions/2026-12-29-library-files.md`.
+Later: see `docs/decisions/2026-12-29-open-library.md`.

@@ -570,8 +570,8 @@ function noContent() {
 
 /**
  * The library routes of `contracts/library/v1/`, behind the member checks and the mock's own
- * access rules on `biblioteca` (`accessStore`): with the fixture's rules only admins and
- * Professors reach anything, as og-lab-be's seed (reading 2). No `delay()`.
+ * access rules on `biblioteca` (`accessStore`): with the fixture's rules every member reads and
+ * marks, and only admins and Professors write, as og-lab-be's seed (reading 2). No `delay()`.
  */
 export function libraryHandlers(scenarios: { readonly library: LibraryScenario; readonly session?: SessionScenario }) {
   const member = async (request: Request): Promise<Response | MockAccount> => {
