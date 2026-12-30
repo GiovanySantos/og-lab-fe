@@ -7,6 +7,7 @@ import { dadosPaths } from '../../features/dados/dadosPaths';
 import { untriagedLabel } from '../../features/gestao/bugs/bugFormat';
 import { useUntriagedBugCount } from '../../features/gestao/bugs/bugsApi';
 import { gestaoPath } from '../../features/gestao/gestaoPaths';
+import { useInstallOffer } from '../../features/instalar/useInstallOffer';
 import { profilePath } from '../../features/perfil/profilePath';
 import { CountBadge, CountNote } from './CountBadge';
 import { MenuIcon, type MenuIconName } from './MenuIcon';
@@ -121,7 +122,8 @@ const sheetItemClasses =
 
 /**
  * «Mais»: a sheet over the bottom of the window (a native modal `<dialog>`, so the page behind is
- * inert), with the areas that have no tab in a grid of three, then «Perfil» and «Sair». Escape,
+ * inert), with the areas that have no tab in a grid of three, then «Instalar o app» on a phone
+ * that can install it (`useInstallOffer`), «Perfil» and «Sair». Escape,
  * a tap on the backdrop and «Fechar» close it, and following a link closes it as the page changes.
  */
 function MoreSheet({
@@ -142,6 +144,7 @@ function MoreSheet({
   const { pending, failures, signOut } = useSignOut();
   const { pathname } = useLocation();
   const [openedAt] = useState(pathname);
+  const installOffer = useInstallOffer();
 
   useEffect(() => {
     const dialog = ref.current;
@@ -225,6 +228,15 @@ function MoreSheet({
         ))}
       </ul>
       <ul className="mt-2 flex flex-col gap-2">
+        {installOffer.platform !== null && (
+          <li>
+            <button type="button" className={sheetItemClasses} onClick={installOffer.install}>
+              <MenuIcon name="install" />
+              Instalar o app
+            </button>
+            {installOffer.steps}
+          </li>
+        )}
         <li>
           <NavLink to={profilePath} className={({ isActive }) => `${sheetItemClasses} ${isActive ? 'font-semibold text-og-gold' : ''}`}>
             <MenuIcon name="profile" />

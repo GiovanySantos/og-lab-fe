@@ -268,6 +268,8 @@ O app é um PWA: no celular ele vai para a tela inicial e abre em tela cheia, se
 - **iPhone (Safari):** abra https://oglab.app.br, toque em **Compartilhar** e em **Adicionar à Tela de Início**. No iPhone, o app instalado guarda a sessão separada do Safari, então é preciso entrar de novo uma vez.
 - **Computador (Chrome ou Edge):** o ícone de instalar aparece na barra de endereço.
 
+No celular, o app também oferece a instalação: um cartão «Instale o OGLAB no celular» no Início (com «Agora não», que o esconde naquele aparelho) e o item «Instalar o app» no «Mais». No Android, «Instalar» abre a janela de instalação do Chrome; no iPhone, mostra os passos acima. Nada disso aparece no computador nem no app já instalado ([docs/decisions/2026-12-30-install-button.md](docs/decisions/2026-12-30-install-button.md)).
+
 O app instalado é o mesmo site: cada deploy já chega nele, e ele precisa de internet, pois não guarda nada para uso offline. A decisão está em [docs/decisions/2026-12-29-installable-app.md](docs/decisions/2026-12-29-installable-app.md).
 
 ## Problemas comuns

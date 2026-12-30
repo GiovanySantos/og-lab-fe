@@ -100,3 +100,32 @@ describe('the phone tab bar', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível sair agora.');
   });
 });
+
+describe('«Instalar o app» in «Mais»', () => {
+  it('shows on a phone that can install the app and opens the steps', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query !== '(min-width: 48rem)' && query !== '(display-mode: standalone)' }));
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1',
+    );
+    const user = userEvent.setup();
+    renderRoute('/diarios');
+    const bar = await screen.findByRole('navigation', { name: 'Principal' });
+
+    await user.click(within(bar).getByRole('button', { name: 'Mais' }));
+    const sheet = screen.getByRole('dialog', { name: 'Mais' });
+    await user.click(within(sheet).getByRole('button', { name: 'Instalar o app' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Instalar o OGLAB' })).toHaveTextContent('Adicionar à Tela de Início');
+  });
+
+  it('is not there in the installed app', async () => {
+    emulatePhoneLayout();
+    const user = userEvent.setup();
+    renderRoute('/diarios');
+    const bar = await screen.findByRole('navigation', { name: 'Principal' });
+
+    await user.click(within(bar).getByRole('button', { name: 'Mais' }));
+
+    expect(within(screen.getByRole('dialog', { name: 'Mais' })).queryByRole('button', { name: 'Instalar o app' })).not.toBeInTheDocument();
+  });
+});

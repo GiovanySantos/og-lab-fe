@@ -103,6 +103,13 @@ const paths = {
     </>
   ),
   close: <path d="M6 6l12 12M18 6 6 18" />,
+  install: (
+    <>
+      <path d="M12 3v12" />
+      <path d="m7 10 5 5 5-5" />
+      <path d="M5 20h14" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>;
 
 export type MenuIconName = keyof typeof paths;
