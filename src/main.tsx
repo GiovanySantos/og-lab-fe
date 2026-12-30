@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { BetaReporter } from './features/beta/BetaReporter';
 import { startJournal } from './features/beta/journal';
 import { outboxStorage } from './features/beta/outbox';
+import { startInstallPrompt } from './features/instalar/installApp';
 import { isPublicPagePath } from './features/diarios/public/publicPaths';
 import type { MeetingClientFactory } from './features/live/meetingClient';
 import { startErrorReporting } from './lib/clientErrors';
@@ -16,6 +17,8 @@ const membersApp = !isPublicPagePath(window.location.pathname);
 // app, so it records the app's own start and keeps recording when the app fails.
 if (membersApp) {
   startJournal(window);
+  // Chrome may hand its install prompt as the page loads: kept for «Instalar» (installApp.ts).
+  startInstallPrompt(window);
 }
 
 // The reading font chosen on this device, applied now and awaited before the first render, so
