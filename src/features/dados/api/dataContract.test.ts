@@ -54,6 +54,7 @@ describe('contracts/data/v1', () => {
     expect(parseAvailability(availabilityEmpty.body).targets).toEqual([]);
     const usage = parseUsage(usageDefault.body);
     expect(usage.workerRequests).toEqual({ used: 3100, limit: 100000 });
+    expect(usage.durableObjectRequests).toEqual({ used: 5200, limit: 100000 });
     expect(usage.failures).toEqual({ exceededResources: 1, scriptThrewException: 2, internalError: 0 });
   });
 
@@ -90,6 +91,9 @@ describe('contracts/data/v1', () => {
 
     const usage = usageDefault.body.usage;
     expect(() => parseUsage({ usage: { ...usage, workerRequests: { used: 1 } } })).toThrow(DataContractError);
+    expect(() => parseUsage({ usage: { ...usage, durableObjectRequests: { used: -1, limit: 100000 } } })).toThrow(DataContractError);
+    const withoutDurableObjects = Object.fromEntries(Object.entries(usage).filter(([key]) => key !== 'durableObjectRequests'));
+    expect(() => parseUsage({ usage: withoutDurableObjects })).toThrow(DataContractError);
     expect(() => parseUsage({ usage: { ...usage, failures: { exceededResources: 1 } } })).toThrow(DataContractError);
     expect(() => parseUsage({ usage: { ...usage, scripts: [{ script: 'x', requests: 1 }] } })).toThrow(DataContractError);
   });
@@ -130,12 +134,31 @@ describe('contracts/data/v1', () => {
     expect(voice).toEqual(voiceDefault.body.voice);
     expect(voiceNeedsAttention(voice)).toBe(false);
 
+    expect(voice.academy).toEqual({ egressBytes: 230000000000, forecastBytes: 345696969696 });
+
     const quiet = parseVoice(voiceEmpty.body);
     expect(quiet.rooms).toEqual({ open: 0, people: 0, micsOn: 0 });
+    expect(quiet.academy).toBeNull();
     expect(voiceNeedsAttention(quiet)).toBe(false);
 
-    expect(voiceNeedsAttention({ ...quiet, egressBytes: { used: 800_000_000_000, limit: 1_000_000_000_000 } })).toBe(true);
-    expect(voiceNeedsAttention({ ...quiet, forecastBytes: 1_000_000_000_001 })).toBe(true);
+    const total = (egressUsed: number, forecastBytes: number) => ({
+      egressBytes: { used: egressUsed, limit: 1_000_000_000_000 },
+      forecastBytes,
+    });
+    expect(voiceNeedsAttention({ ...quiet, total: total(800_000_000_000, 800_000_000_000) })).toBe(true);
+    expect(voiceNeedsAttention({ ...quiet, total: total(0, 1_000_000_000_001) })).toBe(true);
+    // The warnings read the total, not «Canais» alone.
+    expect(
+      voiceNeedsAttention({ ...quiet, egressBytes: { used: 900_000_000_000, limit: 1_000_000_000_000 }, forecastBytes: 2e12 }),
+    ).toBe(false);
+
+    const base = voiceDefault.body.voice;
+    expect(() => parseVoice({ voice: { ...base, academy: { egressBytes: 1 } } })).toThrow(DataContractError);
+    expect(() => parseVoice({ voice: { ...base, academy: { egressBytes: -1, forecastBytes: 0 } } })).toThrow(DataContractError);
+    expect(() => parseVoice({ voice: { ...base, total: { egressBytes: { used: 1, limit: 1 } } } })).toThrow(DataContractError);
+    expect(() => parseVoice({ voice: { ...base, total: { ...base.total, forecastBytes: '1' } } })).toThrow(DataContractError);
+    const withoutAcademy = Object.fromEntries(Object.entries(base).filter(([key]) => key !== 'academy'));
+    expect(() => parseVoice({ voice: withoutAcademy })).toThrow(DataContractError);
 
     const cost = (costUsd: unknown) => ({ voice: { ...voiceDefault.body.voice, costUsd } });
     expect(() => parseVoice(cost({ month: -1, forecast: 0 }))).toThrow();

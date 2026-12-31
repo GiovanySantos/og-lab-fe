@@ -37,7 +37,7 @@ const rangeOptions = healthRanges.map((value) => ({ value, label: rangeLabels[va
 /**
  * `/dados/saude`, the app's health (owner, 2026-12-12): the environment and the period, then a
  * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left, «Disponibilidade»,
- * «Erros» and «Plano gratuito hoje» on the right, and «Imagens» (2026-12-22) and «Canais de voz»
+ * «Erros» and «Plano gratuito hoje» on the right, and «Imagens» (2026-12-22) and «Canais e aulas ao vivo»
  * (2026-12-28) between «Rotas» and «Plano gratuito hoje» in the last row, three columns each.
  * Eight reads on opening; each answer is kept 60 seconds
  * and nothing refreshes by itself: «Atualizar» reads them all again.

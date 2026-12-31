@@ -39,7 +39,7 @@ Leaving the page or the room closes the connection and the microphone.
 
 ## «Dados» › «Saúde»
 
-A tile «Canais de voz», in the last row beside «Imagens», «Rotas» and «Plano gratuito hoje» taking three columns each: «Áudio do mês» with its bar and «<usado> de 1.000 GB grátis no mês», «Agora: <salas> salas, <pessoas> pessoas, <m> microfones ligados.» and «Previsão do mês: uns <n> GB, dentro da faixa grátis.» (or «… cerca de US$ <x> acima da faixa grátis.»). Gold from 80 % of the free tier or when the forecast passes it; past it, «Custo no mês: US$ <x> até agora; previsão de US$ <y>.».
+A tile «Canais e aulas ao vivo» (named «Canais de voz» until 2026-12-31, when the Academia's live classes joined it on their own Realtime app: [2026-12-31-realtime-and-durable-objects-in-saude.md](../decisions/2026-12-31-realtime-and-durable-objects-in-saude.md)), in the last row beside «Imagens», «Rotas» and «Plano gratuito hoje» taking three columns each: «Faixa grátis do mês» with its bar and «<usado> de 1.000 GB grátis no mês, somando os dois», for «Canais» and the Academia together; then one line per app, «Canais» and «Academia», each «<usado> · previsão <n>», the Academia «ainda não configurada» while its app is not set up; «Agora nos Canais: <salas> salas, <pessoas> pessoas, <m> microfones ligados.» and «Previsão do mês: uns <n> GB, dentro da faixa grátis.» (or «… cerca de US$ <x> acima da faixa grátis.»), on the total. Gold from 80 % of the free tier or when the total's forecast passes it; past it, «Custo no mês: US$ <x> até agora; previsão de US$ <y>.».
 
 ## Limits
 

@@ -159,6 +159,8 @@ export interface Usage {
   readonly resetsAt: string;
   readonly workerRequests: Allowance;
   readonly analyticsEngineWrites: Allowance;
+  /** Today's Durable Object invocations of the account, against the free 100,000 a day. */
+  readonly durableObjectRequests: Allowance;
   readonly scripts: readonly ScriptUsage[];
   readonly failures: InvocationFailures;
 }
@@ -204,16 +206,26 @@ export interface Storage {
   readonly cleanup: StorageCleanup;
 }
 
+/** One Realtime app's month: what its SFU sent and that carried to the month's end. */
+export interface VoiceAppUsage {
+  readonly egressBytes: number;
+  readonly forecastBytes: number;
+}
+
 /** `voice.default.json`: the voice channels' month (voice v1, Cloudflare Realtime SFU). */
 export interface VoiceUsage {
   readonly env: HealthEnvironment;
   readonly generatedAt: string;
   readonly monthStart: string;
   readonly resetsAt: string;
-  /** The audio the SFU sent this month, for both environments, against the free 1,000 GB. */
+  /** What «Canais»' SFU app sent this month, for both environments, against the free 1,000 GB. */
   readonly egressBytes: Allowance;
   readonly forecastBytes: number;
-  /** US$ past the free tier, to the cent: the month so far and the forecast. */
+  /** The Academia's live classes, on a Realtime app of their own; `null` while it is not configured. */
+  readonly academy: VoiceAppUsage | null;
+  /** Both apps together, against the same free tier: what the warnings and the cost read. */
+  readonly total: { readonly egressBytes: Allowance; readonly forecastBytes: number };
+  /** US$ past the free tier, on `total`, to the cent: the month so far and the forecast. */
   readonly costUsd: { readonly month: number; readonly forecast: number };
   /** `env`'s rooms now. */
   readonly rooms: { readonly open: number; readonly people: number; readonly micsOn: number };
@@ -439,7 +451,16 @@ function scriptUsage(value: unknown): ScriptUsage {
   };
 }
 
-const usageKeys = ['generatedAt', 'dayStart', 'resetsAt', 'workerRequests', 'analyticsEngineWrites', 'scripts', 'failures'] as const;
+const usageKeys = [
+  'generatedAt',
+  'dayStart',
+  'resetsAt',
+  'workerRequests',
+  'analyticsEngineWrites',
+  'durableObjectRequests',
+  'scripts',
+  'failures',
+] as const;
 
 /** `usage.default.json`. */
 export function parseUsage(data: unknown): Usage {
@@ -451,6 +472,7 @@ export function parseUsage(data: unknown): Usage {
     resetsAt: instant(fields['resetsAt'], 'Usage'),
     workerRequests: allowance(fields['workerRequests']),
     analyticsEngineWrites: allowance(fields['analyticsEngineWrites']),
+    durableObjectRequests: allowance(fields['durableObjectRequests']),
     scripts: list(fields['scripts'], 'Usage').map(scriptUsage),
     failures: {
       exceededResources: count(failures['exceededResources'], 'Failures'),
@@ -554,7 +576,29 @@ export function canRetry(error: unknown): boolean {
   return !isDataRefusal(error, 'forbidden');
 }
 
-const voiceKeys = ['env', 'generatedAt', 'monthStart', 'resetsAt', 'egressBytes', 'forecastBytes', 'costUsd', 'rooms'] as const;
+const voiceKeys = [
+  'env',
+  'generatedAt',
+  'monthStart',
+  'resetsAt',
+  'egressBytes',
+  'forecastBytes',
+  'academy',
+  'total',
+  'costUsd',
+  'rooms',
+] as const;
+
+function voiceApp(value: unknown): VoiceAppUsage | null {
+  if (value === null) {
+    return null;
+  }
+  const app = record(value, ['egressBytes', 'forecastBytes'], 'The academy voice usage');
+  return {
+    egressBytes: count(app['egressBytes'], 'The academy voice usage'),
+    forecastBytes: count(app['forecastBytes'], 'The academy voice usage'),
+  };
+}
 
 function dollars(value: unknown, what: string): number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? value : fail(what);
@@ -565,6 +609,7 @@ export function parseVoice(data: unknown): VoiceUsage {
   const fields = record(record(data, ['voice'], 'A voice body')['voice'], voiceKeys, 'Voice');
   const cost = record(fields['costUsd'], ['month', 'forecast'], 'A voice cost');
   const rooms = record(fields['rooms'], ['open', 'people', 'micsOn'], 'Voice rooms');
+  const total = record(fields['total'], ['egressBytes', 'forecastBytes'], 'The total voice usage');
   return {
     env: oneOf(healthEnvironments, fields['env'], 'Voice'),
     generatedAt: instant(fields['generatedAt'], 'Voice'),
@@ -572,6 +617,11 @@ export function parseVoice(data: unknown): VoiceUsage {
     resetsAt: instant(fields['resetsAt'], 'Voice'),
     egressBytes: allowance(fields['egressBytes']),
     forecastBytes: count(fields['forecastBytes'], 'Voice'),
+    academy: voiceApp(fields['academy']),
+    total: {
+      egressBytes: allowance(total['egressBytes']),
+      forecastBytes: count(total['forecastBytes'], 'The total voice usage'),
+    },
     costUsd: { month: dollars(cost['month'], 'A voice cost'), forecast: dollars(cost['forecast'], 'A voice cost') },
     rooms: {
       open: count(rooms['open'], 'Voice rooms'),
@@ -581,8 +631,8 @@ export function parseVoice(data: unknown): VoiceUsage {
   };
 }
 
-/** Gold from 80% of the free tier, or when the forecast passes it (data v1, `voice`). */
+/** Gold from 80% of the free tier, or when the forecast passes it, both on `total` (data v1, `voice`). */
 export function voiceNeedsAttention(voice: VoiceUsage): boolean {
-  const { used, limit } = voice.egressBytes;
-  return used >= limit * allowanceWarningShare || voice.forecastBytes > limit;
+  const { used, limit } = voice.total.egressBytes;
+  return used >= limit * allowanceWarningShare || voice.total.forecastBytes > limit;
 }

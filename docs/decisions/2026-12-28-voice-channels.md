@@ -10,3 +10,5 @@ Decided by: the owner (canvas «Canais de voz e cotas na Saúde», approved on 2
 - `/voice` joins `apiPathPattern` and `assets.run_worker_first`. The dev proxy forwards WebSockets (`ws: true`) and the hosting Worker hands back og-lab-be's `101` untouched, so the room's socket reaches og-lab-be on the app's own origin.
 
 Later: see [2026-12-28-voice-channel-management.md](2026-12-28-voice-channel-management.md).
+
+Later: see [2026-12-31-realtime-and-durable-objects-in-saude.md](2026-12-31-realtime-and-durable-objects-in-saude.md).

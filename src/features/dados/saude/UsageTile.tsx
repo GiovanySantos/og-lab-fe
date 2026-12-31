@@ -16,15 +16,15 @@ interface UsageTileProps {
 export const usageWarningShare = 0.8;
 
 /**
- * «Plano gratuito hoje»: today's Worker requests and Analytics Engine writes against the free
- * plan's daily allowances, the requests per Worker and the invocations that ended before the
- * app could answer. Gold from 80 % of either allowance, the dark tile otherwise.
+ * «Plano gratuito hoje»: today's Worker requests, Analytics Engine writes and Durable Object
+ * requests against the free plan's daily allowances, the requests per Worker and the invocations
+ * that ended before the app could answer. Gold from 80 % of any allowance, the dark tile otherwise.
  */
 export function UsageTile({ usage, className = '' }: UsageTileProps) {
   const titleId = useId();
   const warning =
     usage.data !== undefined &&
-    [usage.data.workerRequests, usage.data.analyticsEngineWrites].some(({ used, limit }) => used >= limit * usageWarningShare);
+    [usage.data.workerRequests, usage.data.analyticsEngineWrites, usage.data.durableObjectRequests].some(({ used, limit }) => used >= limit * usageWarningShare);
 
   return (
     <Tile tone={warning ? 'gold' : 'dark'} labelledBy={titleId} className={className}>
@@ -34,6 +34,7 @@ export function UsageTile({ usage, className = '' }: UsageTileProps) {
           <div className="flex min-h-0 flex-col gap-2.5 md:scroll-inside">
             <Meter name="Requisições dos Workers" allowance={data.workerRequests} />
             <Meter name="Gravações de métricas" allowance={data.analyticsEngineWrites} />
+            <Meter name="Requisições dos Durable Objects" allowance={data.durableObjectRequests} />
             <ul aria-label="Requisições por Worker" className="flex flex-col gap-1 text-sm">
               {data.scripts.map((script) => (
                 <li key={script.script} className="flex justify-between gap-2">
