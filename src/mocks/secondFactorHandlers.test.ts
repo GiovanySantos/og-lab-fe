@@ -140,14 +140,16 @@ describe('the second factor store', () => {
 
 describe('GET /admin/second-factor', () => {
   it('answers the fixtures for no device, a device at aal1 and the requirement started', async () => {
-    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), statusOff);
-    resetMockSecondFactor('on');
-    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), statusCodeRequired);
-    resetMockSecondFactor('required');
-    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), {
-      ...statusEnrollmentRequired,
-      body: { secondFactor: { ...statusEnrollmentRequired.body.secondFactor, requiredFrom: mockRequiredFrom() } },
+    // The mock's requirement date moves with the clock (seven days ahead, or past for `required`).
+    const at = <T extends { readonly body: { readonly secondFactor: object } }>(fixture: T) => ({
+      ...fixture,
+      body: { secondFactor: { ...fixture.body.secondFactor, requiredFrom: mockRequiredFrom() } },
     });
+    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), at(statusOff));
+    resetMockSecondFactor('on');
+    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), at(statusCodeRequired));
+    resetMockSecondFactor('required');
+    await expectFixture(request('GET', secondFactorPaths.status, brunoToken()), at(statusEnrollmentRequired));
   });
 
   it('answers aal2 once a code is confirmed', async () => {
@@ -345,8 +347,9 @@ describe('the gate on «Gestão», «Dados» and the password changes', () => {
 
 describe('the requirement date', () => {
   it('starts the requirement once its instant passes', async () => {
+    expect((await answer(request('GET', adminPaths.roles, brunoToken()))).status).toBe(200);
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(Date.parse(statusOff.body.secondFactor.requiredFrom) + 1000));
+    vi.setSystemTime(new Date(Date.parse(mockRequiredFrom() ?? '') + 1000));
     await expectFixture(request('GET', adminPaths.roles, brunoToken()), enrollmentRequired);
   });
 });

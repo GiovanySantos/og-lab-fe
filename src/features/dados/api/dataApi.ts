@@ -121,7 +121,7 @@ export function useStorage(env: HealthEnvironment, range: HealthRange) {
   });
 }
 
-/** «Canais de voz»: the SFU app's month and `env`'s rooms now. */
+/** «Canais e aulas ao vivo»: the Realtime apps' month, «Canais» and the Academia, and `env`'s rooms now. */
 export function useVoiceUsage(env: HealthEnvironment) {
   return useQuery({
     queryKey: dataKeys.voice(env),

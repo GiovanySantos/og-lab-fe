@@ -5,5 +5,8 @@
   "description": "The Cloudflare deploy tool, kept out of the app's install (docs/infra.md).",
   "devDependencies": {
     "wrangler": "4.176.2"
+  },
+  "overrides": {
+    "ws": "8.23.4"
   }
 }
