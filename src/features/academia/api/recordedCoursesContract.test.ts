@@ -81,7 +81,13 @@ describe('the recorded courses validator reads every success fixture', () => {
       'notStarted',
       'notStarted',
     ]);
-    expect(parseTracksResponse(tracksEmpty.body)).toEqual({ continue: null, tracks: [] });
+    expect(parseTracksResponse(tracksDefault.body).level).toEqual({ id: 'novato', name: 'Novato', xp: 64 });
+    expect(next?.teacher).toEqual({ nickname: 'prof_ana' });
+    expect(parseTracksResponse(tracksEmpty.body)).toEqual({
+      level: { id: 'novato', name: 'Novato', xp: 64 },
+      continue: null,
+      tracks: [],
+    });
   });
 
   it('reads a course in order and a free one', () => {
@@ -153,6 +159,17 @@ describe('the recorded courses validator refuses what is off-contract', () => {
   const cases: [string, () => unknown][] = [
     ['an extra key', () => parseTracksResponse({ ...tracksEmpty.body, more: 1 })],
     ['a body that is not an object', () => parseTracksResponse([])],
+    ['a tracks page without the level', () => parseTracksResponse({ continue: null, tracks: [] })],
+    ['a fractional XP', () => {
+      const body = copy(tracksDefault.body);
+      at(body, 'level')['xp'] = 6.4;
+      return parseTracksResponse(body);
+    }],
+    ['a continue lesson with a module number', () => {
+      const body = copy(tracksDefault.body);
+      at(body, 'continue')['moduleNumber'] = 2;
+      return parseTracksResponse(body);
+    }],
     ['a locked track without the XP missing', () => {
       const body = copy(tracksDefault.body);
       at(body, 'tracks', 2)['xpMissing'] = null;

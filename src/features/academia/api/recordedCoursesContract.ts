@@ -93,14 +93,21 @@ export interface ContinueLesson {
   readonly lessonId: string;
   readonly lessonNumber: string;
   readonly lessonTitle: string;
-  readonly moduleNumber: number;
   readonly moduleTitle: string;
   readonly teacher: Nickname | null;
   readonly positionSeconds: number;
   readonly durationSeconds: number;
 }
 
+/** The reader's access level and XP. */
+export interface ReaderLevel {
+  readonly id: string;
+  readonly name: string;
+  readonly xp: number;
+}
+
 export interface TracksResponse {
+  readonly level: ReaderLevel;
   readonly continue: ContinueLesson | null;
   readonly tracks: readonly MemberTrack[];
 }
@@ -408,7 +415,6 @@ function readContinue(value: unknown, path: string): ContinueLesson {
     'lessonId',
     'lessonNumber',
     'lessonTitle',
-    'moduleNumber',
     'moduleTitle',
     'teacher',
     'positionSeconds',
@@ -421,7 +427,6 @@ function readContinue(value: unknown, path: string): ContinueLesson {
     lessonId: readUuid(record['lessonId'], `${path}.lessonId`),
     lessonNumber: readLessonNumber(record['lessonNumber'], `${path}.lessonNumber`),
     lessonTitle: readText(record['lessonTitle'], `${path}.lessonTitle`),
-    moduleNumber: readPosition(record['moduleNumber'], `${path}.moduleNumber`),
     moduleTitle: readText(record['moduleTitle'], `${path}.moduleTitle`),
     teacher: readNullable(record['teacher'], `${path}.teacher`, readNickname),
     positionSeconds: readSeconds(record['positionSeconds'], `${path}.positionSeconds`),
@@ -429,10 +434,20 @@ function readContinue(value: unknown, path: string): ContinueLesson {
   };
 }
 
-/** `GET /academy/tracks`: `tracks.default.json`, `tracks.empty.json`. */
-export function parseTracksResponse(data: unknown): TracksResponse {
-  const body = readExact(data, 'body', ['continue', 'tracks']);
+function readLevel(value: unknown, path: string): ReaderLevel {
+  const record = readExact(value, path, ['id', 'name', 'xp']);
   return {
+    id: readLevelId(record['id'], `${path}.id`),
+    name: readText(record['name'], `${path}.name`),
+    xp: readCount(record['xp'], `${path}.xp`),
+  };
+}
+
+/** `GET /academy/tracks`: `tracks.default.json`, `tracks.empty.json` (`academia/contrato.md`, section 4.2). */
+export function parseTracksResponse(data: unknown): TracksResponse {
+  const body = readExact(data, 'body', ['level', 'continue', 'tracks']);
+  return {
+    level: readLevel(body['level'], 'body.level'),
     continue: readNullable(body['continue'], 'body.continue', readContinue),
     tracks: readList(body['tracks'], 'body.tracks', readMemberTrack),
   };
