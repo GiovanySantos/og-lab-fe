@@ -31,11 +31,20 @@ interface Pending {
 
 const seededDevices: readonly MockDevice[] = statusOn.body.secondFactor.factors;
 const pastRequirement = '2026-12-01T14:00:00.000Z';
-const futureRequirement = statusOn.body.secondFactor.requiredFrom;
+/**
+ * Seven days from now, as og-lab-be sets it after its migration: a fixed instant, such as the
+ * fixtures' `requiredFrom`, falls into the past one day and turns every admin away from «Gestão»
+ * and «Dados» in the tests and in `npm run dev`.
+ */
+const requirementLeadMs = 7 * 24 * 60 * 60 * 1000;
+
+function futureRequirement(): string {
+  return new Date(Date.now() + requirementLeadMs).toISOString();
+}
 
 let devices = new Map<string, MockDevice[]>();
 let pending = new Map<string, Pending>();
-let requiredFrom: string | null = futureRequirement;
+let requiredFrom: string | null = futureRequirement();
 let enrollments = 0;
 
 /** Back to `scenario`'s devices (after each test; when the dev worker starts). */
@@ -43,7 +52,7 @@ export function resetMockSecondFactor(scenario: SecondFactorScenario = 'off'): v
   devices = new Map();
   pending = new Map();
   enrollments = 0;
-  requiredFrom = scenario === 'required' ? pastRequirement : futureRequirement;
+  requiredFrom = scenario === 'required' ? pastRequirement : futureRequirement();
   if (scenario === 'on') {
     devices.set(brunoId, seededDevices.slice(0, 1));
   } else if (scenario === 'two' || scenario === 'team') {
