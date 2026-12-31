@@ -1,0 +1,9 @@
+# 2026-12-31: The recorded courses' routes in academy contract v1
+
+Decided by: the owner (2026-12-31), who approved the plan of the Academia, the screens Curso, Aula and Gestão › Academia, and the build spec of the thread «Construir cursos gravados da Academia» (project files `academia/cursos-gravados/`). The contract's own choices below were made while writing it, to match that spec.
+
+- **Where.** `contracts/academy/v1/` gains every route of the recorded courses: the member's tracks, course, lesson, video, progress and completion; the Mestre's teaching page, video requests and part uploads; and the admins' `/admin/academy` management. Its README lists them as «In progress (recorded courses thread)» until og-lab-be serves them. The new runtime validator is `src/features/academia/api/recordedCoursesContract.ts`; the readers it shares with `academyContract.ts` moved to `academyReaders.ts`.
+- **`GET /academy/tracks` supersedes `GET /academy/courses`** for the new screens. The older route and its fixtures stay until the Academia entry's thread removes them.
+- **Shape.** The new fixtures carry `headers` as the admin, library and media contracts do. Lesson numbers («3.3») and lock states come from the server, so the app never recomputes the progression; every course, module or lesson write of an admin answers the whole course; edits carry `expectedVersion` and answer `stale.json`, as the Biblioteca.
+- **Readings fixed here.** The playback cookie is set by the lesson page and scoped to its video's path; progress counts as watched at most twice the time passed plus 30 seconds; a request expires 7 days after approval; a reservation must be within ±60 seconds of the approved length; parts are 10 MiB; `video-invalid.json` is the one error body with a `reason`.
+- No new dependency, request outside og-lab-be or personal data beyond a nickname.
