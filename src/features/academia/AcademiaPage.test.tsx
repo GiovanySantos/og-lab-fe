@@ -283,7 +283,7 @@ describe('the Academia screens beyond the entrance', () => {
 });
 
 describe('«Gestão › Academia»', () => {
-  it('shows an admin the four tiles, the recorded courses\' two filled', async () => {
+  it('shows an admin the four tiles, all but the month\'s live hours filled', async () => {
     renderAcademiaRoute('/gestao/academia', { session: 'admin' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Gestão › Academia' })).toBeInTheDocument();
@@ -295,8 +295,9 @@ describe('«Gestão › Academia»', () => {
         'Trilhas e cursos',
       ]);
     });
-    // Only the live side's two tiles wait for their pull requests; the recorded courses' are in.
-    expect(screen.getAllByText('Em construção.')).toHaveLength(2);
+    // Only the month's live hours wait for the usage pull request; the agenda and the recorded courses' tiles are in.
+    expect(screen.getAllByText('Em construção.')).toHaveLength(1);
+    expect(within(screen.getByRole('region', { name: 'Aulas ao vivo no mês' })).getByText('Em construção.')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Trilhas e cursos' })).queryByText('Em construção.')).not.toBeInTheDocument();
   });
 
