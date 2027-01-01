@@ -2,6 +2,7 @@ import { setupServer } from 'msw/node';
 
 import { academyHandlers } from '../mocks/academyHandlers';
 import { academyLiveHandlers } from '../mocks/academyLiveHandlers';
+import { academyLiveRoomHandlers } from '../mocks/academyLiveRoomHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { betaConfigHandlers, betaReportHandlers } from '../mocks/betaHandlers';
@@ -50,5 +51,6 @@ export const server = setupServer(
   ...roomHandlers({ partners: 'default' }),
   ...mediaHandlers(),
   ...voiceHandlers({ voice: 'default' }),
+  ...academyLiveRoomHandlers({ liveRoom: 'default' }),
   ...libraryHandlers({ library: 'default' }),
 );
