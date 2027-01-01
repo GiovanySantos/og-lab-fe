@@ -4,6 +4,8 @@ import { academyAdminHandlers } from '../mocks/academyAdminHandlers';
 import { academyHandlers } from '../mocks/academyHandlers';
 import { academyLearningHandlers } from '../mocks/academyLearningHandlers';
 import { academyTeachingHandlers } from '../mocks/academyTeachingHandlers';
+import { academyLiveHandlers } from '../mocks/academyLiveHandlers';
+import { academyLiveRoomHandlers } from '../mocks/academyLiveRoomHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { betaConfigHandlers, betaReportHandlers } from '../mocks/betaHandlers';
@@ -42,6 +44,7 @@ export const server = setupServer(
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),
   ...academyLearningHandlers(),
   ...academyTeachingHandlers({ teaching: 'default' }),
+  ...academyLiveHandlers({ academyLive: 'default' }),
   ...liveHandlers({ liveJoin: 'default' }),
   ...profileHandlers({ profile: 'default' }),
   ...homeHandlers({ notices: 'default', rules: 'accepted' }),
@@ -54,5 +57,6 @@ export const server = setupServer(
   ...roomHandlers({ partners: 'default' }),
   ...mediaHandlers(),
   ...voiceHandlers({ voice: 'default' }),
+  ...academyLiveRoomHandlers({ liveRoom: 'default' }),
   ...libraryHandlers({ library: 'default' }),
 );

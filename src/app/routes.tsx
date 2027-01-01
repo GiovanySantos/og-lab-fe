@@ -1,8 +1,8 @@
+import type { ReactNode } from 'react';
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
 import { academiaRoutePatterns } from '../features/academia/academiaPaths';
-import { UnderConstructionPage } from '../features/academia/UnderConstructionPage';
 import { cursosRoute } from '../features/academia/cursos/cursosRoutes';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
@@ -18,6 +18,8 @@ import { SignedInGates } from '../features/legal/LegalGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { SecondFactorGate } from '../features/secondFactor/SecondFactorGate';
 import { liveClassRoute } from '../features/live/livePaths';
+import { LiveReminderNotice } from '../features/academia/aoVivo/LiveReminderNotice';
+import { liveRoomRoute } from '../features/academia/aoVivo/liveRoomRoute';
 import { NotFoundPage } from './NotFoundPage';
 import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
@@ -236,15 +238,23 @@ const readerRoute: RouteObject = {
 };
 
 /**
- * The Academia OG, built but not routed in the published app yet: the entrance, the screens the
- * other Academia pull requests build (under construction until then), «Gestão › Academia»
+ * The Academia OG, built but not routed in the published app yet: the entrance, the recorded
+ * courses' course and lesson screens, «Enviar aula», the live class room, «Gestão › Academia»
  * behind the same admin and second-factor gates as «Gestão», and the Zoom live class page
  * until the live rooms replace it (the Academia's shared contract, 2026-12-31).
  */
 const academiaAreaRoutes: RouteObject[] = [
-  { path: 'academia', element: <AcademiaPage /> },
+  // The toasts of «Lembrar», «Me avise da próxima» and «Agendar aula».
+  {
+    path: 'academia',
+    element: (
+      <ToastProvider>
+        <AcademiaPage />
+      </ToastProvider>
+    ),
+  },
+  // The recorded courses' course and lesson screens.
   cursosRoute,
-  { path: academiaRoutePatterns.room, element: <UnderConstructionPage title="Sala ao vivo" /> },
   {
     path: academiaRoutePatterns.manage,
     element: (
@@ -277,6 +287,8 @@ const academiaAreaRoutes: RouteObject[] = [
       return { Component: LiveClassPage };
     },
   },
+  // The Academia's own live class room (contracts/academy-live/v1/).
+  liveRoomRoute,
 ];
 
 /**
@@ -285,7 +297,7 @@ const academiaAreaRoutes: RouteObject[] = [
  * `/admin`, `/academy`, `/profile`, `/home`, `/diaries`, `/discussions`, `/community`, `/partners`, `/access`, `/telemetry`, `/media`, `/voice` or `/library`, which the dev proxy and the hosting Worker send to og-lab-be
  * (`apiPathPattern`; `routes.test.tsx` holds it).
  */
-function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[]): RouteObject[] {
+function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteObject[], overlay: ReactNode = null): RouteObject[] {
   return [
     // The public routes: the sign-in, the two pages of the e-mailed links and the legal texts.
     { path: 'entrar', element: <LoginPage />, errorElement: <RouteErrorPage /> },
@@ -311,7 +323,17 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
         <RequireSession>
           {/* The members' photos show in their avatars inside the app alone (profile v1, reading 15). */}
           <AvatarPhotoContext value={memberAvatarPhoto}>
-            <AppShell areas={areas} sessionSlot={<SessionUser />} accountSlot={<AccountMenu />} overlay={<SignedInGates />} />
+            <AppShell
+              areas={areas}
+              sessionSlot={<SessionUser />}
+              accountSlot={<AccountMenu />}
+              overlay={
+                <>
+                  <SignedInGates />
+                  {overlay}
+                </>
+              }
+            />
           </AvatarPhotoContext>
         </RequireSession>
       ),
@@ -360,4 +382,9 @@ export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);
  * The same app with the Academia OG and the live class routed and in the menu: what the app
  * becomes when that area ships. Only the tests render it, so the area's code stays proven.
  */
-export const academiaRoutes: RouteObject[] = appRoutes(navigationAreas, academiaAreaRoutes);
+export const academiaRoutes: RouteObject[] = appRoutes(
+  navigationAreas,
+  academiaAreaRoutes,
+  // The live classes' in-app notice, only where the Academia is routed (decisions, 2026-12-31-academy-live-classes).
+  <LiveReminderNotice />,
+);

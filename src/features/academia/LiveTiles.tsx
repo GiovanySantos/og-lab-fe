@@ -1,4 +1,4 @@
-import { type ReactNode, useId } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 
 import { Button } from '../../components/Button';
 import { ButtonLink } from '../../components/ButtonLink';
@@ -7,10 +7,13 @@ import { Tile, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { canaisPath } from '../canais/canaisPaths';
 import { academiaPaths } from './academiaPaths';
 import { AcademiaIcon } from './academiaIcons';
-import { useClassReminder, useLiveSummary, useNotifyNext } from './api/academyQueries';
+import { useLiveSummary } from './api/academyQueries';
 import { type LiveNow, type LiveSummary, type UpcomingClass, liveState } from './api/liveSummaryContract';
 import { formatDateBlock, formatDayAndHour, formatDaysUntil, formatDuration, formatHour } from './liveTime';
 import { Kicker, PanelChip, SideBadge } from './tileParts';
+import { NotifyNextButton } from './aoVivo/NotifyNextButton';
+import { RemindButton } from './aoVivo/RemindButton';
+import { ScheduleDialog } from './aoVivo/ScheduleDialog';
 
 interface TileProps {
   readonly className: string;
@@ -26,11 +29,14 @@ function Panel({ children }: { readonly children: ReactNode }) {
 /**
  * «Salas», the head of the live side (canvas «Telas da Academia OG»): the broadcast badge,
  * «AO VIVO · NÃO FICA GRAVADO», and a dark panel with the room open now (1a), the next class
- * (1b) or the news that none is scheduled (1c).
+ * (1b) or the news that none is scheduled (1c). «Agendar aula», for whoever may schedule, opens
+ * `ScheduleDialog` in place.
  */
 export function RoomsTile({ className }: TileProps) {
   const titleId = useId();
   const summary = useLiveSummary();
+  const scheduleRef = useRef<HTMLButtonElement>(null);
+  const [scheduling, setScheduling] = useState(false);
 
   return (
     <Tile tone="gold" labelledBy={titleId} className={className}>
@@ -44,10 +50,25 @@ export function RoomsTile({ className }: TileProps) {
           <p className="text-sm max-md:hidden">Na hora, com quem ensina. Só vê quem está lá.</p>
         </div>
         {summary.data?.canSchedule === true && (
-          <ButtonLink to={academiaPaths.manage} variant="on-gold" className="flex-none gap-2 max-sm:px-3">
+          <Button
+            ref={scheduleRef}
+            variant="on-gold"
+            className="flex-none gap-2 max-sm:px-3"
+            onClick={() => {
+              setScheduling(true);
+            }}
+          >
             <AcademiaIcon name="plus" size={18} />
             Agendar aula
-          </ButtonLink>
+          </Button>
+        )}
+        {scheduling && (
+          <ScheduleDialog
+            onClose={() => {
+              setScheduling(false);
+            }}
+            returnFocusRef={scheduleRef}
+          />
         )}
       </div>
       <Panel>
@@ -164,43 +185,18 @@ function NextClass({ item, readAt }: { readonly item: UpcomingClass; readonly re
 
 /** 1c: nothing scheduled, and «Me avise da próxima». */
 function NothingScheduled({ on }: { readonly on: boolean }) {
-  const notify = useNotifyNext();
-
   return (
     <>
       <p className="text-lg leading-tight font-bold">Nenhuma aula ao vivo marcada</p>
       <p className="text-sm text-green-gray">Quando abrirem uma sala, avisamos você aqui no app.</p>
-      <Button
-        variant="secondary"
-        className="mt-auto gap-2 self-start"
-        onClick={() => {
-          notify.mutate({ on: !on });
-        }}
-      >
-        <AcademiaIcon name={on ? 'check' : 'bell'} size={20} />
-        {on ? 'Vou avisar você' : 'Me avise da próxima'}
-      </Button>
+      <NotifyNextButton notifyNext={on} className="mt-auto self-start" />
     </>
   );
 }
 
-/** «Lembrar» or, once on, «Vou lembrar»; pressing it again turns the reminder off. */
+/** «Lembrar» or, once on, «Lembrete ativo»; pressing it again turns the reminder off. */
 function ReminderButton({ item, describedBy }: { readonly item: UpcomingClass; readonly describedBy: string }) {
-  const reminder = useClassReminder(item.id);
-
-  return (
-    <Button
-      variant="secondary"
-      aria-describedby={describedBy}
-      className="flex-none gap-2"
-      onClick={() => {
-        reminder.mutate({ on: !item.reminded });
-      }}
-    >
-      <AcademiaIcon name={item.reminded ? 'check' : 'bell'} size={20} />
-      {item.reminded ? 'Vou lembrar' : 'Lembrar'}
-    </Button>
-  );
+  return <RemindButton classId={item.id} reminded={item.reminded} describedBy={describedBy} className="flex-none" />;
 }
 
 /**

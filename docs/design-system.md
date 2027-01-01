@@ -226,7 +226,7 @@ The live regions that must be read again even when their text repeats, the field
 
 ### Phone conversations (`src/components/ConversationBar.tsx`, `conversationScreen.ts`)
 
-Below `md` an open diary, a discussion, a Comunidade tab and a voice room hold the whole window (owner, 2026-12-28): `usePhoneFullScreen` (`src/lib/phoneFullScreen.ts`) sets `html[data-phone-full]`, whose `phone-full` variant hides the shell's top bar and tab bar, and the tile covers the window (`phoneScreenClasses`). `ConversationBar` is its top: `oglab-green`, at least 60 px, «Voltar» as a 44 px icon named «Voltar a …», the title on one line (17 px bold, truncated) and a 13 px subtitle under it, the closed beta's «BETA» button (`data-beta-slot`) and the actions. With details, the subtitle is a disclosure button (`aria-expanded`) that shows them under the bar, at most 60 % of the window tall, scrolling: a diary's strain chips, a discussion's «Sobre» and «Moderação». The feed takes the rest (`phoneFeedClasses`, 10 px sides) and the text box sits on the bottom edge on the bar's green, above the safe area (`phoneComposerClasses`).
+Below `md` an open diary, a discussion, a Comunidade tab, a voice room and the Academia's live class room (`docs/decisions/2026-12-31-academy-live-room.md`) hold the whole window (owner, 2026-12-28): `usePhoneFullScreen` (`src/lib/phoneFullScreen.ts`) sets `html[data-phone-full]`, whose `phone-full` variant hides the shell's top bar and tab bar, and the tile covers the window (`phoneScreenClasses`). `ConversationBar` is its top: `oglab-green`, at least 60 px, «Voltar» as a 44 px icon named «Voltar a …», the title on one line (17 px bold, truncated) and a 13 px subtitle under it, the closed beta's «BETA» button (`data-beta-slot`) and the actions. With details, the subtitle is a disclosure button (`aria-expanded`) that shows them under the bar, at most 60 % of the window tall, scrolling: a diary's strain chips, a discussion's «Sobre» and «Moderação». The feed takes the rest (`phoneFeedClasses`, 10 px sides) and the text box sits on the bottom edge on the bar's green, above the safe area (`phoneComposerClasses`).
 
 ### NavItemLink (`src/components/NavItemLink.tsx`)
 
@@ -434,6 +434,15 @@ No engine matches `iframe:focus-visible`, and `:focus-within` on the host matche
 - The host draws it with the attribute variant: `data-frame-focus-visible:outline-2 data-frame-focus-visible:outline-og-gold`, plus `outline-offset-2` on a computer or `-outline-offset-2` in Client View.
 
 A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
+
+## Academia: live classes outside the room
+
+The pieces of the Academia's live classes the entrance and «Gestão › Academia» use (`src/features/academia/aoVivo/`, `src/features/gestao/academia/LiveAgendaTile.tsx`; [decisions/2026-12-31-academy-live-classes.md](decisions/2026-12-31-academy-live-classes.md)). Gold stays for what is live.
+
+- **«Lembrar»** and **«Me avise da próxima»**: secondary buttons with the bell, whose label turns to «Lembrete ativo» or «Aviso da próxima ativo» (with a check in the bell) at once, so they carry no `aria-pressed`; «Lembrar» is described (`aria-describedby`) by the class's title, since a list holds many. A toast says the result.
+- **The live notice** (`LiveReminderNotice`): a `tile-gold` card over the page, 28 px corners, the radio icon on a `tile-dark` circle, the heading, the class and one `ButtonLink` («Entrar na sala», «Ver na Academia»), and «Fechar aviso» as an `IconButton`. Fixed at the top under the phone's banner, at the bottom right (24 rem) from `md`, so it moves nothing; its words are said by a status region present from the first render. Focus never moves to it.
+- **«Agendar aula ao vivo»**: a `FormDialog` `md`, two columns from `sm` (the title across both). Under the fields a 22 px box, `plant-black` at 40 % with a `success-green` bar while the month fits, `alert-surface` with an `og-gold` bar when it would pass the cap; its first line is the class's person-hours, its last the month's sentence in a status region.
+- **«Agenda ao vivo»**: the dark tile; each class a row on `plant-black` at 30 %, a 48 px date block (weekday in `green-gray`, day in bold, the whole date for screen readers), the title and «@host · até N pessoas · duração», a static chip with the person-hours, or «Precisa de liberação» on `alert-surface`, then «Liberar» (primary) and «Cancelar» (`danger`, with a confirmation).
 
 ## Biblioteca
 

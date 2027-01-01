@@ -46,6 +46,9 @@ function leakyClient(client: AuthClient): AuthClient {
 async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (client) => client) {
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'], shouldAdvanceTime: true });
   issueShortLivedTokens(90);
+  // No live class, so the academia shell's live-class notice has no class id to keep on the
+  // device: the check below then holds web storage to nothing at all.
+  server.use(...academyHandlers({ courses: 'default', liveClasses: 'default', live: 'empty' }, undefined, ['live']));
   const leaks = spyOnEveryLeak();
   const refreshes = recordRequests(sessionPaths.refresh);
   const user = userEvent.setup({ advanceTimers: (ms) => vi.advanceTimersByTime(ms) });

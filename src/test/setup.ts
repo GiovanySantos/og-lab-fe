@@ -2,9 +2,12 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
+import { noticeStorageKey } from '../features/academia/aoVivo/liveNotices';
 import { connectSession } from '../lib/session';
 import { resetMockAcademyAdmin } from '../mocks/academyAdminHandlers';
 import { resetMockAccess } from '../mocks/accessStore';
+import { resetMockLiveSummary } from '../mocks/academyHandlers';
+import { resetMockAcademyLive } from '../mocks/academyLiveHandlers';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockCommunity } from '../mocks/communityHandlers';
 import { resetMockDiscussions } from '../mocks/discussionsHandlers';
@@ -16,6 +19,7 @@ import { resetMockProfiles } from '../mocks/profileHandlers';
 import { resetMockSecondFactor } from '../mocks/secondFactorStore';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { resetMockVoice } from '../mocks/voiceHandlers';
+import { resetMockLiveRoom } from '../mocks/academyLiveRoomHandlers';
 import { resetMockLibrary } from '../mocks/libraryHandlers';
 import { disposeTestResources } from './disposables';
 import { installDialogPolyfill, installPopoverPolyfill } from './dialogPolyfill';
@@ -56,6 +60,10 @@ afterEach(async () => {
   resetMockSecondFactor();
   resetMockAccess();
   resetMockAcademyAdmin();
+  resetMockAcademyLive();
+  resetMockLiveSummary();
+  // The live-class notice's memory, which the academia shell keeps between reads.
+  localStorage.removeItem(noticeStorageKey);
   resetMockProfiles();
   resetMockMedia();
   resetMockHome();
@@ -64,6 +72,7 @@ afterEach(async () => {
   resetMockCommunity();
   resetMockLibrary();
   resetMockVoice();
+  resetMockLiveRoom();
   resetMockPartners();
 
   const unexpected = unhandledRequests.splice(0);

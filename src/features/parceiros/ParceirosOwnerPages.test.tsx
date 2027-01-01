@@ -205,13 +205,15 @@ describe('Meu espaço, the owner editing in place', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Código' }), 'VERAO20');
     await user.type(within(dialog).getByRole('textbox', { name: 'Vale para' }), 'Em exaustores');
     await user.type(within(dialog).getByLabelText('Último dia (opcional)'), '2020-01-31');
+    // The fixture's own coupons expire on 2026-12-31, so count the expired ones rather than
+    // assume the new coupon is the only one.
+    const expiredBefore = within(coupons).queryAllByText('Vencido: não aparece para os membros.').length;
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    const added = within(coupons).getByText('VERAO20').closest('li');
-    if (added === null) throw new Error('The new coupon has no list item.');
-    expect(within(added).getByText('Vencido: não aparece para os membros.')).toBeInTheDocument();
+    expect(within(coupons).getByText('VERAO20')).toBeInTheDocument();
+    expect(within(coupons).getAllByText('Vencido: não aparece para os membros.')).toHaveLength(expiredBefore + 1);
 
     await user.click(within(coupons).getByRole('button', { name: 'Editar cupom VERAO20' }));
     dialog = await screen.findByRole('dialog', { name: 'Editar cupom VERAO20' });
