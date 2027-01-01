@@ -17,14 +17,22 @@ function answerHours(used: number, scheduled: number) {
   );
 }
 
+function answerVideo(usedBytes: number) {
+  server.use(
+    http.get('/admin/data/health/academy', () =>
+      HttpResponse.json({ academy: { ...academy, video: { ...academy.video, usedBytes } } }),
+    ),
+  );
+}
+
 async function openUsage() {
   renderAcademiaRoute('/gestao/academia', { session: 'admin' });
-  const usage = await screen.findByRole('region', { name: 'Aulas ao vivo no mês' });
+  const usage = await screen.findByRole('region', { name: 'Uso da Academia' });
   await within(usage).findByText('Pessoas-hora do mês');
   return usage;
 }
 
-describe('«Gestão › Academia», «Aulas ao vivo no mês»', () => {
+describe('«Gestão › Academia», «Uso da Academia»', () => {
   it('shows the month’s person-hours of the app’s own environment against the cap', async () => {
     const requests = recordRequests('/admin/data/health/academy');
     const usage = await openUsage();
@@ -37,6 +45,25 @@ describe('«Gestão › Academia», «Aulas ao vivo no mês»', () => {
     ).toBeInTheDocument();
     expect(within(usage).getByText('530,5 de 720 (73,68 %)')).toBeInTheDocument();
     expect(within(usage).queryByText(/teto/)).not.toBeInTheDocument();
+    expect(within(usage).getByRole('img', { name: 'Espaço dos vídeos: 2,5 GB usados de 6 GB' })).toBeInTheDocument();
+    expect(within(usage).getByText('4,6 h de aula guardadas')).toBeInTheDocument();
+    expect(within(usage).getByText('19 vídeos')).toBeInTheDocument();
+  });
+
+  it('says the videos are near their ceiling from 80 %', async () => {
+    answerVideo(5_200_000_000);
+    const usage = await openUsage();
+
+    expect(within(usage).getByText('Vídeos perto do teto')).toBeInTheDocument();
+    expect(within(usage).getByText('Perto do teto dos vídeos.')).toBeInTheDocument();
+  });
+
+  it('says the videos reached their ceiling', async () => {
+    answerVideo(academy.video.ceilingBytes);
+    const usage = await openUsage();
+
+    expect(within(usage).getByText('Vídeos no teto')).toBeInTheDocument();
+    expect(within(usage).getByText('Espaço dos vídeos cheio: um vídeo novo só entra quando houver espaço.')).toBeInTheDocument();
   });
 
   it('says it is near the cap from 80 %, used and scheduled together', async () => {
@@ -59,7 +86,7 @@ describe('«Gestão › Academia», «Aulas ao vivo no mês»', () => {
   it('says so when the numbers do not come', async () => {
     server.use(http.get('/admin/data/health/academy', () => HttpResponse.json({ academy: null })));
     renderAcademiaRoute('/gestao/academia', { session: 'admin' });
-    const usage = await screen.findByRole('region', { name: 'Aulas ao vivo no mês' });
+    const usage = await screen.findByRole('region', { name: 'Uso da Academia' });
 
     expect(await within(usage).findByRole('alert')).toHaveTextContent('Não foi possível carregar estes dados.');
     expect(within(usage).queryByText(/teto/)).not.toBeInTheDocument();

@@ -5,6 +5,7 @@ import { Button } from '../../components/Button';
 import { PageTitle } from '../../components/PageTitle';
 import {
   dataKeys,
+  useAcademyCoursesInsights,
   useAcademyInsights,
   useAcademyLiveInsights,
   useActivityInsights,
@@ -17,6 +18,7 @@ import {
 import { insightRanges } from './api/insightsContract';
 import { DadosTabs } from './DadosTabs';
 import { formatDataTime } from './dataFormat';
+import { AcademyCoursesTile } from './insights/AcademyCoursesTile';
 import { AcademyLiveTile } from './insights/AcademyLiveTile';
 import { AcademyTile } from './insights/AcademyTile';
 import { ActivityTile } from './insights/ActivityTile';
@@ -37,9 +39,9 @@ const rangeOptions = insightRanges.map((value) => ({ value, label: insightRangeL
  * `/dados/insights`, what the community does (owner, 2026-12-12, the plan's phases 3 and 4),
  * read from the database of the environment the app runs in: the period, then a 12-column
  * mosaic with «Comunidade» and «Jornada», «Membros ativos» and «Retenção», «Diários» and «Ritmo
- * da semana», then «Genéticas», «Destaques», «Aulas ao vivo» and «Moderação», and «Academia ao
- * vivo» (2026-12-31) across the last row. Unlike «Saúde», the page scrolls: each tile takes the
- * height its numbers need. Eight reads on opening; each
+ * da semana», then «Genéticas», «Destaques», «Aulas ao vivo» and «Moderação», then «Academia ao
+ * vivo» and «Academia gravada» (2026-12-31), each across a row. Unlike «Saúde», the page scrolls:
+ * each tile takes the height its numbers need. Nine reads on opening; each
  * answer is kept 60 seconds and nothing refreshes by itself.
  */
 export function InsightsPage() {
@@ -51,6 +53,7 @@ export function InsightsPage() {
   const diaries = useDiaryInsights(range);
   const academy = useAcademyInsights(range);
   const academyLive = useAcademyLiveInsights(range);
+  const academyCourses = useAcademyCoursesInsights(range);
   const moderation = useModerationInsights(range);
   const activity = useActivityInsights(range);
   const retention = useRetentionInsights(range);
@@ -104,6 +107,7 @@ export function InsightsPage() {
           <AcademyTile academy={academy} className="md:col-span-6 xl:col-span-3" />
           <ModerationTile moderation={moderation} className="md:col-span-6 xl:col-span-3" />
           <AcademyLiveTile academyLive={academyLive} className="md:col-span-12" />
+          <AcademyCoursesTile academyCourses={academyCourses} className="md:col-span-12" />
         </div>
       </div>
     </>

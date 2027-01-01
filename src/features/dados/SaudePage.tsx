@@ -41,7 +41,7 @@ const rangeOptions = healthRanges.map((value) => ({ value, label: rangeLabels[va
  * 12-column mosaic with «Sinais vitais», «Tráfego» and «Rotas» on the left, «Disponibilidade»,
  * «Erros» and «Plano gratuito hoje» on the right, and «Imagens» (2026-12-22) and «Canais e aulas ao vivo»
  * (2026-12-28) between «Rotas» and «Plano gratuito hoje» in the last row, three columns each;
- * «Academia ao vivo» (2026-12-31) takes the last three of «Tráfego»'s eight columns.
+ * «Academia» (2026-12-31) takes the last three of «Tráfego»'s eight columns.
  * Nine reads on opening; each answer is kept 60 seconds
  * and nothing refreshes by itself: «Atualizar» reads them all again.
  */

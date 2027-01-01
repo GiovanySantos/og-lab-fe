@@ -15,6 +15,8 @@ import insightsJourneyDefault from '../../contracts/data/v1/insights-journey.def
 import insightsJourneyHidden from '../../contracts/data/v1/insights-journey.hidden.json';
 import insightsDiariesDefault from '../../contracts/data/v1/insights-diaries.default.json';
 import insightsDiariesEmpty from '../../contracts/data/v1/insights-diaries.empty.json';
+import insightsAcademyCoursesDefault from '../../contracts/data/v1/insights-academy-courses.default.json';
+import insightsAcademyCoursesEmpty from '../../contracts/data/v1/insights-academy-courses.empty.json';
 import insightsAcademyLiveDefault from '../../contracts/data/v1/insights-academy-live.default.json';
 import insightsAcademyLiveEmpty from '../../contracts/data/v1/insights-academy-live.empty.json';
 import insightsAcademyDefault from '../../contracts/data/v1/insights-academy.default.json';
@@ -179,6 +181,10 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
     http.get('/admin/data/insights/academy-live', on((request) => {
       const base = (empty ? insightsAcademyLiveEmpty : insightsAcademyLiveDefault).body.academyLive;
       return HttpResponse.json({ academyLive: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/academy-courses', on((request) => {
+      const base = (empty ? insightsAcademyCoursesEmpty : insightsAcademyCoursesDefault).body.academyCourses;
+      return HttpResponse.json({ academyCourses: { ...base, range: query(request).range } }, { headers: noStore });
     })),
     http.get('/admin/data/insights/moderation', on((request) => {
       const base = (empty ? insightsModerationEmpty : insightsModerationDefault).body.moderation;

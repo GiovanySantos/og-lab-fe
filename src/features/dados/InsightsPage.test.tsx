@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import academyCoursesDefault from '../../../contracts/data/v1/insights-academy-courses.default.json';
 import academyLiveDefault from '../../../contracts/data/v1/insights-academy-live.default.json';
 import academyDefault from '../../../contracts/data/v1/insights-academy.default.json';
 import activityDefault from '../../../contracts/data/v1/insights-activity.default.json';
@@ -33,6 +34,7 @@ async function openInsights(path = '/dados/insights') {
   await within(tile('Membros ativos')).findByText('Em risco');
   await within(tile('Retenção por semana de entrada')).findByRole('table');
   await within(tile('Academia ao vivo')).findByRole('list', { name: 'Aulas por professor' });
+  await within(tile('Academia gravada')).findByRole('list', { name: 'Conclusão por curso' });
   return { ...rendered, user };
 }
 
@@ -61,8 +63,9 @@ describe('/dados/insights', () => {
       'Aulas ao vivo',
       'Moderação',
       'Academia ao vivo',
+      'Academia gravada',
     ]);
-    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(8).fill('?range=30d'));
+    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(9).fill('?range=30d'));
 
     const community = tile('Comunidade');
     expect(within(community).getByText('78')).toBeInTheDocument();
@@ -150,6 +153,26 @@ describe('/dados/insights', () => {
     const [ana, leo] = within(within(live).getByRole('list', { name: 'Aulas por professor' })).getAllByRole('listitem');
     expect(ana).toHaveTextContent('@prof_ana4 aulas');
     expect(leo).toHaveTextContent('@mestre_leo2 aulas');
+
+    const recorded = tile('Academia gravada');
+    expect(recorded).toHaveClass('bg-tile-deep-green');
+    expect(within(recorded).getByText('Gravado · fica salvo')).toBeInTheDocument();
+    const items = (name: string) =>
+      within(within(recorded).getByRole('list', { name })).getAllByRole('listitem').map((item) => item.textContent);
+    expect(items('Conclusão por curso')).toEqual([
+      'Fundamentos da Cannabis12 de 34 · 35 %Guia do Cultivador',
+      'Técnicas de Cultivo4 de 21 · 19 %Guia do Cultivador',
+      'Genética0 de 0 · —Sem trilha',
+    ]);
+    const [first] = within(within(recorded).getByRole('list', { name: 'Aulas mais vistas' })).getAllByRole('listitem');
+    expect(first).toHaveTextContent('1.1 História da cannabis34 pessoas · 82 % concluíramFundamentos da Cannabis');
+    expect(
+      within(recorded).getByRole('img', {
+        name: 'Onde pararam em 1.1 História da cannabis: 2 antes de 25 %, 1 de 25 a 50 %, 2 de 50 a 75 %, 1 com 75 % ou mais',
+      }),
+    ).toBeInTheDocument();
+    expect(items('Pessoas por trilha')).toEqual(['Guia do Cultivador38 começaramNovato · 3 terminaram']);
+    expect(items('Aulas publicadas por professor')).toEqual(['@prof_ana6 aulas', 'sem @apelido1 aula']);
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
   });
 
@@ -229,6 +252,33 @@ describe('/dados/insights', () => {
     expect(teacher).toHaveTextContent('sem @apelido1 aula');
     expect(within(live).getByText('Câmera', { selector: 'dt' }).parentElement).toHaveTextContent('Câmeramenos de 5pessoas abriram');
     expect(within(live).getByText('Tela', { selector: 'dt' }).parentElement).toHaveTextContent('Telamenos de 5pessoas compartilharam');
+
+    const recorded = tile('Academia gravada');
+    expect(await within(recorded).findByText('Nenhum curso publicado.')).toBeInTheDocument();
+    expect(within(recorded).getByText('Nenhuma aula gravada foi aberta no período.')).toBeInTheDocument();
+    expect(within(recorded).getByText('Nenhuma trilha publicada.')).toBeInTheDocument();
+    expect(within(recorded).getByText('Nenhuma aula publicada no período.')).toBeInTheDocument();
+  });
+
+  it('reads a lesson of one viewer, with no stop in a quarter, and a track with no level', async () => {
+    const courses = academyCoursesDefault.body.academyCourses;
+    answer('/admin/data/insights/academy-courses', {
+      academyCourses: {
+        ...courses,
+        lessons: [{ title: 'Só uma', course: 'Genética', viewers: 1, completedPercent: 0, stops: [1, 0, 0, 0] }],
+        tracks: [{ title: 'Avulsa', level: null, started: 0, finished: 0 }],
+      },
+    });
+    renderRoute('/dados/insights', { session: 'admin' });
+
+    const recorded = await screen.findByRole('region', { name: 'Academia gravada' });
+    expect(await within(recorded).findByText('1 pessoa · 0 % concluíram')).toBeInTheDocument();
+    expect(
+      within(recorded).getByRole('img', {
+        name: 'Onde pararam em Só uma: 1 antes de 25 %, 0 de 25 a 50 %, 0 de 50 a 75 %, 0 com 75 % ou mais',
+      }),
+    ).toBeInTheDocument();
+    expect(within(recorded).getByText('Sem nível · 0 terminaram')).toBeInTheDocument();
   });
 
   it('says so when no live class of the Academia opened in the period', async () => {

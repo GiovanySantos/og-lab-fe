@@ -17,6 +17,7 @@ import {
 import {
   type InsightRange,
   parseAcademy,
+  parseAcademyCourses,
   parseAcademyLive,
   parseActivity,
   parseCommunity,
@@ -135,9 +136,9 @@ export function useVoiceUsage(env: HealthEnvironment) {
 }
 
 /**
- * «Academia ao vivo»: the month's person-hours of `env`'s live classes against the cap, and the
- * measured GB per person-hour. «Saúde» reads it for the environment chosen, «Gestão › Academia»
- * for the app's own.
+ * «Academia»: the month's person-hours of `env`'s live classes against the cap, the measured GB
+ * per person-hour and the recorded lessons' videos against their ceiling. «Saúde» reads it for the
+ * environment chosen, «Gestão › Academia» for the app's own.
  */
 export function useAcademyUsage(env: HealthEnvironment) {
   return useQuery({
@@ -156,6 +157,7 @@ export const insightPaths = {
   diaries: (range: InsightRange) => `${insights}/diaries?range=${range}`,
   academy: (range: InsightRange) => `${insights}/academy?range=${range}`,
   academyLive: (range: InsightRange) => `${insights}/academy-live?range=${range}`,
+  academyCourses: (range: InsightRange) => `${insights}/academy-courses?range=${range}`,
   moderation: (range: InsightRange) => `${insights}/moderation?range=${range}`,
   activity: (range: InsightRange) => `${insights}/activity?range=${range}`,
   retention: (range: InsightRange) => `${insights}/retention?range=${range}`,
@@ -202,6 +204,15 @@ export function useAcademyLiveInsights(range: InsightRange) {
   return useQuery({
     queryKey: insightKeys.section('academyLive', range),
     queryFn: ({ signal }) => requestJson('GET', insightPaths.academyLive(range), { parse: parseAcademyLive, signal }),
+    ...freshness,
+  });
+}
+
+/** The Academia's recorded courses of the period: courses, lessons, tracks and teachers. */
+export function useAcademyCoursesInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('academyCourses', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.academyCourses(range), { parse: parseAcademyCourses, signal }),
     ...freshness,
   });
 }

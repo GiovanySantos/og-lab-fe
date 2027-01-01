@@ -25,6 +25,7 @@ import { HttpError, NetworkError } from '../../../lib/httpErrors';
 import {
   DataContractError,
   academyNeedsAttention,
+  academyVideoNeedsAttention,
   committedPersonHours,
   parseAcademyUsage,
   canRetry,
@@ -187,6 +188,19 @@ describe('contracts/data/v1', () => {
     expect(academyNeedsAttention(hours(700, 100))).toBe(true);
   });
 
+  it('reads the lesson videos’ space and warns from 80 % of its ceiling', () => {
+    expect(parseAcademyUsage(academyDefault.body).video).toEqual({
+      usedBytes: 2684354560,
+      ceilingBytes: 6442450944,
+      storedHours: 4.6,
+      readyVideos: 19,
+    });
+    const space = (usedBytes: number) => ({ usedBytes, ceilingBytes: 1000, storedHours: 0, readyVideos: 0 });
+    expect(academyVideoNeedsAttention(space(799))).toBe(false);
+    expect(academyVideoNeedsAttention(space(800))).toBe(true);
+    expect(academyVideoNeedsAttention(space(1200))).toBe(true);
+  });
+
   it('refuses an academy body off the contract', () => {
     const academy = academyDefault.body.academy;
     for (const read of [
@@ -199,6 +213,9 @@ describe('contracts/data/v1', () => {
       () => parseAcademyUsage({ academy: { ...academy, gbPerPersonHour: -1 } }),
       () => parseAcademyUsage({ academy: { ...academy, estimatedGbPerPersonHour: null } }),
       () => parseAcademyUsage({ academy: { ...academy, extra: 1 } }),
+      () => parseAcademyUsage({ academy: { ...academy, video: null } }),
+      () => parseAcademyUsage({ academy: { ...academy, video: { ...academy.video, usedBytes: -1 } } }),
+      () => parseAcademyUsage({ academy: { ...academy, video: { usedBytes: 0, ceilingBytes: 0, storedHours: 0 } } }),
       () => parseAcademyUsage({ usage: academy }),
     ]) {
       expect(read).toThrow(DataContractError);

@@ -1,9 +1,11 @@
 import { formatDiaryInstant, formatDiaryTime } from '../diarios/api/diaryDates';
 import {
   type AcademyUsage,
+  type AcademyVideoSpace,
   type HealthEnvironment,
   type HealthRange,
   academyNeedsAttention,
+  academyVideoNeedsAttention,
   committedPersonHours,
   healthEnvironments,
   healthRanges,
@@ -169,4 +171,12 @@ export function academyCapSentence(usage: AcademyUsage): string | null {
     return 'Passou do teto: uma aula nova só entra com a liberação de um superadmin.';
   }
   return academyNeedsAttention(usage) ? 'Perto do teto do mês.' : null;
+}
+
+/** «Perto do teto dos vídeos.» from 80 % of the ceiling, «Espaço dos vídeos cheio.» once it is reached; nothing under 80 %. */
+export function videoSpaceSentence(video: AcademyVideoSpace): string | null {
+  if (video.usedBytes >= video.ceilingBytes) {
+    return 'Espaço dos vídeos cheio: um vídeo novo só entra quando houver espaço.';
+  }
+  return academyVideoNeedsAttention(video) ? 'Perto do teto dos vídeos.' : null;
 }

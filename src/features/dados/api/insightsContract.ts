@@ -119,6 +119,39 @@ export interface RetentionInsights {
   readonly cohorts: readonly { readonly week: string; readonly accounts: GroupCount; readonly weeks: readonly number[] }[];
 }
 
+/** The four quarters of a lesson's video, by the furthest point reached. */
+export type StopQuarters = readonly [number, number, number, number];
+
+/** `insights-academy-courses.default.json`: the Academia's recorded courses in the period. */
+export interface AcademyCoursesInsights {
+  readonly range: InsightRange;
+  readonly generatedAt: string;
+  /** Every published course in its track's order, then by title. */
+  readonly courses: readonly {
+    readonly title: string;
+    readonly track: string | null;
+    /** The accounts whose first lesson of the course was opened in the period. */
+    readonly started: number;
+    /** How many of them completed it, whenever. */
+    readonly completed: number;
+    /** Whole percent, `null` when none started. */
+    readonly completionRate: number | null;
+  }[];
+  /** The published lessons opened in the period, most viewers first, at most 50. */
+  readonly lessons: readonly {
+    readonly title: string;
+    readonly course: string;
+    readonly viewers: number;
+    readonly completedPercent: number;
+    /** Of those who did not complete it, how many stopped in each quarter of the video. */
+    readonly stops: StopQuarters;
+  }[];
+  /** Every published track in order. */
+  readonly tracks: readonly { readonly title: string; readonly level: string | null; readonly started: number; readonly finished: number }[];
+  /** Each teacher's lessons published in the period, most first, by @apelido (`null` for one without). */
+  readonly teachers: readonly { readonly nickname: string | null; readonly lessons: number }[];
+}
+
 /** `insights-academy-live.default.json`: the Academia's live classes whose room opened in the period. */
 export interface AcademyLiveInsights {
   readonly range: InsightRange;
@@ -455,6 +488,58 @@ export function parseAcademyLive(data: unknown): AcademyLiveInsights {
     teachers: list(fields['teachers'], what).map((value) => {
       const teacher = record(value, ['nickname', 'classes'], what);
       return { nickname: nickname(teacher['nickname'], what), classes: count(teacher['classes'], what) };
+    }),
+  };
+}
+
+function stopQuarters(value: unknown, what: string): StopQuarters {
+  const stops = list(value, what).map((stop) => count(stop, what));
+  const [first, second, third, fourth] = stops;
+  return stops.length === 4 && first !== undefined && second !== undefined && third !== undefined && fourth !== undefined
+    ? [first, second, third, fourth]
+    : fail(what);
+}
+
+/** `insights-academy-courses.default.json`, `insights-academy-courses.empty.json`. */
+export function parseAcademyCourses(data: unknown): AcademyCoursesInsights {
+  const what = 'Academy courses insights';
+  const { fields, range, generatedAt } = section(data, 'academyCourses', ['courses', 'lessons', 'tracks', 'teachers'], what);
+
+  return {
+    range,
+    generatedAt,
+    courses: list(fields['courses'], what).map((value) => {
+      const course = record(value, ['title', 'track', 'started', 'completed', 'completionRate'], what);
+      return {
+        title: text(course['title'], what),
+        track: nullable(course['track'], (present) => text(present, what)),
+        started: count(course['started'], what),
+        completed: count(course['completed'], what),
+        completionRate: nullable(course['completionRate'], (present) => between(present, 0, 100, what)),
+      };
+    }),
+    lessons: list(fields['lessons'], what).map((value) => {
+      const lesson = record(value, ['title', 'course', 'viewers', 'completedPercent', 'stops'], what);
+      return {
+        title: text(lesson['title'], what),
+        course: text(lesson['course'], what),
+        viewers: count(lesson['viewers'], what),
+        completedPercent: between(lesson['completedPercent'], 0, 100, what),
+        stops: stopQuarters(lesson['stops'], what),
+      };
+    }),
+    tracks: list(fields['tracks'], what).map((value) => {
+      const track = record(value, ['title', 'level', 'started', 'finished'], what);
+      return {
+        title: text(track['title'], what),
+        level: nullable(track['level'], (present) => text(present, what)),
+        started: count(track['started'], what),
+        finished: count(track['finished'], what),
+      };
+    }),
+    teachers: list(fields['teachers'], what).map((value) => {
+      const teacher = record(value, ['nickname', 'lessons'], what);
+      return { nickname: nickname(teacher['nickname'], what), lessons: count(teacher['lessons'], what) };
     }),
   };
 }

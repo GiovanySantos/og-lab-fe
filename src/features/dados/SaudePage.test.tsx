@@ -31,7 +31,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
   await within(tile('Imagens')).findByText('Armazenado');
   await within(tile('Canais e aulas ao vivo')).findByText('Faixa grátis do mês');
-  await within(tile('Academia ao vivo')).findByText('Pessoas-hora do mês');
+  await within(tile('Academia')).findByText('Pessoas-hora do mês');
   return { ...rendered, user };
 }
 
@@ -47,7 +47,7 @@ describe('/dados/saude', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Sinais vitais',
       'Tráfego',
-      'Academia ao vivo',
+      'Academia',
       'Rotas',
       'Disponibilidade',
       'Erros',
@@ -138,7 +138,7 @@ describe('/dados/saude', () => {
     expect(within(voice).queryByText(/Custo no mês/)).not.toBeInTheDocument();
     expect(within(voice).getByText('A faixa grátis volta a zero em 31/12/2026 21:00.')).toBeInTheDocument();
 
-    const live = tile('Academia ao vivo');
+    const live = tile('Academia');
     expect(live).toHaveClass('bg-forest-green');
     expect(within(live).getByRole('img', { name: 'Pessoas-hora do mês: Produção: 410,5 usadas e 120 agendadas, de 720 pessoas-hora' })).toBeInTheDocument();
     expect(within(live).getByText('530,5 de 720 (73,68 %)')).toBeInTheDocument();
@@ -150,10 +150,15 @@ describe('/dados/saude', () => {
     expect(within(live).getByText('GB por pessoa-hora:').parentElement).toHaveTextContent('GB por pessoa-hora: medido 1,08, estimativa 1,1');
     expect(within(live).getByText('Realtime da Academia: 455 GB no mês, nos dois ambientes.')).toBeInTheDocument();
     expect(within(live).queryByText(/teto/)).not.toBeInTheDocument();
+    expect(within(live).getByText('Vídeos das aulas gravadas')).toBeInTheDocument();
+    expect(within(live).getByText('2,5 GB de 6 GB (41,67 %)')).toBeInTheDocument();
+    expect(within(live).getByRole('img', { name: 'Espaço dos vídeos: Produção: 2,5 GB usados de 6 GB' })).toBeInTheDocument();
+    expect(within(live).getByText('4,6 h de aula guardadas')).toBeInTheDocument();
+    expect(within(live).getByText('19 vídeos')).toBeInTheDocument();
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
   });
 
-  it('turns «Academia ao vivo» gold from 80 % of the cap, used and scheduled together', async () => {
+  it('turns «Academia» gold from 80 % of the cap, used and scheduled together', async () => {
     const academy = academyDefault.body.academy;
     server.use(
       http.get('/admin/data/health/academy', () =>
@@ -162,7 +167,7 @@ describe('/dados/saude', () => {
     );
     await openHealth();
 
-    const tileAcademy = tile('Academia ao vivo');
+    const tileAcademy = tile('Academia');
     expect(tileAcademy).toHaveClass('bg-tile-gold');
     expect(within(tileAcademy).getByText('Perto do teto do mês.')).toBeInTheDocument();
     expect(tileAcademy.querySelector('[data-cap-mark]')).toBeNull();
@@ -177,11 +182,33 @@ describe('/dados/saude', () => {
     );
     await openHealth();
 
-    const tileAcademy = tile('Academia ao vivo');
+    const tileAcademy = tile('Academia');
     expect(tileAcademy).toHaveClass('bg-tile-gold');
     expect(within(tileAcademy).getByText('800 de 720 pessoas-hora: 80 acima do teto do mês.')).toBeInTheDocument();
     expect(within(tileAcademy).getByText('Passou do teto: uma aula nova só entra com a liberação de um superadmin.')).toBeInTheDocument();
     expect(tileAcademy.querySelector('[data-cap-mark]')).toHaveStyle({ left: '90%' });
+  });
+
+  it('turns «Academia» gold from 80 % of the videos’ ceiling, and says when it is full', async () => {
+    const academy = academyDefault.body.academy;
+    const video = (usedBytes: number, readyVideos: number) =>
+      HttpResponse.json({ academy: { ...academy, video: { ...academy.video, usedBytes, readyVideos } } });
+    server.use(http.get('/admin/data/health/academy', () => video(5_200_000_000, 1)));
+    const { user } = await openHealth();
+
+    let tileAcademy = tile('Academia');
+    expect(tileAcademy).toHaveClass('bg-tile-gold');
+    expect(within(tileAcademy).getByText('Perto do teto dos vídeos.')).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('1 vídeo')).toBeInTheDocument();
+    expect(within(tileAcademy).queryByText('Perto do teto do mês.')).not.toBeInTheDocument();
+
+    server.use(http.get('/admin/data/health/academy', () => video(academy.video.ceilingBytes, 20)));
+    await user.click(screen.getByRole('button', { name: 'Atualizar' }));
+    tileAcademy = tile('Academia');
+    expect(
+      await within(tileAcademy).findByText('Espaço dos vídeos cheio: um vídeo novo só entra quando houver espaço.'),
+    ).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('6 GB de 6 GB (100,0 %)')).toBeInTheDocument();
   });
 
   it('turns «Canais e aulas ao vivo» gold, with the cost, when both apps together pass the free tier', async () => {
@@ -294,7 +321,7 @@ describe('/dados/saude', () => {
     const academy = recordRequests('/admin/data/health/academy');
     renderRoute('/dados/saude?ambiente=beta', { session: 'admin' });
 
-    const tileAcademy = await screen.findByRole('region', { name: 'Academia ao vivo' });
+    const tileAcademy = await screen.findByRole('region', { name: 'Academia' });
     await within(tileAcademy).findByText('Pessoas-hora do mês');
     expect(new URL(academy[0]?.url ?? '').search).toBe('?env=beta');
     expect(tileAcademy).toHaveClass('bg-forest-green');
@@ -303,6 +330,9 @@ describe('/dados/saude', () => {
       'GB por pessoa-hora: sem medição ainda, estimativa 1,1',
     );
     expect(within(tileAcademy).getByText('Realtime da Academia ainda não configurado.')).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('0 B de 300 MB (0,0 %)')).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('0 h de aula guardadas')).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('0 vídeos')).toBeInTheDocument();
   });
 
   it('turns the images tile gold and says the removal stopped when files wait past their time', async () => {

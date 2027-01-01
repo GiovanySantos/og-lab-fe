@@ -13,6 +13,7 @@ import {
   formatShare,
   fullSeries,
   readEnvironment,
+  videoSpaceSentence,
   readRange,
   targetLabel,
 } from './dataFormat';
@@ -80,5 +81,13 @@ describe('the data screen’s formats', () => {
     expect(formatMonth('2026-12')).toBe('dezembro de 2026');
     expect(formatMonth('2027-01')).toBe('janeiro de 2027');
     expect(formatMonth('2027-13')).toBe('2027-13');
+  });
+
+  it('says when the lesson videos are near or at their ceiling', () => {
+    const space = (usedBytes: number, ceilingBytes = 1000) => ({ usedBytes, ceilingBytes, storedHours: 0, readyVideos: 0 });
+    expect(videoSpaceSentence(space(799))).toBeNull();
+    expect(videoSpaceSentence(space(800))).toBe('Perto do teto dos vídeos.');
+    expect(videoSpaceSentence(space(1000))).toBe('Espaço dos vídeos cheio: um vídeo novo só entra quando houver espaço.');
+    expect(videoSpaceSentence(space(0, 0))).toBe('Espaço dos vídeos cheio: um vídeo novo só entra quando houver espaço.');
   });
 });

@@ -661,6 +661,18 @@ export interface AcademyUsage {
   readonly gbPerPersonHour: number | null;
   /** The plan's estimate (1.1) to compare the measure with. */
   readonly estimatedGbPerPersonHour: number;
+  readonly video: AcademyVideoSpace;
+}
+
+/** The recorded lesson videos' space in the environment's R2 (`contracts/academy/v1/`). */
+export interface AcademyVideoSpace {
+  /** What the videos uploading, checking and ready take; a video being sent counts its reserved size. */
+  readonly usedBytes: number;
+  /** The ceiling in force: 6 GiB in prod, 300 MiB in beta, or a smaller one stored in the database. */
+  readonly ceilingBytes: number;
+  /** The ready videos' length in hours, one decimal. */
+  readonly storedHours: number;
+  readonly readyVideos: number;
 }
 
 const academyUsageKeys = [
@@ -671,6 +683,7 @@ const academyUsageKeys = [
   'egressBytes',
   'gbPerPersonHour',
   'estimatedGbPerPersonHour',
+  'video',
 ] as const;
 
 const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
@@ -680,6 +693,7 @@ export function parseAcademyUsage(data: unknown): AcademyUsage {
   const what = 'Academy usage';
   const fields = record(record(data, ['academy'], 'An academy usage body')['academy'], academyUsageKeys, what);
   const hours = record(fields['personHours'], ['used', 'scheduled', 'free', 'cap'], 'Academy person-hours');
+  const video = record(fields['video'], ['usedBytes', 'ceilingBytes', 'storedHours', 'readyVideos'], 'Academy video space');
   const month = text(fields['month'], what);
   const optional = (value: unknown) => (value === null ? null : count(value, what));
   return {
@@ -695,6 +709,12 @@ export function parseAcademyUsage(data: unknown): AcademyUsage {
     egressBytes: optional(fields['egressBytes']),
     gbPerPersonHour: optional(fields['gbPerPersonHour']),
     estimatedGbPerPersonHour: count(fields['estimatedGbPerPersonHour'], what),
+    video: {
+      usedBytes: count(video['usedBytes'], 'Academy video space'),
+      ceilingBytes: count(video['ceilingBytes'], 'Academy video space'),
+      storedHours: count(video['storedHours'], 'Academy video space'),
+      readyVideos: count(video['readyVideos'], 'Academy video space'),
+    },
   };
 }
 
@@ -709,4 +729,9 @@ export function committedPersonHours(usage: AcademyUsage): number {
  */
 export function academyNeedsAttention(usage: AcademyUsage): boolean {
   return committedPersonHours(usage) >= usage.personHours.cap * allowanceWarningShare;
+}
+
+/** Gold from 80% of the lesson videos' ceiling, which also holds once they fill it (data v1, `academy.video`). */
+export function academyVideoNeedsAttention(video: AcademyVideoSpace): boolean {
+  return video.usedBytes >= video.ceilingBytes * allowanceWarningShare;
 }

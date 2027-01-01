@@ -120,3 +120,11 @@ export function periodDays(generatedAt: string, range: InsightRange): readonly s
 export function dayLabel(day: string): string {
   return `${day.slice(8, 10)}/${day.slice(5, 7)}`;
 }
+
+/** «35 %», a whole percent as the server sends it. */
+export function formatPercent(value: number): string {
+  return `${formatCount(value)} %`;
+}
+
+/** The quarters of a lesson's video, by the furthest point reached, in the order `stops` lists them. */
+export const stopQuarterLabels: readonly string[] = ['antes de 25 %', 'de 25 a 50 %', 'de 50 a 75 %', 'com 75 % ou mais'];
