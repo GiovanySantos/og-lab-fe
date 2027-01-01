@@ -283,22 +283,20 @@ describe('the Academia screens beyond the entrance', () => {
 });
 
 describe('«Gestão › Academia»', () => {
-  it('shows an admin the four tiles, all but the month\'s live hours filled', async () => {
+  it('shows an admin the four tiles, none under construction', async () => {
     renderAcademiaRoute('/gestao/academia', { session: 'admin' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Gestão › Academia' })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-        'Aulas ao vivo no mês',
+        'Uso da Academia',
         'Agenda ao vivo',
         'Pedidos de vídeo',
         'Trilhas e cursos',
       ]);
     });
-    // Only the month's live hours wait for the usage pull request; the agenda and the recorded courses' tiles are in.
-    expect(screen.getAllByText('Em construção.')).toHaveLength(1);
-    expect(within(screen.getByRole('region', { name: 'Aulas ao vivo no mês' })).getByText('Em construção.')).toBeInTheDocument();
-    expect(within(screen.getByRole('region', { name: 'Trilhas e cursos' })).queryByText('Em construção.')).not.toBeInTheDocument();
+    // Every tile is in: the usage, the live agenda and the recorded courses' two.
+    expect(screen.queryByText('Em construção.')).not.toBeInTheDocument();
   });
 
   it('is not found for a member who is not an admin', async () => {
