@@ -226,6 +226,10 @@ export function academyTeachingHandlers(scenarios: TeachingScenarios, check: Acc
       if (!Number.isInteger(part) || part < 1 || part > upload.partCount || bytes !== expected) {
         return fixtureResponse(invalidInput);
       }
+      // Part 1 holds the index the server cleans the file by: a later part waits for it (reading 13).
+      if (part > 1 && !upload.parts.has(1)) {
+        return fixtureResponse(partsMissing);
+      }
       upload.parts.add(part);
       return noContentResponse(noContent);
     }),
