@@ -3,15 +3,12 @@ import { useLocation } from 'react-router';
 
 import { ButtonLink } from '../../../components/ButtonLink';
 import { IconButton } from '../../../components/IconButton';
-import { useLiveSummary } from './api/liveApi';
-import type { LiveSummary } from './api/liveContract';
+import { useLiveSummary } from '../api/academyQueries';
+import type { LiveSummary } from '../api/liveSummaryContract';
+import { academiaPath, liveRoomPagePath } from './api/liveRoomPaths';
 import { spokenStart } from './liveFormat';
 import { LiveIcon } from './liveIcons';
 import { type LiveNotice, type NoticeMemory, advanceMemory, dismissNotice, loadMemory, saveMemory } from './liveNotices';
-import { liveRoomPath } from './liveRoomPath';
-
-/** Where «Ver na Academia» leads: the entrance, which lists the class with its «Lembrar». */
-export const academiaPath = '/academia';
 
 interface LiveReminderNoticeProps {
   /**
@@ -56,7 +53,7 @@ export function LiveReminderNotice({ enabled = true }: LiveReminderNoticeProps) 
   }, [state.memory]);
 
   const { notice } = state.memory;
-  const shown = enabled && notice !== null && !(notice.kind === 'started' && pathname === liveRoomPath(notice.classId)) ? notice : null;
+  const shown = enabled && notice !== null && !(notice.kind === 'started' && pathname === liveRoomPagePath(notice.classId)) ? notice : null;
   const dismiss = () => {
     setState((current) => ({ ...current, memory: dismissNotice(current.memory) }));
   };
@@ -84,7 +81,7 @@ export function LiveReminderNotice({ enabled = true }: LiveReminderNoticeProps) 
               {shown.kind === 'scheduled' && <> · {spokenStart(shown.startsAt)}</>}
             </p>
             <ButtonLink
-              to={shown.kind === 'started' ? liveRoomPath(shown.classId) : academiaPath}
+              to={shown.kind === 'started' ? liveRoomPagePath(shown.classId) : academiaPath}
               onClick={dismiss}
               className="self-start"
             >

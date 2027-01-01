@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { useToast } from '../../../components/toastContext';
-import { academyLiveKeys } from './api/liveApi';
+import { academyKeys } from '../api/academyQueries';
 
 export interface OptimisticToggleOptions {
   /** The state og-lab-be last answered, from the summary. */
@@ -32,7 +32,7 @@ export function useOptimisticToggle({ on, send, patch, toastOn, toastOff }: Opti
     onSuccess: (_answer, value) => {
       patch(value);
       showToast(value ? toastOn : toastOff);
-      void queryClient.invalidateQueries({ queryKey: academyLiveKeys.summary });
+      void queryClient.invalidateQueries({ queryKey: academyKeys.live() });
     },
     onError: () => {
       setChosen(null);

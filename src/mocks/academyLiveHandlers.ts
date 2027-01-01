@@ -9,8 +9,6 @@ import invalidInput from '../../contracts/academy-live/v1/invalid-input.json';
 import manageDefault from '../../contracts/academy-live/v1/manage.default.json';
 import notFound from '../../contracts/academy-live/v1/not-found.json';
 import notPending from '../../contracts/academy-live/v1/not-pending.json';
-import notifyNextSet from '../../contracts/academy-live/v1/notify-next.set.json';
-import reminderSet from '../../contracts/academy-live/v1/reminder.set.json';
 import startsInPast from '../../contracts/academy-live/v1/starts-in-past.json';
 import unavailable from '../../contracts/academy-live/v1/unavailable.json';
 import { academyLivePaths } from '../features/academia/aoVivo/api/liveApi';
@@ -20,12 +18,8 @@ import {
   isNewLiveClassBody,
   type LiveCourse,
   type LiveMonth,
-  type LiveNow,
-  type LiveSummary,
-  type LiveUpcoming,
   type ManagedLiveClass,
   type NewLiveClass,
-  upcomingMax,
 } from '../features/academia/aoVivo/api/liveContract';
 import { classPersonHours, saoPauloMonth } from '../features/academia/aoVivo/liveFormat';
 import { hasExactKeys } from '../lib/json';
@@ -61,8 +55,6 @@ const courses: readonly LiveCourse[] = manageDefault.body.courses;
 const usedByMonth: Readonly<Record<string, number>> = { [manageDefault.body.month.month]: manageDefault.body.month.used };
 
 let classes: StoredClass[] = [];
-let reminders = new Set<string>();
-let notifyNext = new Set<string>();
 let cap = manageDefault.body.month.cap;
 
 function seed(scenario: AcademyLiveScenario): StoredClass[] {
@@ -94,8 +86,6 @@ function seed(scenario: AcademyLiveScenario): StoredClass[] {
 
 export function resetMockAcademyLive(scenario: AcademyLiveScenario = 'default'): void {
   classes = seed(scenario);
-  reminders = new Set();
-  notifyNext = new Set();
   cap = manageDefault.body.month.cap;
 }
 
@@ -114,48 +104,6 @@ function liveMonth(month: string, extra = 0): LiveMonth {
   );
 
   return { month, cap, used, scheduled, free: Math.max(0, round(cap - used - scheduled)) };
-}
-
-/** Classes members see: not waiting for a release and not ended. */
-const isListed = (item: StoredClass) => item.release !== 'pending' && item.status !== 'ended';
-
-function summaryFor(account: MockAccount): LiveSummary {
-  const listed = classes.filter(isListed).sort((a, b) => Date.parse(a.startsAt) - Date.parse(b.startsAt));
-  const open = listed.find((item) => item.status === 'open');
-  const now: LiveNow | null =
-    open === undefined
-      ? null
-      : {
-          id: open.id,
-          title: open.title,
-          teacher: open.host,
-          courseId: open.course?.id ?? null,
-          startedAt: open.startsAt,
-          endsAt: new Date(Date.parse(open.startsAt) + open.durationMinutes * 60_000).toISOString(),
-          people: 18,
-          capacity: open.capacity,
-          sample: [open.host, { nickname: 'joao' }, { nickname: 'mari' }, { nickname: 'zeca' }],
-        };
-  const upcoming: LiveUpcoming[] = listed
-    .filter((item) => item.status === 'scheduled')
-    .slice(0, upcomingMax)
-    .map((item) => ({
-      id: item.id,
-      title: item.title,
-      teacher: item.host,
-      courseId: item.course?.id ?? null,
-      startsAt: item.startsAt,
-      durationMinutes: item.durationMinutes,
-      capacity: item.capacity,
-      reminded: reminders.has(`${account.id}:${item.id}`),
-    }));
-
-  return {
-    now,
-    upcoming,
-    notifyNext: notifyNext.has(account.id),
-    canSchedule: decide(account.id, 'academia', 'create-content').allowed,
-  };
 }
 
 function isOwn(account: MockAccount, item: StoredClass): boolean {
@@ -220,14 +168,15 @@ async function readJson(request: Request): Promise<unknown> {
 }
 
 /**
- * The live-class routes of `contracts/academy-live/v1/` but the ticket and the socket (the room's
- * own mocks), behind the member checks, with an in-memory agenda: reminders, «Me avise da
- * próxima» (turned off for everyone when a class is scheduled or released), scheduling with the
- * monthly cap, cancelling, releasing and the cap. No `delay()`.
+ * The scheduling routes of `contracts/academy-live/v1/`, behind the member and `create-content`
+ * checks, with an in-memory agenda: the management list, the preview, scheduling with the monthly
+ * cap, cancelling, releasing and the cap. The summary (`GET /academy/live`), the reminders and
+ * «Me avise da próxima» are `academyHandlers`' `live` scenario; the ticket and the socket are the
+ * room's own mocks. No `delay()`.
  */
 export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLiveScenario; readonly session?: SessionScenario }) {
-  /** The reader, if the scenario answers and they may `action` on `academia`; else the answer to send. */
-  const reader = async (request: Request, action: 'view' | 'create-content' = 'view'): Promise<Response | MockAccount> => {
+  /** The reader, if the scenario answers and they may create content on `academia`; else the answer to send. */
+  const reader = async (request: Request): Promise<Response | MockAccount> => {
     const refused = await refuseRequest(request, scenarios.session === 'expired', mockAccessCheck);
 
     if (refused !== null) {
@@ -242,65 +191,12 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
     if (scenarios.academyLive === 'error') {
       return fixtureResponse(unavailable);
     }
-    return decide(account.id, 'academia', action).allowed ? account : fixtureResponse(forbidden);
-  };
-
-  const listedClass = (classId: unknown): Response | StoredClass => {
-    if (!isLiveClassId(classId)) {
-      return fixtureResponse(invalidInput);
-    }
-
-    const found = classes.find((item) => item.id === classId && isListed(item));
-
-    return found ?? fixtureResponse(notFound);
-  };
-
-  const toggleReminder = (on: boolean) => async ({ request, params }: { readonly request: Request; readonly params: Record<string, string | readonly string[] | undefined> }) => {
-    const account = await reader(request);
-
-    if (account instanceof Response) {
-      return account;
-    }
-
-    const found = listedClass(params['classId']);
-
-    if (found instanceof Response) {
-      return found;
-    }
-    if (on) {
-      reminders.add(`${account.id}:${found.id}`);
-    } else {
-      reminders.delete(`${account.id}:${found.id}`);
-    }
-    return fixtureResponse(reminderSet);
-  };
-
-  const toggleNotifyNext = (on: boolean) => async ({ request }: { readonly request: Request }) => {
-    const account = await reader(request);
-
-    if (account instanceof Response) {
-      return account;
-    }
-    if (on) {
-      notifyNext.add(account.id);
-    } else {
-      notifyNext.delete(account.id);
-    }
-    return fixtureResponse(notifyNextSet);
+    return decide(account.id, 'academia', 'create-content').allowed ? account : fixtureResponse(forbidden);
   };
 
   return [
-    http.get(academyLivePaths.summary, async ({ request }) => {
-      const account = await reader(request);
-
-      return account instanceof Response ? account : HttpResponse.json(summaryFor(account), { headers: noStore });
-    }),
-    http.put(academyLivePaths.notifyNext, toggleNotifyNext(true)),
-    http.delete(academyLivePaths.notifyNext, toggleNotifyNext(false)),
-    http.put('/academy/live/:classId/reminder', toggleReminder(true)),
-    http.delete('/academy/live/:classId/reminder', toggleReminder(false)),
     http.get('/academy/manage/live', async ({ request }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;
@@ -328,7 +224,7 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
       );
     }),
     http.post(academyLivePaths.preview, async ({ request }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;
@@ -349,7 +245,7 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
       );
     }),
     http.post(academyLivePaths.create, async ({ request }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;
@@ -379,13 +275,10 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
       };
 
       classes.push(stored);
-      if (fits) {
-        notifyNext.clear();
-      }
       return HttpResponse.json({ class: managedOf(account, stored), month: liveMonth(before.month) }, { status: 201, headers: noStore });
     }),
     http.delete('/academy/live/:classId', async ({ request, params }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;
@@ -403,7 +296,7 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
       return fixtureResponse(classCancelled);
     }),
     http.post('/academy/live/:classId/release', async ({ request, params }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;
@@ -428,11 +321,10 @@ export function academyLiveHandlers(scenarios: { readonly academyLive: AcademyLi
       const released: StoredClass = { ...found, release: 'released' };
 
       classes[index] = released;
-      notifyNext.clear();
       return HttpResponse.json({ class: managedOf(account, released), month: liveMonth(monthOfClass(released)) }, { headers: noStore });
     }),
     http.put(academyLivePaths.cap, async ({ request }) => {
-      const account = await reader(request, 'create-content');
+      const account = await reader(request);
 
       if (account instanceof Response) {
         return account;

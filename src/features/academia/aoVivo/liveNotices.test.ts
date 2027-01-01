@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
 
-import type { LiveNow, LiveSummary, LiveUpcoming } from './api/liveContract';
+import type { LiveNow, LiveSummary, UpcomingClass } from '../api/liveSummaryContract';
 import { advanceMemory, dismissNotice, emptyMemory, loadMemory, noticeStorageKey, saveMemory } from './liveNotices';
 
-const upcoming = (id: string, reminded = false): LiveUpcoming => ({
+const upcoming = (id: string, reminded = false): UpcomingClass => ({
   id,
   title: `Aula ${id}`,
   teacher: { nickname: 'prof_ana' },
-  courseId: null,
   startsAt: '2027-01-10T18:00:00Z',
   durationMinutes: 60,
   capacity: 30,
@@ -18,7 +17,6 @@ const open = (id: string): LiveNow => ({
   id,
   title: `Aula ${id}`,
   teacher: { nickname: 'prof_ana' },
-  courseId: null,
   startedAt: '2027-01-10T18:00:00Z',
   endsAt: '2027-01-10T19:00:00Z',
   people: 3,
@@ -26,7 +24,7 @@ const open = (id: string): LiveNow => ({
   sample: [],
 });
 
-const summary = (now: LiveNow | null, list: readonly LiveUpcoming[], notifyNext = false): LiveSummary => ({
+const summary = (now: LiveNow | null, list: readonly UpcomingClass[], notifyNext = false): LiveSummary => ({
   now,
   upcoming: list,
   notifyNext,
@@ -91,15 +89,22 @@ describe('the memory of the live notice', () => {
       setItem: (key: string, value: string) => {
         store.set(key, value);
       },
+      removeItem: (key: string) => {
+        store.delete(key);
+      },
     };
     const started = advanceMemory(advanceMemory(emptyMemory, summary(null, [upcoming(a, true)])), summary(open(a), []));
     const scheduled = advanceMemory(advanceMemory(emptyMemory, summary(null, [], true)), summary(null, [upcoming(b)]));
 
     expect(loadMemory(storage)).toEqual(emptyMemory);
+    saveMemory(advanceMemory(emptyMemory, summary(null, [upcoming(b)])), storage);
+    expect(store.size).toBe(0);
     saveMemory(started, storage);
     expect(loadMemory(storage)).toEqual(started);
     saveMemory(scheduled, storage);
     expect(loadMemory(storage)).toEqual(scheduled);
+    saveMemory(emptyMemory, storage);
+    expect(store.size).toBe(0);
 
     for (const text of ['{', '7', JSON.stringify({ reminded: 3, known: 'x', notice: { kind: 'started', classId: a, title: 't', reason: 'x' } })]) {
       store.set(noticeStorageKey, text);
@@ -121,11 +126,15 @@ describe('the memory of the live notice', () => {
       setItem: () => {
         throw new Error('denied');
       },
+      removeItem: () => {
+        throw new Error('denied');
+      },
     };
 
     expect(loadMemory(refusing)).toEqual(emptyMemory);
     expect(() => {
       saveMemory(emptyMemory, refusing);
+      saveMemory({ ...emptyMemory, notifyNext: true }, refusing);
     }).not.toThrow();
   });
 

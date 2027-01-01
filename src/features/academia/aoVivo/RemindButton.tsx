@@ -9,8 +9,8 @@ interface RemindButtonProps {
   readonly classId: string;
   /** The class's `reminded` in `GET /academy/live`. */
   readonly reminded: boolean;
-  /** The class's title, read after «Lembrar» by screen readers, since a list holds many. */
-  readonly title: string;
+  /** The id of the class's title, which describes the button, since a list holds many. */
+  readonly describedBy?: string | undefined;
   /** Placement only, such as `w-full` on a phone. */
   readonly className?: string;
 }
@@ -21,7 +21,7 @@ interface RemindButtonProps {
  * push). It turns at once and turns back if og-lab-be refuses; pressed again, it turns the
  * reminder off. Its name changes with its state, so it carries no `aria-pressed`.
  */
-export function RemindButton({ classId, reminded, title, className = '' }: RemindButtonProps) {
+export function RemindButton({ classId, reminded, describedBy, className = '' }: RemindButtonProps) {
   const queryClient = useQueryClient();
   const toggle = useOptimisticToggle({
     on: reminded,
@@ -37,12 +37,9 @@ export function RemindButton({ classId, reminded, title, className = '' }: Remin
   });
 
   return (
-    <Button variant="secondary" onClick={toggle.toggle} className={`gap-2 ${className}`}>
+    <Button variant="secondary" aria-describedby={describedBy} onClick={toggle.toggle} className={`gap-2 ${className}`}>
       <LiveIcon name={toggle.shown ? 'bell-on' : 'bell'} />
-      <span>
-        {toggle.shown ? 'Lembrete ativo' : 'Lembrar'}
-        <span className="sr-only">: {title}</span>
-      </span>
+      {toggle.shown ? 'Lembrete ativo' : 'Lembrar'}
     </Button>
   );
 }

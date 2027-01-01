@@ -2,8 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
+import { noticeStorageKey } from '../features/academia/aoVivo/liveNotices';
 import { connectSession } from '../lib/session';
 import { resetMockAccess } from '../mocks/accessStore';
+import { resetMockLiveSummary } from '../mocks/academyHandlers';
 import { resetMockAcademyLive } from '../mocks/academyLiveHandlers';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockCommunity } from '../mocks/communityHandlers';
@@ -57,6 +59,9 @@ afterEach(async () => {
   resetMockSecondFactor();
   resetMockAccess();
   resetMockAcademyLive();
+  resetMockLiveSummary();
+  // The live-class notice's memory, which the academia shell keeps between reads.
+  localStorage.removeItem(noticeStorageKey);
   resetMockProfiles();
   resetMockMedia();
   resetMockHome();

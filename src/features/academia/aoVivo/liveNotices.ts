@@ -1,4 +1,4 @@
-import type { LiveSummary } from './api/liveContract';
+import type { LiveSummary } from '../api/liveSummaryContract';
 
 /*
  * What the in-app notice of the live classes remembers between reads of `GET /academy/live`
@@ -70,10 +70,23 @@ export function loadMemory(storage?: Pick<Storage, 'getItem'>): NoticeMemory {
   }
 }
 
-/** Keeps the memory on this device; a browser that refuses storage keeps it for this page only. */
-export function saveMemory(memory: NoticeMemory, storage?: Pick<Storage, 'setItem'>): void {
+/**
+ * Keeps the memory on this device; a browser that refuses storage keeps it for this page only.
+ * With nothing to remember (no reminded or closed class, «Me avise da próxima» off, no notice)
+ * it writes nothing and takes away what was kept: the classes seen matter only while «Me avise
+ * da próxima» is on.
+ */
+export function saveMemory(memory: NoticeMemory, storage?: Pick<Storage, 'setItem' | 'removeItem'>): void {
+  const empty = memory.reminded.length === 0 && memory.dismissed.length === 0 && !memory.notifyNext && memory.notice === null;
+
   try {
-    (storage ?? localStorage).setItem(noticeStorageKey, JSON.stringify(memory));
+    const target = storage ?? localStorage;
+
+    if (empty) {
+      target.removeItem(noticeStorageKey);
+    } else {
+      target.setItem(noticeStorageKey, JSON.stringify(memory));
+    }
   } catch {
     // Private mode or a full storage: the notice still works until the page is closed.
   }

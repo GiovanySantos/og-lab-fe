@@ -6,8 +6,8 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { recordRequests } from '../../../test/authMocks';
 import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
-import { academyLiveKeys } from './api/liveApi';
-import type { LiveSummary } from './api/liveContract';
+import { academyKeys } from '../api/academyQueries';
+import type { LiveSummary } from '../api/liveSummaryContract';
 import { LiveReminderNotice } from './LiveReminderNotice';
 import { noticeStorageKey } from './liveNotices';
 
@@ -20,7 +20,6 @@ const waiting: LiveSummary = {
       id: classId,
       title: 'Plantão de dúvidas: Floração',
       teacher: { nickname: 'prof_ana' },
-      courseId: null,
       startsAt: '2027-01-08T22:00:00Z',
       durationMinutes: 90,
       capacity: 30,
@@ -37,7 +36,6 @@ const opened: LiveSummary = {
     id: classId,
     title: 'Plantão de dúvidas: Floração',
     teacher: { nickname: 'prof_ana' },
-    courseId: null,
     startedAt: '2027-01-08T22:00:00Z',
     endsAt: '2027-01-08T23:30:00Z',
     people: 4,
@@ -48,6 +46,15 @@ const opened: LiveSummary = {
 };
 
 let answer: LiveSummary = waiting;
+
+/** The summary as og-lab-be sends it: each class with its course id, which the app does not keep. */
+function onTheWire(summary: LiveSummary) {
+  return {
+    ...summary,
+    now: summary.now === null ? null : { ...summary.now, courseId: null },
+    upcoming: summary.upcoming.map((item) => ({ ...item, courseId: null })),
+  };
+}
 
 const routeTable = (enabled = true) => [
   {
@@ -64,13 +71,13 @@ const routeTable = (enabled = true) => [
 beforeEach(() => {
   localStorage.removeItem(noticeStorageKey);
   answer = waiting;
-  server.use(http.get('/academy/live', () => HttpResponse.json(answer, { headers: { 'Cache-Control': 'no-store' } })));
+  server.use(http.get('/academy/live', () => HttpResponse.json(onTheWire(answer), { headers: { 'Cache-Control': 'no-store' } })));
 });
 
 async function readAgain(queryClient: ReturnType<typeof renderRoute>['queryClient'], next: LiveSummary) {
   answer = next;
   await act(async () => {
-    await queryClient.refetchQueries({ queryKey: academyLiveKeys.summary });
+    await queryClient.refetchQueries({ queryKey: academyKeys.live() });
   });
 }
 
@@ -80,7 +87,7 @@ describe('LiveReminderNotice', () => {
     const { queryClient, router } = renderRoute('/', { routeTable: routeTable() });
 
     await waitFor(() => {
-      expect(queryClient.getQueryData(academyLiveKeys.summary)).toEqual(waiting);
+      expect(queryClient.getQueryData(academyKeys.live())).toEqual(waiting);
     });
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
     await readAgain(queryClient, opened);
@@ -99,7 +106,7 @@ describe('LiveReminderNotice', () => {
     const { queryClient } = renderRoute('/', { routeTable: routeTable() });
 
     await waitFor(() => {
-      expect(queryClient.getQueryData(academyLiveKeys.summary)).toEqual(waiting);
+      expect(queryClient.getQueryData(academyKeys.live())).toEqual(waiting);
     });
     await readAgain(queryClient, opened);
     await user.click(await screen.findByRole('button', { name: 'Fechar aviso' }));
@@ -127,7 +134,7 @@ describe('LiveReminderNotice', () => {
     const { queryClient } = renderRoute('/', { routeTable: routeTable() });
 
     await waitFor(() => {
-      expect(queryClient.getQueryData(academyLiveKeys.summary)).toHaveProperty('notifyNext', true);
+      expect(queryClient.getQueryData(academyKeys.live())).toHaveProperty('notifyNext', true);
     });
     await readAgain(queryClient, { ...waiting, upcoming: waiting.upcoming.map((item) => ({ ...item, reminded: false })) });
 
@@ -142,7 +149,7 @@ describe('LiveReminderNotice', () => {
     const { queryClient } = renderRoute('/', { routeTable: routeTable() });
 
     await waitFor(() => {
-      expect(queryClient.getQueryData(academyLiveKeys.summary)).toHaveProperty('notifyNext', true);
+      expect(queryClient.getQueryData(academyKeys.live())).toHaveProperty('notifyNext', true);
     });
     await readAgain(queryClient, opened);
     expect(await screen.findByRole('region', { name: 'Uma aula ao vivo começou' })).toBeInTheDocument();

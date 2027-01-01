@@ -1,26 +1,28 @@
 import { type QueryClient, keepPreviousData, useQuery } from '@tanstack/react-query';
 
 import { requestJson } from '../../../../lib/http';
+import { academyKeys } from '../../api/academyQueries';
+import type { LiveSummary } from '../../api/liveSummaryContract';
 import {
   capBody,
   type LiveClassWithMonth,
   type LiveManage,
   type LiveMonth,
   type LivePreview,
-  type LiveSummary,
   type NewLiveClass,
   newLiveClassBody,
   parseCapBody,
   parseClassWithMonthBody,
-  parseLiveSummary,
   parseManageBody,
   parseNoContent,
   parsePreviewBody,
 } from './liveContract';
 
-/** The backend's live-class routes (`contracts/academy-live/v1/`), on the app's own origin. */
+/**
+ * The backend's live-class routes (`contracts/academy-live/v1/`), on the app's own origin: all
+ * but `GET /academy/live` (`academyPaths.live`) and the room's (`liveRoomPaths.ts`).
+ */
 export const academyLivePaths = {
-  summary: '/academy/live',
   create: '/academy/live',
   preview: '/academy/live/preview',
   notifyNext: '/academy/live/notify-next',
@@ -33,26 +35,16 @@ export const academyLivePaths = {
 
 export const academyLiveKeys = {
   all: ['academy-live'] as const,
-  summary: ['academy-live', 'summary'] as const,
   manageAll: ['academy-live', 'manage'] as const,
   /** `null`: the server's current month. */
   manage: (month: string | null) => ['academy-live', 'manage', month] as const,
   preview: (entry: NewLiveClass) => ['academy-live', 'preview', newLiveClassBody(entry)] as const,
 };
 
-/**
- * The summary is kept 60 seconds, the app's habit for a read shared by several screens, and read
- * again every 3 minutes while the tab is visible: the in-app reminders (contract, readings
- * chosen 8) need no faster beat, and a hidden tab asks nothing.
- */
-export const summaryStaleMs = 60_000;
-export const summaryRefreshMs = 3 * 60_000;
-
 /** Writes are never cancelled from the screen: once sent, their answer always lands. */
 const writeSignal = () => new AbortController().signal;
 
 export const academyLiveApi = {
-  summary: (signal: AbortSignal): Promise<LiveSummary> => requestJson('GET', academyLivePaths.summary, { parse: parseLiveSummary, signal }),
   setReminder: (classId: string, on: boolean): Promise<null> =>
     requestJson(on ? 'PUT' : 'DELETE', academyLivePaths.reminder(classId), { parse: parseNoContent, signal: writeSignal() }),
   setNotifyNext: (on: boolean): Promise<null> =>
@@ -70,18 +62,6 @@ export const academyLiveApi = {
   setCap: (personHours: number): Promise<LiveMonth> =>
     requestJson('PUT', academyLivePaths.cap, { body: capBody(personHours), parse: parseCapBody, signal: writeSignal() }),
 };
-
-/** `GET /academy/live`, shared by the entrance and the in-app notice; asked only while `enabled`. */
-export function useLiveSummary(enabled = true) {
-  return useQuery({
-    queryKey: academyLiveKeys.summary,
-    enabled,
-    queryFn: ({ signal }) => academyLiveApi.summary(signal),
-    staleTime: summaryStaleMs,
-    refetchInterval: summaryRefreshMs,
-    refetchIntervalInBackground: false,
-  });
-}
 
 /** `GET /academy/manage/live` for `month`, or the current one with `null`. */
 export function useLiveManage(month: string | null) {
@@ -106,10 +86,10 @@ export function useLivePreview(entry: NewLiveClass, enabled: boolean) {
 /** After a class is scheduled, cancelled or released, or the cap changes: the agenda, the months and the summary read again. */
 export function refreshLiveClasses(queryClient: QueryClient): void {
   void queryClient.invalidateQueries({ queryKey: academyLiveKeys.manageAll });
-  void queryClient.invalidateQueries({ queryKey: academyLiveKeys.summary });
+  void queryClient.invalidateQueries({ queryKey: academyKeys.live() });
 }
 
 /** The summary in the cache with `change` applied, for an optimistic write; nothing while there is none. */
 export function patchSummary(queryClient: QueryClient, change: (summary: LiveSummary) => LiveSummary): void {
-  queryClient.setQueryData<LiveSummary>(academyLiveKeys.summary, (summary) => (summary === undefined ? undefined : change(summary)));
+  queryClient.setQueryData<LiveSummary>(academyKeys.live(), (summary) => (summary === undefined ? undefined : change(summary)));
 }

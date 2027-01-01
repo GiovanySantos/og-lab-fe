@@ -1,0 +1,13 @@
+{
+  "endpoint": "GET /academy/tracks",
+  "status": 200,
+  "body": {
+    "level": {
+      "id": "novato",
+      "name": "Novato",
+      "xp": 0
+    },
+    "continue": null,
+    "tracks": []
+  }
+}

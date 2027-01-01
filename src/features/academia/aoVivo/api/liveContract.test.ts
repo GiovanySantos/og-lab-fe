@@ -37,7 +37,6 @@ import {
   newLiveClassBody,
   parseCapBody,
   parseClassWithMonthBody,
-  parseLiveSummary,
   parseManageBody,
   parseManagedClass,
   parseMonth,
@@ -52,72 +51,7 @@ if (firstClass === undefined) {
   throw new Error('manage.default.json lists no class');
 }
 
-/**
- * The summary of the Academia contract's section 4.2. Its fixtures (`live.*.json`) are thread
- * A's to write; until they land, these bodies keep the shape of the section's example, with
- * the class ids of this contract.
- */
-const summaryNow = {
-  now: {
-    id: 'lc-3f9a1c2b7d4e',
-    title: 'Plantão de dúvidas: Floração',
-    teacher: { nickname: 'prof_ana' },
-    courseId: '6f1c2d3e-4a5b-4c6d-8e7f-0a1b2c3d4e5f',
-    startedAt: '2027-01-08T22:00:00Z',
-    endsAt: '2027-01-08T23:30:00Z',
-    people: 18,
-    capacity: 50,
-    sample: [{ nickname: 'prof_ana' }, { nickname: 'joao' }],
-  },
-  upcoming: [
-    {
-      id: 'lc-8b2e6f0a1c93',
-      title: 'Secagem e cura sem mofo',
-      teacher: { nickname: 'mestre_leo' },
-      courseId: null,
-      startsAt: '2027-01-10T18:00:00Z',
-      durationMinutes: 120,
-      capacity: 50,
-      reminded: false,
-    },
-  ],
-  notifyNext: false,
-  canSchedule: false,
-};
-const summaryEmpty = { now: null, upcoming: [], notifyNext: true, canSchedule: true };
-const [upcomingClass] = summaryNow.upcoming;
-
 describe('the academy live contract', () => {
-  it('reads the summary of section 4.2 in its three states', () => {
-    expect(parseLiveSummary(summaryNow)).toEqual(summaryNow);
-    expect(parseLiveSummary({ ...summaryNow, now: null })).toEqual({ ...summaryNow, now: null });
-    expect(parseLiveSummary(summaryEmpty)).toEqual(summaryEmpty);
-  });
-
-  it.each([
-    ['a summary with another key', { ...summaryEmpty, more: 1 }],
-    ['an upcoming that is not a list', { ...summaryEmpty, upcoming: {} }],
-    ['eleven upcoming classes', { ...summaryEmpty, upcoming: Array.from({ length: 11 }, () => upcomingClass) }],
-    ['a notifyNext that is not boolean', { ...summaryEmpty, notifyNext: 'yes' }],
-    ['a now with a missing key', { ...summaryNow, now: { id: summaryNow.now.id } }],
-    ['a now with an undefined sample', { ...summaryNow, now: { ...summaryNow.now, sample: undefined } }],
-    ['a now with a bad id', { ...summaryNow, now: { ...summaryNow.now, id: 'lc-floracao' } }],
-    ['a now with a bad instant', { ...summaryNow, now: { ...summaryNow.now, startedAt: 'logo' } }],
-    ['a now over 50 people', { ...summaryNow, now: { ...summaryNow.now, capacity: 51 } }],
-    ['a now with five in the sample', { ...summaryNow, now: { ...summaryNow.now, sample: Array.from({ length: 5 }, () => ({ nickname: 'a' })) } }],
-    ['a now whose sample is not a list', { ...summaryNow, now: { ...summaryNow.now, sample: {} } }],
-    ['a now with a nameless teacher', { ...summaryNow, now: { ...summaryNow.now, teacher: { nickname: '' } } }],
-    ['a now with an empty course id', { ...summaryNow, now: { ...summaryNow.now, courseId: '' } }],
-    ['a now with a fractional count', { ...summaryNow, now: { ...summaryNow.now, people: 1.5 } }],
-    ['an upcoming with another key', { ...summaryEmpty, upcoming: [{ ...upcomingClass, more: 1 }] }],
-    ['an upcoming of 20 minutes', { ...summaryEmpty, upcoming: [{ ...upcomingClass, durationMinutes: 20 }] }],
-    ['an upcoming of 50 minutes', { ...summaryEmpty, upcoming: [{ ...upcomingClass, durationMinutes: 50 }] }],
-    ['an upcoming with a long title', { ...summaryEmpty, upcoming: [{ ...upcomingClass, title: 'a'.repeat(81) }] }],
-    ['an upcoming whose reminded is not boolean', { ...summaryEmpty, upcoming: [{ ...upcomingClass, reminded: 1 }] }],
-  ])('refuses %s', (_case, body) => {
-    expect(() => parseLiveSummary(body)).toThrow(LiveContractError);
-  });
-
   it('reads the management fixtures as they are', () => {
     expect(parseManageBody(manageDefault.body)).toEqual(manageDefault.body);
     expect(parseManageBody(manageEmpty.body)).toEqual(manageEmpty.body);

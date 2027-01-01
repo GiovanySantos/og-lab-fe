@@ -4,8 +4,9 @@ import { isInstant } from '../../../diarios/api/diaryFields';
 import { invalidInputMessage } from '../../../perfil/api/profileContract';
 
 /*
- * The runtime validator of the HTTP routes of `contracts/academy-live/v1/` (the ticket and the
- * socket are the room's, `liveSocketContract.ts`): every body the app reads is checked here
+ * The runtime validator of the HTTP routes of `contracts/academy-live/v1/` (the summary,
+ * `GET /academy/live`, is the entrance's `liveSummaryContract.ts`; the ticket and the socket are
+ * the room's, `liveSocketContract.ts`): every body the app reads is checked here
  * before a screen sees it, and anything off-contract throws `LiveContractError`. The bodies the
  * app sends are built here too, so they keep the contract's shapes.
  */
@@ -22,44 +23,6 @@ export interface LivePerson {
 export interface LiveCourse {
   readonly id: string;
   readonly title: string;
-}
-
-/** The room open now that the reader may join (Academia contract, section 4.2). */
-export interface LiveNow {
-  readonly id: string;
-  readonly title: string;
-  readonly teacher: LivePerson;
-  readonly courseId: string | null;
-  readonly startedAt: string;
-  readonly endsAt: string;
-  readonly people: number;
-  readonly capacity: number;
-  /** At most 4 people, the host first. */
-  readonly sample: readonly LivePerson[];
-}
-
-/** A class still to come, as the entrance lists it (Academia contract, section 4.2). */
-export interface LiveUpcoming {
-  readonly id: string;
-  readonly title: string;
-  readonly teacher: LivePerson;
-  readonly courseId: string | null;
-  readonly startsAt: string;
-  readonly durationMinutes: number;
-  readonly capacity: number;
-  /** The reader asked «Lembrar» for it. */
-  readonly reminded: boolean;
-}
-
-/** `GET /academy/live`, the entrance's live side. */
-export interface LiveSummary {
-  readonly now: LiveNow | null;
-  /** At most 10, by `startsAt`. */
-  readonly upcoming: readonly LiveUpcoming[];
-  /** «Me avise da próxima» is on. */
-  readonly notifyNext: boolean;
-  /** The reader holds `create-content` on `academia`: «Agendar aula» shows. */
-  readonly canSchedule: boolean;
 }
 
 export const liveStatuses = ['scheduled', 'open', 'paused', 'ended'] as const;
@@ -138,12 +101,6 @@ export const liveRules = {
   cap: { min: 0, max: 100_000 },
 } as const;
 
-/** The most people the entrance's sample shows. */
-export const sampleMax = 4;
-
-/** The most classes `upcoming` lists. */
-export const upcomingMax = 10;
-
 const isText = (value: unknown): value is string => typeof value === 'string' && value.length > 0;
 const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0;
 const isFlag = (value: unknown): value is boolean => typeof value === 'boolean';
@@ -181,77 +138,6 @@ function parseCourse(value: unknown): LiveCourse {
     throw new LiveContractError('A course without exactly a uuid «id» and a «title»');
   }
   return { id: value['id'], title: value['title'] };
-}
-
-/** The entrance's course id: B's to shape, so any text, or `null` for a class of its own. */
-const isSummaryCourseId = (value: unknown): value is string | null => value === null || isText(value);
-
-const nowKeys = ['id', 'title', 'teacher', 'courseId', 'startedAt', 'endsAt', 'people', 'capacity', 'sample'] as const;
-
-function parseNow(value: unknown): LiveNow | null {
-  if (value === null) {
-    return null;
-  }
-  if (!hasExactKeys(value, nowKeys)) {
-    throw new LiveContractError('A «now» without exactly its nine keys');
-  }
-
-  const { id, title, courseId, startedAt, endsAt, people, capacity, sample } = value;
-
-  if (!isLiveClassId(id) || !isTitle(title) || !isSummaryCourseId(courseId) || !isInstant(startedAt) || !isInstant(endsAt)) {
-    throw new LiveContractError('A «now» whose fields are off-contract');
-  }
-  if (!isCount(people) || !isCapacity(capacity) || !Array.isArray(sample) || sample.length > sampleMax) {
-    throw new LiveContractError('A «now» whose counts are off-contract');
-  }
-  return {
-    id,
-    title,
-    teacher: parsePerson(value['teacher'], 'A teacher'),
-    courseId,
-    startedAt,
-    endsAt,
-    people,
-    capacity,
-    sample: sample.map((person: unknown) => parsePerson(person, 'A person of the sample')),
-  };
-}
-
-const upcomingKeys = ['id', 'title', 'teacher', 'courseId', 'startsAt', 'durationMinutes', 'capacity', 'reminded'] as const;
-
-function parseUpcoming(value: unknown): LiveUpcoming {
-  if (!hasExactKeys(value, upcomingKeys)) {
-    throw new LiveContractError('An upcoming class without exactly its eight keys');
-  }
-
-  const { id, title, courseId, startsAt, durationMinutes, capacity, reminded } = value;
-
-  if (
-    !isLiveClassId(id) ||
-    !isTitle(title) ||
-    !isSummaryCourseId(courseId) ||
-    !isInstant(startsAt) ||
-    !isDuration(durationMinutes) ||
-    !isCapacity(capacity) ||
-    !isFlag(reminded)
-  ) {
-    throw new LiveContractError('An upcoming class whose fields are off-contract');
-  }
-  return { id, title, teacher: parsePerson(value['teacher'], 'A teacher'), courseId, startsAt, durationMinutes, capacity, reminded };
-}
-
-/** `GET /academy/live` (Academia contract, section 4.2). */
-export function parseLiveSummary(data: unknown): LiveSummary {
-  if (!hasExactKeys(data, ['now', 'upcoming', 'notifyNext', 'canSchedule'])) {
-    throw new LiveContractError('A summary without exactly «now», «upcoming», «notifyNext» and «canSchedule»');
-  }
-
-  const { upcoming, notifyNext, canSchedule } = data;
-
-  if (!Array.isArray(upcoming) || upcoming.length > upcomingMax || !isFlag(notifyNext) || !isFlag(canSchedule)) {
-    throw new LiveContractError('A summary whose fields are off-contract');
-  }
-  return { now: parseNow(data['now']), upcoming: upcoming.map(parseUpcoming), notifyNext, canSchedule };
 }
 
 const isStatus = (value: unknown): value is LiveStatus => liveStatuses.some((status) => status === value);

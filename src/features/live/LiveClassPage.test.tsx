@@ -482,7 +482,9 @@ describe('LiveClassPage, leaving (criterion 16)', () => {
     const meeting = fakeMeetingFactory();
     const rendered = renderAcademiaRoute('/academia', { meetingClient: meeting.factory });
 
-    await user.click(await screen.findByRole('link', { name: 'Ver aula ao vivo' }));
+    // The entrance no longer lists the Zoom classes (2026-12-31): the page is reached by its path.
+    await screen.findByRole('heading', { level: 1, name: 'Academia OG' });
+    await act(() => rendered.router.navigate(liveClassPagePath('lvc_4h7q1r')));
     await user.click(await screen.findByRole('button', { name: joinText }));
     await screen.findByText('Conectando à sala da aula…');
     return { ...rendered, user, meeting };
