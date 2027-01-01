@@ -292,7 +292,7 @@ describe('the Academia OG routes, built but not published', () => {
     await signIn(user);
 
     // Test handlers ignore the dev scenarios, so the default courses come back.
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
     expect(router.state.historyAction).toBe('REPLACE');
@@ -302,14 +302,14 @@ describe('the Academia OG routes, built but not published', () => {
   it('clears the cached queries on «Sair», so Back shows nothing of the old session', async () => {
     const user = userEvent.setup();
     const { router, queryClient } = renderAcademiaRoute('/academia');
-    await screen.findAllByRole('article');
+    await screen.findByRole('link', { name: 'Continuar aula' });
 
     await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
     await screen.findByText('Você saiu da sua conta.');
     await router.navigate(-1);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Entrar' })).toBeInTheDocument();
-    expect(screen.queryAllByRole('article')).toHaveLength(0);
+    expect(screen.queryByRole('link', { name: 'Continuar aula' })).toBeNull();
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0);
   });
 
@@ -325,7 +325,7 @@ describe('the Academia OG routes, built but not published', () => {
 
     await signIn(user);
 
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(router.state.location.search).toBe('?courses=empty');
   });

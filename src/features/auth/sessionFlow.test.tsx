@@ -53,7 +53,7 @@ async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (clie
   const firstLocations = trackLocations(first.router);
 
   await signIn(user);
-  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
   // The first one is the boot's restore, which found no cookie.
   expect(refreshes).toHaveLength(1);
 
@@ -68,7 +68,7 @@ async function fullSessionRound(wrap: (client: AuthClient) => AuthClient = (clie
   cleanup();
   const second = renderAcademiaRoute('/academia', { authClient: wrap(createTestAuthClient()), startReason: 'expired' });
   const secondLocations = trackLocations(second.router);
-  expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+  expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
   expect(refreshes).toHaveLength(3);
 
   await user.click(signOutButton());
@@ -110,7 +110,7 @@ describe('session flow: «Sair» (criterion 16)', () => {
     server.use(http.post(sessionPaths.logout, () => fixtureResponse(unavailable)));
     const { router } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('link', { name: 'Continuar aula' });
 
     await user.click(signOutButton());
 
@@ -120,7 +120,7 @@ describe('session flow: «Sair» (criterion 16)', () => {
     expect(signOutButton()).toHaveTextContent('Sair');
     expect(signOutButton()).toHaveFocus();
     expect(router.state.location.pathname).toBe('/academia');
-    expect(screen.getAllByRole('article')).not.toHaveLength(0);
+    expect(screen.getByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
   });
 
   it('reads «Saindo…» while the request runs, then lands on /entrar with the notice and an empty cache', async () => {
@@ -136,7 +136,7 @@ describe('session flow: «Sair» (criterion 16)', () => {
     );
     const { router, queryClient } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('link', { name: 'Continuar aula' });
 
     await user.click(signOutButton());
     expect(signOutButton()).toHaveTextContent('Saindo…');
@@ -166,7 +166,7 @@ describe('session flow: a lost session', () => {
     server.resetHandlers();
     await signIn(user);
 
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
   });
 
@@ -175,7 +175,7 @@ describe('session flow: a lost session', () => {
     const user = userEvent.setup();
     const { router, queryClient } = renderAcademiaRoute('/academia', { authClient: createTestAuthClient() });
     await signIn(user);
-    await screen.findAllByRole('article');
+    await screen.findByRole('link', { name: 'Continuar aula' });
     const otherAccountReads: string[] = [];
     server.use(
       http.post(sessionPaths.refresh, () =>
