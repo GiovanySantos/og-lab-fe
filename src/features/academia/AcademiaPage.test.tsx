@@ -106,6 +106,7 @@ describe('AcademiaPage, the entrance', () => {
       expect(within(rooms).getByText('começou às 19h')).toBeInTheDocument();
       expect(within(rooms).getByText('@prof_ana e mais 17 na sala')).toBeInTheDocument();
       expect(within(rooms).queryByRole('link', { name: 'Agendar aula' })).toBeNull();
+      expect(within(tile('Cursos')).queryByRole('link', { name: 'Enviar aula' })).toBeNull();
 
       const agenda = within(tile('Agenda ao vivo')).getAllByRole('listitem');
       expect(agenda).toHaveLength(3);
@@ -181,12 +182,14 @@ describe('AcademiaPage, the entrance', () => {
       expect(await within(rooms).findByRole('button', { name: 'Me avise da próxima' })).toBeInTheDocument();
     });
 
-    it('offers «Agendar aula» to whoever may schedule, in a dialog', async () => {
+    it('offers «Agendar aula» to whoever may schedule, in a dialog, and «Enviar aula» on the recorded side', async () => {
       server.use(http.get(academyPaths.live, () => HttpResponse.json({ ...liveNow.body, canSchedule: true })));
       const user = userEvent.setup();
       renderAcademiaRoute('/academia', { session: 'admin' });
 
       const schedule = await within(tile('Salas')).findByRole('button', { name: 'Agendar aula' });
+
+      expect(within(tile('Cursos')).getByRole('link', { name: 'Enviar aula' })).toHaveAttribute('href', '/academia/enviar');
 
       await user.click(schedule);
       const dialog = await screen.findByRole('dialog', { name: 'Agendar aula ao vivo' });
@@ -261,16 +264,15 @@ describe('AcademiaPage, the entrance', () => {
   });
 });
 
-describe('the Academia screens other pull requests build', () => {
+describe('the Academia screens beyond the entrance', () => {
   it.each([
-    ['/academia/cursos/c1', 'Curso'],
-    ['/academia/aulas/a1', 'Aula'],
-  ])('%s is routed, under construction, with the way back', async (path, title) => {
+    ['/academia/cursos/9c2f6b10-4e7a-4b8c-9d01-2e3f4a5b6c03', 'Técnicas de Cultivo'],
+    ['/academia/aulas/2f8a1c40-6d2e-4f3a-9b04-7c8d9e0f1a03', '3.3 Treinamento de plantas'],
+  ])('%s is the recorded courses\' own screen', async (path, title) => {
     renderAcademiaRoute(path);
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
-    expect(screen.getByText('Esta tela da Academia OG está em construção.')).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByRole('link', { name: 'Academia OG' })).toHaveAttribute('href', '/academia');
+    expect(screen.queryByText('Esta tela da Academia OG está em construção.')).not.toBeInTheDocument();
   });
 
   it('stay out of the published app', async () => {
@@ -281,7 +283,7 @@ describe('the Academia screens other pull requests build', () => {
 });
 
 describe('«Gestão › Academia»', () => {
-  it('shows an admin the frame of four tiles', async () => {
+  it('shows an admin the four tiles, none under construction', async () => {
     renderAcademiaRoute('/gestao/academia', { session: 'admin' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Gestão › Academia' })).toBeInTheDocument();
@@ -293,6 +295,8 @@ describe('«Gestão › Academia»', () => {
         'Trilhas e cursos',
       ]);
     });
+    // Every tile is in: the usage, the live agenda and the recorded courses' two.
+    expect(screen.queryByText('Em construção.')).not.toBeInTheDocument();
   });
 
   it('is not found for a member who is not an admin', async () => {

@@ -6,7 +6,7 @@ import { ErrorMessage } from '../../components/QueryStates';
 import { Tile, TileEmptyState, TilePlaceholder, TileTitle } from '../../components/Tile';
 import { academiaPaths } from './academiaPaths';
 import { AcademiaIcon } from './academiaIcons';
-import { useTracksSummary } from './api/academyQueries';
+import { useLiveSummary, useTracksSummary } from './api/academyQueries';
 import {
   type ContinueLesson,
   type SummaryTrack,
@@ -21,14 +21,16 @@ interface TileProps {
 
 /**
  * «Cursos», the head of the recorded side (canvas «Telas da Academia OG», 1a to 1c): the
- * play badge, «GRAVADO · FICA SALVO», what recorded means, and the lessons done of the
- * reader's track.
+ * play badge, «GRAVADO · FICA SALVO», what recorded means, the lessons done of the reader's
+ * track, and «Enviar aula» for whoever may teach.
  */
 export function CoursesHeadTile({ className }: TileProps) {
   const titleId = useId();
   const summary = useTracksSummary();
   const track = summary.data === undefined ? null : currentTrack(summary.data);
   const lessons = track === null ? null : trackLessons(track);
+  // `canSchedule` is `create-content` on `academia`, which «Enviar aula» asks too.
+  const canTeach = useLiveSummary().data?.canSchedule === true;
 
   return (
     <Tile tone="green" labelledBy={titleId} className={className}>
@@ -49,6 +51,13 @@ export function CoursesHeadTile({ className }: TileProps) {
             </span>
             <span className="text-xs max-md:hidden">aulas da sua trilha</span>
           </p>
+        )}
+        {canTeach && (
+          // «Enviar aula» works from `md` up in v1, so a phone does not offer it.
+          <ButtonLink to={academiaPaths.enviar} variant="secondary" className="flex-none gap-2 max-md:hidden">
+            <AcademiaIcon name="plus" size={18} />
+            Enviar aula
+          </ButtonLink>
         )}
       </div>
     </Tile>

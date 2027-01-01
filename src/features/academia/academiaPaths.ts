@@ -6,12 +6,15 @@ export const academiaPaths = {
   manage: '/gestao/academia',
   course: (courseId: string) => `/academia/cursos/${encodeURIComponent(courseId)}`,
   lesson: (lessonId: string) => `/academia/aulas/${encodeURIComponent(lessonId)}`,
+  /** «Enviar aula», the Mestre's video requests and uploads. */
+  enviar: '/academia/enviar',
   room: liveRoomPagePath,
 } as const;
 
-/** The route patterns of the screens the other Academia pull requests build. */
+/** The route patterns of the Academia's screens beyond the entrance. */
 export const academiaRoutePatterns = {
   course: 'academia/cursos/:courseId',
   lesson: 'academia/aulas/:lessonId',
+  enviar: 'academia/enviar',
   manage: 'gestao/academia',
 } as const;

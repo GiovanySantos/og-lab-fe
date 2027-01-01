@@ -1,4 +1,4 @@
-import { HttpError, NetworkError, NoSessionError, TimeoutError, readErrorMessage, requestTimeoutMs } from './httpErrors';
+import { HttpError, NetworkError, NoSessionError, TimeoutError, readErrorBody, requestTimeoutMs } from './httpErrors';
 import { currentSessionLink } from './session';
 
 export { HttpError, NetworkError, NoSessionError, TimeoutError, isContractError, requestTimeoutMs } from './httpErrors';
@@ -114,14 +114,14 @@ async function authorizedRequest<T, R>(
       return await read(response);
     }
 
-    const message = await readErrorMessage(response);
+    const { message, body } = await readErrorBody(response);
 
     if (response.status === 401) {
       session.reportUnauthorized(token);
     } else if (response.status === 403 && message === passwordChangeRequiredError) {
       session.reportPasswordChangeRequired();
     }
-    throw new HttpError(response.status, message);
+    throw new HttpError(response.status, message, body);
   } catch (error) {
     // An abort, by the timer or by the caller, wins over whatever it interrupted.
     const reason: unknown = controller.signal.aborted ? controller.signal.reason : error;

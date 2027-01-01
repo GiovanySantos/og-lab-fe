@@ -1,6 +1,9 @@
 import { setupServer } from 'msw/node';
 
+import { academyAdminHandlers } from '../mocks/academyAdminHandlers';
 import { academyHandlers } from '../mocks/academyHandlers';
+import { academyLearningHandlers } from '../mocks/academyLearningHandlers';
+import { academyTeachingHandlers } from '../mocks/academyTeachingHandlers';
 import { academyLiveHandlers } from '../mocks/academyLiveHandlers';
 import { academyLiveRoomHandlers } from '../mocks/academyLiveRoomHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
@@ -35,9 +38,12 @@ export const server = setupServer(
   // Before the staff routes, as in development.
   ...secondFactorHandlers(),
   ...betaTriageHandlers(),
+  ...academyAdminHandlers({ academyAdmin: 'default' }),
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),
+  ...academyLearningHandlers(),
+  ...academyTeachingHandlers({ teaching: 'default' }),
   ...academyLiveHandlers({ academyLive: 'default' }),
   ...liveHandlers({ liveJoin: 'default' }),
   ...profileHandlers({ profile: 'default' }),

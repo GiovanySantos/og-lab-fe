@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { noticeStorageKey } from '../features/academia/aoVivo/liveNotices';
 import { connectSession } from '../lib/session';
+import { resetMockAcademyAdmin } from '../mocks/academyAdminHandlers';
 import { resetMockAccess } from '../mocks/accessStore';
 import { resetMockLiveSummary } from '../mocks/academyHandlers';
 import { resetMockAcademyLive } from '../mocks/academyLiveHandlers';
@@ -58,6 +59,7 @@ afterEach(async () => {
   resetMockDirectory();
   resetMockSecondFactor();
   resetMockAccess();
+  resetMockAcademyAdmin();
   resetMockAcademyLive();
   resetMockLiveSummary();
   // The live-class notice's memory, which the academia shell keeps between reads.

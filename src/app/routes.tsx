@@ -3,7 +3,7 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
 import { academiaRoutePatterns } from '../features/academia/academiaPaths';
-import { UnderConstructionPage } from '../features/academia/UnderConstructionPage';
+import { cursosRoute } from '../features/academia/cursos/cursosRoutes';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -238,9 +238,9 @@ const readerRoute: RouteObject = {
 };
 
 /**
- * The Academia OG, built but not routed in the published app yet: the entrance, the screens the
- * other Academia pull requests build (under construction until then), the live class room,
- * «Gestão › Academia» behind the same admin and second-factor gates as «Gestão», and the Zoom live class page
+ * The Academia OG, built but not routed in the published app yet: the entrance, the recorded
+ * courses' course and lesson screens, «Enviar aula», the live class room, «Gestão › Academia»
+ * behind the same admin and second-factor gates as «Gestão», and the Zoom live class page
  * until the live rooms replace it (the Academia's shared contract, 2026-12-31).
  */
 const academiaAreaRoutes: RouteObject[] = [
@@ -253,8 +253,8 @@ const academiaAreaRoutes: RouteObject[] = [
       </ToastProvider>
     ),
   },
-  { path: academiaRoutePatterns.course, element: <UnderConstructionPage title="Curso" /> },
-  { path: academiaRoutePatterns.lesson, element: <UnderConstructionPage title="Aula" /> },
+  // The recorded courses' course and lesson screens.
+  cursosRoute,
   {
     path: academiaRoutePatterns.manage,
     element: (
@@ -273,6 +273,11 @@ const academiaAreaRoutes: RouteObject[] = [
         }),
       },
     ],
+  },
+  {
+    path: academiaRoutePatterns.enviar,
+    // Its own chunk: only a teacher who opens «Enviar aula» loads it; the converter is a further chunk.
+    lazy: async () => ({ Component: (await import('../features/academia/cursos/enviar/EnviarAulaPage')).EnviarAulaPage }),
   },
   {
     path: liveClassRoute,
