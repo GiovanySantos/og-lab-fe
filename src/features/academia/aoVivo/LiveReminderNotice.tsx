@@ -12,8 +12,8 @@ import { type LiveNotice, type NoticeMemory, advanceMemory, dismissNotice, loadM
 
 interface LiveReminderNoticeProps {
   /**
-   * Whether the reader may see the Academia: only then is `GET /academy/live` asked. The shell
-   * passes `false` while the area is not published.
+   * Whether the reader may see the Academia: only then is `GET /academy/live` asked. Defaults
+   * to `true`; a shell that does not route the Academia passes `false`.
    */
   readonly enabled?: boolean;
 }
