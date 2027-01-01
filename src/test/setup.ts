@@ -3,6 +3,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
+import { resetMockAcademyAdmin } from '../mocks/academyAdminHandlers';
 import { resetMockAccess } from '../mocks/accessStore';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockCommunity } from '../mocks/communityHandlers';
@@ -54,6 +55,7 @@ afterEach(async () => {
   resetMockDirectory();
   resetMockSecondFactor();
   resetMockAccess();
+  resetMockAcademyAdmin();
   resetMockProfiles();
   resetMockMedia();
   resetMockHome();

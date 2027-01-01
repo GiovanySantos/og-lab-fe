@@ -24,7 +24,7 @@ export const audienceRoleLimit = 50;
  * Who may read, as the form's «Quem pode ler» holds it, or why it cannot be sent. A form
  * without that choice (its options did not load) keeps `fallback`.
  */
-function readAudience(form: FormData, fallback: Audience): { readonly audience: Audience } | { readonly error: string } {
+export function readAudience(form: FormData, fallback: Audience): { readonly audience: Audience } | { readonly error: string } {
   const choice = form.get('audience');
 
   if (choice === null) {

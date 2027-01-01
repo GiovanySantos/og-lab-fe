@@ -1,3 +1,4 @@
+import { academyAdminHandlers, readAcademyAdminScenario } from './academyAdminHandlers';
 import { academyHandlers, readLiveScenario, readMockScenario } from './academyHandlers';
 import { academyLearningHandlers, readLearningScenario } from './academyLearningHandlers';
 import { academyTeachingHandlers, readTeachingScenario, readTeachingUploadScenario } from './academyTeachingHandlers';
@@ -44,7 +45,7 @@ export type DevApiMode = 'mock' | 'be';
  * from the contracts. With `be`, the courses, tracks and live summary mocks only (og-lab-be serves none of them yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `tracks`, `live`, `learning`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners`, `partnerWrites`, `voice`, `betaReports`, `betaTriage` and `library` parameters then have
+ * `recovery`, `emailLink`, `admin`, `academyAdmin`, `secondFactor`, `data`, `access`, `liveClasses`, `tracks`, `live`, `learning`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners`, `partnerWrites`, `voice`, `betaReports`, `betaTriage` and `library` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`), and so are the operator (`legal`) and the
  * closed beta's switch (`beta`); against og-lab-be, its own test secret key
@@ -81,6 +82,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     // Before the staff routes, so `/admin/data` is never taken for another `/admin` route.
     ...dataHandlers({ data: readDataScenario(params.get('data')), session }),
     ...betaTriageHandlers(readBetaTriageScenario(params.get('betaTriage'))),
+    ...academyAdminHandlers({ academyAdmin: readAcademyAdminScenario(params.get('academyAdmin')), session }),
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),
