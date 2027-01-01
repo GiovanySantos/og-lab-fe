@@ -289,10 +289,6 @@ A badge is never the only carrier of a state a screen reader needs: where it sta
 
 A `progressbar` with its value, named uniquely on the page ("Progresso de Fundamentos OG"). The track is `forest-green` with an `action-green` outline; the fill is `success-green`. The percent is also shown as text next to the badge.
 
-### CardList (`src/features/academia/CardList.tsx`)
-
-A list of cards; `columns` (2, 3 or 4) sets the count on wide windows. Entrance sections use 3; the lessons of mockup 02 will use 4.
-
 ## Unavailable, two patterns
 
 Something designed but not built never looks available (NAV-02), and its state never rests on colour (EXP-03).
@@ -463,7 +459,7 @@ A reader's marks (`src/features/biblioteca/marks/`) are a `<mark>` over the word
 
 ## Mosaic
 
-The look of Início, Diários (the public pages included), «Gestão» (the panel and Denúncias) and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. Older screens (Academia OG) move to it when they are next reworked; «Gestão» moved with its panel (2026-12-11).
+The look of Início, Diários (the public pages included), «Gestão» (the panel and Denúncias) and Perfil, approved by the owner on 2026-12-09 ([decisions.md](decisions.md)). The [final screens plan](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN) holds every screen and state on desktop and phone; this section holds the rules, not the pixels. «Gestão» moved with its panel (2026-12-11), and the Academia OG with its entrance and the recorded courses' screens («Curso», «Aula», «Enviar aula» and «Gestão › Academia»), 2026-12-31 (`docs/decisions/2026-12-31-academy-entrance.md`).
 
 - **Tiles.** A page is a grid of tiles: corner radius 32 px, padding 20 px, 10 px between tiles, **no drop shadow**. A whole tile may be a link; then it gets the focus ring and its hover lift turns off under `prefers-reduced-motion`.
 - **Tile fills.** Green `#1F6B35`, deep green `#2F5D46`, gold `#C9A24A` and, for the dark tile, `forest-green` (owner, 2026-12-11: filled, with no border; it was `#16201A` with a `#2D4D3A` border). Text is `off-white` on the greens and `#16201A` (`tile-dark`) on gold. Inner elements are filled too (`plant-black` at 25 to 60 %: notice rows, chips, the nickname warning, empty states' icons), never outlined.

@@ -1,6 +1,9 @@
 {
   "endpoint": "GET /academy/tracks",
   "status": 200,
+  "headers": {
+    "Cache-Control": "no-store"
+  },
   "body": {
     "level": {
       "id": "novato",
