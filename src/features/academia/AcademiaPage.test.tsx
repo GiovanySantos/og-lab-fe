@@ -109,7 +109,7 @@ describe('AcademiaPage, the entrance', () => {
 
       const agenda = within(tile('Agenda ao vivo')).getAllByRole('listitem');
       expect(agenda).toHaveLength(3);
-      expect(agenda[0]).toHaveTextContent('SÁB09Secagem e cura sem mofoSáb, 09/01 às 15h, 15h · 2h · @mestre_leoVou lembrar');
+      expect(agenda[0]).toHaveTextContent('SÁB09Secagem e cura sem mofoSáb, 09/01 às 15h, 15h · 2h · @mestre_leoLembrete ativo');
     });
 
     it('1a: puts «Salas» first on a phone, and only then', async () => {
@@ -141,9 +141,11 @@ describe('AcademiaPage, the entrance', () => {
       expect(tile('Salas')).not.toHaveClass('max-md:-order-1');
 
       await user.click(within(rooms).getByRole('button', { name: 'Lembrar' }));
-      expect(await within(rooms).findByRole('button', { name: 'Vou lembrar' })).toBeInTheDocument();
+      expect(await within(rooms).findByRole('button', { name: 'Lembrete ativo' })).toBeInTheDocument();
+      // A press while the first is on its way is ignored; the toast says it arrived.
+      expect(await screen.findByText('Lembrete ativo: avisamos aqui no app quando a sala abrir.')).toBeInTheDocument();
 
-      await user.click(within(rooms).getByRole('button', { name: 'Vou lembrar' }));
+      await user.click(within(rooms).getByRole('button', { name: 'Lembrete ativo' }));
       expect(await within(rooms).findByRole('button', { name: 'Lembrar' })).toBeInTheDocument();
       // The agenda leaves out the class the gold tile shows.
       expect(within(tile('Agenda ao vivo')).getAllByRole('listitem')).toHaveLength(3);
@@ -172,20 +174,28 @@ describe('AcademiaPage, the entrance', () => {
       expect(within(tile('Agenda ao vivo')).getByRole('link', { name: 'Ir para Canais' })).toHaveAttribute('href', '/canais');
 
       await user.click(within(rooms).getByRole('button', { name: 'Me avise da próxima' }));
-      expect(await within(rooms).findByRole('button', { name: 'Vou avisar você' })).toBeInTheDocument();
+      expect(await within(rooms).findByRole('button', { name: 'Aviso da próxima ativo' })).toBeInTheDocument();
+      expect(await screen.findByText('Combinado: avisamos aqui no app quando marcarem a próxima aula.')).toBeInTheDocument();
 
-      await user.click(within(rooms).getByRole('button', { name: 'Vou avisar você' }));
+      await user.click(within(rooms).getByRole('button', { name: 'Aviso da próxima ativo' }));
       expect(await within(rooms).findByRole('button', { name: 'Me avise da próxima' })).toBeInTheDocument();
     });
 
-    it('offers «Agendar aula» to whoever may schedule', async () => {
+    it('offers «Agendar aula» to whoever may schedule, in a dialog', async () => {
       server.use(http.get(academyPaths.live, () => HttpResponse.json({ ...liveNow.body, canSchedule: true })));
-      renderAcademiaRoute('/academia');
+      const user = userEvent.setup();
+      renderAcademiaRoute('/academia', { session: 'admin' });
 
-      expect(await within(tile('Salas')).findByRole('link', { name: 'Agendar aula' })).toHaveAttribute(
-        'href',
-        '/gestao/academia',
-      );
+      const schedule = await within(tile('Salas')).findByRole('button', { name: 'Agendar aula' });
+
+      await user.click(schedule);
+      const dialog = await screen.findByRole('dialog', { name: 'Agendar aula ao vivo' });
+
+      await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }));
+      await waitFor(() => {
+        expect(screen.queryByRole('dialog')).toBeNull();
+      });
+      expect(schedule).toHaveFocus();
     });
 
     it('fails on its own, with a way to try again, while the recorded side shows', async () => {
@@ -255,7 +265,6 @@ describe('the Academia screens other pull requests build', () => {
   it.each([
     ['/academia/cursos/c1', 'Curso'],
     ['/academia/aulas/a1', 'Aula'],
-    ['/academia/ao-vivo/lc-3f9a1c2b7d4e', 'Sala ao vivo'],
   ])('%s is routed, under construction, with the way back', async (path, title) => {
     renderAcademiaRoute(path);
 
