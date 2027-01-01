@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import academyDefault from '../../../../contracts/data/v1/academy.default.json';
+import academyEmpty from '../../../../contracts/data/v1/academy.empty.json';
 import availabilityDefault from '../../../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../../../contracts/data/v1/availability.empty.json';
 import clientErrorsDefault from '../../../../contracts/data/v1/client-errors.default.json';
@@ -22,6 +24,9 @@ import voiceEmpty from '../../../../contracts/data/v1/voice.empty.json';
 import { HttpError, NetworkError } from '../../../lib/httpErrors';
 import {
   DataContractError,
+  academyNeedsAttention,
+  committedPersonHours,
+  parseAcademyUsage,
   canRetry,
   dataFailureMessage,
   dataFailureMessages,
@@ -166,6 +171,38 @@ describe('contracts/data/v1', () => {
     expect(() => parseVoice(cost({ month: '1', forecast: 0 }))).toThrow();
     expect(() => parseVoice({ voice: { ...voiceDefault.body.voice, rooms: { open: 1, people: 1 } } })).toThrow();
     expect(() => parseVoice({ voice: voiceDefault.body.voice, more: 1 })).toThrow();
+  });
+
+  it('reads the Academia’s live month, with no measure while nothing is used, and warns from 80 % of the cap', () => {
+    const usage = parseAcademyUsage(academyDefault.body);
+    expect(usage).toEqual(academyDefault.body.academy);
+    expect(committedPersonHours(usage)).toBe(530.5);
+    expect(academyNeedsAttention(usage)).toBe(false);
+    const quiet = parseAcademyUsage(academyEmpty.body);
+    expect(quiet).toEqual(academyEmpty.body.academy);
+    expect(academyNeedsAttention(quiet)).toBe(false);
+    const hours = (used: number, scheduled: number) => ({ ...usage, personHours: { used, scheduled, free: 0, cap: 720 } });
+    expect(academyNeedsAttention(hours(500, 75.9))).toBe(false);
+    expect(academyNeedsAttention(hours(500, 76))).toBe(true);
+    expect(academyNeedsAttention(hours(700, 100))).toBe(true);
+  });
+
+  it('refuses an academy body off the contract', () => {
+    const academy = academyDefault.body.academy;
+    for (const read of [
+      () => parseAcademyUsage({ academy: { ...academy, env: 'dev' } }),
+      () => parseAcademyUsage({ academy: { ...academy, month: '2026-13' } }),
+      () => parseAcademyUsage({ academy: { ...academy, month: '12/2026' } }),
+      () => parseAcademyUsage({ academy: { ...academy, personHours: { ...academy.personHours, cap: -1 } } }),
+      () => parseAcademyUsage({ academy: { ...academy, personHours: { used: 1, scheduled: 1, free: 1 } } }),
+      () => parseAcademyUsage({ academy: { ...academy, egressBytes: '455' } }),
+      () => parseAcademyUsage({ academy: { ...academy, gbPerPersonHour: -1 } }),
+      () => parseAcademyUsage({ academy: { ...academy, estimatedGbPerPersonHour: null } }),
+      () => parseAcademyUsage({ academy: { ...academy, extra: 1 } }),
+      () => parseAcademyUsage({ usage: academy }),
+    ]) {
+      expect(read).toThrow(DataContractError);
+    }
   });
 
   it('reads the image storage, and warns at 80 % of an allowance, a failed operation or a stopped removal', () => {

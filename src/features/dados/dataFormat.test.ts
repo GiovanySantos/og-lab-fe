@@ -7,7 +7,9 @@ import {
   formatDecimal,
   formatDollars,
   formatGigabytes,
+  formatMonth,
   formatMs,
+  formatPersonHours,
   formatShare,
   fullSeries,
   readEnvironment,
@@ -69,5 +71,14 @@ describe('the data screen’s formats', () => {
       { start: '2026-12-12T14:00:00.000Z', value: 3 },
       { start: '2026-12-12T15:00:00.000Z', value: 0 },
     ]);
+  });
+
+  it('writes person-hours and the month of the Academia’s meter', () => {
+    expect(formatPersonHours(410.5)).toBe('410,5 pessoas-hora');
+    expect(formatPersonHours(1)).toBe('1 pessoa-hora');
+    expect(formatPersonHours(0)).toBe('0 pessoas-hora');
+    expect(formatMonth('2026-12')).toBe('dezembro de 2026');
+    expect(formatMonth('2027-01')).toBe('janeiro de 2027');
+    expect(formatMonth('2027-13')).toBe('2027-13');
   });
 });

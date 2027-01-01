@@ -119,6 +119,25 @@ export interface RetentionInsights {
   readonly cohorts: readonly { readonly week: string; readonly accounts: GroupCount; readonly weeks: readonly number[] }[];
 }
 
+/** `insights-academy-live.default.json`: the Academia's live classes whose room opened in the period. */
+export interface AcademyLiveInsights {
+  readonly range: InsightRange;
+  readonly generatedAt: string;
+  readonly classes: number;
+  /** The distinct accounts that entered. */
+  readonly people: number;
+  /** Their measured presence, one decimal. */
+  readonly personHours: number;
+  /** The mean stay of an account in a class, whole minutes; `null` without presence. */
+  readonly averageMinutes: number | null;
+  /** The most people at once in one room. */
+  readonly peak: number;
+  readonly openedCamera: GroupCount;
+  readonly sharedScreen: GroupCount;
+  /** Each host's classes, most first, by @apelido (`null` for one without). */
+  readonly teachers: readonly { readonly nickname: string | null; readonly classes: number }[];
+}
+
 export interface ModerationInsights {
   readonly range: InsightRange;
   readonly generatedAt: string;
@@ -409,5 +428,33 @@ export function parseModeration(data: unknown): ModerationInsights {
       return { action: text(action['action'], what), count: count(action['count'], what) };
     }),
     notices: count(fields['notices'], what),
+  };
+}
+
+/** `insights-academy-live.default.json`, `insights-academy-live.empty.json`. */
+export function parseAcademyLive(data: unknown): AcademyLiveInsights {
+  const what = 'Academy live insights';
+  const { fields, range, generatedAt } = section(
+    data,
+    'academyLive',
+    ['classes', 'people', 'personHours', 'averageMinutes', 'peak', 'openedCamera', 'sharedScreen', 'teachers'],
+    what,
+  );
+  const group = (value: unknown) => nullable(value, (present) => count(present, what));
+
+  return {
+    range,
+    generatedAt,
+    classes: count(fields['classes'], what),
+    people: count(fields['people'], what),
+    personHours: count(fields['personHours'], what),
+    averageMinutes: group(fields['averageMinutes']),
+    peak: count(fields['peak'], what),
+    openedCamera: group(fields['openedCamera']),
+    sharedScreen: group(fields['sharedScreen']),
+    teachers: list(fields['teachers'], what).map((value) => {
+      const teacher = record(value, ['nickname', 'classes'], what);
+      return { nickname: nickname(teacher['nickname'], what), classes: count(teacher['classes'], what) };
+    }),
   };
 }

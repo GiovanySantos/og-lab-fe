@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import academyLiveDefault from '../../../contracts/data/v1/insights-academy-live.default.json';
 import academyDefault from '../../../contracts/data/v1/insights-academy.default.json';
 import activityDefault from '../../../contracts/data/v1/insights-activity.default.json';
 import communityDefault from '../../../contracts/data/v1/insights-community.default.json';
@@ -31,6 +32,7 @@ async function openInsights(path = '/dados/insights') {
   await within(tile('Moderação')).findByRole('list', { name: 'Ações da equipe' });
   await within(tile('Membros ativos')).findByText('Em risco');
   await within(tile('Retenção por semana de entrada')).findByRole('table');
+  await within(tile('Academia ao vivo')).findByRole('list', { name: 'Aulas por professor' });
   return { ...rendered, user };
 }
 
@@ -58,8 +60,9 @@ describe('/dados/insights', () => {
       'Destaques',
       'Aulas ao vivo',
       'Moderação',
+      'Academia ao vivo',
     ]);
-    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(7).fill('?range=30d'));
+    expect(requests.map((request) => new URL(request.url).search)).toEqual(Array(8).fill('?range=30d'));
 
     const community = tile('Comunidade');
     expect(within(community).getByText('78')).toBeInTheDocument();
@@ -134,6 +137,19 @@ describe('/dados/insights', () => {
     expect(within(moderation).getByText('Tempo até resolver: mediana de 5,2 h.')).toBeInTheDocument();
     expect(within(moderation).getByText(/2 ignoradas, 3 mensagens excluídas e 1 suspensão\. Autores reincidentes: 1\./)).toBeInTheDocument();
     expect(within(moderation).getByText('Contas criadas')).toBeInTheDocument();
+
+    const live = tile('Academia ao vivo');
+    const stat = (name: string) => within(live).getByText(name, { selector: 'dt' }).parentElement;
+    expect(stat('Aulas')).toHaveTextContent('Aulas6com a sala aberta');
+    expect(stat('Pessoas')).toHaveTextContent('Pessoas41contas diferentes');
+    expect(stat('Pessoas-hora')).toHaveTextContent('Pessoas-hora212,5de presença medida');
+    expect(stat('Tempo médio')).toHaveTextContent('Tempo médio64 minde uma pessoa numa aula');
+    expect(stat('Pico')).toHaveTextContent('Pico28pessoas ao mesmo tempo');
+    expect(stat('Câmera')).toHaveTextContent('Câmera17pessoas abriram');
+    expect(stat('Tela')).toHaveTextContent('Tela6pessoas compartilharam');
+    const [ana, leo] = within(within(live).getByRole('list', { name: 'Aulas por professor' })).getAllByRole('listitem');
+    expect(ana).toHaveTextContent('@prof_ana4 aulas');
+    expect(leo).toHaveTextContent('@mestre_leo2 aulas');
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
   });
 
@@ -207,6 +223,33 @@ describe('/dados/insights', () => {
     const community = tile('Comunidade');
     expect(await within(community).findByText('Nenhuma versão publicada')).toBeInTheDocument();
     expect(within(community).getByText('Nenhuma no período.')).toBeInTheDocument();
+
+    const live = tile('Academia ao vivo');
+    const [teacher] = within(await within(live).findByRole('list', { name: 'Aulas por professor' })).getAllByRole('listitem');
+    expect(teacher).toHaveTextContent('sem @apelido1 aula');
+    expect(within(live).getByText('Câmera', { selector: 'dt' }).parentElement).toHaveTextContent('Câmeramenos de 5pessoas abriram');
+    expect(within(live).getByText('Tela', { selector: 'dt' }).parentElement).toHaveTextContent('Telamenos de 5pessoas compartilharam');
+  });
+
+  it('says so when no live class of the Academia opened in the period', async () => {
+    answer('/admin/data/insights/academy-live', {
+      academyLive: {
+        ...academyLiveDefault.body.academyLive,
+        classes: 0,
+        people: 0,
+        personHours: 0,
+        averageMinutes: null,
+        peak: 0,
+        openedCamera: null,
+        sharedScreen: null,
+        teachers: [],
+      },
+    });
+    renderRoute('/dados/insights', { session: 'admin' });
+
+    const live = await screen.findByRole('region', { name: 'Academia ao vivo' });
+    expect(await within(live).findByText('Nenhuma aula ao vivo abriu no período.')).toBeInTheDocument();
+    expect(within(live).getByText('Tempo médio', { selector: 'dt' }).parentElement).toHaveTextContent('Tempo médio—');
   });
 
   it('reads singulars and a journey that has not signed in yet', async () => {

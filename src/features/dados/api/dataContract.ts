@@ -636,3 +636,77 @@ export function voiceNeedsAttention(voice: VoiceUsage): boolean {
   const { used, limit } = voice.total.egressBytes;
   return used >= limit * allowanceWarningShare || voice.total.forecastBytes > limit;
 }
+
+/** The month's person-hours of the Academia's live classes, at most one decimal each. */
+export interface AcademyPersonHours {
+  /** Measured presence in the month's classes whose room opened. */
+  readonly used: number;
+  /** `capacity × duration` of the classes still to open. */
+  readonly scheduled: number;
+  readonly free: number;
+  /** The superadmin's monthly cap. */
+  readonly cap: number;
+}
+
+/** `academy.default.json`: the Academia's live classes against their monthly cap (data v1, `academy`). */
+export interface AcademyUsage {
+  readonly env: HealthEnvironment;
+  readonly generatedAt: string;
+  /** `YYYY-MM`, in America/Sao_Paulo. */
+  readonly month: string;
+  readonly personHours: AcademyPersonHours;
+  /** The Academia's Realtime app this calendar month, both environments; `null` while it is not configured. */
+  readonly egressBytes: number | null;
+  /** That egress in GB over the month's used person-hours; `null` while either is missing or zero. */
+  readonly gbPerPersonHour: number | null;
+  /** The plan's estimate (1.1) to compare the measure with. */
+  readonly estimatedGbPerPersonHour: number;
+}
+
+const academyUsageKeys = [
+  'env',
+  'generatedAt',
+  'month',
+  'personHours',
+  'egressBytes',
+  'gbPerPersonHour',
+  'estimatedGbPerPersonHour',
+] as const;
+
+const monthPattern = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+/** `academy.default.json`, `academy.empty.json`. */
+export function parseAcademyUsage(data: unknown): AcademyUsage {
+  const what = 'Academy usage';
+  const fields = record(record(data, ['academy'], 'An academy usage body')['academy'], academyUsageKeys, what);
+  const hours = record(fields['personHours'], ['used', 'scheduled', 'free', 'cap'], 'Academy person-hours');
+  const month = text(fields['month'], what);
+  const optional = (value: unknown) => (value === null ? null : count(value, what));
+  return {
+    env: oneOf(healthEnvironments, fields['env'], what),
+    generatedAt: instant(fields['generatedAt'], what),
+    month: monthPattern.test(month) ? month : fail(what),
+    personHours: {
+      used: count(hours['used'], 'Academy person-hours'),
+      scheduled: count(hours['scheduled'], 'Academy person-hours'),
+      free: count(hours['free'], 'Academy person-hours'),
+      cap: count(hours['cap'], 'Academy person-hours'),
+    },
+    egressBytes: optional(fields['egressBytes']),
+    gbPerPersonHour: optional(fields['gbPerPersonHour']),
+    estimatedGbPerPersonHour: count(fields['estimatedGbPerPersonHour'], what),
+  };
+}
+
+/** What the month already holds: the person-hours used plus the ones scheduled. */
+export function committedPersonHours(usage: AcademyUsage): number {
+  return usage.personHours.used + usage.personHours.scheduled;
+}
+
+/**
+ * Gold from 80% of the cap, used and scheduled together, which also holds once they pass it
+ * (data v1, `academy`).
+ */
+export function academyNeedsAttention(usage: AcademyUsage): boolean {
+  return committedPersonHours(usage) >= usage.personHours.cap * allowanceWarningShare;
+}

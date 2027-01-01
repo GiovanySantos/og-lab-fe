@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import academyLiveDefault from '../../../../contracts/data/v1/insights-academy-live.default.json';
+import academyLiveEmpty from '../../../../contracts/data/v1/insights-academy-live.empty.json';
 import academyDefault from '../../../../contracts/data/v1/insights-academy.default.json';
 import academyEmpty from '../../../../contracts/data/v1/insights-academy.empty.json';
 import activityDefault from '../../../../contracts/data/v1/insights-activity.default.json';
@@ -17,6 +19,7 @@ import retentionEmpty from '../../../../contracts/data/v1/insights-retention.emp
 import { DataContractError } from './dataContract';
 import {
   parseAcademy,
+  parseAcademyLive,
   parseActivity,
   parseCommunity,
   parseDiaries,
@@ -35,6 +38,8 @@ describe('contracts/data/v1, «Insights»', () => {
     expect(parseDiaries(diariesEmpty.body)).toEqual(diariesEmpty.body.diaries);
     expect(parseAcademy(academyDefault.body)).toEqual(academyDefault.body.academy);
     expect(parseAcademy(academyEmpty.body)).toEqual(academyEmpty.body.academy);
+    expect(parseAcademyLive(academyLiveDefault.body)).toEqual(academyLiveDefault.body.academyLive);
+    expect(parseAcademyLive(academyLiveEmpty.body)).toEqual(academyLiveEmpty.body.academyLive);
     expect(parseModeration(moderationDefault.body)).toEqual(moderationDefault.body.moderation);
     expect(parseModeration(moderationEmpty.body)).toEqual(moderationEmpty.body.moderation);
     expect(parseActivity(activityDefault.body)).toEqual(activityDefault.body.activity);
@@ -63,6 +68,12 @@ describe('contracts/data/v1, «Insights»', () => {
       () => parseDiaries({ diaries: { ...diaries, topWriters: [{ nickname: '', messages: 1 }] } }),
       () => parseAcademy({ academy: { ...academyDefault.body.academy, classes: 'x' } }),
       () => parseModeration({ moderation: { ...moderation, outcomes: null } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, range: '24h' } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, peak: null } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, openedCamera: -1 } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, teachers: [{ nickname: '', classes: 1 }] } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, teachers: [{ nickname: 'ana' }] } }),
+      () => parseAcademyLive({ academy: academyLiveDefault.body.academyLive }),
       () => parseModeration({ data: moderation }),
       () => parseAcademy({ academy: { ...academyDefault.body.academy, joinTiming: [{ window: 'during', joins: 1 }] } }),
       () => parseActivity({ activity: { ...activity, views: [{ kind: 'video', views: 1, members: null }] } }),

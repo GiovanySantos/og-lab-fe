@@ -209,8 +209,12 @@ describe('Meu espaço, the owner editing in place', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(within(coupons).getByText('VERAO20')).toBeInTheDocument();
-    expect(within(coupons).getByText('Vencido: não aparece para os membros.')).toBeInTheDocument();
+    // The fixtures' coupon of 2026-12-31 has expired too once the clock passes it: look in VERAO20's own row.
+    const verao = within(coupons).getByText('VERAO20').closest('li');
+    if (verao === null) {
+      throw new Error('no coupon row');
+    }
+    expect(within(verao).getByText('Vencido: não aparece para os membros.')).toBeInTheDocument();
 
     await user.click(within(coupons).getByRole('button', { name: 'Editar cupom VERAO20' }));
     dialog = await screen.findByRole('dialog', { name: 'Editar cupom VERAO20' });

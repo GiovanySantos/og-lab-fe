@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { describe, expect, it } from 'vitest';
 
+import academyDefault from '../../../contracts/data/v1/academy.default.json';
 import storageDefault from '../../../contracts/data/v1/storage.default.json';
 import usageDefault from '../../../contracts/data/v1/usage.default.json';
 import voiceDefault from '../../../contracts/data/v1/voice.default.json';
@@ -30,6 +31,7 @@ async function openHealth(path = '/dados/saude') {
   await within(tile('Plano gratuito hoje')).findByText('oglab-api');
   await within(tile('Imagens')).findByText('Armazenado');
   await within(tile('Canais e aulas ao vivo')).findByText('Faixa grátis do mês');
+  await within(tile('Academia ao vivo')).findByText('Pessoas-hora do mês');
   return { ...rendered, user };
 }
 
@@ -45,6 +47,7 @@ describe('/dados/saude', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
       'Sinais vitais',
       'Tráfego',
+      'Academia ao vivo',
       'Rotas',
       'Disponibilidade',
       'Erros',
@@ -134,7 +137,51 @@ describe('/dados/saude', () => {
     expect(within(voice).getByText('Previsão do mês: uns 964,9 GB, dentro da faixa grátis.')).toBeInTheDocument();
     expect(within(voice).queryByText(/Custo no mês/)).not.toBeInTheDocument();
     expect(within(voice).getByText('A faixa grátis volta a zero em 31/12/2026 21:00.')).toBeInTheDocument();
+
+    const live = tile('Academia ao vivo');
+    expect(live).toHaveClass('bg-forest-green');
+    expect(within(live).getByRole('img', { name: 'Pessoas-hora do mês: Produção: 410,5 usadas e 120 agendadas, de 720 pessoas-hora' })).toBeInTheDocument();
+    expect(within(live).getByText('530,5 de 720 (73,68 %)')).toBeInTheDocument();
+    expect(
+      within(within(live).getByRole('list', { name: 'Pessoas-hora por situação' }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent),
+    ).toEqual(['Usadas 410,5', 'Agendadas 120', 'Livres 189,5']);
+    expect(within(live).getByText('GB por pessoa-hora:').parentElement).toHaveTextContent('GB por pessoa-hora: medido 1,08, estimativa 1,1');
+    expect(within(live).getByText('Realtime da Academia: 455 GB no mês, nos dois ambientes.')).toBeInTheDocument();
+    expect(within(live).queryByText(/teto/)).not.toBeInTheDocument();
     expect(await screen.findByText('Atualizado às 12:00')).toBeInTheDocument();
+  });
+
+  it('turns «Academia ao vivo» gold from 80 % of the cap, used and scheduled together', async () => {
+    const academy = academyDefault.body.academy;
+    server.use(
+      http.get('/admin/data/health/academy', () =>
+        HttpResponse.json({ academy: { ...academy, personHours: { used: 456, scheduled: 120, free: 144, cap: 720 } } }),
+      ),
+    );
+    await openHealth();
+
+    const tileAcademy = tile('Academia ao vivo');
+    expect(tileAcademy).toHaveClass('bg-tile-gold');
+    expect(within(tileAcademy).getByText('Perto do teto do mês.')).toBeInTheDocument();
+    expect(tileAcademy.querySelector('[data-cap-mark]')).toBeNull();
+  });
+
+  it('marks the cap on the bar once used and scheduled pass it', async () => {
+    const academy = academyDefault.body.academy;
+    server.use(
+      http.get('/admin/data/health/academy', () =>
+        HttpResponse.json({ academy: { ...academy, personHours: { used: 700, scheduled: 100, free: 0, cap: 720 } } }),
+      ),
+    );
+    await openHealth();
+
+    const tileAcademy = tile('Academia ao vivo');
+    expect(tileAcademy).toHaveClass('bg-tile-gold');
+    expect(within(tileAcademy).getByText('800 de 720 pessoas-hora: 80 acima do teto do mês.')).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('Passou do teto: uma aula nova só entra com a liberação de um superadmin.')).toBeInTheDocument();
+    expect(tileAcademy.querySelector('[data-cap-mark]')).toHaveStyle({ left: '90%' });
   });
 
   it('turns «Canais e aulas ao vivo» gold, with the cost, when both apps together pass the free tier', async () => {
@@ -240,6 +287,22 @@ describe('/dados/saude', () => {
     expect(channels).toHaveTextContent('Canais0 GB · previsão 0 GB');
     expect(academy).toHaveTextContent('Academiaainda não configurada');
     expect(within(voice).getByText('0 GB de 1.000 GB grátis no mês, somando os dois')).toBeInTheDocument();
+  });
+
+  it('reads the Academia of the chosen environment, with no measure before its first class', async () => {
+    useData('empty');
+    const academy = recordRequests('/admin/data/health/academy');
+    renderRoute('/dados/saude?ambiente=beta', { session: 'admin' });
+
+    const tileAcademy = await screen.findByRole('region', { name: 'Academia ao vivo' });
+    await within(tileAcademy).findByText('Pessoas-hora do mês');
+    expect(new URL(academy[0]?.url ?? '').search).toBe('?env=beta');
+    expect(tileAcademy).toHaveClass('bg-forest-green');
+    expect(within(tileAcademy).getByRole('img', { name: 'Pessoas-hora do mês: Beta: 0 usadas e 0 agendadas, de 720 pessoas-hora' })).toBeInTheDocument();
+    expect(within(tileAcademy).getByText('GB por pessoa-hora:').parentElement).toHaveTextContent(
+      'GB por pessoa-hora: sem medição ainda, estimativa 1,1',
+    );
+    expect(within(tileAcademy).getByText('Realtime da Academia ainda não configurado.')).toBeInTheDocument();
   });
 
   it('turns the images tile gold and says the removal stopped when files wait past their time', async () => {

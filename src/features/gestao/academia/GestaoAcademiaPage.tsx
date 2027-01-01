@@ -2,7 +2,9 @@ import { useId } from 'react';
 
 import { PageTitle } from '../../../components/PageTitle';
 import { Tile, TileEmptyState, TileTitle } from '../../../components/Tile';
+import { appEnvironmentOf } from '../../../lib/appEnvironment';
 import { AcademiaIcon } from '../../academia/academiaIcons';
+import { UsageTile } from './UsageTile';
 
 interface SlotProps {
   readonly title: string;
@@ -40,7 +42,7 @@ export function GestaoAcademiaPage() {
       <title>Gestão › Academia · OGLAB</title>
       <PageTitle className="sr-only">Gestão › Academia</PageTitle>
       <div className="mt-6 flex flex-col gap-2.5 md:mt-0 md:grid md:min-h-0 md:flex-1 md:grid-cols-12 md:grid-rows-2">
-        <Slot tone="gold" title="Aulas ao vivo no mês" className="md:col-span-5 md:min-h-0" />
+        <UsageTile env={appEnvironmentOf(window.location.hostname)} className="md:col-span-5 md:min-h-0" />
         <Slot tone="dark" title="Agenda ao vivo" className="md:col-span-7 md:min-h-0" />
         <Slot tone="deep-green" title="Pedidos de vídeo" className="md:col-span-6 md:min-h-0" />
         <Slot tone="green" title="Trilhas e cursos" className="md:col-span-6 md:min-h-0" />

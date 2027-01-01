@@ -1,5 +1,13 @@
 import { formatDiaryInstant, formatDiaryTime } from '../diarios/api/diaryDates';
-import { type HealthEnvironment, type HealthRange, healthEnvironments, healthRanges } from './api/dataContract';
+import {
+  type AcademyUsage,
+  type HealthEnvironment,
+  type HealthRange,
+  academyNeedsAttention,
+  committedPersonHours,
+  healthEnvironments,
+  healthRanges,
+} from './api/dataContract';
 
 const whole = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
 const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 });
@@ -127,4 +135,38 @@ export function formatGigabytes(bytes: number): string {
 /** «US$ 12,20». */
 export function formatDollars(value: number): string {
   return `US$ ${dollars.format(value)}`;
+}
+
+/** «410,5 pessoas-hora», «1 pessoa-hora». */
+export function formatPersonHours(value: number): string {
+  return `${formatDecimal(value)} ${value === 1 ? 'pessoa-hora' : 'pessoas-hora'}`;
+}
+
+const monthNames = [
+  'janeiro',
+  'fevereiro',
+  'março',
+  'abril',
+  'maio',
+  'junho',
+  'julho',
+  'agosto',
+  'setembro',
+  'outubro',
+  'novembro',
+  'dezembro',
+] as const;
+
+/** «dezembro de 2026» from `2026-12`; a month off the calendar shows as sent. */
+export function formatMonth(month: string): string {
+  const name = monthNames[Number(month.slice(5, 7)) - 1];
+  return name === undefined ? month : `${name} de ${month.slice(0, 4)}`;
+}
+
+/** What the cap means now: near it from 80 %, past it once used and scheduled pass it (a new class then needs a superadmin); nothing under 80 %. */
+export function academyCapSentence(usage: AcademyUsage): string | null {
+  if (committedPersonHours(usage) > usage.personHours.cap) {
+    return 'Passou do teto: uma aula nova só entra com a liberação de um superadmin.';
+  }
+  return academyNeedsAttention(usage) ? 'Perto do teto do mês.' : null;
 }
