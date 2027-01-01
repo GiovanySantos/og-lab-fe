@@ -15,8 +15,6 @@ import { UploadPanel } from './UploadPanel';
 /** The design system's `md`: «Enviar aula» works from here up (desktop only in v1, spec §4). */
 const desktopQuery = '(min-width: 48rem)';
 
-export const enviarAulaPath = '/academia/enviar';
-
 /**
  * `/academia/enviar`, «Enviar aula», for a Mestre (`create-content` on `academia`): a mosaic with,
  * on the left, «Espaço de vídeo» over «Seus pedidos» and, on the right, the work tile: «Pedir aula»

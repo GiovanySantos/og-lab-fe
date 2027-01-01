@@ -1,3 +1,4 @@
+import { academiaPaths } from '../../academia/academiaPaths';
 import type {
   AdminCourseSummary,
   AdminLesson,
@@ -122,7 +123,7 @@ export function courseLine(course: AdminCourseSummary): string {
 }
 
 /** The teachers' flow that requests and sends a lesson's video (other thread of the Academia). */
-export const teacherUploadPath = '/academia/enviar';
+export const teacherUploadPath = academiaPaths.enviar;
 
 /** «14 min · vídeo pronto», «sem vídeo», «vídeo enviando»… and «oculta» while members cannot see it. */
 export function lessonVideoText(lesson: AdminLesson): string {
