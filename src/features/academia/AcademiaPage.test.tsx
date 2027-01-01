@@ -287,7 +287,7 @@ describe('«Gestão › Academia»', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Gestão › Academia' })).toBeInTheDocument();
     await waitFor(() => {
       expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-        'Aulas ao vivo no mês',
+        'Uso da Academia',
         'Agenda ao vivo',
         'Pedidos de vídeo',
         'Trilhas e cursos',
