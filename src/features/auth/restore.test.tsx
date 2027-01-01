@@ -135,7 +135,7 @@ describe('restoring the session after a reload (criterion 13)', () => {
     await user.type(screen.getByLabelText('Senha'), 'senha');
     await user.click(screen.getByRole('button', { name: 'Entrar' }));
 
-    expect(await screen.findAllByRole('article')).not.toHaveLength(0);
+    expect(await screen.findByRole('link', { name: 'Continuar aula' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
     expect(mockCookie()).not.toBe(failingCookie);
     expect(mockCookie()).not.toBeNull();

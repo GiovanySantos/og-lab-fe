@@ -1,6 +1,8 @@
 import { Navigate, Outlet, type RouteObject } from 'react-router';
 
 import { AcademiaPage } from '../features/academia/AcademiaPage';
+import { academiaRoutePatterns } from '../features/academia/academiaPaths';
+import { UnderConstructionPage } from '../features/academia/UnderConstructionPage';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -232,9 +234,36 @@ const readerRoute: RouteObject = {
   errorElement: <RouteErrorPage />,
 };
 
-/** The Academia OG and its live class page, built but not routed in the app yet. */
+/**
+ * The Academia OG, built but not routed in the published app yet: the entrance, the screens the
+ * other Academia pull requests build (under construction until then), «Gestão › Academia»
+ * behind the same admin and second-factor gates as «Gestão», and the Zoom live class page
+ * until the live rooms replace it (the Academia's shared contract, 2026-12-31).
+ */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
+  { path: academiaRoutePatterns.course, element: <UnderConstructionPage title="Curso" /> },
+  { path: academiaRoutePatterns.lesson, element: <UnderConstructionPage title="Aula" /> },
+  { path: academiaRoutePatterns.room, element: <UnderConstructionPage title="Sala ao vivo" /> },
+  {
+    path: academiaRoutePatterns.manage,
+    element: (
+      <RequireAdmin fallback={<NotFoundPage />}>
+        <SecondFactorGate area="Gestão">
+          <Outlet />
+        </SecondFactorGate>
+      </RequireAdmin>
+    ),
+    children: [
+      {
+        index: true,
+        // Its own chunk, like the rest of «Gestão».
+        lazy: async () => ({
+          Component: (await import('../features/gestao/academia/GestaoAcademiaPage')).GestaoAcademiaPage,
+        }),
+      },
+    ],
+  },
   {
     path: liveClassRoute,
     // Its own chunk: only a person who opens a class loads the live page.
