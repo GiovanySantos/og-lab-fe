@@ -1,12 +1,15 @@
-import { screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 
-import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 // Loaded up front, so the lazy route of «Cargos» resolves at once.
 import '../../features/gestao/people/PeoplePage';
 import { testUser } from '../../test/testAuthClient';
 import { expectFocusedPageTitle } from '../../test/pageTitle';
+import { type NavigationArea, navigationAreas } from './navigation';
+import { TopBar } from './TopBar';
 
 const menuAreas = [
   'Início',
@@ -20,7 +23,7 @@ const menuAreas = [
 ];
 
 function renderTopBar() {
-  const rendered = renderAcademiaRoute('/academia');
+  const rendered = renderRoute('/academia');
   const banner = screen.getByRole('banner');
   return { ...rendered, banner, menu: within(banner).getByRole('navigation', { name: 'Principal' }) };
 }
@@ -54,8 +57,7 @@ describe('TopBar', () => {
     const { menu } = renderTopBar();
     const items = areaItems(menu);
 
-    // An unbuilt area's text is its name followed by its note, "Em breve".
-    expect(items.map((item) => item.textContent.replace(/Em breve$/, ''))).toEqual(menuAreas);
+    expect(items.map((item) => item.textContent)).toEqual(menuAreas);
     for (const item of items) {
       const icon = item.querySelector('svg');
       expect(icon).toHaveAttribute('aria-hidden', 'true');
@@ -76,13 +78,20 @@ describe('TopBar', () => {
     expect(within(menu).queryByText('Em breve')).not.toBeInTheDocument();
     expect(within(menu).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/', '/academia', '/discussoes', '/diarios', '/comunidade', '/parceiros', '/canais', '/biblioteca']);
 
-    renderRoute('/');
-    const [, published] = screen.getAllByRole('navigation', { name: 'Principal' });
-    const item = within(published ?? menu).getByText('Academia OG').closest('li');
-    expect(within(published ?? menu).getAllByText('Em breve')).toHaveLength(1);
-    expect(item).toHaveTextContent('Academia OGEm breve');
-    expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
     expect(within(menu).getAllByRole('button')).toHaveLength(1);
+
+    // Every area of the app is built now: a hand-made list with one that is not shows how it reads.
+    const areas: readonly NavigationArea[] = [...navigationAreas, { label: 'Área nova', to: null, icon: 'academy' }];
+    render(
+      <MemoryRouter initialEntries={['/']}>
+        <TopBar areas={areas} />
+      </MemoryRouter>,
+    );
+    const [, withUnbuilt] = screen.getAllByRole('navigation', { name: 'Principal' });
+    const item = within(withUnbuilt ?? menu).getByText('Área nova').closest('li');
+    expect(within(withUnbuilt ?? menu).getAllByText('Em breve')).toHaveLength(1);
+    expect(item).toHaveTextContent('Área novaEm breve');
+    expect(item?.querySelector('a, button, [tabindex]')).toBeNull();
   });
 
   it('names every item for screen readers while the menu is collapsed', () => {
@@ -148,7 +157,7 @@ describe('TopBar', () => {
 
   it('shows «Gestão» and «Dados» to an admin only, before «Sair», marked current inside the area', async () => {
     const user = userEvent.setup();
-    renderAcademiaRoute('/gestao/pessoas', { session: 'admin' });
+    renderRoute('/gestao/pessoas', { session: 'admin' });
     await expectFocusedPageTitle('Pessoas');
     const menu = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const gestao = within(menu).getByRole('link', { name: 'Gestão' });

@@ -2,8 +2,10 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 import { createFakeAuthClient } from '../../test/testAuthClient';
+import { type NavigationArea, navigationAreas } from './navigation';
+import { PhoneTabBar } from './PhoneTabBar';
 
 /** The phone's layout: `matchMedia` says the pill's query does not match. */
 function emulatePhoneLayout() {
@@ -28,14 +30,36 @@ describe('the phone tab bar', () => {
     expect(screen.getByRole('banner')).toHaveTextContent('Diários');
   });
 
-  it('shows the logo on the home page and an unbuilt tab as «Em breve»', async () => {
+  it('shows the logo on the home page', async () => {
     emulatePhoneLayout();
-    renderAcademiaRoute('/');
+    renderRoute('/');
     const bar = await screen.findByRole('navigation', { name: 'Principal' });
 
     expect(screen.getByText('OG LAB')).toBeInTheDocument();
     expect(within(bar).getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page');
     expect(within(bar).getByText('Diários').closest('li')).toHaveTextContent('Diários');
+  });
+
+  it('shows an unbuilt tab and an unbuilt area of «Mais» as «Em breve», never as links', async () => {
+    // Every area of the app is built now: a hand-made list with unbuilt ones shows how they read.
+    const areas: readonly NavigationArea[] = [
+      ...navigationAreas.map((area) => (area.label === 'Diários' ? { ...area, to: null } : area)),
+      { label: 'Área nova', to: null, icon: 'academy' },
+    ];
+    emulatePhoneLayout();
+    const user = userEvent.setup();
+    renderRoute('/', { routeTable: [{ path: '/', element: <PhoneTabBar areas={areas} /> }] });
+    const bar = await screen.findByRole('navigation', { name: 'Principal' });
+
+    const tab = within(bar).getByText('Diários').closest('li');
+    expect(tab).toHaveTextContent('DiáriosEm breve');
+    expect(tab?.querySelector('a')).toBeNull();
+
+    await user.click(within(bar).getByRole('button', { name: 'Mais' }));
+    const sheet = screen.getByRole('dialog', { name: 'Mais' });
+    const item = within(sheet).getByText('Área nova').closest('span');
+    expect(item).toHaveTextContent('Área novaEm breve');
+    expect(item?.closest('a')).toBeNull();
   });
 
   it('opens «Mais» with the other areas, «Perfil», «Gestão», «Dados» and «Sair», and closes it', async () => {
@@ -50,11 +74,10 @@ describe('the phone tab bar', () => {
     await user.click(more);
     const sheet = screen.getByRole('dialog', { name: 'Mais' });
     expect(more).toHaveAttribute('aria-expanded', 'true');
-    for (const name of ['Parceiros', 'Canais', 'Biblioteca', 'Gestão', 'Dados', 'Perfil']) {
+    for (const name of ['Academia OG', 'Parceiros', 'Canais', 'Biblioteca', 'Gestão', 'Dados', 'Perfil']) {
       expect(within(sheet).getByRole('link', { name })).toBeInTheDocument();
     }
     expect(within(sheet).getByRole('link', { name: 'Parceiros' })).toHaveAttribute('aria-current', 'page');
-    expect(within(sheet).getByText('Academia OG').closest('span')).toHaveTextContent('Academia OGEm breve');
     expect(within(sheet).getByRole('button', { name: 'Sair' })).toHaveAccessibleDescription(/Conectado como/);
 
     await user.click(within(sheet).getByRole('button', { name: 'Fechar' }));

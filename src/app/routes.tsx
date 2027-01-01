@@ -27,7 +27,7 @@ import { type AvatarPhoto, AvatarPhotoContext } from '../features/diarios/avatar
 import { MemberAvatarPhoto } from '../features/perfil/MemberAvatarPhoto';
 import { AppShell } from './shell/AppShell';
 import { AccountMenu } from './shell/AccountMenu';
-import { type NavigationArea, comingSoonNavigationAreas, navigationAreas } from './shell/navigation';
+import { type NavigationArea, navigationAreas } from './shell/navigation';
 import { SessionUser } from './shell/SessionUser';
 import { bibliotecaPaths } from '../features/biblioteca/bibliotecaPaths';
 
@@ -365,19 +365,13 @@ function appRoutes(areas: readonly NavigationArea[], areaRoutes: readonly RouteO
 
 /**
  * The app as published (decisions, 2026-12-08, 2026-12-10, 2026-12-14 and 2026-12-18, and
- * docs/decisions/2026-12-23-community.md and 2026-12-28-voice-channels.md): sign-in, the home
- * page, «Perfil», Discussões, Diários, Comunidade, Parceiros, Canais, «Gestão» and «Dados» for
- * admins, and in the menu «Início», «Discussões», «Diários», «Comunidade», «Parceiros» and
- * «Canais» as links and every other area "Em breve". No
- * Academia OG and no live class route.
+ * docs/decisions/2026-12-23-community.md, 2026-12-28-voice-channels.md and
+ * 2027-01-01-publish-academy.md): sign-in, the home page, «Perfil», the Academia OG with its
+ * courses, lessons and live rooms, Discussões, Diários, Comunidade, Parceiros, Canais, «Gestão»
+ * and «Dados» for admins, and in the menu «Início», «Academia OG», «Discussões», «Diários»,
+ * «Comunidade», «Parceiros», «Canais» and «Biblioteca» as links.
  */
-export const routes: RouteObject[] = appRoutes(comingSoonNavigationAreas, []);
-
-/**
- * The same app with the Academia OG and the live class routed and in the menu: what the app
- * becomes when that area ships. Only the tests render it, so the area's code stays proven.
- */
-export const academiaRoutes: RouteObject[] = appRoutes(
+export const routes: RouteObject[] = appRoutes(
   navigationAreas,
   academiaAreaRoutes,
   // The live classes' in-app notice, only where the Academia is routed (decisions, 2026-12-31-academy-live-classes).

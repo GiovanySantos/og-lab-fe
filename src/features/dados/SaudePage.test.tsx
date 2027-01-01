@@ -55,7 +55,7 @@ describe('/dados/saude', () => {
     expect(screen.getByRole('link', { name: 'Saúde' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('button', { name: 'Produção' })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: '24 h' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('status', { name: '' })).toBeInTheDocument();
+    expect(within(screen.getByRole('main')).getByRole('status', { name: '' })).toBeInTheDocument();
 
     const signals = tile('Sinais vitais');
     expect(within(signals).getByText('2/min')).toBeInTheDocument();

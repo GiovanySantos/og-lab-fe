@@ -13,7 +13,7 @@ import socketWelcome from '../../../../contracts/academy-live/v1/socket.welcome.
 import { fixtureResponse } from '../../../mocks/sessionHandlers';
 import { type FakeLiveDevices, fakeLiveDevices } from '../../../test/fakeLiveDevices';
 import { settle } from '../../../test/fakeVoiceDevices';
-import { renderAcademiaRoute } from '../../../test/renderRoute';
+import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { liveTicketFailureTexts } from './api/liveSocketContract';
 import { liveRoomPagePath } from './api/liveRoomPaths';
@@ -47,7 +47,7 @@ afterEach(() => {
 async function enterRoom(options: { readonly role?: string; readonly session?: 'signedIn' | 'admin'; readonly devices?: FakeLiveDevices; readonly forwarded?: object } = {}) {
   const devices = options.devices ?? fakeLiveDevices();
   const user = userEvent.setup();
-  const rendered = renderAcademiaRoute(path, { liveDevices: devices, session: options.session ?? 'signedIn' });
+  const rendered = renderRoute(path, { liveDevices: devices, session: options.session ?? 'signedIn' });
 
   await waitFor(() => {
     expect(devices.sockets).toHaveLength(1);
@@ -304,7 +304,7 @@ describe('/academia/ao-vivo/:classId', () => {
     const devices = fakeLiveDevices();
 
     server.use(http.post('/academy/live/:classId/ticket', () => fixtureResponse(fixture)));
-    renderAcademiaRoute(path, { liveDevices: devices });
+    renderRoute(path, { liveDevices: devices });
 
     expect(await screen.findByText(text)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Voltar à Academia' })).toBeInTheDocument();
@@ -317,7 +317,7 @@ describe('/academia/ao-vivo/:classId', () => {
     const user = userEvent.setup();
 
     server.use(http.post('/academy/live/:classId/ticket', () => fixtureResponse(roomFull), { once: true }));
-    renderAcademiaRoute(path, { liveDevices: devices });
+    renderRoute(path, { liveDevices: devices });
     await user.click(await screen.findByRole('button', { name: 'Tentar de novo' }));
     await waitFor(() => {
       expect(devices.sockets).toHaveLength(1);
@@ -327,7 +327,7 @@ describe('/academia/ao-vivo/:classId', () => {
   it('refuses an address that is not a class, with no request', async () => {
     const devices = fakeLiveDevices();
 
-    renderAcademiaRoute('/academia/ao-vivo/lc-floracao', { liveDevices: devices });
+    renderRoute('/academia/ao-vivo/lc-floracao', { liveDevices: devices });
     expect(await screen.findByText(liveTicketFailureTexts.invalidInput)).toBeInTheDocument();
     expect(devices.sockets).toHaveLength(0);
   });

@@ -5,7 +5,7 @@ import type { LegalController } from '../../lib/legalConfig';
  * og-lab-be pins the same pair (`currentLegalVersions`, contracts/profile/v1, reading 14); a new
  * text changes both repositories together, and every member accepts again.
  */
-export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2026-12-31' } as const;
+export const legalVersions = { termsVersion: '2026-12-29', privacyVersion: '2027-01-01' } as const;
 
 /** A paragraph, or a list of short items. */
 export type LegalBlock = { readonly kind: 'paragraph'; readonly text: string } | { readonly kind: 'list'; readonly items: readonly string[] };
@@ -87,6 +87,8 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Atividade: os dias em que você abriu o app e o que viu em cada dia, só a data, sem hora nem aparelho. Serve para medir se a comunidade está ativa. Você pode desligar isso no Perfil.',
             'Moderação e auditoria: denúncias, decisões da equipe e o registro de quem da equipe fez o quê. Servem para manter a comunidade segura.',
             'Aula ao vivo: o Zoom recebe só o seu @apelido e um e-mail que não é o seu, criado para isso.',
+            'Aulas gravadas da Academia: guardamos, para cada aula que você abre, o ponto em que parou, o ponto mais distante a que chegou e se a concluiu, e quando você conclui um curso. Usamos isso para você continuar de onde parou, liberar os módulos seguintes, somar o XP e, só em números agregados, medir como os cursos são usados; ninguém vê quais aulas você assistiu. Para mestres que enviam aulas, guardamos também os pedidos de envio, os vídeos e o aceite do termo de cessão.',
+            'Aulas ao vivo da Academia: o áudio, o vídeo e a tela que você liga numa aula passam ao vivo pela Cloudflare e não são gravados nem guardados; quem está na sala vê só o seu @apelido. Guardamos apenas a sua presença (quando entrou e saiu da sala e se ligou a câmera ou compartilhou a tela), para dar o XP de presença e contar o uso da Academia de forma agregada. Também guardamos os lembretes que você pede («Lembrar» e «Me avise da próxima»).',
             'Canais de voz: quando você liga o microfone numa sala, sua voz vai ao vivo para a Cloudflare, que a repassa só a quem está na sala. Nada é gravado nem guardado, e quem está na sala vê o seu @apelido enquanto você estiver nela.',
             'Erros do app: o tipo do erro e a página onde ele aconteceu, nunca o que você digitou.',
             'Relatos de problemas: quando você envia um relato, guardamos o que você escreveu, a imagem que anexou e um registro automático para entender o problema: a página, o navegador, o sistema, a tela, a conexão e os seus últimos passos no app (telas abertas, botões tocados, respostas do servidor e erros). Nunca guardamos o que você digitou em outros campos, suas senhas ou suas mensagens. Antes de enviar, você vê tudo o que vai junto, e só a equipe lê.',
@@ -126,7 +128,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
           paragraph('Só com empresas que processam dados por nossa conta (operadores), e só o necessário:'),
           list(
             'Supabase: banco de dados e login, em São Paulo.',
-            'Cloudflare: hospedagem, proteção contra ataques, armazenamento das fotos e transmissão da voz nos canais, sem gravar. A Cloudflare também roda no site um script de segurança que detecta robôs pelo navegador (JS Detections) e pode gravar um cookie técnico para isso.',
+            'Cloudflare: hospedagem, proteção contra ataques, armazenamento das fotos e dos vídeos das aulas gravadas, e transmissão da voz nos canais e do áudio, do vídeo e da tela nas aulas ao vivo, sem gravar. A Cloudflare também roda no site um script de segurança que detecta robôs pelo navegador (JS Detections) e pode gravar um cookie técnico para isso.',
             'Zoom: aulas ao vivo, com seu @apelido e um e-mail que não é o seu.',
             'Resend: envio de e-mails da conta, como a recuperação de senha.',
           ),
@@ -137,7 +139,7 @@ export function privacyNotice(controller: LegalController): LegalDocument {
         heading: 'Dados fora do Brasil',
         blocks: [
           paragraph(
-            'As fotos ficam guardadas na Cloudflare, no leste da América do Norte. O Zoom, a Resend e a rede da Cloudflare também tratam dados fora do Brasil. Essas transferências seguem o art. 33 da LGPD, com as cláusulas-padrão da Autoridade Nacional de Proteção de Dados (ANPD) nos contratos dos operadores.',
+            'As fotos e os vídeos das aulas gravadas ficam guardados na Cloudflare, no leste da América do Norte. O Zoom, a Resend e a rede da Cloudflare também tratam dados fora do Brasil. Essas transferências seguem o art. 33 da LGPD, com as cláusulas-padrão da Autoridade Nacional de Proteção de Dados (ANPD) nos contratos dos operadores.',
           ),
         ],
       },
@@ -149,6 +151,9 @@ export function privacyNotice(controller: LegalController): LegalDocument {
             'Marcações, notas e revisões da Biblioteca: enquanto a conta existir, até você apagá-las ou até o texto ser apagado.',
             'Atividade: 120 dias.',
             'Inscrição numa aula ao vivo: 120 dias depois da aula.',
+            'Presença numa aula ao vivo da Academia: 120 dias depois da aula.',
+            'Progresso nas aulas gravadas: enquanto a conta existir. Vem na exportação dos seus dados e é apagado com a conta.',
+            'Lembretes de aulas ao vivo: até você desmarcá-los ou apagar a conta.',
             'Sessões: 6 meses depois do fim.',
             'Denúncias: 1 ano depois de resolvidas.',
             'Relatos de problemas: 180 dias depois de enviados.',

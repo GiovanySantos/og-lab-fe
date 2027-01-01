@@ -9,3 +9,5 @@ Decided by: the owner (2026-12-31, on the canvas «Telas da Academia OG»: «que
 - **«Agendar aula»** shows in the live head only when the summary's `canSchedule` is true; until the live classes' pull request brings its dialog it leads to «Gestão › Academia».
 - **Routes, still unpublished.** The entrance, placeholders for `/academia/cursos/:courseId`, `/academia/aulas/:lessonId` and `/academia/ao-vivo/:classId`, and the «Gestão › Academia» frame at `/gestao/academia` (behind the admin and second-factor gates of «Gestão», with four empty slots for the other pull requests' tiles) join `academiaRoutes` only. The published app keeps «Academia OG» as «Em breve» until the area ships. The Zoom live class page stays routed there until the live rooms replace it.
 - The entrance no longer lists the Zoom classes or the mock-only courses: `CoursesSection`, `LiveClassesSection` and their cards go. No new dependency, CSP change or personal data.
+
+Later: see 2027-01-01-publish-academy.md.

@@ -6,9 +6,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { RestoreResult } from '../features/auth/authClient';
 import { apiPathPattern } from '../lib/apiPaths';
 import { expectFocusedPageTitle } from '../test/pageTitle';
-import { renderAcademiaRoute, renderRoute } from '../test/renderRoute';
+import { renderRoute } from '../test/renderRoute';
 import { createFakeAuthClient, createTestAuthClient, testUser } from '../test/testAuthClient';
-import { academiaRoutes, routes } from './routes';
+import { routes } from './routes';
 
 /** Every path the router knows, joined with its parents'. */
 function routePaths(children: readonly RouteObject[], parent = ''): string[] {
@@ -24,12 +24,9 @@ const menuAreas = ['Início', 'Academia OG', 'Discussões', 'Diários', 'Comunid
 const greeting = 'Início';
 
 describe('the app routes and the backend', () => {
-  it.each([
-    ['published', routes],
-    ['Academia OG', academiaRoutes],
-  ])('the %s table has no path the dev proxy and the Worker send to og-lab-be', (_name, table) => {
+  it('has no path the dev proxy and the Worker send to og-lab-be', () => {
     const proxied = new RegExp(apiPathPattern);
-    const paths = routePaths(table);
+    const paths = routePaths(routes);
 
     expect(paths).toContain('/gestao/pessoas');
     expect(paths.filter((path) => proxied.test(path))).toEqual([]);
@@ -43,11 +40,13 @@ describe('the app routes and the backend', () => {
     expect(paths).toContain('/biblioteca/:textId/editar/:chapterId?');
   });
 
-  it('routes no Academia OG and no live class in the published app', () => {
+  it('routes the Academia OG in the published app, its management inside «Gestão»', () => {
     const paths = routePaths(routes);
 
-    expect(paths.filter((path) => path.startsWith('/academia'))).toEqual([]);
-    expect(routePaths(academiaRoutes)).toContain('/academia');
+    expect(paths).toContain('/academia');
+    expect(paths).toContain('/academia/ao-vivo/:classId');
+    expect(paths).toContain('/academia/aula-ao-vivo/:id');
+    expect(paths).toContain('/gestao/academia');
   });
 });
 
@@ -66,26 +65,25 @@ describe('the published app, signed in', () => {
     expect(router.state.location.pathname).toBe('/');
   });
 
-  it('links «Início», current on the home page, «Discussões», «Diários», «Comunidade», «Parceiros», «Canais» and «Biblioteca», and shows «Academia OG» as "Em breve", in order', async () => {
+  it('links every area in order, «Início» current on the home page, and marks none "Em breve"', async () => {
     renderRoute('/');
     await expectFocusedPageTitle(greeting);
     const navigation = within(screen.getByRole('banner')).getByRole('navigation', { name: 'Principal' });
     const items = within(within(navigation).getAllByRole('list')[0] ?? navigation).getAllByRole('listitem');
     const home = within(navigation).getByRole('link', { name: 'Início' });
-
+    const academia = within(navigation).getByRole('link', { name: 'Academia OG' });
     const discussions = within(navigation).getByRole('link', { name: 'Discussões' });
     const diaries = within(navigation).getByRole('link', { name: 'Diários' });
     const community = within(navigation).getByRole('link', { name: 'Comunidade' });
     const partners = within(navigation).getByRole('link', { name: 'Parceiros' });
     const channels = within(navigation).getByRole('link', { name: 'Canais' });
     const library = within(navigation).getByRole('link', { name: 'Biblioteca' });
-    const linked = ['Início', 'Discussões', 'Diários', 'Comunidade', 'Parceiros', 'Canais', 'Biblioteca'];
 
-    expect(items.map((item) => item.textContent)).toEqual(
-      menuAreas.map((area) => (linked.includes(area) ? area : `${area}Em breve`)),
-    );
-    expect(within(navigation).getAllByText('Em breve')).toHaveLength(menuAreas.length - 7);
-    expect(within(navigation).getAllByRole('link')).toEqual([home, discussions, diaries, community, partners, channels, library]);
+    expect(items.map((item) => item.textContent)).toEqual(menuAreas);
+    expect(within(navigation).queryByText('Em breve')).not.toBeInTheDocument();
+    expect(within(navigation).getAllByRole('link')).toEqual([home, academia, discussions, diaries, community, partners, channels, library]);
+    expect(academia).toHaveAttribute('href', '/academia');
+    expect(academia).not.toHaveAttribute('aria-current');
     expect(channels).toHaveAttribute('href', '/canais');
     expect(library).toHaveAttribute('href', '/biblioteca');
     expect(discussions).toHaveAttribute('href', '/discussoes');
@@ -144,32 +142,41 @@ describe('the published app, signed in', () => {
     expect(screen.getByRole('main')).toHaveAttribute('id', 'conteudo');
   });
 
-  it.each(['/academia', '/academia/aula-ao-vivo/lvc_4h7q1r', '/endereco-inexistente'])(
-    'shows the not-found page for %s, leading back to the home page',
-    async (path) => {
-      const user = userEvent.setup();
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-      const { router } = renderRoute(path);
+  it('shows the not-found page for an unknown path, leading back to the home page', async () => {
+    const user = userEvent.setup();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    const { router } = renderRoute('/endereco-inexistente');
 
-      await expectFocusedPageTitle('Página não encontrada');
-      const home = screen.getByRole('link', { name: 'Ir para o início' });
-      expect(home).toHaveAttribute('href', '/');
-      expect(screen.queryByRole('heading', { name: 'Academia OG' })).not.toBeInTheDocument();
-      // No academy or live request: only the shell's own profile, photo, legal standing and operator readings.
-      const shellReadings = ['/profile', '/profile/photo', '/profile/legal', '/app-config/legal'];
-      expect(
-        fetchSpy.mock.calls
-          .map(([input]) => (input instanceof Request ? input.url : input.toString()))
-          .filter((url) => !shellReadings.some((reading) => url.endsWith(reading))),
-      ).toEqual([]);
+    await expectFocusedPageTitle('Página não encontrada');
+    const home = screen.getByRole('link', { name: 'Ir para o início' });
+    expect(home).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('heading', { name: 'Academia OG' })).not.toBeInTheDocument();
+    // No area's request: only the shell's own profile, photo, legal standing and operator readings, and the Academia's
+    // live summary that the in-app notice of the live classes reads.
+    const shellReadings = ['/profile', '/profile/photo', '/profile/legal', '/app-config/legal', '/academy/live'];
+    expect(
+      fetchSpy.mock.calls
+        .map(([input]) => (input instanceof Request ? input.url : input.toString()))
+        .filter((url) => !shellReadings.some((reading) => url.endsWith(reading))),
+    ).toEqual([]);
 
-      await user.click(home);
+    await user.click(home);
 
-      // Focus moves to the new page's h1 after an in-app navigation, never to the body.
-      await expectFocusedPageTitle(greeting);
-      expect(router.state.location.pathname).toBe('/');
-    },
-  );
+    // Focus moves to the new page's h1 after an in-app navigation, never to the body.
+    await expectFocusedPageTitle(greeting);
+    expect(router.state.location.pathname).toBe('/');
+  });
+
+  it('opens the Academia OG from the menu', async () => {
+    const user = userEvent.setup();
+    const { router } = renderRoute('/');
+    await expectFocusedPageTitle(greeting);
+
+    await user.click(within(screen.getByRole('banner')).getByRole('link', { name: 'Academia OG' }));
+
+    await expectFocusedPageTitle('Academia OG');
+    expect(router.state.location.pathname).toBe('/academia');
+  });
 
   it.each([
     ['/entrar', '/', ''],
@@ -277,7 +284,7 @@ describe('the session guard', () => {
 
 describe('the Academia OG routes, built but not published', () => {
   it('sends a signed-in person who opens /entrar?voltar=/academia… on to that page', async () => {
-    const { router } = renderAcademiaRoute('/entrar?voltar=%2Facademia%3Fcourses%3Dempty');
+    const { router } = renderRoute('/entrar?voltar=%2Facademia%3Fcourses%3Dempty');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe('/academia');
@@ -287,7 +294,7 @@ describe('the Academia OG routes, built but not published', () => {
 
   it('returns to the page in voltar after signing in, replacing the login page', async () => {
     const user = userEvent.setup();
-    const { router } = renderAcademiaRoute('/academia?courses=empty', { session: 'signedOut' });
+    const { router } = renderRoute('/academia?courses=empty', { session: 'signedOut' });
 
     await signIn(user);
 
@@ -301,7 +308,7 @@ describe('the Academia OG routes, built but not published', () => {
 
   it('clears the cached queries on «Sair», so Back shows nothing of the old session', async () => {
     const user = userEvent.setup();
-    const { router, queryClient } = renderAcademiaRoute('/academia');
+    const { router, queryClient } = renderRoute('/academia');
     await screen.findByRole('link', { name: 'Continuar aula' });
 
     await user.click(within(screen.getByRole('banner')).getByRole('button', { name: 'Sair' }));
@@ -315,7 +322,7 @@ describe('the Academia OG routes, built but not published', () => {
 
   it('after a reload of a private page, shows the expired notice and returns there', async () => {
     const user = userEvent.setup();
-    const { router } = renderAcademiaRoute('/academia?courses=empty', {
+    const { router } = renderRoute('/academia?courses=empty', {
       authClient: createTestAuthClient(),
       startReason: 'expired',
     });
