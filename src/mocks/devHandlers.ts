@@ -1,4 +1,5 @@
 import { academyHandlers, readMockScenario } from './academyHandlers';
+import { academyLiveHandlers, readAcademyLiveScenario } from './academyLiveHandlers';
 import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
@@ -42,7 +43,7 @@ export type DevApiMode = 'mock' | 'be';
  * from the contracts. With `be`, the courses mock only (og-lab-be has no courses route yet),
  * which asks the backend whether the Bearer may read the academy; `/session`, `/admin` and the
  * rest of `/academy` pass through to the backend by the dev proxy. The `session`, `login`,
- * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners`, `partnerWrites`, `voice`, `betaReports`, `betaTriage` and `library` parameters then have
+ * `recovery`, `emailLink`, `admin`, `secondFactor`, `data`, `access`, `liveClasses`, `academyLive`, `liveJoin`, `profile`, `media`, `notices`, `rules`, `diaries`, `messages`, `pinned`, `diaryWrites`, `reports`, `public`, `discussions`, `discussionWrites`, `community`, `communityWrites`, `partners`, `partnerWrites`, `voice`, `betaReports`, `betaTriage` and `library` parameters then have
  * no effect. The Turnstile site key, which the hosting Worker serves in production, is mocked in
  * both modes with Cloudflare's test keys (`captcha`), and so are the operator (`legal`) and the
  * closed beta's switch (`beta`); against og-lab-be, its own test secret key
@@ -80,6 +81,7 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...adminHandlers({ admin: readAdminScenario(params.get('admin')), session }),
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),
+    ...academyLiveHandlers({ academyLive: readAcademyLiveScenario(params.get('academyLive')), session }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
     ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
     ...mediaHandlers({ session }),

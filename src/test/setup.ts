@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll } from 'vitest';
 
 import { connectSession } from '../lib/session';
 import { resetMockAccess } from '../mocks/accessStore';
+import { resetMockAcademyLive } from '../mocks/academyLiveHandlers';
 import { resetMockDiaries } from '../mocks/diariesHandlers';
 import { resetMockCommunity } from '../mocks/communityHandlers';
 import { resetMockDiscussions } from '../mocks/discussionsHandlers';
@@ -54,6 +55,7 @@ afterEach(async () => {
   resetMockDirectory();
   resetMockSecondFactor();
   resetMockAccess();
+  resetMockAcademyLive();
   resetMockProfiles();
   resetMockMedia();
   resetMockHome();

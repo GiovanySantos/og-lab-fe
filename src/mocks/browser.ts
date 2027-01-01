@@ -3,6 +3,7 @@ import { setupWorker } from 'msw/browser';
 import { createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
 import { resetMockAccess } from './accessStore';
+import { readAcademyLiveScenario, resetMockAcademyLive } from './academyLiveHandlers';
 import { type DevApiMode, devHandlers } from './devHandlers';
 import {
   readDiariesScenario,
@@ -37,6 +38,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockDirectory();
   resetMockSecondFactor(readSecondFactorScenario(params.get('secondFactor')));
   resetMockAccess();
+  resetMockAcademyLive(readAcademyLiveScenario(params.get('academyLive')));
   resetMockSessions(readSessionScenario(params.get('session')));
   resetMockProfiles(readProfileScenario(params.get('profile')));
   resetMockMedia(readMediaScenario(params.get('media')));

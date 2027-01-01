@@ -439,6 +439,15 @@ No engine matches `iframe:focus-visible`, and `:focus-within` on the host matche
 
 A new frame of ours, if one ever comes, uses the same pair rather than a `:has()` rule.
 
+## Academia: live classes outside the room
+
+The pieces of the Academia's live classes the entrance and «Gestão › Academia» use (`src/features/academia/aoVivo/`, `src/features/gestao/academia/LiveAgendaTile.tsx`; [decisions/2026-12-31-academy-live-classes.md](decisions/2026-12-31-academy-live-classes.md)). Gold stays for what is live.
+
+- **«Lembrar»** and **«Me avise da próxima»**: secondary buttons with the bell, whose label turns to «Lembrete ativo» or «Aviso da próxima ativo» (with a check in the bell) at once, so they carry no `aria-pressed`; «Lembrar» is followed, for screen readers, by the class's title. A toast says the result.
+- **The live notice** (`LiveReminderNotice`): a `tile-gold` card over the page, 28 px corners, the radio icon on a `tile-dark` circle, the heading, the class and one `ButtonLink` («Entrar na sala», «Ver na Academia»), and «Fechar aviso» as an `IconButton`. Fixed at the top under the phone's banner, at the bottom right (24 rem) from `md`, so it moves nothing; its words are said by a status region present from the first render. Focus never moves to it.
+- **«Agendar aula ao vivo»**: a `FormDialog` `md`, two columns from `sm` (the title across both). Under the fields a 22 px box, `plant-black` at 40 % with a `success-green` bar while the month fits, `alert-surface` with an `og-gold` bar when it would pass the cap; its first line is the class's person-hours, its last the month's sentence in a status region.
+- **«Agenda ao vivo»**: the dark tile; each class a row on `plant-black` at 30 %, a 48 px date block (weekday in `green-gray`, day in bold, the whole date for screen readers), the title and «@host · até N pessoas · duração», a static chip with the person-hours, or «Precisa de liberação» on `alert-surface`, then «Liberar» (primary) and «Cancelar» (`danger`, with a confirmation).
+
 ## Biblioteca
 
 Covers are drawn, never uploaded: a fill of six (`verde`, `terra`, `ambar`, `azul`, `vinho`, `grafite`; `src/features/biblioteca/Cover.tsx`) with the topic, the title and the author in Roboto. The shelf shows them in a grid with «Continuar lendo» on top, and every place that receives text says the Biblioteca keeps only text.
