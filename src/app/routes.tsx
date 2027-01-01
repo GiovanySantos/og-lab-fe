@@ -15,6 +15,7 @@ import { SignedInGates } from '../features/legal/LegalGate';
 import { ProfilePage } from '../features/perfil/ProfilePage';
 import { SecondFactorGate } from '../features/secondFactor/SecondFactorGate';
 import { liveClassRoute } from '../features/live/livePaths';
+import { liveRoomRoute } from '../features/academia/aoVivo/liveRoomRoute';
 import { NotFoundPage } from './NotFoundPage';
 import { ToastProvider } from '../components/Toast';
 import { RouteErrorPage } from './RouteErrorPage';
@@ -243,6 +244,8 @@ const academiaAreaRoutes: RouteObject[] = [
       return { Component: LiveClassPage };
     },
   },
+  // The Academia's own live class room (contracts/academy-live/v1/).
+  liveRoomRoute,
 ];
 
 /**

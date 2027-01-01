@@ -15,6 +15,7 @@ import { resetMockProfiles } from '../mocks/profileHandlers';
 import { resetMockSecondFactor } from '../mocks/secondFactorStore';
 import { resetMockSessions } from '../mocks/sessionHandlers';
 import { resetMockVoice } from '../mocks/voiceHandlers';
+import { resetMockLiveRoom } from '../mocks/academyLiveRoomHandlers';
 import { resetMockLibrary } from '../mocks/libraryHandlers';
 import { disposeTestResources } from './disposables';
 import { installDialogPolyfill, installPopoverPolyfill } from './dialogPolyfill';
@@ -62,6 +63,7 @@ afterEach(async () => {
   resetMockCommunity();
   resetMockLibrary();
   resetMockVoice();
+  resetMockLiveRoom();
   resetMockPartners();
 
   const unexpected = unhandledRequests.splice(0);

@@ -23,6 +23,7 @@ import { readProfileScenario, resetMockProfiles } from './profileHandlers';
 import { readSecondFactorScenario, resetMockSecondFactor } from './secondFactorStore';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 import { resetMockVoice, voiceSocketHandlers } from './voiceHandlers';
+import { academyLiveRoomSocketHandlers, resetMockLiveRoom } from './academyLiveRoomHandlers';
 import { readLibraryScenario, resetMockLibrary } from './libraryHandlers';
 
 /**
@@ -51,9 +52,10 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockCommunity(readCommunityScenario(params.get('community')));
   resetMockPartners(readPartnersScenario(params.get('partners')));
   resetMockVoice();
+  resetMockLiveRoom();
   resetMockLibrary(readLibraryScenario(params.get('library')));
 
-  const worker = setupWorker(...devHandlers(params, mode), ...(mode === 'mock' ? voiceSocketHandlers() : []));
+  const worker = setupWorker(...devHandlers(params, mode), ...(mode === 'mock' ? [...voiceSocketHandlers(), ...academyLiveRoomSocketHandlers()] : []));
 
   if (mode === 'mock') {
     restoreMockMail();
