@@ -1,6 +1,7 @@
 import { setupServer } from 'msw/node';
 
 import { academyHandlers } from '../mocks/academyHandlers';
+import { academyLearningHandlers } from '../mocks/academyLearningHandlers';
 import { accessHandlers } from '../mocks/accessHandlers';
 import { adminHandlers } from '../mocks/adminHandlers';
 import { betaConfigHandlers, betaReportHandlers } from '../mocks/betaHandlers';
@@ -36,6 +37,7 @@ export const server = setupServer(
   ...adminHandlers({ admin: 'default' }),
   ...accessHandlers({ access: 'default' }),
   ...academyHandlers({ courses: 'default', liveClasses: 'default' }),
+  ...academyLearningHandlers(),
   ...liveHandlers({ liveJoin: 'default' }),
   ...profileHandlers({ profile: 'default' }),
   ...homeHandlers({ notices: 'default', rules: 'accepted' }),

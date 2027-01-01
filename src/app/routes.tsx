@@ -3,6 +3,7 @@ import { Navigate, Outlet, type RouteObject } from 'react-router';
 import { AcademiaPage } from '../features/academia/AcademiaPage';
 import { academiaRoutePatterns } from '../features/academia/academiaPaths';
 import { UnderConstructionPage } from '../features/academia/UnderConstructionPage';
+import { cursosRoute } from '../features/academia/cursos/cursosRoutes';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { ForgotPasswordPage } from '../features/auth/ForgotPasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
@@ -242,8 +243,7 @@ const readerRoute: RouteObject = {
  */
 const academiaAreaRoutes: RouteObject[] = [
   { path: 'academia', element: <AcademiaPage /> },
-  { path: academiaRoutePatterns.course, element: <UnderConstructionPage title="Curso" /> },
-  { path: academiaRoutePatterns.lesson, element: <UnderConstructionPage title="Aula" /> },
+  cursosRoute,
   { path: academiaRoutePatterns.room, element: <UnderConstructionPage title="Sala ao vivo" /> },
   {
     path: academiaRoutePatterns.manage,
