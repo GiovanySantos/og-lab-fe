@@ -74,8 +74,6 @@ export const videoInvalidMessages: Readonly<Record<VideoInvalidReason, string>> 
   videoCodec: 'A imagem do vídeo não está em H.264. Converta de novo neste navegador.',
   videoSize: 'O vídeo passou de 1280 × 720. Converta de novo neste navegador.',
   audioCodec: 'O som do vídeo não está em AAC. Converta de novo neste navegador.',
-  extraTracks: 'O vídeo tem mais de uma imagem ou de um som. Converta de novo neste navegador.',
-  metadata: 'O vídeo ainda tinha dados do arquivo original. Converta de novo neste navegador.',
   durationMismatch: 'A duração do vídeo enviado não confere com a reservada. Converta de novo e envie outra vez.',
   sizeMismatch: 'O tamanho do vídeo enviado não confere com o reservado. Envie outra vez.',
 };

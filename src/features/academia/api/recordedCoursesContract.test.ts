@@ -227,6 +227,9 @@ describe('the recorded courses validator refuses what is off-contract', () => {
     ['a reservation with no part', () => parseUploadReservation({ ...uploadReserved.body, partCount: 0 })],
     ['an upload in another state', () => parseUploadCompleted({ state: 'checking' })],
     ['an unknown check reason', () => parseVideoInvalid({ ...videoInvalid.body, reason: 'tooBig' })],
+    // The server removes a video's metadata and extra tracks itself, so it never refuses for them.
+    ['a metadata reason', () => parseVideoInvalid({ ...videoInvalid.body, reason: 'metadata' })],
+    ['an extra tracks reason', () => parseVideoInvalid({ ...videoInvalid.body, reason: 'extraTracks' })],
     ['an empty error text', () => parseVideoInvalid({ ...videoInvalid.body, error: '' })],
     ['more lessons with video than lessons', () => {
       const body = copy(adminAcademyDefault.body);

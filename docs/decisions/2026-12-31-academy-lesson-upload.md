@@ -14,3 +14,5 @@ Decided by: the owner (2026-12-31), who approved the build spec of the thread «
 - **CSP.** The built app's policy gains `media-src 'self' blob:`, so the preview can play the converted file from an object URL; `default-src 'self'` already covered the lesson videos of og-lab-be.
 - **`HttpError.body`.** A refusal now keeps its JSON body beside its `error` text, so the one contract error with more (`video-invalid.json`'s `reason`) can be read; nothing else changes.
 - **Mocks.** `src/mocks/academyTeachingHandlers.ts` serves the teachers' routes over the contract's fixtures, with the scenarios `teaching=default|first-time|paused|forbidden|error` and `teachingUpload=ready|invalid`.
+
+Later: see 2027-01-01-academy-video-metadata.md.

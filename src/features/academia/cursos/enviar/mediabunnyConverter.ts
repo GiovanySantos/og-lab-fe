@@ -68,10 +68,12 @@ function hasWebCodecs(): boolean {
 /**
  * Converts `file` into the lesson MP4 and writes it to `options.target`, never holding it in
  * memory: `fastStart: 'reserve'` keeps room for the `moov` at the start and writes it there at the
- * end, so the file is faststart without being built in memory. Every track is transcoded (no
- * packet is copied from the original), `tags: {}` writes no metadata, and only the primary video
- * and audio tracks are kept. A browser that cannot encode AAC is refused before anything is
- * written, so no lesson goes up silent.
+ * end, so the file is faststart without being built in memory, and the whole index lands in the
+ * first part the server cleans the file by. Every track is transcoded (no packet is copied from
+ * the original), `tags: {}` writes no metadata, and only the primary video and audio tracks are
+ * kept: belt and braces, since og-lab-be removes every video's metadata itself before storing it
+ * (contract academy v1, reading 14), which is the guarantee. A browser that cannot encode AAC is
+ * refused before anything is written, so no lesson goes up silent.
  */
 async function convert(file: File, { target, onProgress, signal }: ConvertOptions): Promise<ConversionResult> {
   if (!hasWebCodecs()) {

@@ -37,15 +37,16 @@ export type VideoRequestStatus = (typeof videoRequestStatuses)[number];
 export const videoStates = ['uploading', 'checking', 'ready', 'failed'] as const;
 export type VideoState = (typeof videoStates)[number];
 
-/** `video-invalid.json`'s `reason` (README, reading 14). */
+/**
+ * `video-invalid.json`'s `reason` (README, reading 14): the file is not of the lesson's form. Never
+ * its metadata, which og-lab-be removes itself.
+ */
 export const videoInvalidReasons = [
   'unreadable',
   'notFaststart',
   'videoCodec',
   'videoSize',
   'audioCodec',
-  'extraTracks',
-  'metadata',
   'durationMismatch',
   'sizeMismatch',
 ] as const;
