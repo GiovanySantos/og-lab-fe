@@ -199,7 +199,7 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
           </div>
         </div>
       )}
-      <TextField
+      <TextField need="required"
         ref={titleRef}
         label="Título"
         name="title"
@@ -241,7 +241,7 @@ export function NewDiscussionDialog({ forums, initialForum, initialTopic, onClos
           <ReservedMessage id={topicsId} messages={topicMessages} message={errors.topics} messageClassName={fieldErrorClasses()} />
         </div>
       )}
-      <TextAreaField
+      <TextAreaField need={chosen.photo === null ? 'required' : 'optional'}
         ref={textRef}
         label="Mensagem"
         name="text"

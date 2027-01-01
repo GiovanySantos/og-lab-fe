@@ -91,7 +91,7 @@ export function MediaSpaceDialog({ space, onDone, onCancel }: MediaSpaceDialogPr
           cada GB custa cerca de US$ 0,015 por mês.
         </p>
       </div>
-      <TextField
+      <TextField need="required"
         ref={inputRef}
         label="Novo teto (GB)"
         name="ceiling"

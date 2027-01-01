@@ -154,7 +154,7 @@ export function SuspendDialog({ entry, onCancel, onDone, onGone }: ReportDialogP
           ))}
         </div>
       </fieldset>
-      <TextAreaField
+      <TextAreaField need="required"
         ref={reasonRef}
         label="Motivo"
         name="reason"
@@ -223,7 +223,7 @@ export function PausePartnerDialog({ entry, onCancel, onDone, onGone }: ReportDi
       <p id={noteId} className="text-sm text-green-gray">
         «{entry.partner.name}» some para os membros até a moderação reativá-lo, e as denúncias são fechadas. O responsável vê o motivo, nunca quem pausou.
       </p>
-      <TextAreaField
+      <TextAreaField need="required"
         ref={reasonRef}
         label="Motivo"
         name="reason"

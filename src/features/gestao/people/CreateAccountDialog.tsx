@@ -79,8 +79,8 @@ export function CreateAccountDialog({ roles, onCreated, onCancel }: CreateAccoun
       onCancel={onCancel}
       initialFocusRef={nameRef}
     >
-      <TextField ref={nameRef} label="Nome" name="displayName" autoComplete="off" required error={errors.displayName} />
-      <TextField
+      <TextField need="required" ref={nameRef} label="Nome" name="displayName" autoComplete="off" required error={errors.displayName} />
+      <TextField need="required"
         ref={emailRef}
         label="E-mail"
         name="email"

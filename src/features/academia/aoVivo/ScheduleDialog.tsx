@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 
+import { FieldNeedMark } from '../../../components/FieldNeed';
+import { type FieldNeed, needProps } from '../../../components/fieldNeedProps';
 import { fieldFillClasses } from '../../../components/fieldErrorClasses';
 import { FormDialog } from '../../../components/FormDialog';
 import { TextField } from '../../../components/TextField';
@@ -60,15 +62,31 @@ function useSettled(value: string, ms: number): string {
 
 const isWhole = (text: string) => /^\d+$/.test(text.trim());
 
-function SelectField({ label, value, onChange, children }: { readonly label: string; readonly value: string; readonly onChange: (value: string) => void; readonly children: ReactNode }) {
+function SelectField({
+  label,
+  need,
+  value,
+  onChange,
+  children,
+}: {
+  readonly label: string;
+  readonly need: FieldNeed;
+  readonly value: string;
+  readonly onChange: (value: string) => void;
+  readonly children: ReactNode;
+}) {
   const id = useId();
 
   return (
     <div className="flex flex-col gap-2 short:gap-1.5">
-      <label htmlFor={id} className="font-semibold">
-        {label}
-      </label>
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <label htmlFor={id} className="font-semibold">
+          {label}
+        </label>
+        <FieldNeedMark need={need} />
+      </div>
       <select
+        {...needProps(need)}
         id={id}
         value={value}
         onChange={(event) => {
@@ -230,7 +248,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
       }}
     >
       <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <TextField
+        <TextField need="required"
           ref={titleRef}
           label="Título"
           name="title"
@@ -243,7 +261,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
           errorMessages={[titleMissing, titleLong]}
           className="sm:col-span-2"
         />
-        <SelectField label="Curso (opcional)" value={courseId} onChange={setCourseId}>
+        <SelectField label="Curso" need="optional" value={courseId} onChange={setCourseId}>
           <option value="">Nenhum: aula avulsa</option>
           {(manage.data?.courses ?? []).map((course) => (
             <option key={course.id} value={course.id}>
@@ -252,7 +270,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
           ))}
         </SelectField>
         {choosesHost ? (
-          <SelectField label="Quem ensina" value={host ?? ''} onChange={setChosenHost}>
+          <SelectField label="Quem ensina" need="required" value={host ?? ''} onChange={setChosenHost}>
             {hosts.map((item) => (
               <option key={item.nickname} value={item.nickname}>
                 @{item.nickname}
@@ -265,7 +283,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
             <span className="flex min-h-11.5 items-center">{ownNickname === null ? '…' : `@${ownNickname} (você)`}</span>
           </div>
         )}
-        <TextField
+        <TextField need="required"
           ref={dayRef}
           label="Dia"
           name="day"
@@ -277,7 +295,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
           error={errors.day}
           errorMessages={[dayMissing, liveFailureTexts.startsInPast]}
         />
-        <TextField
+        <TextField need="required"
           ref={timeRef}
           label="Início"
           name="time"
@@ -291,6 +309,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
           errorMessages={[timeMissing, inThePast]}
         />
         <SelectField
+          need="required"
           label="Duração"
           value={String(duration)}
           onChange={(value) => {
@@ -303,7 +322,7 @@ export function ScheduleDialog({ onClose, onScheduled, returnFocusRef }: Schedul
             </option>
           ))}
         </SelectField>
-        <TextField
+        <TextField need="required"
           ref={capacityRef}
           label="Pessoas no máximo"
           name="capacity"

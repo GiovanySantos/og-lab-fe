@@ -25,6 +25,7 @@ import {
 } from './api/diariesContract';
 import { healthReminder } from '../legal/legalTexts';
 import { DiaryIcon } from './diaryIcons';
+import { FieldNeedMark } from '../../components/FieldNeed';
 
 interface DiaryFormProps {
   readonly title: string;
@@ -147,7 +148,7 @@ function DiaryForm({
     >
       {/* The same reminder for everyone (LGPD, 2026-12-22): never aimed at a person or a diary. */}
       <p className="text-sm text-green-gray">{healthReminder}</p>
-      <TextField
+      <TextField need="required"
         key={version}
         ref={titleRef}
         label="Nome do diário"
@@ -158,7 +159,9 @@ function DiaryForm({
         errorMessages={diaryTitleMessages}
       />
       <fieldset className="flex min-w-0 flex-col gap-2">
-        <legend className="mb-2 font-semibold">Genéticas</legend>
+        <legend className="mb-2 font-semibold">
+          Genéticas <FieldNeedMark need="required" />
+        </legend>
         {strains.length > 0 && (
           <ul aria-label="Genéticas do diário" className="flex flex-wrap gap-1.5">
             {strains.map((strain) => (

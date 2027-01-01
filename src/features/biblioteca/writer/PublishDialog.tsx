@@ -99,12 +99,12 @@ export function PublishDialog({ mode, text, title, summary, pending, error, onSu
             <AudienceFields initial={audience} error={errors.audience} />
           </Choice>
           <Choice label="Tema" value={text === null || text.topic === '' ? 'nenhum' : text.topic}>
-            <TextField label="Tema (opcional)" name="topic" autoComplete="off" hint="Agrupa a estante, como «Cultivo» ou «Genética»." defaultValue={text?.topic} error={errors.topic} />
+            <TextField need="optional" label="Tema" name="topic" autoComplete="off" hint="Agrupa a estante, como «Cultivo» ou «Genética»." defaultValue={text?.topic} error={errors.topic} />
           </Choice>
           <Choice label="Autoria e descrição" value={text === null || (text.author === '' && text.description === '') ? 'você, sem descrição' : [text.author || 'você', text.description === '' ? 'sem descrição' : 'com descrição'].join(', ')}>
-            <TextField label="Autoria (opcional)" name="author" autoComplete="off" hint="Quem escreveu a obra, se não foi você." defaultValue={text?.author} error={errors.author} />
-            <TextAreaField
-              label="Descrição curta (opcional)"
+            <TextField need="optional" label="Autoria" name="author" autoComplete="off" hint="Quem escreveu a obra, se não foi você." defaultValue={text?.author} error={errors.author} />
+            <TextAreaField need="optional"
+              label="Descrição curta"
               name="description"
               maxLength={libraryLimits.description}
               defaultValue={text?.description ?? ''}

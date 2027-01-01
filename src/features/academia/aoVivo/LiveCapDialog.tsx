@@ -70,7 +70,7 @@ export function LiveCapDialog({ cap, onClose, returnFocusRef }: LiveCapDialogPro
         }
       }}
     >
-      <TextField
+      <TextField need="required"
         ref={inputRef}
         label="Pessoas-hora por mês"
         name="cap"

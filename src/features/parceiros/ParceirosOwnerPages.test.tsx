@@ -90,8 +90,8 @@ describe('Meu espaço, the owner editing in place', () => {
 
     expect(screen.getByText('Aguardando revisão')).toBeInTheDocument();
     expect(field('Nome da marca')).toHaveValue('Growbox Sul');
-    expect(field('Cidade (opcional)')).toHaveValue('Porto Alegre, RS');
-    expect(field('Etiquetas (opcional)')).toHaveValue('Espaço de cultivo, Iluminação, Ventilação');
+    expect(field('Cidade')).toHaveValue('Porto Alegre, RS');
+    expect(field('Etiquetas')).toHaveValue('Espaço de cultivo, Iluminação, Ventilação');
     expect(field('Nome do link 1')).toHaveValue('Site');
     const coupons = screen.getByRole('region', { name: 'Cupom da comunidade' });
     expect(within(coupons).getByText('TENDA15')).toBeInTheDocument();
@@ -139,8 +139,8 @@ describe('Meu espaço, the owner editing in place', () => {
     await openGrowbox();
 
     await user.clear(field('Nome da marca'));
-    await user.clear(field('Etiquetas (opcional)'));
-    await user.type(field('Etiquetas (opcional)'), 'a');
+    await user.clear(field('Etiquetas'));
+    await user.type(field('Etiquetas'), 'a');
     await user.clear(field('Endereço do link 1'));
     await user.type(field('Endereço do link 1'), 'http://growboxsul.example');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
@@ -153,10 +153,10 @@ describe('Meu espaço, the owner editing in place', () => {
 
     await user.type(field('Nome da marca'), 'Growbox Sul');
     await user.click(screen.getByRole('button', { name: 'Salvar' }));
-    expect(field('Etiquetas (opcional)')).toHaveFocus();
+    expect(field('Etiquetas')).toHaveFocus();
     // The field that already has focus has its error read by the alert region.
     await user.click(screen.getByRole('button', { name: 'Enviar para revisão' }));
-    expect(field('Etiquetas (opcional)')).toHaveFocus();
+    expect(field('Etiquetas')).toHaveFocus();
   });
 
   it('adds links by their usual names or by another, up to the limit, and removes them', async () => {
@@ -204,7 +204,7 @@ describe('Meu espaço, the owner editing in place', () => {
     await user.clear(within(dialog).getByRole('textbox', { name: 'Código' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Código' }), 'VERAO20');
     await user.type(within(dialog).getByRole('textbox', { name: 'Vale para' }), 'Em exaustores');
-    await user.type(within(dialog).getByLabelText('Último dia (opcional)'), '2020-01-31');
+    await user.type(within(dialog).getByLabelText('Último dia'), '2020-01-31');
     // The fixture's own coupons expire on 2026-12-31, so count the expired ones rather than
     // assume the new coupon is the only one.
     const expiredBefore = within(coupons).queryAllByText('Vencido: não aparece para os membros.').length;
@@ -243,11 +243,11 @@ describe('Meu espaço, the owner editing in place', () => {
     await user.click(within(showcase).getByRole('button', { name: 'Adicionar produto' }));
     const dialog = await screen.findByRole('dialog', { name: 'Adicionar produto' });
     await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Tenda 80');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'http://growbox.example/tenda');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link' }), 'http://growbox.example/tenda');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(await within(dialog).findByText('Use um endereço completo que comece com https://.')).toBeInTheDocument();
-    await user.clear(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Link (opcional)' }), 'https://growbox.example/tenda');
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Link' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Link' }), 'https://growbox.example/tenda');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(await within(showcase).findByText('Tenda 80')).toBeInTheDocument();
     expect(within(showcase).getByText('https://growbox.example/tenda')).toBeInTheDocument();
@@ -263,7 +263,7 @@ describe('Meu espaço, the owner editing in place', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(await within(dialog).findByText('Preencha este campo.')).toBeInTheDocument();
     await user.type(within(dialog).getByRole('textbox', { name: 'Nome' }), 'Vaso de feltro');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Descrição (opcional)' }), 'Tecido respirável.');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Tecido respirável.');
     await user.click(within(dialog).getByRole('button', { name: 'Adicionar' }));
     expect(await within(showcase).findByText('Vaso de feltro')).toBeInTheDocument();
     expect(within(showcase).getByText('7 produtos · sem preço')).toBeInTheDocument();
@@ -334,11 +334,11 @@ describe('Meu espaço, the owner editing in place', () => {
     expect(await screen.findByText('Não há alterações para enviar à moderação.')).toBeInTheDocument();
 
     // Published and unchanged, «Descartar» only drops what the screen holds.
-    await user.type(field('Entrega (opcional)'), ' e exterior');
+    await user.type(field('Entrega'), ' e exterior');
     await user.click(screen.getByRole('button', { name: 'Descartar' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Descartar o rascunho?' })).getByRole('button', { name: 'Descartar' }));
     expect(await screen.findByText('Alterações descartadas.')).toBeInTheDocument();
-    expect(field('Entrega (opcional)')).toHaveValue('Todo o Brasil');
+    expect(field('Entrega')).toHaveValue('Todo o Brasil');
   });
 
   it('shows a refusal and a pause with their reasons', async () => {
@@ -425,7 +425,7 @@ describe('Criar meu espaço', () => {
     const user = userEvent.setup();
     await newCreator();
 
-    expect(screen.queryByRole('textbox', { name: 'Cidade (opcional)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Cidade' })).not.toBeInTheDocument();
     // A creator's space is a room: no coupons and no showcase (docs/decisions.md, 2026-12-20).
     expect(screen.queryByRole('region', { name: 'Cupons' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Em destaque' })).not.toBeInTheDocument();
@@ -450,11 +450,11 @@ describe('Criar meu espaço', () => {
     const suggestion = within(screen.getByRole('group', { name: 'Sugestões' })).getByRole('button', { name: 'Orgânico' });
     await user.click(suggestion);
     expect(suggestion).toHaveAttribute('aria-pressed', 'true');
-    expect(field('Temas (opcional)')).toHaveValue('Orgânico');
+    expect(field('Temas')).toHaveValue('Orgânico');
     expect(within(within(preview).getByRole('list', { name: 'Etiquetas e links' })).getByText('Orgânico')).toBeInTheDocument();
     await user.click(suggestion);
     expect(suggestion).toHaveAttribute('aria-pressed', 'false');
-    expect(field('Temas (opcional)')).toHaveValue('');
+    expect(field('Temas')).toHaveValue('');
   });
 
   it('goes one part at a time on a phone', async () => {

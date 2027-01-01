@@ -22,6 +22,7 @@ import {
   type TabGroup,
 } from './api/communityContract';
 import { comunidadePath, tabPath } from './comunidadePaths';
+import { FieldNeedMark } from '../../components/FieldNeed';
 
 /*
  * The admins' management of Comunidade's tabs (contract, readings chosen 12 and 13; the canvas
@@ -148,7 +149,7 @@ export function NewTabDialog({ groups, onClose, returnFocusRef }: NewTabDialogPr
       }}
     >
       <div className="mt-4 flex flex-col gap-4">
-        <TextField
+        <TextField need="required"
           ref={nameRef}
           label="Nome"
           name="name"
@@ -162,9 +163,9 @@ export function NewTabDialog({ groups, onClose, returnFocusRef }: NewTabDialogPr
           error={errors.name}
           errorMessages={nameMessages}
         />
-        <TextField
+        <TextField need="optional"
           ref={descriptionRef}
-          label="Descrição (opcional)"
+          label="Descrição"
           name="description"
           maxLength={descriptionMax}
           autoComplete="off"
@@ -172,9 +173,12 @@ export function NewTabDialog({ groups, onClose, returnFocusRef }: NewTabDialogPr
           error={errors.description}
         />
         <div className="flex flex-col gap-2">
-          <label htmlFor={groupFieldId} className="font-semibold">
-            Grupo
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={groupFieldId} className="font-semibold">
+              Grupo
+            </label>
+            <FieldNeedMark need="required" />
+          </div>
           <select
             id={groupFieldId}
             name="group"
@@ -193,7 +197,7 @@ export function NewTabDialog({ groups, onClose, returnFocusRef }: NewTabDialogPr
           </select>
         </div>
         {group === newGroup && (
-          <TextField
+          <TextField need="required"
             ref={groupNameRef}
             label="Nome do grupo novo"
             name="groupName"
@@ -310,7 +314,7 @@ export function DeleteTabDialog({ tab, onClose, returnFocusRef }: TabDialogProps
     >
       <p className="mt-3">Para só tirar a aba do ar, use «Arquivar».</p>
       <p className="mt-3 font-semibold">Isso não pode ser desfeito.</p>
-      <TextField
+      <TextField need="required"
         ref={confirmRef}
         className="mt-4"
         label={`Digite ${tab.name} para confirmar`}

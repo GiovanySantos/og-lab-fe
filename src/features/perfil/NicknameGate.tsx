@@ -144,7 +144,7 @@ function IdentityDialog({ profile }: { readonly profile: Profile }) {
           {mutation.isPending && sentFromField ? 'Salvando…' : ''}
         </p>
         {asksName && (
-          <TextField
+          <TextField need="required"
             ref={nameRef}
             label="Nome · só membros veem"
             name="displayName"

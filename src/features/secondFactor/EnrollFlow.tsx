@@ -135,7 +135,7 @@ export function EnrollFlow({ devices, onDone, onCancel }: EnrollFlowProps) {
       <p role="alert" className="sr-only">
         {fieldAlert.text}
       </p>
-      <TextField
+      <TextField need="required"
         ref={nameRef}
         label={deviceNameLabel}
         name="deviceName"

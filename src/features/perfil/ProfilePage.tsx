@@ -207,7 +207,7 @@ function IdentityTile({ profile }: { readonly profile: Profile }) {
         <p role="alert" className="sr-only">
           {fieldAlert.text}
         </p>
-        <TextField
+        <TextField need="required"
           ref={nameRef}
           label="Nome · só membros veem"
           name="displayName"
@@ -627,7 +627,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
         </p>
         {/* For password managers: the account the new password belongs to. */}
         <input type="email" name="username" autoComplete="username" value={profile.email} readOnly hidden />
-        <TextField
+        <TextField need="required"
           ref={currentRef}
           label="Senha atual"
           name="currentPassword"
@@ -643,7 +643,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           }
         />
         <div className="flex flex-col gap-2 short:gap-1.5">
-          <TextField
+          <TextField need="required"
             ref={passwordRef}
             label="Nova senha"
             name="newPassword"
@@ -658,7 +658,7 @@ function PasswordTile({ profile }: { readonly profile: Profile }) {
           />
           <PasswordChecklist id={checklistId} password={typed} />
         </div>
-        <TextField
+        <TextField need="required"
           ref={confirmationRef}
           label="Repita a nova senha"
           name="newPasswordConfirmation"

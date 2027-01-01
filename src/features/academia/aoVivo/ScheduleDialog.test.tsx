@@ -66,7 +66,7 @@ describe('ScheduleDialog', () => {
     expect(within(dialog).getByLabelText('Dia')).toHaveValue(saoPauloDate(new Date(), 1));
     expect(within(dialog).getByText('Preencha o título, o dia e o início para ver como fica o mês.')).toBeInTheDocument();
     await user.type(within(dialog).getByLabelText('Título'), 'Roda de conversa');
-    await user.selectOptions(within(dialog).getByLabelText('Curso (opcional)'), 'Técnicas de Cultivo');
+    await user.selectOptions(within(dialog).getByLabelText('Curso'), 'Técnicas de Cultivo');
     await user.selectOptions(within(dialog).getByLabelText('Quem ensina'), host);
     await user.clear(within(dialog).getByLabelText('Dia'));
     await user.type(within(dialog).getByLabelText('Dia'), `${nextYear}-03-10`);

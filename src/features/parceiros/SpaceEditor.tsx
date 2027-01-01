@@ -39,6 +39,7 @@ import { PhotoPlaceholder, SpaceAvatar } from './spaceParts';
 import { couponLine, isExpired, todayInSaoPaulo } from './spaceText';
 import { CouponDialog, ProductDialog } from './SpaceItemDialogs';
 import { splitTags, tagMessages, tagsError, textMessages } from './spaceFields';
+import { FieldNeedMark } from '../../components/FieldNeed';
 
 /** Said when «Enviar para revisão» is pressed while the list of what a sending needs is not done. */
 export const needsMessage = 'Complete o que falta, na lista «Para enviar», e envie de novo.';
@@ -439,7 +440,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
             {section.id === 'criadores' ? 'Quem é você' : 'Sua marca'}
           </h2>
           <div className={`grid min-w-0 gap-x-3 gap-y-1 md:grid-cols-2 ${partClass('Sobre')}`}>
-            <TextField
+            <TextField need="required"
               label={profile.nameLabel}
               name="name"
               hint={profile.nameHint === '' ? undefined : profile.nameHint}
@@ -450,7 +451,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
               error={errors['name']}
               errorMessages={textMessages('name')}
             />
-            <TextField
+            <TextField need="required"
               label={profile.headlineLabel}
               name="headline"
               hint={profile.headlineHint}
@@ -462,7 +463,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
               errorMessages={textMessages('headline')}
             />
             <div className="md:col-span-2">
-              <TextAreaField
+              <TextAreaField need="required"
                 key={base ?? 'novo'}
                 label={profile.descriptionLabel}
                 name="description"
@@ -478,8 +479,8 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
             </div>
             {showsPlace && (
               <>
-                <TextField
-                  label="Cidade (opcional)"
+                <TextField need="optional"
+                  label="Cidade"
                   name="location"
                   placeholder="Porto Alegre, RS"
                   value={draft.location}
@@ -489,8 +490,8 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
                   error={errors['location']}
                   errorMessages={textMessages('location')}
                 />
-                <TextField
-                  label="Entrega (opcional)"
+                <TextField need="optional"
+                  label="Entrega"
                   name="delivery"
                   placeholder="Todo o Brasil"
                   value={draft.delivery}
@@ -503,7 +504,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
               </>
             )}
             <div className="flex flex-col gap-2 md:col-span-2">
-              <TextField
+              <TextField need="optional"
                 label={profile.tagsLabel}
                 name="tags"
                 hint={`Até ${String(partnerLimits.tags)}, separados por vírgula. Toque numa sugestão para pôr ou tirar.`}
@@ -537,11 +538,11 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
           </div>
           <fieldset aria-labelledby={linksId} className={`flex min-w-0 flex-col gap-2 ${partClass(profile.linksTitle)}`}>
             <h2 id={linksId} className="text-card-title font-bold">
-              {profile.linksTitle}
+              {profile.linksTitle} <FieldNeedMark need={section.id === 'oficiais' ? 'optional' : 'required'} />
             </h2>
             {draft.links.map((link, index) => (
               <div key={link.key} className="flex min-w-0 flex-col gap-x-3 sm:flex-row sm:items-start">
-                <TextField
+                <TextField need="required"
                   label={`Nome do link ${String(index + 1)}`}
                   name={`label-${link.key}`}
                   placeholder="Site"
@@ -553,7 +554,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
                   errorMessages={textMessages('linkLabel')}
                   className="sm:w-40 sm:flex-none"
                 />
-                <TextField
+                <TextField need="required"
                   label={`Endereço do link ${String(index + 1)}`}
                   name={`url-${link.key}`}
                   type="url"
@@ -651,7 +652,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
         <Tile tone="dark" labelledBy={couponsId} className={`md:col-span-4 md:row-start-4 md:min-h-0 ${partClass('Cupom')}`}>
           <div className="flex items-center gap-2">
             <h2 id={couponsId} className="mr-auto text-card-title font-bold">
-              {section.id === 'oficiais' ? 'Cupom da comunidade' : 'Cupons'}
+              {section.id === 'oficiais' ? 'Cupom da comunidade' : 'Cupons'} <FieldNeedMark need="optional" />
             </h2>
             {draft.coupons.length < partnerLimits.coupons ? (
               <Button
@@ -708,7 +709,7 @@ export function SpaceEditor({ space, section }: { readonly space: OwnSpace | nul
         >
           <div className="flex flex-wrap items-center gap-2">
             <h2 id={showcaseId} className="text-card-title font-bold">
-              {profile.productsTitle}
+              {profile.productsTitle} <FieldNeedMark need="optional" />
             </h2>
             <span className="mr-auto text-[0.8125rem] text-green-gray">
               {draft.products.length === 1 ? `1 ${profile.productNoun}` : `${String(draft.products.length)} ${profile.productsNoun}`}

@@ -55,7 +55,7 @@ describe('managing Comunidade\'s tabs (readings chosen 12 and 13)', () => {
     expect(within(dialog).getByText('Até 40 caracteres. O endereço da aba vem do nome: ….')).toBeInTheDocument();
     await user.type(name, 'Plantas raras');
     expect(within(dialog).getByText('Até 40 caracteres. O endereço da aba vem do nome: plantas-raras.')).toBeInTheDocument();
-    await user.type(within(dialog).getByRole('textbox', { name: 'Descrição (opcional)' }), 'Mudas difíceis de achar.');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Descrição' }), 'Mudas difíceis de achar.');
 
     const group = within(dialog).getByRole('combobox', { name: 'Grupo' });
     expect([...within(group).getAllByRole('option')].map((option) => option.textContent)).toEqual([

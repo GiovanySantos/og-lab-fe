@@ -260,7 +260,7 @@ export function RulesEditDialog({ reading, onSaved, onCancel }: RulesEditDialogP
       initialFocusRef={textRef}
     >
       <p id={noteId}>Salvar publica uma nova versão, e todos precisam aceitar de novo.</p>
-      <TextAreaField
+      <TextAreaField need="required"
         ref={textRef}
         label="Texto"
         name="text"

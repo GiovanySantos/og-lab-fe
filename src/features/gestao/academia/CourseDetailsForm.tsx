@@ -12,6 +12,7 @@ import { readAudience } from '../../biblioteca/editor/detailsForm';
 import { academyAdminApi, type CourseChange } from './academyAdminApi';
 import { formChoice, formText, optionalTextError, titleError } from './academyFormRules';
 import type { CourseWrites } from './useCourseWrites';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 const courseAudienceWording: AudienceWording = {
   legend: 'Quem pode ver',
@@ -117,19 +118,22 @@ export function CourseDetailsForm({ course, overview, writes }: CourseDetailsFor
       <p role="alert" className="sr-only">
         {fieldAlert.text}
       </p>
-      <TextField ref={titleRef} label="Título" name="title" autoComplete="off" defaultValue={course.title} hint="Até 80 caracteres." error={errors.title} />
-      <TextAreaField
+      <TextField need="required" ref={titleRef} label="Título" name="title" autoComplete="off" defaultValue={course.title} hint="Até 80 caracteres." error={errors.title} />
+      <TextAreaField need="optional"
         ref={descriptionRef}
-        label="Descrição (opcional)"
+        label="Descrição"
         name="description"
         maxLength={600}
         defaultValue={course.description}
         error={errors.description}
       />
       <div className="flex flex-col gap-2">
-        <label htmlFor={teacherId} className="font-semibold">
-          Professor
-        </label>
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
+          <label htmlFor={teacherId} className="font-semibold">
+            Professor
+          </label>
+          <FieldNeedMark need="optional" />
+        </div>
         <select id={teacherId} name="teacherId" defaultValue={course.teacher?.id ?? ''} className={selectClasses}>
           <option value="">Sem professor</option>
           {overview.teachers.map((teacher) => (
@@ -141,9 +145,12 @@ export function CourseDetailsForm({ course, overview, writes }: CourseDetailsFor
       </div>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex min-w-0 flex-[2] flex-col gap-2">
-          <label htmlFor={trackFieldId} className="font-semibold">
-            Trilha
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={trackFieldId} className="font-semibold">
+              Trilha
+            </label>
+            <FieldNeedMark need="optional" />
+          </div>
           <select
             id={trackFieldId}
             name="trackId"
@@ -163,9 +170,12 @@ export function CourseDetailsForm({ course, overview, writes }: CourseDetailsFor
         </div>
         {chosenTrack !== undefined && (
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <label htmlFor={positionId} className="font-semibold">
-              Posição na trilha
-            </label>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <label htmlFor={positionId} className="font-semibold">
+                Posição na trilha
+              </label>
+              <FieldNeedMark need="required" />
+            </div>
             <select
               key={trackId}
               id={positionId}
@@ -183,7 +193,9 @@ export function CourseDetailsForm({ course, overview, writes }: CourseDetailsFor
         )}
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 font-semibold">Progressão</legend>
+        <legend className="mb-2 font-semibold">
+          Progressão <FieldNeedMark need="required" />
+        </legend>
         {progressionChoices.map((choice) => (
           <label key={choice.value} className="flex min-h-11 cursor-pointer items-start gap-3">
             <input
@@ -202,9 +214,12 @@ export function CourseDetailsForm({ course, overview, writes }: CourseDetailsFor
       </fieldset>
       <AudienceFields initial={course.audience} error={errors.audience} wording={courseAudienceWording} />
       <div className="flex flex-col gap-2">
-        <label htmlFor={supportId} className="font-semibold">
-          Texto de apoio
-        </label>
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
+          <label htmlFor={supportId} className="font-semibold">
+            Texto de apoio
+          </label>
+          <FieldNeedMark need="optional" />
+        </div>
         <select id={supportId} name="supportTextId" defaultValue={course.supportText?.id ?? ''} className={selectClasses}>
           <option value="">Nenhum</option>
           {supportTexts.map((text) => (
