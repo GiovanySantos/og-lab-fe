@@ -109,7 +109,8 @@ function liveHandlers(scenario: LiveScenario, expired: boolean, check: AccessChe
       return new HttpResponse(null, { status: 204 });
     };
   const classIdOf = (params: RouteParams) => String(params['classId']);
-  const reminderPath = academyLivePaths.reminder(':classId').replace('%3A', ':');
+  // MSW's own pattern: the builder would encode the colon of the parameter.
+  const reminderPath = '/academy/live/:classId/reminder';
   const read =
     scenario === 'error'
       ? respondWith(unavailable, expired, check)

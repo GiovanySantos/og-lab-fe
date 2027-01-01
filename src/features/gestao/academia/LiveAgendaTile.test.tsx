@@ -141,7 +141,7 @@ describe('LiveAgendaTile', () => {
     await waitFor(() => {
       expect(requests.map((request) => new URL(request.url).searchParams.get('month'))).toContain(current);
     });
-    expect(await within(tile).findByText(/^Nenhuma aula ao vivo em|^Carregando/u)).toBeInTheDocument();
+    expect(await within(tile).findByRole('button', { name: 'Agendar aula' })).toBeEnabled();
 
     await user.click(within(tile).getByRole('button', { name: 'Agendar aula' }));
     expect(screen.getByRole('dialog', { name: 'Agendar aula ao vivo' })).toBeInTheDocument();
