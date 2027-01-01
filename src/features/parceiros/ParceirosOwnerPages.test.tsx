@@ -209,8 +209,9 @@ describe('Meu espaço, the owner editing in place', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(within(coupons).getByText('VERAO20')).toBeInTheDocument();
-    expect(within(coupons).getByText('Vencido: não aparece para os membros.')).toBeInTheDocument();
+    const added = within(coupons).getByText('VERAO20').closest('li');
+    if (added === null) throw new Error('The new coupon has no list item.');
+    expect(within(added).getByText('Vencido: não aparece para os membros.')).toBeInTheDocument();
 
     await user.click(within(coupons).getByRole('button', { name: 'Editar cupom VERAO20' }));
     dialog = await screen.findByRole('dialog', { name: 'Editar cupom VERAO20' });
