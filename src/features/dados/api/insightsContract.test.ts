@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
 
+import academyCoursesDefault from '../../../../contracts/data/v1/insights-academy-courses.default.json';
+import academyCoursesEmpty from '../../../../contracts/data/v1/insights-academy-courses.empty.json';
+import academyLiveDefault from '../../../../contracts/data/v1/insights-academy-live.default.json';
+import academyLiveEmpty from '../../../../contracts/data/v1/insights-academy-live.empty.json';
 import academyDefault from '../../../../contracts/data/v1/insights-academy.default.json';
 import academyEmpty from '../../../../contracts/data/v1/insights-academy.empty.json';
 import activityDefault from '../../../../contracts/data/v1/insights-activity.default.json';
@@ -17,6 +21,8 @@ import retentionEmpty from '../../../../contracts/data/v1/insights-retention.emp
 import { DataContractError } from './dataContract';
 import {
   parseAcademy,
+  parseAcademyCourses,
+  parseAcademyLive,
   parseActivity,
   parseCommunity,
   parseDiaries,
@@ -35,6 +41,10 @@ describe('contracts/data/v1, «Insights»', () => {
     expect(parseDiaries(diariesEmpty.body)).toEqual(diariesEmpty.body.diaries);
     expect(parseAcademy(academyDefault.body)).toEqual(academyDefault.body.academy);
     expect(parseAcademy(academyEmpty.body)).toEqual(academyEmpty.body.academy);
+    expect(parseAcademyLive(academyLiveDefault.body)).toEqual(academyLiveDefault.body.academyLive);
+    expect(parseAcademyLive(academyLiveEmpty.body)).toEqual(academyLiveEmpty.body.academyLive);
+    expect(parseAcademyCourses(academyCoursesDefault.body)).toEqual(academyCoursesDefault.body.academyCourses);
+    expect(parseAcademyCourses(academyCoursesEmpty.body)).toEqual(academyCoursesEmpty.body.academyCourses);
     expect(parseModeration(moderationDefault.body)).toEqual(moderationDefault.body.moderation);
     expect(parseModeration(moderationEmpty.body)).toEqual(moderationEmpty.body.moderation);
     expect(parseActivity(activityDefault.body)).toEqual(activityDefault.body.activity);
@@ -44,6 +54,7 @@ describe('contracts/data/v1, «Insights»', () => {
   });
 
   it('refuses a body off the contract', () => {
+    const courses = academyCoursesDefault.body.academyCourses;
     const community = communityDefault.body.community;
     const journey = journeyDefault.body.journey;
     const diaries = diariesDefault.body.diaries;
@@ -63,7 +74,31 @@ describe('contracts/data/v1, «Insights»', () => {
       () => parseDiaries({ diaries: { ...diaries, topWriters: [{ nickname: '', messages: 1 }] } }),
       () => parseAcademy({ academy: { ...academyDefault.body.academy, classes: 'x' } }),
       () => parseModeration({ moderation: { ...moderation, outcomes: null } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, range: '24h' } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, peak: null } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, openedCamera: -1 } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, teachers: [{ nickname: '', classes: 1 }] } }),
+      () => parseAcademyLive({ academyLive: { ...academyLiveDefault.body.academyLive, teachers: [{ nickname: 'ana' }] } }),
+      () => parseAcademyLive({ academy: academyLiveDefault.body.academyLive }),
       () => parseModeration({ data: moderation }),
+      ...[
+        { courses: [{ ...courses.courses[0], completionRate: 101 }] },
+        { courses: [{ ...courses.courses[0], completionRate: 35.5 }] },
+        { courses: [{ ...courses.courses[0], track: '' }] },
+        { courses: [{ title: 'Sem números', track: null }] },
+        { lessons: [{ ...courses.lessons[0], stops: [1, 2, 3] }] },
+        { lessons: [{ ...courses.lessons[0], stops: [1, 2, 3, -1] }] },
+        { lessons: [{ ...courses.lessons[0], stops: [1, 2, 3, 4, 5] }] },
+        { lessons: [{ ...courses.lessons[0], completedPercent: -1 }] },
+        { lessons: [{ ...courses.lessons[0], course: null }] },
+        { tracks: [{ ...courses.tracks[0], level: 3 }] },
+        { tracks: [{ ...courses.tracks[0], finished: null }] },
+        { teachers: [{ nickname: '', lessons: 1 }] },
+        { teachers: 'x' },
+        { range: '24h' },
+        { extra: 1 },
+      ].map((change) => () => parseAcademyCourses({ academyCourses: { ...courses, ...change } })),
+      () => parseAcademyCourses({ academyLive: courses }),
       () => parseAcademy({ academy: { ...academyDefault.body.academy, joinTiming: [{ window: 'during', joins: 1 }] } }),
       () => parseActivity({ activity: { ...activity, views: [{ kind: 'video', views: 1, members: null }] } }),
       () => parseActivity({ activity: { ...activity, perDay: [{ day: 'hoje', members: 1 }] } }),

@@ -4,6 +4,7 @@ import { requestJson } from '../../../lib/http';
 import {
   type HealthEnvironment,
   type HealthRange,
+  parseAcademyUsage,
   parseAvailability,
   parseClientErrors,
   parseErrors,
@@ -16,6 +17,8 @@ import {
 import {
   type InsightRange,
   parseAcademy,
+  parseAcademyCourses,
+  parseAcademyLive,
   parseActivity,
   parseCommunity,
   parseDiaries,
@@ -36,6 +39,7 @@ export const dataPaths = {
   usage: `${health}/usage`,
   storage: (env: HealthEnvironment, range: HealthRange) => `${health}/storage?env=${env}&range=${range}`,
   voice: (env: HealthEnvironment) => `${health}/voice?env=${env}`,
+  academy: (env: HealthEnvironment) => `${health}/academy?env=${env}`,
 } as const;
 
 /** Under `['admin', 'data']`, so «Atualizar» reads every answer of the screen again at once. */
@@ -49,6 +53,7 @@ export const dataKeys = {
   usage: ['admin', 'data', 'usage'] as const,
   storage: (env: HealthEnvironment, range: HealthRange) => ['admin', 'data', 'storage', env, range] as const,
   voice: (env: HealthEnvironment) => ['admin', 'data', 'voice', env] as const,
+  academy: (env: HealthEnvironment) => ['admin', 'data', 'academy', env] as const,
 };
 
 /**
@@ -130,6 +135,19 @@ export function useVoiceUsage(env: HealthEnvironment) {
   });
 }
 
+/**
+ * «Academia»: the month's person-hours of `env`'s live classes against the cap, the measured GB
+ * per person-hour and the recorded lessons' videos against their ceiling. «Saúde» reads it for the
+ * environment chosen, «Gestão › Academia» for the app's own.
+ */
+export function useAcademyUsage(env: HealthEnvironment) {
+  return useQuery({
+    queryKey: dataKeys.academy(env),
+    queryFn: ({ signal }) => requestJson('GET', dataPaths.academy(env), { parse: parseAcademyUsage, signal }),
+    ...freshness,
+  });
+}
+
 const insights = '/admin/data/insights';
 
 /** The «Insights» routes of `contracts/data/v1/`: the environment the app runs in, over a period. */
@@ -138,6 +156,8 @@ export const insightPaths = {
   journey: (range: InsightRange) => `${insights}/journey?range=${range}`,
   diaries: (range: InsightRange) => `${insights}/diaries?range=${range}`,
   academy: (range: InsightRange) => `${insights}/academy?range=${range}`,
+  academyLive: (range: InsightRange) => `${insights}/academy-live?range=${range}`,
+  academyCourses: (range: InsightRange) => `${insights}/academy-courses?range=${range}`,
   moderation: (range: InsightRange) => `${insights}/moderation?range=${range}`,
   activity: (range: InsightRange) => `${insights}/activity?range=${range}`,
   retention: (range: InsightRange) => `${insights}/retention?range=${range}`,
@@ -175,6 +195,24 @@ export function useAcademyInsights(range: InsightRange) {
   return useQuery({
     queryKey: insightKeys.section('academy', range),
     queryFn: ({ signal }) => requestJson('GET', insightPaths.academy(range), { parse: parseAcademy, signal }),
+    ...freshness,
+  });
+}
+
+/** The Academia's live classes of the period: counts, the people in them and the teachers. */
+export function useAcademyLiveInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('academyLive', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.academyLive(range), { parse: parseAcademyLive, signal }),
+    ...freshness,
+  });
+}
+
+/** The Academia's recorded courses of the period: courses, lessons, tracks and teachers. */
+export function useAcademyCoursesInsights(range: InsightRange) {
+  return useQuery({
+    queryKey: insightKeys.section('academyCourses', range),
+    queryFn: ({ signal }) => requestJson('GET', insightPaths.academyCourses(range), { parse: parseAcademyCourses, signal }),
     ...freshness,
   });
 }

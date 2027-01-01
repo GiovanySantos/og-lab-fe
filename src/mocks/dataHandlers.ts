@@ -1,5 +1,7 @@
 import { HttpResponse, http } from 'msw';
 
+import academyDefault from '../../contracts/data/v1/academy.default.json';
+import academyEmpty from '../../contracts/data/v1/academy.empty.json';
 import availabilityDefault from '../../contracts/data/v1/availability.default.json';
 import availabilityEmpty from '../../contracts/data/v1/availability.empty.json';
 import clientErrorsDefault from '../../contracts/data/v1/client-errors.default.json';
@@ -13,6 +15,10 @@ import insightsJourneyDefault from '../../contracts/data/v1/insights-journey.def
 import insightsJourneyHidden from '../../contracts/data/v1/insights-journey.hidden.json';
 import insightsDiariesDefault from '../../contracts/data/v1/insights-diaries.default.json';
 import insightsDiariesEmpty from '../../contracts/data/v1/insights-diaries.empty.json';
+import insightsAcademyCoursesDefault from '../../contracts/data/v1/insights-academy-courses.default.json';
+import insightsAcademyCoursesEmpty from '../../contracts/data/v1/insights-academy-courses.empty.json';
+import insightsAcademyLiveDefault from '../../contracts/data/v1/insights-academy-live.default.json';
+import insightsAcademyLiveEmpty from '../../contracts/data/v1/insights-academy-live.empty.json';
 import insightsAcademyDefault from '../../contracts/data/v1/insights-academy.default.json';
 import insightsAcademyEmpty from '../../contracts/data/v1/insights-academy.empty.json';
 import insightsModerationDefault from '../../contracts/data/v1/insights-moderation.default.json';
@@ -150,6 +156,11 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
       const base = (empty ? voiceEmpty : voiceDefault).body.voice;
       return HttpResponse.json({ voice: { ...base, env: query(request).env } }, { headers: noStore });
     })),
+    // The Academia's live month: the fixture of `empty` has nothing used yet and no Realtime app.
+    http.get('/admin/data/health/academy', on((request) => {
+      const base = (empty ? academyEmpty : academyDefault).body.academy;
+      return HttpResponse.json({ academy: { ...base, env: query(request).env } }, { headers: noStore });
+    })),
     // «Insights»: the default fixtures, or the quiet ones for `empty` (the journey hidden), with the period asked for.
     http.get('/admin/data/insights/community', on((request) => {
       const base = (empty ? insightsCommunityEmpty : insightsCommunityDefault).body.community;
@@ -166,6 +177,14 @@ export function dataHandlers(scenarios: { readonly data: DataScenario; readonly 
     http.get('/admin/data/insights/academy', on((request) => {
       const base = (empty ? insightsAcademyEmpty : insightsAcademyDefault).body.academy;
       return HttpResponse.json({ academy: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/academy-live', on((request) => {
+      const base = (empty ? insightsAcademyLiveEmpty : insightsAcademyLiveDefault).body.academyLive;
+      return HttpResponse.json({ academyLive: { ...base, range: query(request).range } }, { headers: noStore });
+    })),
+    http.get('/admin/data/insights/academy-courses', on((request) => {
+      const base = (empty ? insightsAcademyCoursesEmpty : insightsAcademyCoursesDefault).body.academyCourses;
+      return HttpResponse.json({ academyCourses: { ...base, range: query(request).range } }, { headers: noStore });
     })),
     http.get('/admin/data/insights/moderation', on((request) => {
       const base = (empty ? insightsModerationEmpty : insightsModerationDefault).body.moderation;
