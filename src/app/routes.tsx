@@ -265,6 +265,11 @@ const academiaAreaRoutes: RouteObject[] = [
     ],
   },
   {
+    path: 'academia/enviar',
+    // Its own chunk: only a teacher who opens «Enviar aula» loads it; the converter is a further chunk.
+    lazy: async () => ({ Component: (await import('../features/academia/cursos/enviar/EnviarAulaPage')).EnviarAulaPage }),
+  },
+  {
     path: liveClassRoute,
     // Its own chunk: only a person who opens a class loads the live page.
     lazy: async () => {

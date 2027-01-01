@@ -1,5 +1,6 @@
 import { academyHandlers, readLiveScenario, readMockScenario } from './academyHandlers';
 import { academyLearningHandlers, readLearningScenario } from './academyLearningHandlers';
+import { academyTeachingHandlers, readTeachingScenario, readTeachingUploadScenario } from './academyTeachingHandlers';
 import { accessHandlers, readAccessScenario } from './accessHandlers';
 import { adminHandlers, readAdminScenario } from './adminHandlers';
 import { beAccessCheck } from './beAccessCheck';
@@ -84,6 +85,11 @@ export function devHandlers(params: URLSearchParams, mode: DevApiMode) {
     ...accessHandlers({ access: readAccessScenario(params.get('access')), session }),
     ...academyHandlers({ ...academy, session }),
     ...academyLearningHandlers({ learning: readLearningScenario(params.get('learning')), session }),
+    ...academyTeachingHandlers({
+      teaching: readTeachingScenario(params.get('teaching')),
+      upload: readTeachingUploadScenario(params.get('teachingUpload')),
+      session,
+    }),
     ...liveHandlers({ liveJoin: readLiveJoinScenario(params.get('liveJoin')), session }),
     ...profileHandlers({ profile: readProfileScenario(params.get('profile')), session }),
     ...mediaHandlers({ session }),

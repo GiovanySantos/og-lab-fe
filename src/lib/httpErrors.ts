@@ -12,11 +12,17 @@ export const requestTimeoutMs = 10_000;
 export class HttpError extends Error {
   override readonly name = 'HttpError';
   readonly status: number;
+  /**
+   * The refusal's whole JSON body, or `null`, for the rare contract error that carries more than
+   * `error`, such as academy v1's `video-invalid.json` and its `reason`.
+   */
+  readonly body: unknown;
 
   /** `message` is the contract's `{ error }` text: for logs and for telling answers apart, never for the screen. */
-  constructor(status: number, message: string) {
+  constructor(status: number, message: string, body: unknown = null) {
     super(message);
     this.status = status;
+    this.body = body;
   }
 }
 
@@ -42,10 +48,15 @@ export function isContractError(error: unknown, status: number, text: string): b
 
 /** The contract's `{ error }` text of a refusal, or `HTTP <status>` when it sent none. */
 export async function readErrorMessage(response: Response): Promise<string> {
+  return (await readErrorBody(response)).message;
+}
+
+/** `readErrorMessage`'s text, with the JSON body it came from (`null` when there was none). */
+export async function readErrorBody(response: Response): Promise<{ readonly message: string; readonly body: unknown }> {
   const body: unknown = await response.json().catch(() => null);
 
   if (isRecord(body) && typeof body['error'] === 'string') {
-    return body['error'];
+    return { message: body['error'], body };
   }
-  return `HTTP ${String(response.status)}`;
+  return { message: `HTTP ${String(response.status)}`, body };
 }
