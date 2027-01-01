@@ -560,11 +560,9 @@ describe('the sections’ own forms', () => {
   it('ask each section for its own last need', () => {
     const last = (section: PartnerSectionId, value = input) => sendingNeeds(section, value).at(-1);
 
-    expect(last('oficiais')).toEqual({
-      label: 'O cupom da comunidade',
-      done: false,
-      hint: 'Adicione o cupom da comunidade em «Cupom da comunidade».',
-    });
+    // The community coupon is optional: an official partner's last need is its description.
+    expect(last('oficiais')).toEqual({ label: 'Descrição', done: true, hint: 'Preencha «Conte mais sobre a marca».' });
+    expect(sendingNeeds('oficiais', input).every((need) => need.done)).toBe(true);
     expect(last('empreendedores')).toEqual({
       label: 'Um jeito de te encontrar',
       done: false,
