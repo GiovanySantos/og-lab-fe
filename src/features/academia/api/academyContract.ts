@@ -1,6 +1,6 @@
-import { fail, readInteger, readList, readOneOf, readRecord, readString, readText } from './academyReaders';
+import { fail, readInteger, readUniqueList, readOneOf, readRecord, readString, readText } from './contractReaders';
 
-export { ContractError } from './academyReaders';
+export { ContractError } from './contractReaders';
 
 /** Academy contract v1: fixtures in contracts/academy/v1, conventions in docs/decisions.md. */
 
@@ -48,12 +48,12 @@ const isoDateTimeWithOffset =
 
 export function parseCoursesResponse(data: unknown): CoursesResponse {
   const body = readRecord(data, 'body');
-  return { courses: readList(body['courses'], 'courses', parseCourse) };
+  return { courses: readUniqueList(body['courses'], 'courses', parseCourse) };
 }
 
 export function parseLiveClassesResponse(data: unknown): LiveClassesResponse {
   const body = readRecord(data, 'body');
-  return { liveClasses: readList(body['liveClasses'], 'liveClasses', parseLiveClass) };
+  return { liveClasses: readUniqueList(body['liveClasses'], 'liveClasses', parseLiveClass) };
 }
 
 function parseCourse(value: unknown, path: string): Course {

@@ -6,23 +6,21 @@ import {
   readExact,
   readInstant,
   readInteger,
-  readList,
+  readUniqueList,
   readNullable,
   readOneOf,
   readOptionalText,
   readString,
   readText,
   readUuid,
-} from './academyReaders';
+} from './contractReaders';
 
 /**
  * The recorded courses of academy contract v1 (`contracts/academy/v1/`, README «The model»):
- * tracks, courses, lessons, progress, the teachers' video requests and uploads, and their
- * management under `/admin/academy`.
+ * courses, lessons, progress, the teachers' video requests and uploads, and their management
+ * under `/admin/academy`. `GET /academy/tracks` is the entrance's: `tracksSummaryContract.ts`
+ * reads it.
  */
-
-export const courseStatuses = ['notStarted', 'inProgress', 'completed'] as const;
-export type CourseStatus = (typeof courseStatuses)[number];
 
 export const progressions = ['modulesInOrder', 'free'] as const;
 export type Progression = (typeof progressions)[number];
@@ -65,51 +63,6 @@ export interface Person {
 export interface TitledRef {
   readonly id: string;
   readonly title: string;
-}
-
-export interface CourseCard {
-  readonly id: string;
-  readonly title: string;
-  readonly coverUrl: string | null;
-  readonly lessons: number;
-  readonly completedLessons: number;
-  readonly durationSeconds: number;
-  readonly status: CourseStatus;
-}
-
-export interface MemberTrack {
-  readonly id: string;
-  readonly title: string;
-  readonly levelId: string | null;
-  readonly levelName: string | null;
-  readonly locked: boolean;
-  readonly xpMissing: number | null;
-  readonly courses: readonly CourseCard[];
-}
-
-export interface ContinueLesson {
-  readonly courseId: string;
-  readonly courseTitle: string;
-  readonly lessonId: string;
-  readonly lessonNumber: string;
-  readonly lessonTitle: string;
-  readonly moduleTitle: string;
-  readonly teacher: Nickname | null;
-  readonly positionSeconds: number;
-  readonly durationSeconds: number;
-}
-
-/** The reader's access level and XP. */
-export interface ReaderLevel {
-  readonly id: string;
-  readonly name: string;
-  readonly xp: number;
-}
-
-export interface TracksResponse {
-  readonly level: ReaderLevel;
-  readonly continue: ContinueLesson | null;
-  readonly tracks: readonly MemberTrack[];
 }
 
 export interface CourseProgressCount {
@@ -372,87 +325,6 @@ function readProgressCount(value: unknown, path: string): CourseProgressCount {
   return { completedLessons, lessons, percent };
 }
 
-function readCourseCard(value: unknown, path: string): CourseCard {
-  const record = readExact(value, path, ['id', 'title', 'coverUrl', 'lessons', 'completedLessons', 'durationSeconds', 'status']);
-  const lessons = readCount(record['lessons'], `${path}.lessons`);
-
-  return {
-    id: readUuid(record['id'], `${path}.id`),
-    title: readText(record['title'], `${path}.title`),
-    coverUrl: readNullable(record['coverUrl'], `${path}.coverUrl`, readCoverUrl),
-    lessons,
-    completedLessons: readInteger(record['completedLessons'], `${path}.completedLessons`, 0, lessons),
-    durationSeconds: readCount(record['durationSeconds'], `${path}.durationSeconds`),
-    status: readOneOf(record['status'], courseStatuses, `${path}.status`),
-  };
-}
-
-function readMemberTrack(value: unknown, path: string): MemberTrack {
-  const record = readExact(value, path, ['id', 'title', 'levelId', 'levelName', 'locked', 'xpMissing', 'courses']);
-  const locked = readBoolean(record['locked'], `${path}.locked`);
-  const xpMissing = readNullable(record['xpMissing'], `${path}.xpMissing`, (xp, xpPath) =>
-    readInteger(xp, xpPath, 1, Number.MAX_SAFE_INTEGER),
-  );
-
-  if (locked !== (xpMissing !== null)) {
-    fail(`${path}.xpMissing`, 'a number exactly when the track is locked');
-  }
-  return {
-    id: readUuid(record['id'], `${path}.id`),
-    title: readText(record['title'], `${path}.title`),
-    levelId: readNullable(record['levelId'], `${path}.levelId`, readLevelId),
-    levelName: readNullable(record['levelName'], `${path}.levelName`, readText),
-    locked,
-    xpMissing,
-    courses: readList(record['courses'], `${path}.courses`, readCourseCard),
-  };
-}
-
-function readContinue(value: unknown, path: string): ContinueLesson {
-  const record = readExact(value, path, [
-    'courseId',
-    'courseTitle',
-    'lessonId',
-    'lessonNumber',
-    'lessonTitle',
-    'moduleTitle',
-    'teacher',
-    'positionSeconds',
-    'durationSeconds',
-  ]);
-
-  return {
-    courseId: readUuid(record['courseId'], `${path}.courseId`),
-    courseTitle: readText(record['courseTitle'], `${path}.courseTitle`),
-    lessonId: readUuid(record['lessonId'], `${path}.lessonId`),
-    lessonNumber: readLessonNumber(record['lessonNumber'], `${path}.lessonNumber`),
-    lessonTitle: readText(record['lessonTitle'], `${path}.lessonTitle`),
-    moduleTitle: readText(record['moduleTitle'], `${path}.moduleTitle`),
-    teacher: readNullable(record['teacher'], `${path}.teacher`, readNickname),
-    positionSeconds: readSeconds(record['positionSeconds'], `${path}.positionSeconds`),
-    durationSeconds: readSeconds(record['durationSeconds'], `${path}.durationSeconds`),
-  };
-}
-
-function readLevel(value: unknown, path: string): ReaderLevel {
-  const record = readExact(value, path, ['id', 'name', 'xp']);
-  return {
-    id: readLevelId(record['id'], `${path}.id`),
-    name: readText(record['name'], `${path}.name`),
-    xp: readCount(record['xp'], `${path}.xp`),
-  };
-}
-
-/** `GET /academy/tracks`: `tracks.default.json`, `tracks.empty.json` (`academia/contrato.md`, section 4.2). */
-export function parseTracksResponse(data: unknown): TracksResponse {
-  const body = readExact(data, 'body', ['level', 'continue', 'tracks']);
-  return {
-    level: readLevel(body['level'], 'body.level'),
-    continue: readNullable(body['continue'], 'body.continue', readContinue),
-    tracks: readList(body['tracks'], 'body.tracks', readMemberTrack),
-  };
-}
-
 function readLessonRow(value: unknown, path: string): LessonRow {
   const record = readExact(value, path, ['id', 'number', 'title', 'durationSeconds', 'positionSeconds', 'completed', 'locked']);
   return {
@@ -482,7 +354,7 @@ function readMemberModule(value: unknown, path: string): MemberModule {
     locked,
     lockedReason,
     completed: readBoolean(record['completed'], `${path}.completed`),
-    lessons: readList(record['lessons'], `${path}.lessons`, readLessonRow),
+    lessons: readUniqueList(record['lessons'], `${path}.lessons`, readLessonRow),
   };
 }
 
@@ -544,7 +416,7 @@ export function parseCourseDetailResponse(data: unknown): CourseDetail {
     progress: readProgressCount(course['progress'], `${path}.progress`),
     durationSeconds: readCount(course['durationSeconds'], `${path}.durationSeconds`),
     nextLessonId: readNullable(course['nextLessonId'], `${path}.nextLessonId`, readUuid),
-    modules: readList(course['modules'], `${path}.modules`, readMemberModule),
+    modules: readUniqueList(course['modules'], `${path}.modules`, readMemberModule),
   };
 }
 
@@ -571,7 +443,7 @@ function readNextModule(value: unknown, path: string): NonNullable<LessonDetail[
   return {
     ...readLessonModule({ id: record['id'], number: record['number'], title: record['title'] }, path),
     locked: readBoolean(record['locked'], `${path}.locked`),
-    lessons: readList(record['lessons'], `${path}.lessons`, readLessonRow),
+    lessons: readUniqueList(record['lessons'], `${path}.lessons`, readLessonRow),
   };
 }
 
@@ -619,7 +491,7 @@ export function parseLessonResponse(data: unknown): LessonDetail {
     positionSeconds: readSeconds(lesson['positionSeconds'], `${path}.positionSeconds`),
     completed: readBoolean(lesson['completed'], `${path}.completed`),
     supportText: readNullable(lesson['supportText'], `${path}.supportText`, readTitledRef),
-    siblings: readList(lesson['siblings'], `${path}.siblings`, readLessonRow),
+    siblings: readUniqueList(lesson['siblings'], `${path}.siblings`, readLessonRow),
     nextModule: readNullable(lesson['nextModule'], `${path}.nextModule`, readNextModule),
     next: readNullable(lesson['next'], `${path}.next`, readNextLesson),
     videoUrl: readPattern(lesson['videoUrl'], `${path}.videoUrl`, videoUrlPattern, 'a /academy/videos/{videoId} address'),
@@ -728,7 +600,7 @@ function readTeachingCourse(value: unknown, path: string): TeachingCourse {
   return {
     id: readUuid(record['id'], `${path}.id`),
     title: readText(record['title'], `${path}.title`),
-    modules: readList(record['modules'], `${path}.modules`, (module, modulePath) => {
+    modules: readUniqueList(record['modules'], `${path}.modules`, (module, modulePath) => {
       const fields = readExact(module, modulePath, ['id', 'title', 'lessons', 'limit']);
       return {
         id: readUuid(fields['id'], `${modulePath}.id`),
@@ -744,8 +616,8 @@ function readTeachingCourse(value: unknown, path: string): TeachingCourse {
 export function parseTeachingResponse(data: unknown): TeachingResponse {
   const body = readExact(data, 'body', ['courses', 'requests', 'limits', 'space', 'termAccepted']);
   return {
-    courses: readList(body['courses'], 'body.courses', readTeachingCourse),
-    requests: readList(body['requests'], 'body.requests', readVideoRequest),
+    courses: readUniqueList(body['courses'], 'body.courses', readTeachingCourse),
+    requests: readUniqueList(body['requests'], 'body.requests', readVideoRequest),
     limits: readLimits(body['limits'], 'body.limits'),
     space: readSpaceFields(readExact(body['space'], 'body.space', ['usedBytes', 'ceilingBytes', 'paused']), 'body.space'),
     termAccepted: readBoolean(body['termAccepted'], 'body.termAccepted'),
@@ -817,7 +689,7 @@ function readAdminTrack(value: unknown, path: string): AdminTrack {
     status: readOneOf(record['status'], publishStatuses, `${path}.status`),
     version: readVersion(record['version'], `${path}.version`),
     publishedAt: readNullable(record['publishedAt'], `${path}.publishedAt`, readInstant),
-    courses: readList(record['courses'], `${path}.courses`, readAdminCourseSummary),
+    courses: readUniqueList(record['courses'], `${path}.courses`, readAdminCourseSummary),
   };
 }
 
@@ -828,11 +700,11 @@ export function parseAdminAcademyResponse(data: unknown): AdminAcademyResponse {
   return {
     space: { ...readSpaceFields(space, 'body.space'), storedSeconds: readCount(space['storedSeconds'], 'body.space.storedSeconds') },
     limits: readLimits(body['limits'], 'body.limits'),
-    requests: readList(body['requests'], 'body.requests', readVideoRequest),
-    tracks: readList(body['tracks'], 'body.tracks', readAdminTrack),
-    looseCourses: readList(body['looseCourses'], 'body.looseCourses', readAdminCourseSummary),
-    teachers: readList(body['teachers'], 'body.teachers', readPerson),
-    supportTexts: readList(body['supportTexts'], 'body.supportTexts', readTitledRef),
+    requests: readUniqueList(body['requests'], 'body.requests', readVideoRequest),
+    tracks: readUniqueList(body['tracks'], 'body.tracks', readAdminTrack),
+    looseCourses: readUniqueList(body['looseCourses'], 'body.looseCourses', readAdminCourseSummary),
+    teachers: readUniqueList(body['teachers'], 'body.teachers', readPerson),
+    supportTexts: readUniqueList(body['supportTexts'], 'body.supportTexts', readTitledRef),
   };
 }
 
@@ -899,7 +771,7 @@ function readAdminModule(value: unknown, path: string): AdminModule {
     id: readUuid(record['id'], `${path}.id`),
     title: readText(record['title'], `${path}.title`),
     version: readVersion(record['version'], `${path}.version`),
-    lessons: readList(record['lessons'], `${path}.lessons`, readAdminLesson),
+    lessons: readUniqueList(record['lessons'], `${path}.lessons`, readAdminLesson),
   };
 }
 
@@ -945,7 +817,7 @@ export function parseAdminCourseResponse(data: unknown): AdminCourse {
     version: readVersion(course['version'], `${path}.version`),
     publishedAt: readNullable(course['publishedAt'], `${path}.publishedAt`, readInstant),
     updatedAt: readInstant(course['updatedAt'], `${path}.updatedAt`),
-    modules: readList(course['modules'], `${path}.modules`, readAdminModule),
+    modules: readUniqueList(course['modules'], `${path}.modules`, readAdminModule),
   };
 }
 

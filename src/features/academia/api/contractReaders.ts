@@ -1,7 +1,11 @@
-import { isRecord } from '../../../lib/json';
-import { ContractError } from './academyContract';
+import { hasExactKeys, isRecord } from '../../../lib/json';
 
-/** The readers the Academia's summary contracts share: each throws `ContractError` naming the path. */
+/** The readers the Academia's contracts share: each throws `ContractError` naming the path. */
+
+/** A body outside `contracts/academy/v1/` or `contracts/academy-live/v1/`. */
+export class ContractError extends Error {
+  override readonly name = 'ContractError';
+}
 
 export function fail(path: string, expected: string): never {
   throw new ContractError(`${path}: expected ${expected}`);
@@ -106,3 +110,44 @@ export function readUniqueList<T extends { readonly id: string }>(
     return parsed;
   });
 }
+
+/** An object with exactly these keys: a missing or extra key is off-contract. */
+export function readExact(value: unknown, path: string, keys: readonly string[]): Readonly<Record<string, unknown>> {
+  if (!hasExactKeys(value, keys)) {
+    fail(path, `an object with exactly ${keys.join(', ')}`);
+  }
+  return value;
+}
+
+/** A text that may be empty, as a description. */
+export function readOptionalText(value: unknown, path: string): string {
+  if (typeof value !== 'string') {
+    fail(path, 'a string');
+  }
+  return value.trim();
+}
+
+/** A whole count, a length in seconds or a size in bytes. */
+export function readCount(value: unknown, path: string): number {
+  return readInteger(value, path, 0, Number.MAX_SAFE_INTEGER);
+}
+
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+
+export function readUuid(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !uuidPattern.test(value)) {
+    fail(path, 'a UUID in lower case');
+  }
+  return value;
+}
+
+const instantPattern = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+
+/** An ISO 8601 instant in UTC with milliseconds that names a real moment. */
+export function readInstant(value: unknown, path: string): string {
+  if (typeof value !== 'string' || !instantPattern.test(value) || Number.isNaN(Date.parse(value)) || new Date(value).toISOString() !== value) {
+    fail(path, 'an ISO 8601 instant in UTC with milliseconds');
+  }
+  return value;
+}
+

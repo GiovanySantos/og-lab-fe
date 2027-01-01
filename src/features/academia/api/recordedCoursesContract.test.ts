@@ -14,8 +14,6 @@ import progressDefault from '../../../../contracts/academy/v1/progress.default.j
 import teachingDefault from '../../../../contracts/academy/v1/teaching.default.json';
 import teachingFirstTime from '../../../../contracts/academy/v1/teaching.first-time.json';
 import teachingPaused from '../../../../contracts/academy/v1/teaching.paused.json';
-import tracksDefault from '../../../../contracts/academy/v1/tracks.default.json';
-import tracksEmpty from '../../../../contracts/academy/v1/tracks.empty.json';
 import uploadReady from '../../../../contracts/academy/v1/upload.ready.json';
 import uploadReserved from '../../../../contracts/academy/v1/upload.reserved.json';
 import videoInvalid from '../../../../contracts/academy/v1/video-invalid.json';
@@ -24,7 +22,7 @@ import videoRequestApproved from '../../../../contracts/academy/v1/video-request
 import videoRequestCreated from '../../../../contracts/academy/v1/video-request.created.json';
 import videoRequestRefused from '../../../../contracts/academy/v1/video-request.refused.json';
 import { isRecord } from '../../../lib/json';
-import { ContractError } from './academyReaders';
+import { ContractError } from './contractReaders';
 import {
   parseAdminAcademyResponse,
   parseAdminCourseResponse,
@@ -33,7 +31,6 @@ import {
   parseLessonProgressResponse,
   parseLessonResponse,
   parseTeachingResponse,
-  parseTracksResponse,
   parseUploadCompleted,
   parseUploadReservation,
   parseVideoInvalid,
@@ -68,28 +65,6 @@ function isMutableRecord(value: unknown): value is Json {
 }
 
 describe('the recorded courses validator reads every success fixture', () => {
-  it('reads the tracks and the continue lesson', () => {
-    const { continue: next, tracks } = parseTracksResponse(tracksDefault.body);
-
-    expect(next?.lessonNumber).toBe('3.3');
-    expect(tracks.map((track) => track.title)).toEqual(['Guia do Cultivador', 'Cursos avulsos', 'Solo vivo e nutrição']);
-    expect(tracks.map((track) => track.xpMissing)).toEqual([null, null, 36]);
-    expect(tracks[0]?.courses.map((course) => course.status)).toEqual([
-      'completed',
-      'inProgress',
-      'inProgress',
-      'notStarted',
-      'notStarted',
-    ]);
-    expect(parseTracksResponse(tracksDefault.body).level).toEqual({ id: 'novato', name: 'Novato', xp: 64 });
-    expect(next?.teacher).toEqual({ nickname: 'prof_ana' });
-    expect(parseTracksResponse(tracksEmpty.body)).toEqual({
-      level: { id: 'novato', name: 'Novato', xp: 64 },
-      continue: null,
-      tracks: [],
-    });
-  });
-
   it('reads a course in order and a free one', () => {
     const course = parseCourseDetailResponse(courseDefault.body);
 
@@ -157,53 +132,27 @@ describe('the recorded courses validator reads every success fixture', () => {
 
 describe('the recorded courses validator refuses what is off-contract', () => {
   const cases: [string, () => unknown][] = [
-    ['an extra key', () => parseTracksResponse({ ...tracksEmpty.body, more: 1 })],
-    ['a body that is not an object', () => parseTracksResponse([])],
-    ['a tracks page without the level', () => parseTracksResponse({ continue: null, tracks: [] })],
-    ['a fractional XP', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'level')['xp'] = 6.4;
-      return parseTracksResponse(body);
-    }],
-    ['a continue lesson with a module number', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'continue')['moduleNumber'] = 2;
-      return parseTracksResponse(body);
-    }],
-    ['a locked track without the XP missing', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 2)['xpMissing'] = null;
-      return parseTracksResponse(body);
-    }],
+    ['an extra key', () => parseCourseDetailResponse({ ...courseDefault.body, more: 1 })],
+    ['a body that is not an object', () => parseCourseDetailResponse([])],
     ['a lesson number that is not n.n', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'continue')['lessonNumber'] = '3';
-      return parseTracksResponse(body);
-    }],
-    ['a level id with capitals', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 0)['levelId'] = 'Novato';
-      return parseTracksResponse(body);
+      const body = copy(courseDefault.body);
+      at(body, 'course', 'modules', 0, 'lessons', 0)['number'] = '3';
+      return parseCourseDetailResponse(body);
     }],
     ['a cover outside media', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 0, 'courses', 0)['coverUrl'] = 'https://example.com/a.jpg';
-      return parseTracksResponse(body);
+      const body = copy(courseDefault.body);
+      at(body, 'course')['coverUrl'] = 'https://example.com/a.jpg';
+      return parseCourseDetailResponse(body);
     }],
     ['an id that is not a UUID', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 0)['id'] = 'trk_1';
-      return parseTracksResponse(body);
+      const body = copy(courseDefault.body);
+      at(body, 'course')['id'] = 'crs_1';
+      return parseCourseDetailResponse(body);
     }],
     ['a repeated id', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 1)['id'] = at(body, 'tracks', 0)['id'];
-      return parseTracksResponse(body);
-    }],
-    ['more completed lessons than lessons', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 0, 'courses', 0)['completedLessons'] = 9;
-      return parseTracksResponse(body);
+      const body = copy(courseDefault.body);
+      at(body, 'course', 'modules', 1)['id'] = at(body, 'course', 'modules', 0)['id'];
+      return parseCourseDetailResponse(body);
     }],
     ['a 100 % course with lessons left', () => {
       const body = copy(courseDefault.body);
@@ -241,9 +190,9 @@ describe('the recorded courses validator refuses what is off-contract', () => {
       return parseLessonResponse(body);
     }],
     ['a title that is not a string', () => {
-      const body = copy(tracksDefault.body);
-      at(body, 'tracks', 0)['title'] = 7;
-      return parseTracksResponse(body);
+      const body = copy(courseDefault.body);
+      at(body, 'course')['title'] = 7;
+      return parseCourseDetailResponse(body);
     }],
     ['a non-boolean completion', () => parseLessonProgressResponse({ ...progressDefault.body, completed: 'no' })],
     ['an XP gain the contract never gives', () => parseLessonProgressResponse({ ...progressCompleted.body, xpGained: 15 })],
