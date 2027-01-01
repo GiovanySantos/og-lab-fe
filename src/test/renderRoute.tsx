@@ -14,6 +14,9 @@ import type { VoiceDevices } from '../features/canais/room/voiceConnection';
 import { MeetingClientContext } from '../features/live/meetingClientContext';
 import { connectSession } from '../lib/session';
 import { fakeDevices } from './fakeVoiceDevices';
+import { LiveDevicesContext } from '../features/academia/aoVivo/room/liveDevicesContext';
+import type { LiveDevices } from '../features/academia/aoVivo/room/liveDevices';
+import { fakeLiveDevices } from './fakeLiveDevices';
 import { createFakeAuthClient, testAdmin, testUser } from './testAuthClient';
 
 interface RenderRouteOptions {
@@ -29,6 +32,8 @@ interface RenderRouteOptions {
   readonly meetingClient?: MeetingClientFactory | null;
   /** The browser's side of «Canais»: stand-ins by default, so no test opens a real socket. */
   readonly voiceDevices?: VoiceDevices;
+  /** The browser's side of the Academia's live class room: stand-ins by default. */
+  readonly liveDevices?: LiveDevices;
   /** The route table: the published app's by default. */
   readonly routeTable?: RouteObject[];
 }
@@ -61,8 +66,10 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
       <AuthProvider client={authClient} startReason={startReason} initialState={initialState}>
         <MeetingClientContext value={meetingClient}>
           <VoiceDevicesContext value={options.voiceDevices ?? fakeDevices()}>
-            <RouterProvider router={router} />
-            <ErrorToastHost />
+            <LiveDevicesContext value={options.liveDevices ?? fakeLiveDevices()}>
+              <RouterProvider router={router} />
+              <ErrorToastHost />
+            </LiveDevicesContext>
           </VoiceDevicesContext>
         </MeetingClientContext>
       </AuthProvider>

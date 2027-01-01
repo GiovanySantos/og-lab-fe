@@ -11,7 +11,8 @@ import tracksEmpty from '../../contracts/academy/v1/tracks.empty.json';
 import liveEmpty from '../../contracts/academy-live/v1/live.empty.json';
 import liveNext from '../../contracts/academy-live/v1/live.next.json';
 import liveNow from '../../contracts/academy-live/v1/live.now.json';
-import { academyLivePaths, academyPaths } from '../features/academia/api/academyQueries';
+import { academyPaths } from '../features/academia/api/academyQueries';
+import { academyLivePaths } from '../features/academia/aoVivo/api/liveApi';
 import { type AccessCheck, mockAccessCheck, refuseRequest } from './accessCheck';
 import type { SessionScenario } from './sessionHandlers';
 
@@ -80,13 +81,21 @@ function respondWith(fixture: ContractFixture, expired: boolean, check: AccessCh
   };
 }
 
+/** The reminders and «Me avise da próxima» chosen since the last reset, over the fixture's. */
+const reminders = new Map<string, boolean>();
+let notifyNext: boolean | undefined;
+
+/** Forgets the reminders and «Me avise da próxima» chosen, so each test starts from the fixture. */
+export function resetMockLiveSummary(): void {
+  reminders.clear();
+  notifyNext = undefined;
+}
+
 /**
  * `GET /academy/live` and the entrance's two writes, with the reminders kept in this mock's
  * memory, so «Lembrar» and «Me avise da próxima» stay on after the summary is read again.
  */
 function liveHandlers(scenario: LiveScenario, expired: boolean, check: AccessCheck) {
-  const reminders = new Map<string, boolean>();
-  let notifyNext: boolean | undefined;
   const write =
     (apply: (params: RouteParams) => void) =>
     async ({ request, params }: { readonly request: Request; readonly params: RouteParams }) => {

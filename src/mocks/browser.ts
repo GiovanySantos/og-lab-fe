@@ -3,6 +3,7 @@ import { setupWorker } from 'msw/browser';
 import { createFakeMeetingClient } from '../features/live/fakeMeetingClient';
 import type { MeetingClientFactory } from '../features/live/meetingClient';
 import { resetMockAccess } from './accessStore';
+import { readAcademyLiveScenario, resetMockAcademyLive } from './academyLiveHandlers';
 import { type DevApiMode, devHandlers } from './devHandlers';
 import {
   readDiariesScenario,
@@ -23,6 +24,7 @@ import { readProfileScenario, resetMockProfiles } from './profileHandlers';
 import { readSecondFactorScenario, resetMockSecondFactor } from './secondFactorStore';
 import { readSessionScenario, resetMockSessions } from './sessionHandlers';
 import { resetMockVoice, voiceSocketHandlers } from './voiceHandlers';
+import { academyLiveRoomSocketHandlers, resetMockLiveRoom } from './academyLiveRoomHandlers';
 import { readLibraryScenario, resetMockLibrary } from './libraryHandlers';
 
 /**
@@ -37,6 +39,7 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockDirectory();
   resetMockSecondFactor(readSecondFactorScenario(params.get('secondFactor')));
   resetMockAccess();
+  resetMockAcademyLive(readAcademyLiveScenario(params.get('academyLive')));
   resetMockSessions(readSessionScenario(params.get('session')));
   resetMockProfiles(readProfileScenario(params.get('profile')));
   resetMockMedia(readMediaScenario(params.get('media')));
@@ -51,9 +54,10 @@ export async function startMockWorker(search: string, mode: DevApiMode): Promise
   resetMockCommunity(readCommunityScenario(params.get('community')));
   resetMockPartners(readPartnersScenario(params.get('partners')));
   resetMockVoice();
+  resetMockLiveRoom();
   resetMockLibrary(readLibraryScenario(params.get('library')));
 
-  const worker = setupWorker(...devHandlers(params, mode), ...(mode === 'mock' ? voiceSocketHandlers() : []));
+  const worker = setupWorker(...devHandlers(params, mode), ...(mode === 'mock' ? [...voiceSocketHandlers(), ...academyLiveRoomSocketHandlers()] : []));
 
   if (mode === 'mock') {
     restoreMockMail();
