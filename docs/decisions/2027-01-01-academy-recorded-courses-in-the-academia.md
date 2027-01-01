@@ -1,0 +1,9 @@
+# 2027-01-01: The recorded courses join the Academia's entrance, routes and «Gestão › Academia»
+
+Decided by: the recorded courses' thread while joining its pieces to the Academia's entrance (#140), within the owner's approval of the Academia's plan and of the recorded courses' build spec (2026-12-31) and the project's shared contract of that day (project file `academia/contrato.md`, sections 4, 6 and 7).
+
+- **One validator and one mock for `GET /academy/tracks`.** The entrance's `tracksSummaryContract.ts` and its fixtures `tracks.default.json` and `tracks.empty.json` stay the route's; the recorded courses add only their `headers` (`Cache-Control: no-store`, as every recorded-course fixture) and keep no parser of their own. The entrance's handler in `academyHandlers.ts` is the one that answers it; `academyLearningHandlers.ts`, `academyTeachingHandlers.ts` and `academyAdminHandlers.ts` serve the other routes. The readers the validators share are the entrance's `contractReaders.ts`.
+- **Routes.** `/academia/cursos/:courseId` and `/academia/aulas/:lessonId` are the recorded courses' screens instead of the entrance's placeholders, and `/academia/enviar` («Enviar aula») joins `academiaPaths` and `academiaRoutePatterns`; all stay in `academiaAreaRoutes`, unpublished with the Academia.
+- **«Gestão › Academia».** «Pedidos de vídeo» and «Trilhas e cursos» fill the frame's two lower tiles; the live side's two stay under construction until their pull requests.
+- **«Enviar aula» on the entrance.** The «Cursos» head shows «Enviar aula» to whoever may teach, read from `GET /academy/live`'s `canSchedule` (`create-content` on `academia`, the same permission as the teachers' routes), as «Agendar aula» is on the live side. It shows from `md` up only, since «Enviar aula» works on a computer in v1 (docs/decisions/2026-12-31-academy-lesson-upload.md).
+- No new dependency, CSP change or personal data.
