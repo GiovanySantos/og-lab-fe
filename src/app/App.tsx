@@ -11,7 +11,8 @@ import { MeetingClientContext } from '../features/live/meetingClientContext';
 import { roomMeetingClientFactory } from '../features/live/roomMeetingClient';
 import { connectSession } from '../lib/session';
 import { createQueryClient } from './queryClient';
-import { routes } from './routes';
+import { routesForHost } from './academiaPreview';
+import { academiaRoutes, routes } from './routes';
 
 const queryClient = createQueryClient();
 
@@ -27,7 +28,8 @@ const roomClient = roomMeetingClientFactory(
 connectSession(authClient);
 
 const startReason = initialSignedOutReason();
-const router = createBrowserRouter(routes);
+// The beta tries the Academia OG before it ships (docs/decisions/2027-01-01-academia-on-beta.md).
+const router = createBrowserRouter(routesForHost(window.location.hostname, routes, academiaRoutes));
 
 if (import.meta.hot) {
   import.meta.hot.dispose(() => {
