@@ -143,7 +143,8 @@ describe('the hosting headers audit (dist/_headers)', () => {
 
   it.each([
     ['Trusted Types', "; require-trusted-types-for 'script'; trusted-types 'none'", '', 'that enforces Trusted Types'],
-    ['the camera off', 'camera=(), ', '', 'does not turn camera off'],
+    ['geolocation off', 'geolocation=(), ', '', 'does not turn geolocation off'],
+    ['the camera kept to the app', 'camera=(self)', 'camera=*', 'does not keep camera to the app itself'],
     ['the microphone kept to the app', 'microphone=(self)', 'microphone=*', 'does not keep microphone to the app itself'],
     ['DENY', 'X-Frame-Options: DENY', 'X-Frame-Options: SAMEORIGIN', 'no X-Frame-Options with "DENY"'],
     ['no referrer', 'Referrer-Policy: no-referrer', 'Referrer-Policy: origin', 'no Referrer-Policy with "no-referrer"'],

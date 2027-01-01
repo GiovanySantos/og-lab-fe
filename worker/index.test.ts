@@ -276,7 +276,7 @@ describe('the hosting Worker', () => {
     expect(response.headers.get('Cross-Origin-Opener-Policy')).toBe('same-origin');
     expect(response.headers.get('Cross-Origin-Resource-Policy')).toBe('same-origin');
     expect(response.headers.get('Permissions-Policy')).toBe(
-      'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=()',
+      'camera=(self), microphone=(self), geolocation=(), display-capture=(self), payment=(), usb=()',
     );
     expect(response.headers.has('Cross-Origin-Embedder-Policy')).toBe(false);
   });
