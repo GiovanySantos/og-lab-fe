@@ -289,7 +289,13 @@ describe('Discussões, a discussion', () => {
     renderRoute(discussionPath(folhas));
 
     await user.click(await screen.findByRole('button', { name: 'Responder' }));
-    expect(await screen.findByText('Escreva a mensagem.')).toBeInTheDocument();
+    // The composer's own line, which describes the box; the screen reader's copy in the
+    // alert region follows two animation frames later, so the text alone may match twice.
+    const box = screen.getByRole('textbox', { name: 'Resposta' });
+    await waitFor(() => {
+      expect(box).toHaveAccessibleDescription(/Escreva a mensagem\.$/);
+    });
+    expect(box).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('unpins and pins the discussion', async () => {
