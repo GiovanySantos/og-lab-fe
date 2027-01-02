@@ -77,7 +77,7 @@ export function PartnerReportDialog({
       <p id={introId}>
         Conte o que deu errado com {partnerName}: um cupom que não funciona, um link quebrado. A moderação do OG Lab lê cada relato.
       </p>
-      <TextAreaField
+      <TextAreaField need="required"
         ref={fieldRef}
         label="O que aconteceu?"
         name="text"

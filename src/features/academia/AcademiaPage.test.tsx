@@ -95,6 +95,11 @@ describe('AcademiaPage, the entrance', () => {
 
   describe('the live side', () => {
     it('1a: the room open now, who is in it, and the classes after it', async () => {
+      server.use(
+        http.get(academyPaths.live, () =>
+          HttpResponse.json({ ...liveNow.body, now: { ...liveNow.body.now, startedAt: '2027-01-04T22:00:00Z' } }),
+        ),
+      );
       renderRoute('/academia');
 
       const rooms = tile('Salas');
@@ -111,6 +116,17 @@ describe('AcademiaPage, the entrance', () => {
       const agenda = within(tile('Agenda ao vivo')).getAllByRole('listitem');
       expect(agenda).toHaveLength(3);
       expect(agenda[0]).toHaveTextContent('SÁB09Secagem e cura sem mofoSáb, 09/01 às 15h, 15h · 2h · @mestre_leoLembrete ativo');
+    });
+
+    it('1a: a room open before its class starts says when it starts', async () => {
+      renderRoute('/academia');
+
+      const rooms = tile('Salas');
+      await within(rooms).findByRole('link', { name: 'Entrar na sala' });
+
+      expect(within(rooms).getByText('SALA ABERTA')).toBeInTheDocument();
+      expect(within(rooms).getByText('começa às 19h')).toBeInTheDocument();
+      expect(within(rooms).queryByText('AO VIVO AGORA')).toBeNull();
     });
 
     it('1a: puts «Salas» first on a phone, and only then', async () => {

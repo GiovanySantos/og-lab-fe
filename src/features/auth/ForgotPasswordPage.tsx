@@ -165,7 +165,7 @@ export function ForgotPasswordPage() {
             {failure !== null && (
               <FormFailure message={failureMessages[failure]} />
             )}
-            <TextField
+            <TextField need="required"
               ref={emailRef}
               label="E-mail"
               name="email"

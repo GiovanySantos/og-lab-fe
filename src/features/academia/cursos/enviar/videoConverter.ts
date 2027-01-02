@@ -48,8 +48,9 @@ export interface ConvertOptions {
 /**
  * The browser side of the conversion (spec §4): reads the chosen file and converts it to the
  * lesson MP4 (1280 × 720 at most, 30 fps, H.264 about 1.3 Mbps, AAC 96 kbps, `moov` first, no
- * metadata, one video and at most one audio track). The real one is Mediabunny's, loaded only
- * when a teacher picks a file; the tests use a fake.
+ * metadata, one video and at most one audio track). og-lab-be removes the metadata of whatever
+ * arrives anyway (reading 14); the app never relies on the browser for it. The real converter is
+ * Mediabunny's, loaded only when a teacher picks a file; the tests use a fake.
  */
 export interface VideoConverter {
   /** Reads the length, picture size and whether there is sound; throws `ConversionError` when it cannot. */

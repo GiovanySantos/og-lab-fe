@@ -4,6 +4,7 @@ import { TextField } from '../../../components/TextField';
 import { fieldFillClasses } from '../../../components/fieldErrorClasses';
 import { type ProblemFields, type ProblemLayer, type ProblemStatus, layerLabels, problemLayers, problemStatuses, statusLabels } from './bugsContract';
 import { type ProblemFieldErrors, areaMessages, titleMessages } from './problemRules';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 interface ChoiceFieldProps<T extends string> {
   readonly label: string;
@@ -18,9 +19,12 @@ function ChoiceField<T extends string>({ label, name, options, labels, defaultVa
 
   return (
     <div className="flex min-w-0 flex-col gap-2">
-      <label htmlFor={id} className="font-semibold">
-        {label}
-      </label>
+      <div className="flex flex-wrap items-baseline gap-x-1.5">
+        <label htmlFor={id} className="font-semibold">
+          {label}
+        </label>
+        <FieldNeedMark need="required" />
+      </div>
       <select id={id} name={name} defaultValue={defaultValue} className={`min-h-11.5 w-full min-w-0 rounded-lg px-4 ${fieldFillClasses}`}>
         {options.map((option) => (
           <option key={option} value={option}>
@@ -50,7 +54,7 @@ interface FieldsProps {
 export function ProblemNameFields({ values, errors, titleRef }: FieldsProps) {
   return (
     <>
-      <TextField
+      <TextField need="required"
         ref={titleRef}
         label="Título"
         name="title"
@@ -62,7 +66,7 @@ export function ProblemNameFields({ values, errors, titleRef }: FieldsProps) {
       />
       <div className="grid gap-4 sm:grid-cols-2">
         <LayerField defaultValue={values.layer} />
-        <TextField
+        <TextField need="optional"
           label="Área"
           name="area"
           defaultValue={values.area}

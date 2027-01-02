@@ -1,15 +1,13 @@
 import { robotsDirective } from './crawlers.ts';
 
 /**
- * The powerful features no page of the app's origin may use, nor delegate to a frame. Only the
- * microphone is the app's own, for the voice rooms of Canais, and never delegated to a frame
- * (docs/decisions/2026-12-28-voice-channels.md). Once the live class is turned on, the room (on
- * its own origin) needs the camera, the microphone and the screen, so this becomes
- * `camera=(self "<room origin>")`, `microphone=(self "<room origin>")` and
- * `display-capture=(self "<room origin>")`, together with the iframe's `allow` attribute
- * (docs/decisions.md, 2026-12-08).
+ * The powerful features no page of the app's origin may use, nor delegate to a frame. The
+ * microphone, the camera and screen capture are the app's own, never delegated to a frame: the
+ * microphone for the voice rooms of Canais (docs/decisions/2026-12-28-voice-channels.md), and all
+ * three for the Academia's live class rooms (docs/decisions/2027-01-01-live-room-camera-and-screen.md).
+ * The Zoom room on its own origin, while it lasts, keeps its own policy (room/config/roomHeaders.ts).
  */
-export const permissionsPolicy = 'camera=(), microphone=(self), geolocation=(), display-capture=(), payment=(), usb=()';
+export const permissionsPolicy = 'camera=(self), microphone=(self), geolocation=(), display-capture=(self), payment=(), usb=()';
 
 /**
  * What every response of the app's origin carries besides its CSP (spec E4, M7, T15), and the

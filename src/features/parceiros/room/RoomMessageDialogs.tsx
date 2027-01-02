@@ -61,7 +61,7 @@ export function EditRoomMessageDialog({ roomId, message, onClose }: RoomMessageD
         }
       }}
     >
-      <TextAreaField
+      <TextAreaField need={message.image === null ? 'required' : 'optional'}
         ref={fieldRef}
         label="Mensagem"
         name="text"

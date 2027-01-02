@@ -84,7 +84,7 @@ export function AccountSearch({ search, base, compact = false }: AccountSearchPr
       <p role="alert" className="sr-only">
         {fieldAlert.text}
       </p>
-      <TextField
+      <TextField need="none"
         ref={inputRef}
         label={compact ? 'Buscar pessoas' : 'Buscar'}
         labelHidden={compact}

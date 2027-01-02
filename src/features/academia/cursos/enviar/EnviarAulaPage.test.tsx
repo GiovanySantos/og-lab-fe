@@ -362,6 +362,56 @@ describe('«Enviar vídeo»', () => {
     expect(await screen.findByText(/não ficou preparado para tocar na hora/)).toBeInTheDocument();
   });
 
+  it('tells what to fix when the server refuses the first part for its form, never for its metadata', async () => {
+    const user = userEvent.setup();
+    // Its own mock state: the refused upload stays out of the other tests.
+    server.use(
+      http.put('/academy/uploads/:videoId/parts/:part', () =>
+        HttpResponse.json({ error: 'The video did not pass the check.', reason: 'videoCodec' }, { status: 422 }),
+      ),
+      ...academyTeachingHandlers({ teaching: 'default' }),
+    );
+    renderPage(fakeServices().services);
+
+    await openUpload(user);
+    await user.upload(await screen.findByLabelText('Vídeo da aula'), video());
+    await user.click(await screen.findByRole('button', { name: 'Enviar aula' }));
+    expect(await screen.findByText('A imagem do vídeo não está em H.264. Converta de novo neste navegador.')).toBeInTheDocument();
+  });
+
+  it('goes back to part 1 when the server has not stored it yet', async () => {
+    const user = userEvent.setup();
+    const sent: number[] = [];
+    server.use(
+      http.put(`/academy/uploads/${approvedVideoId}/parts/:part`, ({ params }) => {
+        const part = Number(params['part']);
+        if (part > 1 && !sent.includes(1)) {
+          return HttpResponse.json({ error: 'Some parts of the video were not sent.' }, { status: 409 });
+        }
+        sent.push(part);
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post(teachingPaths.complete(approvedVideoId), () => HttpResponse.json({ state: 'ready' })),
+    );
+    const fake = fakeServices();
+    fake.files.set(approvedId, new File([new Uint8Array(5)], 'x.mp4'));
+    fake.records.set(approvedId, {
+      converted: { width: 1280, height: 720, durationSeconds: 1140, sizeBytes: 5 },
+      reservation: { videoId: approvedVideoId, partSize: 2, partCount: 3 },
+      partsDone: 1,
+    });
+    renderPage(fake.services);
+
+    await openUpload(user);
+    await user.click((await screen.findAllByRole('button', { name: 'Continuar envio' })).at(-1) ?? document.body);
+    expect(await screen.findByText('Algumas partes do vídeo não chegaram. Continue o envio.')).toBeInTheDocument();
+    expect(fake.records.get(approvedId)?.partsDone).toBe(0);
+
+    await user.click((await screen.findAllByRole('button', { name: 'Continuar envio' })).at(-1) ?? document.body);
+    expect(await screen.findByText(/Aula enviada/, {}, { timeout: 5000 })).toBeInTheDocument();
+    expect(sent).toEqual([1, 2, 3]);
+  });
+
   it('closes the request the server says expired', async () => {
     const user = userEvent.setup();
     server.use(

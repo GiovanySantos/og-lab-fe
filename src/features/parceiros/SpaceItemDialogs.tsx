@@ -98,7 +98,7 @@ export function CouponDialog({
       <p id={noteId} className="text-sm text-green-gray">
         O cupom entra no rascunho. Os membros só o veem depois que a moderação aprovar.
       </p>
-      <TextField
+      <TextField need="required"
         ref={percentRef}
         label="Desconto (%)"
         name="percent"
@@ -108,7 +108,7 @@ export function CouponDialog({
         error={errors['percent']}
         errorMessages={[couponMessages.percent]}
       />
-      <TextField
+      <TextField need="required"
         ref={codeRef}
         label="Código"
         name="code"
@@ -118,7 +118,7 @@ export function CouponDialog({
         error={errors['code']}
         errorMessages={[couponMessages.code, couponMessages.repeated]}
       />
-      <TextField
+      <TextField need="required"
         ref={scopeRef}
         label="Vale para"
         name="scope"
@@ -127,9 +127,9 @@ export function CouponDialog({
         error={errors['scope']}
         errorMessages={textMessages('couponScope')}
       />
-      <TextField
+      <TextField need="optional"
         ref={dayRef}
-        label="Último dia (opcional)"
+        label="Último dia"
         name="validUntil"
         type="date"
         defaultValue={coupon?.validUntil ?? ''}
@@ -215,7 +215,7 @@ export function ProductDialog({
           {profile.productsNote}
         </p>
       </div>
-      <TextField
+      <TextField need="required"
         ref={nameRef}
         label="Nome"
         name="name"
@@ -223,9 +223,9 @@ export function ProductDialog({
         error={errors['name']}
         errorMessages={textMessages('productName')}
       />
-      <TextAreaField
+      <TextAreaField need="optional"
         ref={descriptionRef}
-        label="Descrição (opcional)"
+        label="Descrição"
         name="description"
         maxLength={partnerLimits.productDescription.max}
         defaultValue={product?.description ?? ''}
@@ -233,9 +233,9 @@ export function ProductDialog({
         errorMessages={textMessages('productDescription')}
         sizeClassName="min-h-24"
       />
-      <TextField
+      <TextField need="optional"
         ref={urlRef}
-        label="Link (opcional)"
+        label="Link"
         name="url"
         type="url"
         placeholder="https://"

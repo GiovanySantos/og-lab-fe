@@ -14,6 +14,7 @@ import { type VideoRequestInput, createVideoRequest, requestFailureMessage, requ
 import { useUploadServices } from './uploadServices';
 import { conversionFailureMessage } from './videoConverter';
 import { type FileRefusal, type VideoProbe, estimatedOutputBytes, formatBytes, formatDuration, refuseFile } from './videoRules';
+import { FieldNeedMark } from '../../../../components/FieldNeed';
 
 interface RequestFormProps {
   readonly teaching: TeachingResponse;
@@ -175,9 +176,12 @@ export function RequestForm({ teaching, titleId }: RequestFormProps) {
       </h2>
       <div className="grid gap-2.5 lg:grid-cols-2">
         <div className="flex flex-col gap-2">
-          <label htmlFor={`${fileInputId}-curso`} className="font-semibold">
-            Curso
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={`${fileInputId}-curso`} className="font-semibold">
+              Curso
+            </label>
+            <FieldNeedMark need="required" />
+          </div>
           <select
             id={`${fileInputId}-curso`}
             name="courseId"
@@ -197,9 +201,12 @@ export function RequestForm({ teaching, titleId }: RequestFormProps) {
           </select>
         </div>
         <div className="flex flex-col gap-2">
-          <label htmlFor={`${fileInputId}-modulo`} className="font-semibold">
-            Módulo
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={`${fileInputId}-modulo`} className="font-semibold">
+              Módulo
+            </label>
+            <FieldNeedMark need="required" />
+          </div>
           <select
             id={`${fileInputId}-modulo`}
             name="moduleId"
@@ -218,8 +225,8 @@ export function RequestForm({ teaching, titleId }: RequestFormProps) {
           </select>
         </div>
       </div>
-      <TextField label="Título da aula" name="title" error={errors.title} errorMessages={titleErrors} autoComplete="off" />
-      <TextAreaField
+      <TextField need="required" label="Título da aula" name="title" error={errors.title} errorMessages={titleErrors} autoComplete="off" />
+      <TextAreaField need="optional"
         label="Resumo"
         name="summary"
         maxLength={summaryMax}
@@ -228,9 +235,12 @@ export function RequestForm({ teaching, titleId }: RequestFormProps) {
         sizeClassName="min-h-20"
       />
       <div className="flex flex-col gap-2">
-        <label htmlFor={fileInputId} className="font-semibold">
-          Vídeo da aula
-        </label>
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
+          <label htmlFor={fileInputId} className="font-semibold">
+            Vídeo da aula
+          </label>
+          <FieldNeedMark need="required" />
+        </div>
         <input
           id={fileInputId}
           type="file"

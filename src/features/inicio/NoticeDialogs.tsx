@@ -244,7 +244,7 @@ export function NoticeFormDialog({ notice, onSaved, onCancel }: NoticeFormDialog
       onCancel={onCancel}
       initialFocusRef={titleRef}
     >
-      <TextField
+      <TextField need="required"
         ref={titleRef}
         label="Título"
         name="title"
@@ -257,7 +257,7 @@ export function NoticeFormDialog({ notice, onSaved, onCancel }: NoticeFormDialog
           setTitleCount(textLength(event.currentTarget.value));
         }}
       />
-      <TextAreaField
+      <TextAreaField need="required"
         ref={textRef}
         label="Texto"
         name="text"

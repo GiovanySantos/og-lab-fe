@@ -183,7 +183,7 @@ export function EraseAccountDialog({ account, onDone, onCancel }: StatusDialogPr
       }}
       onCancel={onCancel}
     >
-      <TextField
+      <TextField need="required"
         label={`Para confirmar, digite ${account.email}`}
         name="confirmEmail"
         autoComplete="off"

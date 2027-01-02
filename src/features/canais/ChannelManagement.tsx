@@ -13,6 +13,7 @@ import { refreshChannels, voiceApi, voiceKeys } from './api/voiceApi';
 import { capacityRange, type ChannelGroup, channelSlugOf, isVoiceRefusal, voiceFailureTexts } from './api/voiceContract';
 import { canaisPath, channelPath } from './canaisPaths';
 import { manageFailureMessage, manageFailureTexts } from './manageText';
+import { FieldNeedMark } from '../../components/FieldNeed';
 
 /*
  * The moderators' management of «Canais» (contract, readings chosen 10; the canvas «Canais de voz
@@ -144,7 +145,7 @@ export function NewChannelDialog({ groups, onClose, returnFocusRef }: NewChannel
       }}
     >
       <div className="mt-4 flex flex-col gap-4">
-        <TextField
+        <TextField need="required"
           ref={nameRef}
           label="Nome"
           name="name"
@@ -158,9 +159,9 @@ export function NewChannelDialog({ groups, onClose, returnFocusRef }: NewChannel
           error={errors.name}
           errorMessages={nameMessages}
         />
-        <TextField
+        <TextField need="optional"
           ref={descriptionRef}
-          label="Descrição (opcional)"
+          label="Descrição"
           name="description"
           maxLength={descriptionMax}
           autoComplete="off"
@@ -168,9 +169,12 @@ export function NewChannelDialog({ groups, onClose, returnFocusRef }: NewChannel
           error={errors.description}
         />
         <div className="flex flex-col gap-2">
-          <label htmlFor={groupFieldId} className="font-semibold">
-            Grupo
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={groupFieldId} className="font-semibold">
+              Grupo
+            </label>
+            <FieldNeedMark need="required" />
+          </div>
           <select
             id={groupFieldId}
             name="group"
@@ -189,7 +193,7 @@ export function NewChannelDialog({ groups, onClose, returnFocusRef }: NewChannel
           </select>
         </div>
         {group === newGroup && (
-          <TextField
+          <TextField need="required"
             ref={groupNameRef}
             label="Nome do grupo novo"
             name="groupName"
@@ -199,7 +203,7 @@ export function NewChannelDialog({ groups, onClose, returnFocusRef }: NewChannel
             errorMessages={groupNameMessages}
           />
         )}
-        <TextField
+        <TextField need="required"
           ref={capacityRef}
           label="Limite de pessoas"
           name="capacity"

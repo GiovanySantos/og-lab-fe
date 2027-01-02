@@ -1018,6 +1018,8 @@ Decided by: owner (what: «O criar espaço deve ficar disponível 1 em cada card
 
 Later: the creators' «Em destaque» and coupons are gone (2026-12-20, «Parceiros, the creators' rooms»).
 
+Later: see [2027-01-01-partner-coupon-optional.md](decisions/2027-01-01-partner-coupon-optional.md) (the community coupon is no longer needed to send).
+
 ## 2026-12-20: Parceiros, the creators' rooms
 
 Decided by: owner (what: «não quero que seja uma vitrine e sim um chat e sem cupons», then «Sala aberta: criador e membros» on 2026-12-18, and the screens `SalaCriador`, `SalaCriadorCelular`, `ParceirosC1Salas` and `PerfilCriadorSala` approved on the [final screens canvas](https://claude.ai/artifact/Cjp4NPHV7xp6LK3pbGQVyN)), Tech Lead (how); recorded in [contracts/creator-rooms/v1/](../contracts/creator-rooms/v1/README.md), [contracts/partners/v1/](../contracts/partners/v1/README.md) (readings chosen 12), [contracts/diaries/v1/](../contracts/diaries/v1/README.md) (readings chosen 18) and [specs/partners.md](specs/partners.md). This replaces, for «Criadores de conteúdo», the «Em destaque» and coupons of «A space per section, by function» (2026-12-18).

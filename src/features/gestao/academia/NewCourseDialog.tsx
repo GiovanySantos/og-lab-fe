@@ -11,6 +11,7 @@ import type { AdminCourse, AdminTrack } from '../../academia/api/recordedCourses
 import { academyAdminApi, type NewCourse } from './academyAdminApi';
 import { academyFailureMessage, academyFailureMessages } from './academyAdminErrors';
 import { formChoice, formText, optionalTextError, titleError } from './academyFormRules';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 interface NewCourseDialogProps {
   readonly tracks: readonly AdminTrack[];
@@ -71,12 +72,15 @@ export function NewCourseDialog({ tracks, trackId, onCreated, onCancel }: NewCou
       onCancel={onCancel}
       initialFocusRef={titleRef}
     >
-      <TextField ref={titleRef} label="Título" name="title" autoComplete="off" hint="Até 80 caracteres." error={errors.title} />
-      <TextAreaField ref={descriptionRef} label="Descrição (opcional)" name="description" maxLength={600} error={errors.description} />
+      <TextField need="required" ref={titleRef} label="Título" name="title" autoComplete="off" hint="Até 80 caracteres." error={errors.title} />
+      <TextAreaField need="optional" ref={descriptionRef} label="Descrição" name="description" maxLength={600} error={errors.description} />
       <div className="flex flex-col gap-2">
-        <label htmlFor={trackFieldId} className="font-semibold">
-          Trilha
-        </label>
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
+          <label htmlFor={trackFieldId} className="font-semibold">
+            Trilha
+          </label>
+          <FieldNeedMark need="optional" />
+        </div>
         <select
           id={trackFieldId}
           name="trackId"

@@ -303,7 +303,7 @@ export function ReasonDialog({
       <p id={noteId} className="text-sm text-green-gray">
         {message}
       </p>
-      <TextAreaField
+      <TextAreaField need="required"
         ref={reasonRef}
         label="Motivo"
         name="reason"

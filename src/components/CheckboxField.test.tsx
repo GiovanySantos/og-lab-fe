@@ -47,7 +47,7 @@ describe('CheckboxField', () => {
 
 describe('TextField hint', () => {
   it('describes the input by its hint, then by its error', () => {
-    render(<TextField label="Nova senha" name="p" hint="Pelo menos 15 caracteres." error="A senha precisa ter pelo menos 15 caracteres." />);
+    render(<TextField need="required" label="Nova senha" name="p" hint="Pelo menos 15 caracteres." error="A senha precisa ter pelo menos 15 caracteres." />);
 
     expect(screen.getByLabelText('Nova senha')).toHaveAccessibleDescription(
       'Pelo menos 15 caracteres. A senha precisa ter pelo menos 15 caracteres.',

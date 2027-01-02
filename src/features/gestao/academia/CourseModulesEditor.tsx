@@ -54,7 +54,7 @@ function TitleForm({ label, submitLabel, submitName, initial = '', onSubmit, onC
 
   return (
     <form method="post" noValidate onSubmit={submit} className="flex flex-wrap items-end gap-2">
-      <TextField
+      <TextField need="required"
         ref={inputRef}
         label={label}
         labelHidden

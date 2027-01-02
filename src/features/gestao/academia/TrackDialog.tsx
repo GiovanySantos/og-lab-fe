@@ -13,6 +13,7 @@ import { useAudienceOptions } from '../../biblioteca/api/libraryApi';
 import { academyAdminApi, type TrackFields } from './academyAdminApi';
 import { academyFailureMessage, academyFailureMessages, academyRefusal } from './academyAdminErrors';
 import { formChoice, formText, optionalTextError, titleError } from './academyFormRules';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 interface TrackDialogProps {
   /** The track to edit; without one, «Nova trilha». */
@@ -139,7 +140,7 @@ export function TrackDialog({ track, trackCount, position, onDone, onCancel, onS
       onCancel={onCancel}
       initialFocusRef={titleRef}
     >
-      <TextField
+      <TextField need="required"
         ref={titleRef}
         label="Título"
         name="title"
@@ -148,9 +149,9 @@ export function TrackDialog({ track, trackCount, position, onDone, onCancel, onS
         hint="Até 80 caracteres, como «Guia do Cultivador»."
         error={errors.title}
       />
-      <TextField
+      <TextField need="optional"
         ref={descriptionRef}
-        label="Descrição (opcional)"
+        label="Descrição"
         name="description"
         autoComplete="off"
         defaultValue={track?.description ?? ''}
@@ -159,9 +160,12 @@ export function TrackDialog({ track, trackCount, position, onDone, onCancel, onS
       />
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-2">
-          <label htmlFor={levelId} className="font-semibold">
-            Nível
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={levelId} className="font-semibold">
+              Nível
+            </label>
+            <FieldNeedMark need="optional" />
+          </div>
           <select
             id={levelId}
             name="levelId"
@@ -178,9 +182,12 @@ export function TrackDialog({ track, trackCount, position, onDone, onCancel, onS
         </div>
         {track !== undefined && (
           <div className="flex min-w-0 flex-1 flex-col gap-2">
-            <label htmlFor={positionId} className="font-semibold">
-              Posição na lista
-            </label>
+            <div className="flex flex-wrap items-baseline gap-x-1.5">
+              <label htmlFor={positionId} className="font-semibold">
+                Posição na lista
+              </label>
+              <FieldNeedMark need="required" />
+            </div>
             <select
               id={positionId}
               name="position"
