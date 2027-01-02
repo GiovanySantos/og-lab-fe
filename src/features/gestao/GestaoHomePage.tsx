@@ -9,6 +9,7 @@ import { useSession } from '../auth/useSession';
 import { useMediaSpace } from '../media/api/mediaApi';
 import { useAccountsPage, useAdminLiveClasses, useAdminMe, useRoles } from './api/adminApi';
 import type { AdminRole } from './api/adminContract';
+import { AcademiaTile } from './home/AcademiaTile';
 import { BugsTile } from './home/BugsTile';
 import { LiveClassesTile } from './home/LiveClassesTile';
 import { MediaSpaceDialog } from './home/MediaSpaceDialog';
@@ -35,8 +36,8 @@ type PanelDialog =
 /**
  * `/gestao`, the panel (owner, 2026-12-11, proposal P1 «Painel com resumo»): a 12-column mosaic
  * with no visible title (the h1 «Gestão» is for screen readers). On the left «Pessoas» (seven
- * columns) over «Imagens e vídeos» (four) and «Bugs» (three, 2026-12-28); on the right, top to bottom, «Denúncias», «Cargos» and «Aulas
- * ao vivo». From `md` the grid is exactly the height left under the banner, level with the side
+ * columns) over «Imagens e vídeos» (four) and «Bugs» (three, 2026-12-28); on the right, top to bottom, «Denúncias», «Cargos», «Aulas
+ * ao vivo» and «Academia» (2027-01-02), the way to «Gestão › Academia». From `md` the grid is exactly the height left under the banner, level with the side
  * menu, and the page never scrolls: the people's rows and the classes scroll inside their
  * tiles. On a phone the tiles stack, «Denúncias» first. Every action opens a dialog over the
  * panel, and its result is a toast, which covers nothing and moves nothing.
@@ -125,8 +126,9 @@ function GestaoHome() {
           onEdit={() => {
             setDialog({ kind: 'liveAccess' });
           }}
-          className={`md:col-span-5 md:col-start-8 md:row-span-2 md:row-start-3 ${tileFit}`}
+          className={`md:col-span-5 md:col-start-8 md:row-start-3 ${tileFit}`}
         />
+        <AcademiaTile className={`md:col-span-5 md:col-start-8 md:row-start-4 ${tileFit}`} />
         <MediaSpaceTile
           space={mediaSpace}
           onReview={() => {

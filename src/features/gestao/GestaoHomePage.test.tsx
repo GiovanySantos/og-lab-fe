@@ -62,7 +62,7 @@ function addAccounts(count: number) {
 }
 
 describe('/gestao: the panel', () => {
-  it('has the h1 «Gestão» for screen readers only, and the six tiles', async () => {
+  it('has the h1 «Gestão» for screen readers only, and the seven tiles', async () => {
     await openPanel();
 
     const title = screen.getByRole('heading', { level: 1, name: 'Gestão' });
@@ -76,6 +76,7 @@ describe('/gestao: the panel', () => {
       'Denúncias',
       'Cargos',
       'Aulas ao vivo',
+      'Academia',
       'Imagens e vídeos',
       'Bugs',
     ]);
@@ -992,5 +993,16 @@ describe('/gestao: «Bugs»', () => {
     await openPanel();
     expect(within(bugs()).getByText('Os relatos do beta fechado.')).toBeInTheDocument();
     expect(within(bugs()).getByRole('link', { name: 'Triar' })).toBeInTheDocument();
+  });
+});
+
+describe('/gestao: «Academia»', () => {
+  it('leads to «Gestão › Academia»', async () => {
+    const { user } = await openPanel();
+    const academia = tile('Academia');
+
+    expect(within(academia).getByText('Agenda ao vivo, pedidos de vídeo, trilhas e o uso do mês.')).toBeInTheDocument();
+    await user.click(within(academia).getByRole('link', { name: 'Gerir' }));
+    expect(await screen.findByRole('heading', { level: 1, name: /Academia/ })).toBeInTheDocument();
   });
 });
