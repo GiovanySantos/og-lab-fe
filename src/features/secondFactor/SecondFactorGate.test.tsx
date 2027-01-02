@@ -64,7 +64,7 @@ describe('the second factor gate of «Gestão» and «Dados»', () => {
     );
     renderGated('/dados/saude');
 
-    expect(await screen.findByRole('status')).toHaveTextContent('Verificando acesso…');
+    expect(await within(await screen.findByRole('main')).findByRole('status')).toHaveTextContent('Verificando acesso…');
     await expectFocusedPageTitle('Dados');
     held.open();
     // A status that cannot be read lets the area render: its own reads show what failed.

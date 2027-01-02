@@ -7,7 +7,7 @@ import lessonDefault from '../../../../contracts/academy/v1/lesson.default.json'
 import unavailable from '../../../../contracts/academy/v1/unavailable.json';
 import { academyLearningHandlers } from '../../../mocks/academyLearningHandlers';
 import { errorToastText } from '../../../test/errorToast';
-import { renderAcademiaRoute } from '../../../test/renderRoute';
+import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { cursosPaths } from './cursosPaths';
 
@@ -46,7 +46,7 @@ describe('LessonPage', () => {
   });
 
   it('shows the lesson, its video waiting behind a play button, and its module', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
 
     expect(await screen.findByRole('heading', { level: 1, name: '3.3 Treinamento de plantas' })).toHaveFocus();
     expect(screen.getByText('Técnicas de Cultivo · Módulo 2 · com @prof_ana · 18 min')).toBeInTheDocument();
@@ -79,7 +79,7 @@ describe('LessonPage', () => {
   });
 
   it('plays from where the person stopped, then hands over to the browser controls', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await userEvent.click(await screen.findByRole('button', { name: 'Assistir à aula' }));
 
     expect(play).toHaveBeenCalledOnce();
@@ -102,7 +102,7 @@ describe('LessonPage', () => {
         HttpResponse.json({ lesson: { ...lesson, positionSeconds: 1082 } }, { headers: { 'Cache-Control': 'no-store' } }),
       ),
     );
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await screen.findByRole('heading', { level: 1, name: '3.3 Treinamento de plantas' });
 
     const player = video();
@@ -113,7 +113,7 @@ describe('LessonPage', () => {
   });
 
   it('says when the video fails, and tries again', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await userEvent.click(await screen.findByRole('button', { name: 'Assistir à aula' }));
     fireEvent.error(video());
 
@@ -125,7 +125,7 @@ describe('LessonPage', () => {
 
   it('lets the play button be pressed again when the browser refuses to play', async () => {
     play.mockRejectedValue(new Error('NotAllowedError'));
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await userEvent.click(await screen.findByRole('button', { name: 'Assistir à aula' }));
 
     await waitFor(() => {
@@ -141,7 +141,7 @@ describe('LessonPage', () => {
         void request.clone().json().then((body: unknown) => reports.push(body));
       }
     });
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await screen.findByRole('heading', { level: 1, name: '3.3 Treinamento de plantas' });
 
     const player = video();
@@ -158,7 +158,7 @@ describe('LessonPage', () => {
   });
 
   it('stays quiet when a report completes nothing', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await screen.findByRole('heading', { level: 1, name: '3.3 Treinamento de plantas' });
 
     const player = video();
@@ -172,7 +172,7 @@ describe('LessonPage', () => {
   });
 
   it('completes the lesson and goes on to the next one', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await userEvent.click(await screen.findByRole('button', { name: 'Concluir e ir para 3.4' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: '3.4 Manejo de pragas' })).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe('LessonPage', () => {
   });
 
   it('completes in place when the next lesson stays closed', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lessonIds.pests));
+    renderRoute(cursosPaths.lesson(lessonIds.pests));
 
     expect(await screen.findByRole('heading', { level: 1, name: '3.4 Manejo de pragas' })).toBeInTheDocument();
     expect(screen.getByText('Técnicas de Cultivo · Módulo 2 · com @prof_ana · 15 min')).toBeInTheDocument();
@@ -192,7 +192,7 @@ describe('LessonPage', () => {
   });
 
   it('tells when the last lesson completes the course', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lessonIds.lastOfFree));
+    renderRoute(cursosPaths.lesson(lessonIds.lastOfFree));
 
     expect(await screen.findByRole('heading', { level: 1, name: '1.3 Sinais de excesso' })).toBeInTheDocument();
     expect(screen.getByText('Regar sem errar · Módulo 1 · 11 min')).toBeInTheDocument();
@@ -203,7 +203,7 @@ describe('LessonPage', () => {
 
   it('says so when the completion fails, and lets it be tried again', async () => {
     server.use(http.post('/academy/lessons/:id/complete', () => HttpResponse.json(unavailable.body, { status: 503 })));
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     const button = await screen.findByRole('button', { name: 'Concluir e ir para 3.4' });
     await userEvent.click(button);
 
@@ -223,7 +223,7 @@ describe('LessonPage', () => {
         return HttpResponse.json(unavailable.body, { status: 503 });
       }),
     );
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
     await userEvent.click(await screen.findByRole('button', { name: 'Concluir e ir para 3.4' }));
     const pending = screen.getByRole('button', { name: 'Concluindo…' });
 
@@ -234,7 +234,7 @@ describe('LessonPage', () => {
   });
 
   it('shows a completed lesson with the way on as its main action', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lessonIds.done));
+    renderRoute(cursosPaths.lesson(lessonIds.done));
 
     expect(await screen.findByRole('heading', { level: 1, name: '3.1 Germinação e mudas' })).toBeInTheDocument();
     expect(screen.getByText('Aula concluída')).toBeInTheDocument();
@@ -243,20 +243,20 @@ describe('LessonPage', () => {
   });
 
   it('says a locked lesson is still closed, with the way back to the Academia', async () => {
-    renderAcademiaRoute(cursosPaths.lesson(lessonIds.pruning));
+    renderRoute(cursosPaths.lesson(lessonIds.pruning));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Esta aula ainda está fechada.');
     expect(screen.getByRole('heading', { level: 1, name: 'Aula' })).toBeInTheDocument();
   });
 
   it('says so when the lesson does not exist, and tries again after a failure', async () => {
-    renderAcademiaRoute(cursosPaths.lesson('00000000-0000-4000-8000-000000000000'));
+    renderRoute(cursosPaths.lesson('00000000-0000-4000-8000-000000000000'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Não encontramos a aula.');
   });
 
   it('tries the lesson again after a failure', async () => {
     server.use(...academyLearningHandlers({ learning: 'error' }));
-    renderAcademiaRoute(cursosPaths.lesson(lesson.id));
+    renderRoute(cursosPaths.lesson(lesson.id));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar a aula.');
     server.use(...academyLearningHandlers());

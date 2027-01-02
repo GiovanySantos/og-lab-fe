@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import liveNow from '../../../contracts/academy-live/v1/live.now.json';
 import tracksDefault from '../../../contracts/academy/v1/tracks.default.json';
 import { type AcademyScenarios, academyHandlers } from '../../mocks/academyHandlers';
-import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 import { server } from '../../test/server';
 import { academyPaths } from './api/academyQueries';
 
@@ -28,7 +28,7 @@ describe('AcademiaPage, the entrance', () => {
   });
 
   it('names the page for screen readers and shows both sides, recorded and live', async () => {
-    renderAcademiaRoute('/academia');
+    renderRoute('/academia');
 
     expect(screen.getByRole('heading', { level: 1, name: 'Academia OG' })).toBeInTheDocument();
     expect(within(tile('Cursos')).getByText('Gravado · fica salvo')).toBeInTheDocument();
@@ -44,7 +44,7 @@ describe('AcademiaPage, the entrance', () => {
   });
 
   it('leads to the lesson to continue, with its progress', async () => {
-    renderAcademiaRoute('/academia');
+    renderRoute('/academia');
 
     const continueTile = tile('Continuar de onde parou');
     const link = await within(continueTile).findByRole('link', { name: 'Continuar aula' });
@@ -60,7 +60,7 @@ describe('AcademiaPage, the entrance', () => {
   });
 
   it('lists three tracks: open ones lead to their next course, a locked one says the XP it needs', async () => {
-    renderAcademiaRoute('/academia');
+    renderRoute('/academia');
 
     const tracks = tile('Trilhas');
     const rows = await within(tracks).findAllByRole('listitem');
@@ -85,7 +85,7 @@ describe('AcademiaPage, the entrance', () => {
         HttpResponse.json({ ...tracksDefault.body, continue: null, tracks: [{ ...guia, courses: [] }] }),
       ),
     );
-    renderAcademiaRoute('/academia');
+    renderRoute('/academia');
 
     const rows = await within(tile('Trilhas')).findAllByRole('listitem');
 
@@ -100,7 +100,7 @@ describe('AcademiaPage, the entrance', () => {
           HttpResponse.json({ ...liveNow.body, now: { ...liveNow.body.now, startedAt: '2027-01-04T22:00:00Z' } }),
         ),
       );
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const rooms = tile('Salas');
       const enter = await within(rooms).findByRole('link', { name: 'Entrar na sala' });
@@ -119,7 +119,7 @@ describe('AcademiaPage, the entrance', () => {
     });
 
     it('1a: a room open before its class starts says when it starts', async () => {
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const rooms = tile('Salas');
       await within(rooms).findByRole('link', { name: 'Entrar na sala' });
@@ -130,7 +130,7 @@ describe('AcademiaPage, the entrance', () => {
     });
 
     it('1a: puts «Salas» first on a phone, and only then', async () => {
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       await within(tile('Salas')).findByRole('link', { name: 'Entrar na sala' });
       expect(tile('Salas')).toHaveClass('max-md:-order-1');
@@ -140,7 +140,7 @@ describe('AcademiaPage, the entrance', () => {
       server.use(
         http.get(academyPaths.live, () => HttpResponse.json({ ...liveNow.body, now: { ...liveNow.body.now, people: 1 } })),
       );
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       expect(await within(tile('Salas')).findByText('@prof_ana na sala')).toBeInTheDocument();
     });
@@ -148,7 +148,7 @@ describe('AcademiaPage, the entrance', () => {
     it('1b: the next class, how far it is, and its reminder', async () => {
       useScenarios({ live: 'next' });
       const user = userEvent.setup();
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const rooms = tile('Salas');
       expect(await within(rooms).findByText('Nenhuma sala aberta agora. A próxima:')).toBeInTheDocument();
@@ -174,7 +174,7 @@ describe('AcademiaPage, the entrance', () => {
           HttpResponse.json({ ...liveNow.body, now: null, upcoming: liveNow.body.upcoming.slice(0, 1) }),
         ),
       );
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       expect(await within(tile('Agenda ao vivo')).findByText('Nada mais marcado.')).toBeInTheDocument();
       expect(within(tile('Agenda ao vivo')).queryByRole('link')).toBeNull();
@@ -183,7 +183,7 @@ describe('AcademiaPage, the entrance', () => {
     it('1c: nothing scheduled, «Me avise da próxima», and the way to Canais', async () => {
       useScenarios({ live: 'empty' });
       const user = userEvent.setup();
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const rooms = tile('Salas');
       expect(await within(rooms).findByText('Nenhuma aula ao vivo marcada')).toBeInTheDocument();
@@ -201,7 +201,7 @@ describe('AcademiaPage, the entrance', () => {
     it('offers «Agendar aula» to whoever may schedule, in a dialog, and «Enviar aula» on the recorded side', async () => {
       server.use(http.get(academyPaths.live, () => HttpResponse.json({ ...liveNow.body, canSchedule: true })));
       const user = userEvent.setup();
-      renderAcademiaRoute('/academia', { session: 'admin' });
+      renderRoute('/academia', { session: 'admin' });
 
       const schedule = await within(tile('Salas')).findByRole('button', { name: 'Agendar aula' });
 
@@ -220,7 +220,7 @@ describe('AcademiaPage, the entrance', () => {
     it('fails on its own, with a way to try again, while the recorded side shows', async () => {
       useScenarios({ live: 'error' });
       const user = userEvent.setup();
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const rooms = tile('Salas');
       expect(await within(rooms).findByText('Não foi possível carregar as aulas ao vivo.')).toBeInTheDocument();
@@ -235,7 +235,7 @@ describe('AcademiaPage, the entrance', () => {
 
   describe('the recorded side', () => {
     it('says so while it loads', () => {
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       expect(within(tile('Continuar de onde parou')).getByRole('status')).toHaveTextContent('Carregando a sua aula…');
       expect(within(tile('Trilhas')).getByRole('status')).toHaveTextContent('Carregando as trilhas…');
@@ -244,7 +244,7 @@ describe('AcademiaPage, the entrance', () => {
 
     it('with nothing started and no track, says what comes', async () => {
       useScenarios({ tracks: 'empty' });
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       expect(await within(tile('Continuar de onde parou')).findByText('Nenhuma aula começada.')).toBeInTheDocument();
       expect(within(tile('Trilhas')).getByText('Nenhuma trilha publicada.')).toBeInTheDocument();
@@ -258,7 +258,7 @@ describe('AcademiaPage, the entrance', () => {
           HttpResponse.json({ ...tracksDefault.body, continue: { ...tracksDefault.body.continue, teacher: null } }),
         ),
       );
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       expect(await within(tile('Continuar de onde parou')).findByText('Técnicas de Cultivo · Módulo 2')).toBeInTheDocument();
     });
@@ -266,7 +266,7 @@ describe('AcademiaPage, the entrance', () => {
     it('fails on its own, with a way to try again, while the live side shows', async () => {
       useScenarios({ tracks: 'error' });
       const user = userEvent.setup();
-      renderAcademiaRoute('/academia');
+      renderRoute('/academia');
 
       const continueTile = tile('Continuar de onde parou');
       expect(await within(continueTile).findByText('Não foi possível carregar os cursos.')).toBeInTheDocument();
@@ -285,22 +285,16 @@ describe('the Academia screens beyond the entrance', () => {
     ['/academia/cursos/9c2f6b10-4e7a-4b8c-9d01-2e3f4a5b6c03', 'Técnicas de Cultivo'],
     ['/academia/aulas/2f8a1c40-6d2e-4f3a-9b04-7c8d9e0f1a03', '3.3 Treinamento de plantas'],
   ])('%s is the recorded courses\' own screen', async (path, title) => {
-    renderAcademiaRoute(path);
+    renderRoute(path);
 
     expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
     expect(screen.queryByText('Esta tela da Academia OG está em construção.')).not.toBeInTheDocument();
-  });
-
-  it('stay out of the published app', async () => {
-    renderRoute('/academia/cursos/c1');
-
-    expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Curso');
   });
 });
 
 describe('«Gestão › Academia»', () => {
   it('shows an admin the four tiles, none under construction', async () => {
-    renderAcademiaRoute('/gestao/academia', { session: 'admin' });
+    renderRoute('/gestao/academia', { session: 'admin' });
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Gestão › Academia' })).toBeInTheDocument();
     await waitFor(() => {
@@ -316,7 +310,7 @@ describe('«Gestão › Academia»', () => {
   });
 
   it('is not found for a member who is not an admin', async () => {
-    renderAcademiaRoute('/gestao/academia');
+    renderRoute('/gestao/academia');
 
     expect(await screen.findByRole('heading', { level: 1 })).not.toHaveTextContent('Gestão › Academia');
   });

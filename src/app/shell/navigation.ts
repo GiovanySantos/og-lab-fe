@@ -17,7 +17,7 @@ export interface NavigationArea {
 /** The home page, the shell's index route; «Início» in the menu. */
 export const homePath = '/';
 
-/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09, 2026-12-14, 2026-12-18 and 2026-12-23, and docs/decisions/2026-12-27-politics-in-community.md, 2026-12-28-voice-channels.md and 2026-12-29-open-library.md). */
+/** The area map approved by the owner, in menu order (decisions, 2026-12-06, 2026-12-09, 2026-12-14, 2026-12-18 and 2026-12-23, and docs/decisions/2026-12-27-politics-in-community.md, 2026-12-28-voice-channels.md, 2026-12-29-open-library.md and 2027-01-01-publish-academy.md): every area is built and linked. */
 export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Início', to: homePath, icon: 'home' },
   { label: 'Academia OG', to: '/academia', icon: 'academy' },
@@ -28,21 +28,6 @@ export const navigationAreas: readonly NavigationArea[] = [
   { label: 'Canais', to: canaisPath, icon: 'channels' },
   { label: 'Biblioteca', to: bibliotecaPath, icon: 'library' },
 ];
-
-/** The areas the published app links to: the home page, Discussões, Diários, Comunidade, Parceiros, Canais and Biblioteca. */
-const publishedPaths: readonly string[] = [homePath, discussoesPath, diariesPath, comunidadePath, parceirosPaths.home, canaisPath, bibliotecaPath];
-
-/**
- * The published menu (decisions, 2026-12-07, 2026-12-08, 2026-12-10, 2026-12-11, 2026-12-14
- * and 2026-12-18, and docs/decisions/2026-12-23-community.md): the same areas in the same order,
- * every one "Em breve" except «Início», which links to the home page, «Discussões», «Diários»,
- * «Comunidade», «Parceiros», «Canais» (docs/decisions/2026-12-28-voice-channels.md) and «Biblioteca»
- * (docs/decisions/2026-12-29-open-library.md).
- */
-export const comingSoonNavigationAreas: readonly NavigationArea[] = navigationAreas.map((area) => ({
-  ...area,
-  to: area.to !== null && publishedPaths.includes(area.to) ? area.to : null,
-}));
 
 /** The pages outside the areas that the phone's top bar names. */
 const namedPages: readonly { readonly path: string; readonly title: string }[] = [

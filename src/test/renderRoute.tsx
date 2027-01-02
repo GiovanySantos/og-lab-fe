@@ -4,7 +4,7 @@ import { type RouteObject, RouterProvider, createMemoryRouter } from 'react-rout
 
 import { mutationDefaults, queryDefaults } from '../app/queryClient';
 import { ErrorToastHost } from '../components/ErrorToast';
-import { academiaRoutes, routes } from '../app/routes';
+import { routes } from '../app/routes';
 import type { AuthClient } from '../features/auth/authClient';
 import { AuthProvider } from '../features/auth/AuthProvider';
 import type { SessionState, SignedOutReason } from '../features/auth/sessionState';
@@ -77,12 +77,4 @@ export function renderRoute(path: string, options: RenderRouteOptions = {}) {
   );
 
   return { router, queryClient, authClient };
-}
-
-/**
- * `renderRoute` with the Academia OG and the live class routed (`academiaRoutes`): that area is
- * built but not published yet, and its tests, and the auth flows that land in it, run here.
- */
-export function renderAcademiaRoute(path: string, options: Omit<RenderRouteOptions, 'routeTable'> = {}) {
-  return renderRoute(path, { ...options, routeTable: academiaRoutes });
 }

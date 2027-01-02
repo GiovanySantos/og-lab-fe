@@ -7,7 +7,7 @@ import courseDefault from '../../../../contracts/academy/v1/course.default.json'
 import courseFree from '../../../../contracts/academy/v1/course.free.json';
 import unavailable from '../../../../contracts/academy/v1/unavailable.json';
 import { academyLearningHandlers } from '../../../mocks/academyLearningHandlers';
-import { renderAcademiaRoute } from '../../../test/renderRoute';
+import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 import { cursosPaths } from './cursosPaths';
 
@@ -17,7 +17,7 @@ const [firstLesson] = firstModule?.lessons ?? [];
 
 describe('CoursePage', () => {
   it('shows the course, its progress and the way to go on', async () => {
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Técnicas de Cultivo' })).toHaveFocus();
     expect(screen.getByText('com @prof_ana')).toBeInTheDocument();
@@ -35,7 +35,7 @@ describe('CoursePage', () => {
   });
 
   it('lists the modules in order, with open lessons as links and closed ones as text', async () => {
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     const modules = await screen.findByRole('region', { name: 'Módulos e aulas' });
     expect(within(modules).getByText('2 de 5 concluídas')).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe('CoursePage', () => {
   });
 
   it('shows a free course with no teacher, audience, cover or support text', async () => {
-    renderAcademiaRoute(cursosPaths.course(courseFree.body.course.id));
+    renderRoute(cursosPaths.course(courseFree.body.course.id));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Regar sem errar' })).toBeInTheDocument();
     expect(screen.queryByText(/^com @/)).not.toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('CoursePage', () => {
       modules: [{ ...firstModule, completed: false, lessons: [{ ...firstLesson, completed: false, positionSeconds: 0 }] }],
     };
     server.use(http.get('/academy/courses/:id', () => HttpResponse.json({ course: fresh })));
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     expect(await screen.findByRole('link', { name: 'Começar: 3.1 Germinação e mudas' })).toBeInTheDocument();
     const about = screen.getByRole('region', { name: 'Sobre o curso' });
@@ -97,7 +97,7 @@ describe('CoursePage', () => {
       modules: [{ ...firstModule, lessons: [firstLesson] }],
     };
     server.use(http.get('/academy/courses/:id', () => HttpResponse.json({ course: done })));
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     expect(await screen.findByRole('link', { name: 'Rever: 3.1 Germinação e mudas' })).toBeInTheDocument();
   });
@@ -105,14 +105,14 @@ describe('CoursePage', () => {
   it('offers no way on when every lesson left is closed', async () => {
     const closed = { ...course, nextLessonId: null };
     server.use(http.get('/academy/courses/:id', () => HttpResponse.json({ course: closed })));
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Técnicas de Cultivo' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /^(Continuar|Começar|Rever):/ })).not.toBeInTheDocument();
   });
 
   it('says so when the course does not exist for the reader', async () => {
-    renderAcademiaRoute(cursosPaths.course('00000000-0000-4000-8000-000000000000'));
+    renderRoute(cursosPaths.course('00000000-0000-4000-8000-000000000000'));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não encontramos o curso.');
     expect(screen.getByRole('heading', { level: 1, name: 'Curso' })).toBeInTheDocument();
@@ -121,7 +121,7 @@ describe('CoursePage', () => {
 
   it('tries again after a failure', async () => {
     server.use(...academyLearningHandlers({ learning: 'error' }));
-    renderAcademiaRoute(cursosPaths.course(course.id));
+    renderRoute(cursosPaths.course(course.id));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível carregar o curso.');
     server.use(...academyLearningHandlers());

@@ -107,6 +107,9 @@ export function SecondFactorDialog({ status, returnFocusRef, onClose }: SecondFa
   const queryClient = useQueryClient();
   const [view, setView] = useState<View>(status.devices.length === 0 ? { kind: 'enroll' } : { kind: 'overview' });
   const [changed, setChanged] = useState<string | null>(null);
+  // Whether this dialog turns the second factor on: fixed when it opens, so a read of the status
+  // that lands during the registration (and already lists the new device) does not change it.
+  const [turningOn] = useState(status.devices.length === 0);
   const devices = status.devices;
 
   const finish = (message: string) => {
@@ -125,14 +128,14 @@ export function SecondFactorDialog({ status, returnFocusRef, onClose }: SecondFa
         <EnrollFlow
           devices={devices}
           onDone={() => {
-            if (devices.length === 0) {
+            if (turningOn) {
               onClose(enabledMessage);
             } else {
               finish(addedMessage);
             }
           }}
           onCancel={() => {
-            if (devices.length === 0) {
+            if (turningOn) {
               close();
             } else {
               setView({ kind: 'overview' });

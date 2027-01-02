@@ -1,9 +1,12 @@
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderAcademiaRoute, renderRoute } from '../../test/renderRoute';
+import { renderRoute } from '../../test/renderRoute';
 import { createFakeAuthClient } from '../../test/testAuthClient';
+import { type NavigationArea, navigationAreas } from './navigation';
+import { SideMenu } from './SideMenu';
 
 /** A session whose «Sair» the server never confirms. */
 function failingSignOut() {
@@ -11,21 +14,30 @@ function failingSignOut() {
 }
 
 function renderMenu() {
-  const rendered = renderAcademiaRoute('/academia');
+  const rendered = renderRoute('/academia');
   const menu = screen.getByRole('navigation', { name: 'Principal' });
   return { ...rendered, menu, user: userEvent.setup() };
 }
 
-/** The published app's menu, where «Academia OG» is still «Em breve». */
-function renderPublishedMenu() {
-  const rendered = renderRoute('/');
+/** An area the menu lists but that is not built: every area of the app is built now, so only this list has one. */
+const unbuilt = 'Área nova';
+
+/** The menu alone with an unbuilt area, «Em breve», among the app's areas, under a page heading. */
+function renderMenuWithUnbuiltArea() {
+  const areas: readonly NavigationArea[] = [...navigationAreas, { label: unbuilt, to: null, icon: 'academy' }];
+  render(
+    <MemoryRouter initialEntries={['/']}>
+      <h1>Página</h1>
+      <SideMenu areas={areas} />
+    </MemoryRouter>,
+  );
   const menu = screen.getByRole('navigation', { name: 'Principal' });
-  return { ...rendered, menu, user: userEvent.setup() };
+  return { menu, user: userEvent.setup() };
 }
 
 /** The menu of a session restored at boot, whose «Sair» fails. */
 async function renderMenuWithFailingSignOut() {
-  renderAcademiaRoute('/academia', { authClient: failingSignOut() });
+  renderRoute('/academia', { authClient: failingSignOut() });
   const menu = await screen.findByRole('navigation', { name: 'Principal' });
   return { menu, user: userEvent.setup() };
 }
@@ -156,12 +168,12 @@ describe('SideMenu', () => {
   });
 
   it('toggles on a tap on touch, and closes on a tap outside it', async () => {
-    const { menu, user } = renderPublishedMenu();
-    const channels = within(menu).getByText('Academia OG');
+    const { menu, user } = renderMenuWithUnbuiltArea();
+    const item = within(menu).getByText(unbuilt);
 
-    await tap(user, channels);
+    await tap(user, item);
     expectOpen(menu, true);
-    await tap(user, channels);
+    await tap(user, item);
     expectOpen(menu, false);
 
     await tap(user, menu);
@@ -171,7 +183,7 @@ describe('SideMenu', () => {
   });
 
   it('does not open when a tap focuses a control, and closes when a tapped link leads away', async () => {
-    const { menu, user } = renderPublishedMenu();
+    const { menu, user } = renderMenuWithUnbuiltArea();
     const academia = within(menu).getByRole('link', { name: 'Discussões' });
 
     // Some browsers focus a tapped link: that focus must not open the menu.
@@ -183,7 +195,7 @@ describe('SideMenu', () => {
     await user.pointer({ keys: '[/TouchA]', target: academia });
     expectOpen(menu, false);
 
-    await tap(user, within(menu).getByText('Academia OG'));
+    await tap(user, within(menu).getByText(unbuilt));
     expectOpen(menu, true);
     await tap(user, academia);
     expectOpen(menu, false);
@@ -215,14 +227,14 @@ describe('SideMenu', () => {
   });
 
   it('shows every name on phones and keeps «Em breve» in each unbuilt item for screen readers', () => {
-    const { menu } = renderPublishedMenu();
-    const academia = within(menu).getByText('Academia OG');
-    const note = academia.parentElement?.querySelector('span:last-child');
+    const { menu } = renderMenuWithUnbuiltArea();
+    const name = within(menu).getByText(unbuilt);
+    const note = name.parentElement?.querySelector('span:last-child');
 
-    expect(academia.closest('.max-md\\:not-sr-only')).not.toBeNull();
+    expect(name.closest('.max-md\\:not-sr-only')).not.toBeNull();
     expect(note).toHaveTextContent('Em breve');
     expect(note).toHaveClass('sr-only', 'md:not-sr-only');
-    expect(academia.closest('li')).toHaveTextContent('Academia OGEm breve');
+    expect(name.closest('li')).toHaveTextContent(`${unbuilt}Em breve`);
   });
 
   it('fades the edges beyond which items lie, as the scroll moves', () => {

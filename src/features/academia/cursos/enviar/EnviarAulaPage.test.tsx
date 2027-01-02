@@ -4,7 +4,7 @@ import { HttpResponse, http } from 'msw';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { academyTeachingHandlers } from '../../../../mocks/academyTeachingHandlers';
-import { renderAcademiaRoute, renderRoute } from '../../../../test/renderRoute';
+import { renderRoute } from '../../../../test/renderRoute';
 import { server } from '../../../../test/server';
 import { EnviarAulaPage } from './EnviarAulaPage';
 import { teachingPaths } from './teachingApi';
@@ -122,7 +122,7 @@ afterEach(() => {
 
 describe('«Enviar aula»', () => {
   it('is a route of the Academia that lists the requests, the space and the limits', async () => {
-    renderAcademiaRoute('/academia/enviar');
+    renderRoute('/academia/enviar');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Enviar aula' })).toBeInTheDocument();
     expect(await screen.findByText('2,4 GB de 6 GB')).toBeInTheDocument();

@@ -7,3 +7,5 @@ Decided by: the owner («vamos desenvolver e testar», 2027-01-01, on testing th
 - **Why now.** The live class room and the video playback had only been tried against stand-ins; they need real accounts, og-lab-be's Worker, Cloudflare Realtime SFU and R2 before the area is shown to members.
 - **Personal data.** The privacy notice is updated for the whole Academia by the publishing change, not yet. Until then the beta test should be run with the team's own accounts: a room keeps each entry's presence for 120 days (og-lab-be, `docs/decisions/2026-12-31-academy-live-classes.md`), and a lesson keeps its progress.
 - **Until.** The publishing change routes the Academia in `routes`; a later change then removes `routesForHost`.
+
+Later: 2027-01-01-publish-academy.md routes the Academia in `routes` for every host and removes `routesForHost`.

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import academyDefault from '../../../../contracts/data/v1/academy.default.json';
 import { recordRequests } from '../../../test/authMocks';
-import { renderAcademiaRoute } from '../../../test/renderRoute';
+import { renderRoute } from '../../../test/renderRoute';
 import { server } from '../../../test/server';
 
 const academy = academyDefault.body.academy;
@@ -26,7 +26,7 @@ function answerVideo(usedBytes: number) {
 }
 
 async function openUsage() {
-  renderAcademiaRoute('/gestao/academia', { session: 'admin' });
+  renderRoute('/gestao/academia', { session: 'admin' });
   const usage = await screen.findByRole('region', { name: 'Uso da Academia' });
   await within(usage).findByText('Pessoas-hora do mês');
   return usage;
@@ -85,7 +85,7 @@ describe('«Gestão › Academia», «Uso da Academia»', () => {
 
   it('says so when the numbers do not come', async () => {
     server.use(http.get('/admin/data/health/academy', () => HttpResponse.json({ academy: null })));
-    renderAcademiaRoute('/gestao/academia', { session: 'admin' });
+    renderRoute('/gestao/academia', { session: 'admin' });
     const usage = await screen.findByRole('region', { name: 'Uso da Academia' });
 
     expect(await within(usage).findByRole('alert')).toHaveTextContent('Não foi possível carregar estes dados.');
