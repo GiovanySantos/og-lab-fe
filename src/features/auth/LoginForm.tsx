@@ -113,7 +113,7 @@ export function LoginForm() {
       {failure !== null && (
         <FormFailure message={loginFailureMessage(failure)} />
       )}
-      <TextField
+      <TextField need="required"
         ref={emailRef}
         label="E-mail"
         name="email"
@@ -124,7 +124,7 @@ export function LoginForm() {
         required
         error={errors.email}
       />
-      <TextField
+      <TextField need="required"
         ref={passwordRef}
         label="Senha"
         name="password"

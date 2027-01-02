@@ -10,6 +10,7 @@ import { isContractError } from '../../../lib/httpErrors';
 import { libraryApi, refreshMarks } from '../api/libraryApi';
 import { libraryErrors, libraryLimits, type MarkColor, markColors } from '../api/libraryContract';
 import { hideableWords, type MarkDraft, markColorClasses, markColorNames, markSaveErrors, topicFromQuote } from './markModel';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 const fieldErrors = {
   note: `A nota pode ter até ${libraryLimits.note.toLocaleString('pt-BR')} caracteres.`,
@@ -150,7 +151,7 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
           ))}
         </div>
       </fieldset>
-      <TextAreaField
+      <TextAreaField need="optional"
         ref={noteRef}
         label="Sua nota"
         name="note"
@@ -171,7 +172,7 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
         Fixar como tópico
       </label>
       {pinned && (
-        <TextField
+        <TextField need="required"
           ref={topicRef}
           label="Nome do tópico"
           name="topic"
@@ -185,9 +186,12 @@ export function MarkEditor({ textId, draft, onDone }: MarkEditorProps) {
       )}
       {words.length > 0 && (
         <div className="flex min-w-0 flex-col gap-2">
-          <label htmlFor={hiddenId} className="font-semibold">
-            Revisar este trecho
-          </label>
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={hiddenId} className="font-semibold">
+              Revisar este trecho
+            </label>
+            <FieldNeedMark need="optional" />
+          </div>
           <select
             id={hiddenId}
             name="hidden"

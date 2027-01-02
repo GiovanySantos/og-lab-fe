@@ -183,7 +183,7 @@ export function PersonDialog({
         </p>
         <div className="flex flex-col gap-6 md:grid md:grid-cols-2 md:gap-x-6">
           <div className="flex min-w-0 flex-col gap-6">
-            <TextField
+            <TextField need="required"
               ref={nameRef}
               label="Nome"
               name="displayName"

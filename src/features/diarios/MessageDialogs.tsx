@@ -67,7 +67,7 @@ export function EditMessageDialog({ diaryId, message, onClose }: MessageDialogPr
         }
       }}
     >
-      <TextAreaField
+      <TextAreaField need={message.image === null ? 'required' : 'optional'}
         ref={fieldRef}
         label="Mensagem"
         name="text"

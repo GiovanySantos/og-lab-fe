@@ -70,7 +70,7 @@ export function EditDiscussionMessageDialog({ discussionId, message, onClose }: 
         }
       }}
     >
-      <TextAreaField
+      <TextAreaField need={message.image === null ? 'required' : 'optional'}
         ref={fieldRef}
         label="Mensagem"
         name="text"

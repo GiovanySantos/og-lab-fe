@@ -268,9 +268,9 @@ function RefuseDialog({
       initialFocusRef={inputRef}
     >
       <p>{requestLine(request)}</p>
-      <TextField
+      <TextField need="optional"
         ref={inputRef}
-        label="Motivo (opcional)"
+        label="Motivo"
         name="reason"
         autoComplete="off"
         hint={`@${request.teacher.nickname} lê este motivo. Até ${String(reasonLimit)} caracteres, em uma linha.`}
@@ -342,7 +342,7 @@ function LimitsDialog({
       initialFocusRef={minutesRef}
     >
       <p>Um limite menor vale só para novos pedidos e envios. O teto do espaço de vídeo não muda aqui.</p>
-      <TextField
+      <TextField need="required"
         ref={minutesRef}
         label="Duração máxima de um vídeo (minutos)"
         name="minutes"
@@ -351,7 +351,7 @@ function LimitsDialog({
         hint="De 1 a 120."
         error={errors.minutes}
       />
-      <TextField
+      <TextField need="required"
         ref={megabytesRef}
         label="Tamanho máximo de um vídeo (MB)"
         name="megabytes"
@@ -360,7 +360,7 @@ function LimitsDialog({
         hint="De 10 a 1.536."
         error={errors.megabytes}
       />
-      <TextField
+      <TextField need="required"
         ref={lessonsRef}
         label="Aulas por módulo"
         name="lessons"

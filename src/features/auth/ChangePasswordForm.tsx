@@ -137,7 +137,7 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
       )}
       {/* The page shows the account in words; this copy is for password managers only. */}
       <input type="email" name="username" autoComplete="username" value={email} readOnly hidden />
-      <TextField
+      <TextField need="required"
         ref={passwordRef}
         label="Nova senha"
         name="newPassword"
@@ -147,7 +147,7 @@ export function ChangePasswordForm({ email }: ChangePasswordFormProps) {
         hint={passwordRuleHint}
         error={errors.password}
       />
-      <TextField
+      <TextField need="required"
         ref={confirmationRef}
         label="Repita a nova senha"
         name="newPasswordConfirmation"

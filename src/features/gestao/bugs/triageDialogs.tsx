@@ -7,6 +7,7 @@ import { bugsApi, useProblems } from './bugsApi';
 import type { OpenedReport, Problem } from './bugsContract';
 import { ProblemNameFields } from './problemForm';
 import { type ProblemFieldErrors, blankProblem, bugWriteMessage, bugWriteMessages, readProblemForm } from './problemRules';
+import { FieldNeedMark } from '../../../components/FieldNeed';
 
 interface LinkProblemDialogProps {
   readonly report: OpenedReport;
@@ -43,9 +44,12 @@ export function LinkProblemDialog({ report, onLinked, onCancel }: LinkProblemDia
       }}
     >
       <div className="flex flex-col gap-2">
-        <label htmlFor={selectId} className="font-semibold">
-          Problema
-        </label>
+        <div className="flex flex-wrap items-baseline gap-x-1.5">
+          <label htmlFor={selectId} className="font-semibold">
+            Problema
+          </label>
+          <FieldNeedMark need="required" />
+        </div>
         <select
           ref={selectRef}
           id={selectId}

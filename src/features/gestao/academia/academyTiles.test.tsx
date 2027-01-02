@@ -120,7 +120,7 @@ describe('«Gestão › Academia»: video requests', () => {
     await user.click(within(requestsTile()).getByRole('button', { name: 'Recusar 4.1 Cronograma de floração' }));
     expect(dialog()).toHaveAccessibleName('Recusar «4.1 Cronograma de floração»?');
 
-    const reason = within(dialog()).getByRole('textbox', { name: 'Motivo (opcional)' });
+    const reason = within(dialog()).getByRole('textbox', { name: 'Motivo' });
     await user.type(reason, 'x'.repeat(241));
     await user.click(within(dialog()).getByRole('button', { name: 'Recusar pedido' }));
     expect(within(dialog()).getByText('Até 240 caracteres.')).toBeInTheDocument();

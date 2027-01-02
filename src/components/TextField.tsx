@@ -1,5 +1,7 @@
 import { type InputHTMLAttributes, type ReactNode, type Ref, useId } from 'react';
 
+import { FieldNeedMark } from './FieldNeed';
+import { type FieldNeed, needProps } from './fieldNeedProps';
 import { fieldErrorClasses, fieldFillClasses } from './fieldErrorClasses';
 import { ReservedMessage } from './ReservedMessage';
 
@@ -10,6 +12,8 @@ interface TextFieldProps
   > {
   /** Visible label, tied to the input. */
   readonly label: string;
+  /** Whether the field must be filled: every field says it (`FieldNeed`). */
+  readonly need: FieldNeed;
   readonly name: string;
   /** A short rule under the input, in green-gray, that describes it (`aria-describedby`). */
   readonly hint?: string | undefined;
@@ -52,6 +56,7 @@ const inputClasses = `min-h-11.5 w-full min-w-0 rounded-lg px-4 ${fieldFillClass
  */
 export function TextField({
   label,
+  need,
   hint,
   error,
   ref,
@@ -73,19 +78,32 @@ export function TextField({
   return (
     <div className={`flex flex-col gap-2 short:gap-1.5 ${className}`}>
       {labelAside === undefined ? (
-        <label htmlFor={inputId} className={labelHidden ? 'sr-only' : 'font-semibold'}>
-          {label}
-        </label>
-      ) : (
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <label htmlFor={inputId} className="font-semibold">
+        labelHidden ? (
+          <label htmlFor={inputId} className="sr-only">
             {label}
           </label>
+        ) : (
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={inputId} className="font-semibold">
+              {label}
+            </label>
+            <FieldNeedMark need={need} />
+          </div>
+        )
+      ) : (
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+          <div className="flex flex-wrap items-baseline gap-x-1.5">
+            <label htmlFor={inputId} className="font-semibold">
+              {label}
+            </label>
+            <FieldNeedMark need={need} />
+          </div>
           {labelAside}
         </div>
       )}
       <input
         {...inputProps}
+        {...needProps(need)}
         ref={ref}
         id={inputId}
         aria-invalid={invalid ? true : undefined}

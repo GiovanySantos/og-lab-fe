@@ -274,7 +274,7 @@ export function ReportDialog({ onClose, onQueued, services = browserReportServic
           </div>
         </fieldset>
 
-        <TextAreaField
+        <TextAreaField need="required"
           ref={textRef}
           label="Descreva"
           name="text"

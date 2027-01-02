@@ -112,7 +112,7 @@ export function ErasureDialog({ onClose, returnFocusRef }: { readonly onClose: (
         </p>
         <p>Você sai de todos os aparelhos agora. Se mudar de ideia, é só entrar de novo antes do fim do prazo.</p>
       </div>
-      <TextField
+      <TextField need="required"
         ref={passwordRef}
         label="Sua senha"
         name="password"

@@ -113,7 +113,7 @@ export function CodeForm({ devices, onConfirmed, submitLabel = 'Confirmar', wide
           ))}
         </fieldset>
       )}
-      <TextField
+      <TextField need="required"
         ref={codeRef}
         label={codeLabel}
         name="code"

@@ -60,7 +60,7 @@ function FormHarness({ onSubmit, pending = false }: { onSubmit: (form: FormData)
           onCancel={() => { setOpen(false); }}
           initialFocusRef={inputRef}
         >
-          <TextField ref={inputRef} label="Nome" name="displayName" defaultValue="Ana Souza" />
+          <TextField need="required" ref={inputRef} label="Nome" name="displayName" defaultValue="Ana Souza" />
         </FormDialog>
       )}
     </>
@@ -231,7 +231,7 @@ describe('Dialog layout', () => {
     });
     render(
       <Dialog title="Novo aviso" onSubmit={onSubmit} footer={<Button type="submit">Publicar</Button>}>
-        <TextField label="Título" name="title" />
+        <TextField need="required" label="Título" name="title" />
       </Dialog>,
     );
     const dialog = screen.getByRole('dialog', { name: 'Novo aviso' });

@@ -386,8 +386,8 @@ function LoadedProblem({ detail: { problem, reports }, titleId, back, onSaved }:
             )}
           </p>
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextAreaField label="Causa de raiz" name="rootCause" maxLength={problemLimits.rootCause} defaultValue={problem.rootCause} error={errors.rootCause} sizeClassName="min-h-32" />
-            <TextAreaField
+            <TextAreaField need="optional" label="Causa de raiz" name="rootCause" maxLength={problemLimits.rootCause} defaultValue={problem.rootCause} error={errors.rootCause} sizeClassName="min-h-32" />
+            <TextAreaField need="optional"
               label="Onde mais esse padrão aparece"
               name="reach"
               maxLength={problemLimits.reach}
@@ -424,11 +424,11 @@ function LoadedProblem({ detail: { problem, reports }, titleId, back, onSaved }:
           {newest.data !== undefined && <StepsBox title={`Últimos passos de ${newest.data.reference}`} steps={newest.data.context.steps} />}
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:border-l lg:border-off-white/14 lg:pl-6">
-          <TextField ref={titleRef} label="Título" name="title" defaultValue={problem.title} autoComplete="off" error={errors.title} errorMessages={titleMessages} />
+          <TextField need="required" ref={titleRef} label="Título" name="title" defaultValue={problem.title} autoComplete="off" error={errors.title} errorMessages={titleMessages} />
           <LayerField defaultValue={problem.layer} />
-          <TextField label="Área" name="area" defaultValue={problem.area} autoComplete="off" placeholder="Diários" error={errors.area} errorMessages={areaMessages} />
+          <TextField need="optional" label="Área" name="area" defaultValue={problem.area} autoComplete="off" placeholder="Diários" error={errors.area} errorMessages={areaMessages} />
           <StatusField defaultValue={problem.status} />
-          <TextField
+          <TextField need="optional"
             label="PRs"
             name="pullRequests"
             defaultValue={problem.pullRequests}

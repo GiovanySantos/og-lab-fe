@@ -43,13 +43,13 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     headlineHint: 'Uma frase. Aparece no cartão em destaque.',
     descriptionLabel: 'Conte mais sobre a marca',
     showsPlace: true,
-    tagsLabel: 'Etiquetas (opcional)',
+    tagsLabel: 'Etiquetas',
     tagSuggestions: ['Espaço de cultivo', 'Iluminação', 'Ventilação', 'Nutrientes', 'Sementes', 'Acessórios'],
     linksTitle: 'Links',
     linkPresets: ['Site', 'Instagram', 'WhatsApp'],
     showsCoupons: true,
     showsProducts: true,
-    couponsHint: 'Todo Parceiro OG Lab tem um cupom para os membros: é o que aparece em destaque.',
+    couponsHint: 'Opcional. O cupom da comunidade aparece em destaque para os membros.',
     productsTitle: 'Vitrine',
     productNoun: 'produto',
     productsNoun: 'produtos',
@@ -66,7 +66,7 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     headlineHint: 'Uma frase. Aparece sob o nome na lista.',
     descriptionLabel: 'Conte mais sobre a marca',
     showsPlace: true,
-    tagsLabel: 'Etiquetas (opcional)',
+    tagsLabel: 'Etiquetas',
     tagSuggestions: ['Iluminação', 'Cura', 'Vidros', 'Tabacaria', 'Marcenaria', 'Acessórios'],
     linksTitle: 'Onde encontrar',
     linkPresets: ['Site', 'Instagram', 'WhatsApp'],
@@ -89,7 +89,7 @@ export const sectionProfiles: Readonly<Record<PartnerSectionId, SectionProfile>>
     headlineHint: 'Uma frase. Aparece sob o seu nome na lista.',
     descriptionLabel: 'Conte mais sobre o seu conteúdo',
     showsPlace: false,
-    tagsLabel: 'Temas (opcional)',
+    tagsLabel: 'Temas',
     tagSuggestions: ['Cultivo indoor', 'Orgânico', 'Extração', 'Redução de danos', 'Política', 'Receitas'],
     linksTitle: 'Onde você publica',
     linkPresets: ['YouTube', 'Instagram', 'TikTok', 'Podcast', 'Site'],
@@ -135,15 +135,9 @@ export function sendingNeeds(section: PartnerSectionId, input: PartnerContentInp
         ...base,
         { label: 'Um canal', done: input.links.length > 0, hint: `Adicione pelo menos um canal em «${profile.linksTitle}».` },
       ];
+    // The community coupon is optional (owner, 2027-01-01): an official partner is sent without one.
     case 'oficiais':
-      return [
-        ...base,
-        {
-          label: 'O cupom da comunidade',
-          done: input.coupons.length > 0,
-          hint: 'Adicione o cupom da comunidade em «Cupom da comunidade».',
-        },
-      ];
+      return base;
     default:
       return [
         ...base,

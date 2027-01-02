@@ -116,7 +116,7 @@ export function RoleDialog({ role, liveClasses, deletedFocusRef, onDone, onCance
         initialFocusRef={inputRef}
         returnFocusRef={afterDeleteFocus}
       >
-        <TextField
+        <TextField need="required"
           ref={inputRef}
           label="Nome do cargo"
           name="name"
