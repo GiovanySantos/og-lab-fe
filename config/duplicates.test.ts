@@ -105,8 +105,8 @@ describe('the copies shared by the app and the room', () => {
     expect(frameOptions).toBe('DENY');
     expect(roomShared).toEqual(shared);
     expect(roomStrictTransportSecurity).toBe(strictTransportSecurity);
-    // The room keeps the camera, the microphone and the screen for itself; the rest is off, as on
-    // the app, which keeps only the microphone, for Canais.
+    // The room and the app both keep the camera, the microphone and the screen for themselves;
+    // the rest is off on both.
     expect(roomPermissions.replace(/=\(self\)/g, '=()')).toBe(appPermissions.replace(/=\(self\)/g, '=()'));
   });
 });

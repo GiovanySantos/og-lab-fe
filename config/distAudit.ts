@@ -205,16 +205,19 @@ function auditSharedHeaders(name: string, headers: ReadonlyMap<string, string>):
 }
 
 /** Every powerful feature the app's Permissions-Policy turns off (config/baseHeaders.ts). */
-const appDeniedFeatures = ['camera', 'geolocation', 'display-capture', 'payment', 'usb'];
+const appDeniedFeatures = ['geolocation', 'payment', 'usb'];
 
-/** The microphone is the app's own, for Canais, and never a frame's (config/baseHeaders.ts). */
-const appSelfFeatures = ['microphone'];
+/**
+ * The microphone, the camera and screen capture are the app's own, for Canais and the Academia's
+ * live class rooms, and never a frame's (config/baseHeaders.ts).
+ */
+const appSelfFeatures = ['camera', 'microphone', 'display-capture'];
 
 /**
  * The headers hosting sends (Cloudflare reads `_headers` from the assets directory, written by
  * the build from config/securityHeaders.ts): the file must exist and its `/*` block carry the
  * crawler directive as `X-Robots-Tag`, the isolation headers, a Permissions-Policy that turns
- * the powerful features off but the microphone, kept to the app itself, no referrer, and a Content-Security-Policy that frames nothing
+ * the powerful features off but the microphone, the camera and screen capture, kept to the app itself, no referrer, and a Content-Security-Policy that frames nothing
  * into the app and enforces Trusted Types, and HSTS with `includeSubDomains`; `/definir-senha`,
  * whose address carries an e-mailed token, must never be cached, with or without a trailing
  * slash; and «Esqueci minha senha» must swap the CSP for its own, which lets in Turnstile and

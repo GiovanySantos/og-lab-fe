@@ -103,7 +103,7 @@ function PanelBody({ summary, readAt }: { readonly summary: LiveSummary; readonl
   const [next] = summary.upcoming;
 
   if (summary.now !== null) {
-    return <OpenRoom room={summary.now} />;
+    return <OpenRoom room={summary.now} readAt={readAt} />;
   }
   if (next !== undefined) {
     return <NextClass item={next} readAt={readAt} />;
@@ -116,9 +116,14 @@ const initials = (nickname: string) => nickname.replace(/[^\p{L}\p{N}]/gu, '').s
 const avatarFills =
   '[&>span:nth-child(1)]:bg-tile-deep-green [&>span:nth-child(2)]:bg-tile-green [&>span:nth-child(3)]:bg-oglab-green [&>span:nth-child(4)]:bg-forest-green';
 
-/** 1a: the room open now, who is in it and «Entrar na sala». */
-function OpenRoom({ room }: { readonly room: LiveNow }) {
+/**
+ * 1a: the room open now, who is in it and «Entrar na sala». The room opens 15 minutes before the class, and
+ * `startedAt` is the scheduled start, so before it the tile says «SALA ABERTA · começa às» (Gio's beta test,
+ * 2027-01-01).
+ */
+function OpenRoom({ room, readAt }: { readonly room: LiveNow; readonly readAt: number }) {
   const titleId = useId();
+  const early = Date.parse(room.startedAt) > readAt;
   const others = room.people - 1;
   const who = others > 0 ? `@${room.teacher.nickname} e mais ${String(others)} na sala` : `@${room.teacher.nickname} na sala`;
 
@@ -127,9 +132,11 @@ function OpenRoom({ room }: { readonly room: LiveNow }) {
       <div className="flex flex-wrap items-center gap-2">
         <PanelChip>
           <span aria-hidden="true" className="size-2 rounded-full bg-alert-red forced-colors:bg-[color:CanvasText]" />
-          <span className="tracking-wide">AO VIVO AGORA</span>
+          <span className="tracking-wide">{early ? 'SALA ABERTA' : 'AO VIVO AGORA'}</span>
         </PanelChip>
-        <span className="text-sm text-green-gray">começou às {formatHour(room.startedAt)}</span>
+        <span className="text-sm text-green-gray">
+          {early ? 'começa às' : 'começou às'} {formatHour(room.startedAt)}
+        </span>
       </div>
       <p id={titleId} className="text-xl leading-tight font-bold wrap-break-word">
         {room.title}
